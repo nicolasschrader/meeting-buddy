@@ -1,6 +1,7 @@
 import { dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import { COMMUNICATION_FRAMEWORKS, DEFAULT_TEMPLATE_ID, allTemplates, cleanTemplate, findTemplate, type SummaryTemplate } from '../shared/templates'
 import { stripAnchors } from '../shared/markdown'
+import { plainMentions } from '../shared/links'
 import type { TaskKind, TaskPatch } from '../shared/types'
 import { ATTACHMENT_EXTS, readAttachment, textAttachment } from './attachments'
 import type { CalEvent } from './calendar'
@@ -143,7 +144,7 @@ export function hookBuddy(d: {
     if (!t) return null
     const m = t.meetingId ? store.meeting(t.meetingId) : undefined
     const summary = m ? store.notes(m.id).enhanced : null
-    return draftEmail(t, m, summary == null ? null : stripAnchors(summary))
+    return draftEmail(t, m, summary == null ? null : plainMentions(stripAnchors(summary)))
   })
   ipcMain.handle('tasks:send-to-agent', async (_e, id: unknown) => {
     const t = taskOf(id)
@@ -153,7 +154,7 @@ export function hookBuddy(d: {
     const target = workspaces.map((w) => w.config.webhookUrl).find(Boolean) || d.webhooks.globalUrl()
     if (!target || !isWebhookUrl(target)) return { ok: false, at: Date.now(), error: 'Set a webhook URL in Settings or in the workspace first.' }
     const summary = m ? store.notes(m.id).enhanced : null
-    const payload = taskDispatchPayload(t, m, summary == null ? null : stripAnchors(summary), (t.meetingId && agentMdFor(store, t.meetingId)) || null)
+    const payload = taskDispatchPayload(t, m, summary == null ? null : plainMentions(stripAnchors(summary)), (t.meetingId && agentMdFor(store, t.meetingId)) || null)
     const r = await d.webhooks.send(target, 'task.dispatched', payload)
     appEvents.emit('task.dispatched', { task: t, meetingId: t.meetingId, delivered: r.ok })
     return r

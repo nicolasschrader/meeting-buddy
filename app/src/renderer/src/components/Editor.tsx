@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { Extension, Mark } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
@@ -7,7 +7,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import { TableKit } from '@tiptap/extension-table'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
-import { Slice } from '@tiptap/pm/model'
+import { Fragment, Slice } from '@tiptap/pm/model'
 import { docToMd, mdToDoc, newAnchor } from '../../../shared/markdown'
 import { onNoteTick } from '../openNoteTasks'
 import { citationTargetIndex } from '../../../shared/citations'
@@ -15,6 +15,12 @@ import { EditorToolbar } from './EditorToolbar'
 import { inkKey, StreamingInk } from '../streamingInk'
 import { tableNumbers } from '../tableNumbers'
 import { useReducedMotion } from '../motion'
+import { MentionMenu, mentionPlugin, type MentionQuery } from './MentionMenu'
+import { usePeek } from '../peek'
+import { cardTitle } from '../screens/Notes'
+import { t } from '../../../shared/i18n'
+import { appUrl, parseAppUrl, type LinkTarget } from '../../../shared/links'
+import type { LinkSuggestion } from '../../../shared/types'
 
 /** The person's own words inside the enhanced notes: shown darker. Typing next to them is not theirs-marked. */
 const Mine = Mark.create({
@@ -50,6 +56,11 @@ const TaskAnchors = Extension.create({
   } })],
 })
 
+/** what a mention of this is called; undefined: nothing by that address (it stays plain text) */
+const mentionTitle = (target: LinkTarget): Promise<string | undefined> =>
+  (target.kind === 'person' ? window.yogurt.people.get(target.id).then((v) => v?.name.trim() || undefined)
+    : window.yogurt.meetings.get(target.id).then((m) => m && !m.trashedAt ? m.title.trim() || t('Untitled') : undefined)).catch(() => undefined)
+
 /**
  * A small rich-text editor with Markdown in and out: headings, bullets, checklists, bold, italic, strikethrough, code,
  * quotes, rules, links, tables (and <mine> spans).
@@ -69,6 +80,8 @@ export function Editor(p: {
   className?: string
   /** the note shown (a meeting or day id): a task ticked elsewhere ticks its line here */
   taskScope?: string
+  /** "@" links a person, meeting or note (My notes, notes, a day) */
+  mentions?: boolean
 }) {
   const inkId = useId()
   const reduced = useReducedMotion()
@@ -78,6 +91,12 @@ export function Editor(p: {
   onBlur.current = p.onBlur
   /** the Markdown last shown or reported: the editor tidying its own document (a trailing paragraph) is not a change */
   const last = useRef(p.markdown)
+  const peekNow = usePeek()
+  const peek = useRef(peekNow)
+  peek.current = peekNow
+  const [mention, setMention] = useState<MentionQuery | null>(null)
+  const mentionKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null)
+  const mentionDismissed = useRef<number | null>(null)
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -86,7 +105,7 @@ export function Editor(p: {
         underline: false, codeBlock: { HTMLAttributes: { class: 'note-code-block' } },
         // an empty paragraph added after a final list would read as an edit (a blank line in the Markdown)
         trailingNode: false,
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+        link: { openOnClick: false, autolink: true, defaultProtocol: 'https', protocols: ['meetingbuddy'] },
       }),
       Placeholder.configure({ placeholder: p.placeholder ?? '' }),
       // tables written into notes (an assistant's briefing, a pasted table) show as tables; no UI makes one yet
@@ -96,6 +115,7 @@ export function Editor(p: {
       Mine,
       StreamingInk,
       TaskAnchors,
+      ...(p.mentions ? [Extension.create({ name: 'mentions', addProseMirrorPlugins: () => [mentionPlugin(setMention, mentionKeys, mentionDismissed)] })] : []),
     ],
     content: mdToDoc(p.markdown, { streaming: p.streaming, tables: true, rich: true }),
     editable: p.editable ?? true,
@@ -105,12 +125,33 @@ export function Editor(p: {
       dir: 'auto', 'data-testid': p.testId, class: `note-prose outline-none ${p.className ?? ''}`, spellcheck: 'true',
       role: 'textbox', 'aria-label': p.label, 'aria-multiline': 'true', 'aria-readonly': String(p.editable === false),
     },
+    // a mention opens what it names beside the page, also where the text can't be edited (a link would navigate the window)
+    handleDOMEvents: { click: (_view, event) => {
+      const a = (event.target as HTMLElement | null)?.closest?.('a[href^="meetingbuddy:"]')
+      const target = a && parseAppUrl(a.getAttribute('href'))
+      if (!a) return false
+      event.preventDefault()
+      if (target) peek.current(target)
+      return true
+    } },
     // a pasted Markdown table (from a doc, a chat, an assistant) goes in as a table, not rows of | characters
     handlePaste: (view, event) => {
       const text = event.clipboardData?.getData('text/plain') ?? ''
       // a real table copied from a page or a doc comes as HTML, which the editor already reads; code editors send
       // HTML too, but with the Markdown as text in it
       if (/<table[\s>]/i.test(event.clipboardData?.getData('text/html') ?? '')) return false
+      // a copied app address goes in as a mention, by its title like one picked from the menu
+      const target = p.mentions ? parseAppUrl(text.trim()) : null
+      if (target) {
+        event.preventDefault()
+        void mentionTitle(target).then((title) => {
+          if (view.isDestroyed) return
+          const { schema } = view.state
+          const nodes = title ? [schema.text(title, [schema.marks.link.create({ href: appUrl(target) })]), schema.text(' ')] : [schema.text(text.trim())]
+          view.dispatch(view.state.tr.replaceSelection(new Slice(Fragment.from(nodes), 0, 0)).scrollIntoView())
+        })
+        return true
+      }
       const json = mdToDoc(text, { tables: true, rich: true })
       if (!json.content!.some(b => b.type === 'table')) return false
       const doc = view.state.schema.nodeFromJSON(json)
@@ -174,6 +215,14 @@ export function Editor(p: {
     })
   }, [editor, p.taskScope])
 
+  const pickMention = (s: LinkSuggestion) => {
+    if (!editor || !mention) return
+    // the words link to it; a plain space after, so typing on is not part of the link
+    editor.chain().focus().insertContentAt({ from: mention.from, to: mention.to }, [
+      { type: 'text', text: cardTitle(s).trim() || t('Untitled'), marks: [{ type: 'link', attrs: { href: appUrl({ kind: s.kind, id: s.id }) } }] }, { type: 'text', text: ' ' }]).run()
+    setMention(null)
+  }
+
   return <><div className="summary-surface" data-streaming={!!p.streaming}>
     <svg className="summary-ink-layer" aria-hidden="true">
       <defs><filter id={inkId} x="-30%" y="-80%" width="160%" height="260%" colorInterpolationFilters="sRGB">
@@ -185,5 +234,6 @@ export function Editor(p: {
     <i className="summary-heading-bar" aria-hidden="true" hidden />
   </div>
     {editor && p.editable !== false && !p.streaming && <EditorToolbar editor={editor} />}
+    {mention && <MentionMenu query={mention} keys={mentionKeys} pick={pickMention} close={() => { mentionDismissed.current = mention.from; setMention(null) }} />}
   </>
 }

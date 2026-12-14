@@ -8,8 +8,9 @@ import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SIDEBAR_WIDTH, useSidebarWidth } from '../sidebarWidth'
-import { LineChevronLeft, LineChevronRight, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, Mic, SidebarToggle } from './Icons'
+import { LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, Mic, SidebarToggle } from './Icons'
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
+import type { PeekTarget } from '../../../shared/links'
 import { t } from '../../../shared/i18n'
 import { command, keys, onMac } from '../keys'
 import { RecordingReturn } from './RecordingReturn'
@@ -18,14 +19,14 @@ import { Announcements } from './Announcements'
 import { FinishSetup } from './FinishSetup'
 import { NotesSetup } from './NotesSetup'
 import { CornerMenu } from './CornerMenu'
-import { InboxRail } from './InboxAgentRail'
+import { RightPanel } from './RightPanel'
 import { useBuddyCounts } from '../buddyData'
 
 const RAIL_KEY = 'workspace.railOpen'
 /** below this the window has no room for a third column */
-const RAIL_MIN_WIDTH = 1040
+export const RAIL_MIN_WIDTH = 1040
 
-export function Workspace({ route, meeting, folders, go, back, forward, search, shortcuts, dismissDialogs, collapsed, sidebarMotion, toggleSidebar, settings, children }: {
+export function Workspace({ route, meeting, folders, go, back, forward, search, shortcuts, dismissDialogs, collapsed, sidebarMotion, toggleSidebar, settings, peekTarget, closePeek, children }: {
   meeting?: Pick<MeetingView, 'id' | 'title'>
   folders?: Folder[]
   /** the Settings sheet, over the page: everything under it is inert while it is open */
@@ -34,6 +35,8 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   /** closes Search and Keyboard shortcuts */
   dismissDialogs: () => void
   collapsed: boolean; sidebarMotion: boolean; toggleSidebar: (animate?: boolean) => void
+  /** what the right panel shows beside the page instead of its lists */
+  peekTarget?: PeekTarget; closePeek?: () => void
 }) {
   const [setupOpen, setSetupOpen] = useState(false)
   const [recording, setRecording] = useState<WidgetView | null>(null)
@@ -55,9 +58,11 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     wide.addEventListener('change', read)
     return () => wide.removeEventListener('change', read)
   }, [])
-  const rail = railWanted && roomy
+  // a peek opens the panel even when it was closed by hand
+  const rail = (railWanted || !!peekTarget) && roomy
   const toggleRail = () => {
-    const next = !railWanted
+    const next = !rail
+    if (!next) closePeek?.()
     setRailWanted(next)
     try { window.localStorage.setItem(RAIL_KEY, String(next)) } catch { /* Still works for this visit. */ }
   }
@@ -84,7 +89,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const sidebarTransition = { duration: sidebarMotion ? 0.2 : 0, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }
   const note = route.startsWith('/note/')
   // a saved chat (/chat/<id>) is still under Chat
-  const section = settings ? '/settings' : route.startsWith('/chat/') ? '/chat' : route
+  const section = settings ? '/settings' : route.startsWith('/chat/') ? '/chat' : route.startsWith('/person/') ? '/people' : route
   const returnToRecording = recording?.kind === 'recording' && route !== `/note/${recording.meetingId}`
   useEffect(() => {
     const dialogs = () => askOverDialogs([...document.querySelectorAll<HTMLElement>('[aria-modal="true"], [role="alertdialog"]')].map(d => d.dataset.testid))
@@ -123,6 +128,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     { route: '', label: t('Meetings'), Icon: LineEvents, testId: 'nav-home' },
     { route: '/notes', label: t('Notes'), Icon: LineNotes, testId: 'nav-notes' },
     { route: '/timeline', label: t('Timeline & Tasks'), Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },
+    { route: '/people', label: t('People'), Icon: LineContacts, testId: 'nav-people' },
     { route: '/chat', label: t('Ask Buddy'), Icon: LineSparkle, testId: 'nav-chat' },
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
@@ -193,7 +199,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       <AudioUploadHost />
     </div>
     <div className="workspace-rail-gap" data-open={rail} inert={covered}>
-      {rail && <InboxRail go={go} route={route} />}
+      {rail && <RightPanel go={go} route={route} peek={peekTarget} closePeek={() => closePeek?.()} />}
     </div>
     <div className="workspace-chrome-actions" role="toolbar" aria-label={t('Quick actions')} inert={covered}>
       <Tooltip.Root>

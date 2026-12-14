@@ -93,10 +93,17 @@ describe('meetings, with changes allowed', () => {
 
 describe('notes, with changes allowed', () => {
   it("replaces or adds to the person's notes, and replaces the summary", async () => {
-    const { mcp, older } = setup({ changes: true })
+    const { mcp, older, store } = setup({ changes: true })
     expect((await json(mcp, 'set_my_notes', { id: older.id, markdown: '- call Ann back', mode: 'append' })).myNotes).toBe('travel flat\n\n- call Ann back')
     expect((await json(mcp, 'set_my_notes', { id: older.id, markdown: 'fresh' })).myNotes).toBe('fresh')
     expect((await json(mcp, 'set_summary', { id: older.id, markdown: '## New\n- Done.' })).summary).toBe('## New\n- Done.')
+    // what it read had mentions as words: written back, they are mentions again
+    const ann = '[Ann Lee](meetingbuddy://person/ann%40example.com)'
+    store.setNotes(older.id, { mine: `call ${ann}` })
+    expect((await json(mcp, 'get_meeting', { id: older.id })).myNotes ?? '').not.toContain('meetingbuddy')
+    expect((await json(mcp, 'set_my_notes', { id: older.id, markdown: 'call Ann Lee today' })).myNotes).toBe('call Ann Lee today')
+    expect(store.notes(older.id).mine).toBe(`call ${ann} today`)
+    expect(store.backlinks('person', 'ann@example.com').map((b) => b.id)).toEqual([older.id])
     expect(await call(mcp, 'set_my_notes', { id: older.id, markdown: 'x', mode: 'merge' })).toMatchObject({ isError: true, text: expect.stringContaining('"replace", "append"') })
   })
   it('says so while the summary is being written', async () => {

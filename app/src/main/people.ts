@@ -73,7 +73,9 @@ export function mergePeople(into: DatabaseSync, from: DatabaseSync) {
   for (const row of from.prepare('SELECT * FROM people').all()) {
     const names = JSON.parse(String(row.seen_names)) as string[]
     rememberPeople(into, (names.length ? names : [String(row.email)]).map(name => ({ name, email: String(row.email) })), Number(row.first_seen))
-    into.prepare('UPDATE people SET display_name = coalesce(display_name, ?), last_seen = max(last_seen, ?) WHERE email = ?')
-      .run(row.display_name, row.last_seen, personEmail(String(row.email)))
+    // a person's own fields too: what is set here stays, a backup only fills what is empty (an older one has none)
+    into.prepare(`UPDATE people SET display_name = coalesce(display_name, ?), last_seen = max(last_seen, ?), company = coalesce(company, ?), role = coalesce(role, ?),
+      phone = coalesce(phone, ?), notes_md = coalesce(notes_md, ?) WHERE email = ?`)
+      .run(row.display_name, row.last_seen, row.company ?? null, row.role ?? null, row.phone ?? null, row.notes_md ?? null, personEmail(String(row.email)))
   }
 }

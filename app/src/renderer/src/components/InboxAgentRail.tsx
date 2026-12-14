@@ -1,26 +1,61 @@
-import { LineOpenExternal } from './Icons'
+import { useState } from 'react'
+import { Menu } from '@base-ui/react/menu'
+import { Check, ChevronDown, LineOpenExternal } from './Icons'
 import { InlineError } from './InlineError'
 import { QuickAddTask, TaskRow } from './Tasks'
 import { useTaskList } from '../buddyData'
 import { t } from '../../../shared/i18n'
+import type { MeetingTask } from '../../../shared/types'
 
-/** The right-hand card: what is still to do. */
+const VIEW_KEY = 'workspace.railView'
+type View = 'inbox' | 'today' | 'upcoming' | 'overdue'
+const VIEWS: View[] = ['inbox', 'today', 'upcoming', 'overdue']
+const viewLabel = (v: View) => ({ inbox: t('Inbox'), today: t('Today'), upcoming: t('Upcoming'), overdue: t('Overdue') })[v]
+const emptyText = (v: Exclude<View, 'inbox'>) => ({ today: t('Nothing is due today.'), upcoming: t('Nothing is due after today.'), overdue: t('Nothing is overdue.') })[v]
+/** a task's place by its date, against the local day */
+function inView(task: MeetingTask, v: View, now = new Date()): boolean {
+  if (v === 'inbox') return true
+  if (task.dueAt == null) return false
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+  return v === 'today' ? task.dueAt >= start && task.dueAt < end : v === 'upcoming' ? task.dueAt >= end : task.dueAt < start
+}
+
+/** The right-hand card's lists: what is still to do (the Inbox), or what is due today, later, or overdue. */
 export function InboxRail({ go, route }: { go: (route: string) => void; route: string }) {
   const inbox = useTaskList({ open: true, sync: route })
-  return <aside id="workspace-rail" className="workspace-rail" data-testid="inbox-rail" aria-label={t('Inbox')}>
-    <section className="rail-section rail-inbox" aria-labelledby="rail-inbox-title">
-      <header className="rail-head">
-        <h2 id="rail-inbox-title">{t('Inbox')}</h2>
-        {inbox.openCount !== undefined && <span className="rail-count" data-testid="rail-inbox-count">{inbox.openCount}</span>}
-        <button type="button" className="ghost-btn workspace-icon" data-testid="rail-all-tasks" aria-label={t('All tasks')} title={t('All tasks')} onClick={() => go('/timeline')}><LineOpenExternal size={15} aria-hidden="true" /></button>
-      </header>
-      <QuickAddTask compact placeholder={t('New task')} />
-      <div className="rail-scroll" tabIndex={-1}>
-        {inbox.failed && !inbox.tasks ? <InlineError testId="rail-read-error" retry={inbox.reload} />
-          : !inbox.tasks ? <div aria-hidden="true"><div className="buddy-skeleton" /><div className="buddy-skeleton" /></div>
-          : !inbox.tasks.length ? <p className="rail-empty" data-testid="rail-no-tasks"><strong>{t('Inbox zero')}</strong>{t('Next steps from your summaries land here.')}</p>
-          : <ul className="rail-tasks" data-testid="rail-tasks">{inbox.tasks.map(task => <TaskRow key={task.id} task={task} done={inbox.isDone(task)} go={go} onToggle={inbox.toggle} />)}</ul>}
-      </div>
-    </section>
-  </aside>
+  const [view, setView] = useState<View>(() => { try { const v = window.localStorage.getItem(VIEW_KEY) as View; return VIEWS.includes(v) ? v : 'inbox' } catch { return 'inbox' } })
+  const pick = (v: View) => { setView(v); try { window.localStorage.setItem(VIEW_KEY, v) } catch { /* Still works for this visit. */ } }
+  const tasks = inbox.tasks?.filter(task => inView(task, view))
+  const count = view === 'inbox' ? inbox.openCount : tasks?.filter(task => !inbox.isDone(task)).length
+  return <section className="rail-section rail-inbox" data-testid="inbox-rail" data-view={view} aria-labelledby="rail-inbox-title">
+    <header className="rail-head">
+      <h2 id="rail-inbox-title">
+        <Menu.Root modal={false}>
+          <Menu.Trigger data-testid="rail-view-menu" className="rail-view-trigger" aria-label={t('Switch list: {list}', { list: viewLabel(view) })}>
+            <span>{viewLabel(view)}</span><ChevronDown size={15} aria-hidden="true" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={12} className="ask-menu-positioner">
+              <Menu.Popup className="menu-entry ask-actions-menu buddy-menu" aria-label={t('Lists')}>
+                {VIEWS.map(v => <Menu.Item key={v} data-testid={`rail-view-${v}`} onClick={() => pick(v)}>
+                  <Check size={14} aria-hidden="true" style={{ visibility: v === view ? 'visible' : 'hidden' }} />{viewLabel(v)}
+                </Menu.Item>)}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </h2>
+      {count !== undefined && <span className="rail-count" data-testid="rail-inbox-count">{count}</span>}
+      <button type="button" className="ghost-btn workspace-icon" data-testid="rail-all-tasks" aria-label={t('All tasks')} title={t('All tasks')} onClick={() => go('/timeline')}><LineOpenExternal size={15} aria-hidden="true" /></button>
+    </header>
+    {/* a task added here has no date, so only the Inbox would show it */}
+    {view === 'inbox' && <QuickAddTask compact placeholder={t('New task')} />}
+    <div className="rail-scroll" tabIndex={-1}>
+      {inbox.failed && !inbox.tasks ? <InlineError testId="rail-read-error" retry={inbox.reload} />
+        : !tasks ? <div aria-hidden="true"><div className="buddy-skeleton" /><div className="buddy-skeleton" /></div>
+        : !tasks.length ? view === 'inbox' ? <p className="rail-empty" data-testid="rail-no-tasks"><strong>{t('Inbox zero')}</strong>{t('Next steps from your summaries land here.')}</p>
+          : <p className="rail-empty" data-testid="rail-no-tasks">{emptyText(view)}</p>
+        : <ul className="rail-tasks" data-testid="rail-tasks">{tasks.map(task => <TaskRow key={task.id} task={task} done={inbox.isDone(task)} go={go} onToggle={inbox.toggle} />)}</ul>}
+    </div>
+  </section>
 }

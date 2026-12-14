@@ -3,6 +3,8 @@
  * headings, bullets and numbered lists (nested), bold, italic, links, tables (when asked for), and <mine>…</mine> (the person's own words in
  * the enhanced notes, shown darker). JSON both ways keeps it pure, so it is tested without a browser.
  */
+import { plainMentions } from './links'
+
 export type Mark = { type: 'bold' | 'italic' | 'mine' | 'code' | 'strike' } | { type: 'link'; attrs: { href: string } }
 export type PMNode = { type: string; attrs?: Record<string, unknown>; content?: PMNode[]; text?: string; marks?: Mark[] }
 
@@ -23,8 +25,11 @@ export function splitAnchor(text: string): { text: string; anchor: string | null
 }
 /** Markdown leaving the app (exports, prompts, previews, the phone): without anchors */
 export const stripAnchors = (md: string) => md.replace(/[ \t]\^t[0-9a-z]{8}[ \t]*$/gm, '')
-/** a meeting's notes as they leave the app */
-export const notesWithoutAnchors = <T extends { mine: string; enhanced: string | null }>(n: T): T => ({ ...n, mine: stripAnchors(n.mine), enhanced: n.enhanced == null ? null : stripAnchors(n.enhanced) })
+/** a meeting's notes as they leave the app; links: mentions stay links (the phone writes its copy back, and a flattened one would be lost) */
+export const notesWithoutAnchors = <T extends { mine: string; enhanced: string | null }>(n: T, o: { links?: boolean } = {}): T => {
+  const out = (md: string) => o.links ? stripAnchors(md) : plainMentions(stripAnchors(md))
+  return { ...n, mine: out(n.mine), enhanced: n.enhanced == null ? null : out(n.enhanced) }
+}
 export function newAnchor(): string {
   const digits = '0123456789abcdefghijklmnopqrstuvwxyz'
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => digits[b % 36]).join('')

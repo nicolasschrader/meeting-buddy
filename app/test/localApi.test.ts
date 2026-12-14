@@ -153,6 +153,17 @@ describe('local API', () => {
     expect(saved.map(([kind]) => kind)).toEqual(['summary', 'notes', 'notes'])
   })
 
+  it('notes written back as the words it read keep their mentions', async () => {
+    const { call, older, store, allowWrites } = await setup({ writes: true })
+    allowWrites(true)
+    store.setNotes(older.id, { mine: 'call [Ann Lee](meetingbuddy://person/ann%40acme.com)' })
+    expect((await call(`/api/v1/meetings/${older.id}`)).body.myNotes).toBe('call Ann Lee')
+    const post = (body: unknown) => call(`/api/v1/meetings/${older.id}/notes`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+    expect((await post({ markdown: 'call Ann Lee today' })).status).toBe(200)
+    expect(store.notes(older.id).mine).toBe('call [Ann Lee](meetingbuddy://person/ann%40acme.com) today')
+    expect(store.backlinks('person', 'ann@acme.com').map((b) => b.id)).toEqual([older.id])
+  })
+
   it('turns away other host names (DNS rebinding) and stops when turned off', async () => {
     const { server } = await setup()
     const port = server.state().port!

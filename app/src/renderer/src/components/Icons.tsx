@@ -679,3 +679,9 @@ export const LineClose = icon('LineClose', [
 export const LineOpenExternal = icon('LineOpenExternal', [
   ['path', { d: 'M13.5 4.5h6v6M19.5 4.5l-8 8M17 13.5v4a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4', key: '0' }],
 ], LINE_STROKE_WIDTH)
+
+export const LineContacts = icon('LineContacts', [
+  ['rect', { x: '3.5', y: '4', width: '17', height: '16', rx: '3.5', key: '0' }],
+  ['circle', { cx: 12, cy: 10.25, r: 2.75, key: '1' }],
+  ['path', { d: 'M7.5 17.25c.8-2 2.4-3 4.5-3s3.7 1 4.5 3', key: '2' }],
+], LINE_STROKE_WIDTH)

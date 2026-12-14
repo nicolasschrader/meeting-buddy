@@ -6,6 +6,7 @@ import { NOTES_MAX } from '../notes'
 import { TITLE_MAX, PEOPLE_MAX } from '../meeting'
 import { Refusal, day, list, oneOf, people, str, type Args } from './args'
 import type { Ctx, SaveOutcome, Tool } from './server'
+import { restoreMentions } from '../../shared/links'
 
 /**
  * The changes an AI app can make, only with "Let AI apps make changes" on in Settings: filing, renaming, notes,
@@ -177,7 +178,9 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       const md = str(a, 'markdown', { max: NOTES_MAX, required: true, keepSpace: true })!
       const mode = oneOf(a, 'mode', ['replace', 'append'] as const) ?? 'replace'
       const was = s.notes(m.id).mine
-      saved('notes', d.app.setMyNotes(m.id, mode === 'append' && was.trim() ? `${was.replace(/\s+$/, '')}\n\n${md}` : md))
+      // it read mentions as words (notesOut): those words link again
+      const words = restoreMentions(was, md)
+      saved('notes', d.app.setMyNotes(m.id, mode === 'append' && was.trim() ? `${was.replace(/\s+$/, '')}\n\n${words}` : words))
       return ok({ id: m.id, myNotes: s.notesOut(m.id).mine })
     },
     async set_summary(a) {

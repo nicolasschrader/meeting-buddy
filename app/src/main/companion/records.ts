@@ -53,7 +53,7 @@ function record(store: Store, entity: Entity, id: string): object | undefined {
     }
     case 'notes': {
       if (!store.meeting(id) || store.meeting(id)!.kind === 'day') return undefined
-      const n = store.notesOut(id)
+      const n = store.notesOut(id, { links: true })
       return { meetingId: id, mine: n.mine, summary: n.enhanced, mineHash: notesHash(n.mine) }
     }
     case 'segments': {
@@ -110,7 +110,7 @@ export function applyOp(store: Store, op: Op, deps: OpDeps): { applied: true; me
     case 'setMine': {
       if (typeof op.text !== 'string') throw new Error('bad-op')
       // the phone has the text without task anchors; the store finds each line's task again by its words
-      const desk = store.notesOut(op.meetingId).mine
+      const desk = store.notesOut(op.meetingId, { links: true }).mine
       // the same text: nothing to write, and no change to echo back to the phone
       if (notesHash(op.text) === notesHash(desk)) return { applied: true }
       if (op.baseHash === notesHash(desk)) {

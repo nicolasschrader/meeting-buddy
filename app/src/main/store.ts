@@ -17,9 +17,10 @@ import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
 import { escapeText, mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, splitAnchor, stripAnchors, type PMNode } from '../shared/markdown'
-import type { MeetingAttachment, MeetingTask, NoteSide, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
+import type { Backlink, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
 import { dueAtOf, extractNoteTasks, extractSummaryItems, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask } from './tasks'
 import { appEvents } from './events'
+import { linksIn, plainMentions } from '../shared/links'
 
 type Row = Record<string, unknown>
 
@@ -285,6 +286,31 @@ function companionTables(db: DatabaseSync) {
   } catch (e) { db.exec('ROLLBACK'); throw e }
 }
 
+/**
+ * Notes are searched by their words: a mention reads as its title, never its meetingbuddy:// address. The index holds
+ * its own text in plain SQL (every build shares one profile, an older one must still save): the triggers put in the
+ * raw Markdown, indexNoteWords then swaps in the words after each write here.
+ */
+const NOTES_INDEX = `
+      CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(mine, enhanced);
+      CREATE TRIGGER IF NOT EXISTS notes_ai AFTER INSERT ON notes BEGIN
+        INSERT INTO notes_fts(rowid, mine, enhanced) VALUES (new.id, new.mine, new.enhanced); END;
+      CREATE TRIGGER IF NOT EXISTS notes_ad AFTER DELETE ON notes BEGIN
+        DELETE FROM notes_fts WHERE rowid = old.id; END;
+      CREATE TRIGGER IF NOT EXISTS notes_au AFTER UPDATE OF mine, enhanced ON notes BEGIN
+        DELETE FROM notes_fts WHERE rowid = old.id;
+        INSERT INTO notes_fts(rowid, mine, enhanced) VALUES (new.id, new.mine, new.enhanced); END;`
+
+/** a meeting's notes in search by their words (after any write of notes.mine or notes.enhanced) */
+export function indexNoteWords(db: DatabaseSync, meetingId: string) {
+  const r = db.prepare('SELECT id, mine, enhanced FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
+  if (!r) return
+  const mine = r.mine == null ? null : plainMentions(String(r.mine)), enhanced = r.enhanced == null ? null : plainMentions(String(r.enhanced))
+  if (mine === r.mine && enhanced === r.enhanced) return
+  db.prepare('DELETE FROM notes_fts WHERE rowid = ?').run(Number(r.id))
+  db.prepare('INSERT INTO notes_fts(rowid, mine, enhanced) VALUES (?, ?, ?)').run(Number(r.id), mine, enhanced)
+}
+
 /** Meetings, transcripts and notes in one SQLite file, with full-text search. */
 export class Store {
   /** public only so tests can poke at tables */
@@ -315,14 +341,7 @@ export class Store {
         INSERT INTO segments_fts(rowid, text) VALUES (new.id, new.text); END;
 
 
-      CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(mine, enhanced, content='notes', content_rowid='id');
-      CREATE TRIGGER IF NOT EXISTS notes_ai AFTER INSERT ON notes BEGIN
-        INSERT INTO notes_fts(rowid, mine, enhanced) VALUES (new.id, new.mine, new.enhanced); END;
-      CREATE TRIGGER IF NOT EXISTS notes_ad AFTER DELETE ON notes BEGIN
-        INSERT INTO notes_fts(notes_fts, rowid, mine, enhanced) VALUES ('delete', old.id, old.mine, old.enhanced); END;
-      CREATE TRIGGER IF NOT EXISTS notes_au AFTER UPDATE ON notes BEGIN
-        INSERT INTO notes_fts(notes_fts, rowid, mine, enhanced) VALUES ('delete', old.id, old.mine, old.enhanced);
-        INSERT INTO notes_fts(rowid, mine, enhanced) VALUES (new.id, new.mine, new.enhanced); END;
+${NOTES_INDEX}
 
       CREATE TABLE IF NOT EXISTS chat_turns (
         id INTEGER PRIMARY KEY AUTOINCREMENT, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
@@ -478,6 +497,36 @@ export class Store {
           if (due) set.run(due.at, due.hasTime ? 1 : 0, String(r.id))
         }
         this.db.exec('PRAGMA user_version = 4; COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
+    // Everything linkable: a person's own fields, and the links a note's mentions make (its backlinks are a lookup by target)
+    const peopleCols = (this.db.prepare('PRAGMA table_info(people)').all() as Row[]).map((r) => String(r.name))
+    for (const [name, type] of [['company', 'TEXT'], ['role', 'TEXT'], ['phone', 'TEXT'], ['notes_md', 'TEXT'], ['favorited_at', 'INTEGER']]) {
+      if (!peopleCols.includes(name)) this.db.exec(`ALTER TABLE people ADD COLUMN ${name} ${type}`)
+    }
+    this.db.exec(`CREATE TABLE IF NOT EXISTS meeting_links (
+        meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, to_kind TEXT NOT NULL, to_id TEXT NOT NULL,
+        origin TEXT NOT NULL DEFAULT 'mention', created_at INTEGER NOT NULL, PRIMARY KEY (meeting_id, to_kind, to_id, origin));
+      CREATE INDEX IF NOT EXISTS meeting_links_target ON meeting_links(to_kind, to_id);`)
+    // Once: mentions written before the index existed (an import, a phone edit) are indexed
+    if (Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version) < 5) {
+      this.db.exec('BEGIN')
+      try {
+        for (const r of this.db.prepare('SELECT meeting_id, mine, enhanced FROM notes').all() as Row[]) this.syncLinks(String(r.meeting_id), String(r.mine ?? ''), r.enhanced == null ? null : String(r.enhanced))
+        this.db.exec('PRAGMA user_version = 5; COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    }
+    // Once: notes indexed before by their raw Markdown (a mention's address matched) are indexed again by their words
+    if (Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version) < 6) {
+      this.db.exec('BEGIN')
+      try {
+        this.db.exec(`DROP TRIGGER IF EXISTS notes_ai; DROP TRIGGER IF EXISTS notes_ad; DROP TRIGGER IF EXISTS notes_au; DROP TABLE IF EXISTS notes_fts;
+          ${NOTES_INDEX}`)
+        const add = this.db.prepare('INSERT INTO notes_fts(rowid, mine, enhanced) VALUES (?, ?, ?)')
+        for (const r of this.db.prepare('SELECT id, mine, enhanced FROM notes').iterate() as Iterable<Row>) {
+          add.run(Number(r.id), r.mine == null ? null : plainMentions(String(r.mine)), r.enhanced == null ? null : plainMentions(String(r.enhanced)))
+        }
+        this.db.exec('PRAGMA user_version = 6; COMMIT')
       } catch (e) { this.db.exec('ROLLBACK'); throw e }
     }
   }
@@ -831,9 +880,9 @@ export class Store {
     return r ? { mine: String(r.mine), enhanced: r.enhanced == null ? null : String(r.enhanced), edited: Number(r.edited) === 1 } : { mine: '', enhanced: null, edited: false }
   }
   /** typing: a save from the editor as someone types, so a "- [ ]" line becomes a task only once it holds still (syncNoteItems) */
-  /** The notes as they leave the app (exports, share, prompts, AI apps, the API, the phone): without task anchors */
-  notesOut(meetingId: string): Notes {
-    return notesWithoutAnchors(this.notes(meetingId))
+  /** The notes as they leave the app (exports, share, prompts, AI apps, the API, the phone): without task anchors; mentions as words unless links (the phone) */
+  notesOut(meetingId: string, o: { links?: boolean } = {}): Notes {
+    return notesWithoutAnchors(this.notes(meetingId), o)
   }
   setNotes(meetingId: string, patch: Partial<Notes>, o: { typing?: boolean } = {}) {
     const cur = this.notes(meetingId)
@@ -842,6 +891,7 @@ export class Store {
     const edited = patch.edited ?? cur.edited
     this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited) VALUES (?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited')
       .run(meetingId, mine, enhanced, edited ? 1 : 0)
+    indexNoteWords(this.db, meetingId)
     // every way a summary is saved (written, edited, an API or MCP write, an import) keeps its tasks and timeline in step
     if (enhanced !== cur.enhanced) {
       try { this.syncSummaryItems(meetingId, enhanced ?? '') } catch (e) { console.error('could not read tasks from the summary', meetingId, e) }
@@ -849,6 +899,89 @@ export class Store {
     if (mine !== cur.mine) {
       try { this.syncNoteItems(meetingId, mine, { stable: !o.typing, rewrite: !o.typing }) } catch (e) { console.error('could not read tasks from the notes', meetingId, e) }
     }
+    if (mine !== cur.mine || enhanced !== cur.enhanced) this.syncLinks(meetingId, mine, enhanced)
+  }
+
+  // ---------- links ----------
+  /** The mentions in a note's two sides, as its link rows (a link to itself is no link) */
+  syncLinks(meetingId: string, mine: string, enhanced: string | null) {
+    const now = Date.now()
+    this.db.prepare("DELETE FROM meeting_links WHERE meeting_id = ? AND origin = 'mention'").run(meetingId)
+    const put = this.db.prepare("INSERT OR IGNORE INTO meeting_links (meeting_id, to_kind, to_id, origin, created_at) VALUES (?, ?, ?, 'mention', ?)")
+    for (const l of linksIn(`${mine}\n${enhanced ?? ''}`)) if (!(l.toKind === 'meeting' && l.toId === meetingId)) put.run(meetingId, l.toKind, l.toId, now)
+  }
+  /** What links here: meetings, notes and days out of the Trash, newest first */
+  backlinks(toKind: 'meeting' | 'person', toId: string): Backlink[] {
+    const id = toKind === 'person' ? personEmail(toId) : toId
+    return (this.db.prepare(`SELECT DISTINCT m.id, m.title, m.title_source, m.kind, m.started_at, m.day_key FROM meeting_links l JOIN meetings m ON m.id = l.meeting_id
+      WHERE l.to_kind = ? AND l.to_id = ? AND m.trashed_at IS NULL ORDER BY m.started_at DESC LIMIT 200`).all(toKind, id) as Row[])
+      .map((r) => ({ id: String(r.id), title: String(r.title), ...this.untitled(r), kind: String(r.kind) as Backlink['kind'], startedAt: Number(r.started_at), ...(r.day_key == null ? {} : { dayKey: String(r.day_key) }) }))
+  }
+  /** a title nobody gave: the first words stand in for it (Notes' cardTitle) */
+  private untitled(r: Row): { titleSource?: 'generic'; preview?: string } {
+    return r.title_source === 'generic' ? { titleSource: 'generic', preview: this.preview(String(r.id)) } : {}
+  }
+  /** What @ offers for the words typed after it: people with an address, meetings and notes by title */
+  linkSuggestions(q: string, limit = 8): LinkSuggestion[] {
+    const like = `%${q.trim().replace(/[\\%_]/g, (c) => '\\' + c)}%`
+    const people: LinkSuggestion[] = this.peopleList().filter((p): p is PersonCard & { email: string } => !!p.email && (!q.trim() || `${p.name} ${p.email}`.toLowerCase().includes(q.trim().toLowerCase())))
+      .slice(0, 4).map((p) => ({ kind: 'person', id: p.email, title: p.name || p.email, detail: p.email }))
+    const docs: LinkSuggestion[] = (this.db.prepare(`SELECT id, title, title_source, kind, started_at FROM meetings WHERE trashed_at IS NULL AND kind IN ('meeting', 'note')
+      AND title LIKE ? ESCAPE '\\' ORDER BY started_at DESC LIMIT ?`).all(like, limit) as Row[])
+      .map((r) => ({ kind: String(r.kind) === 'note' ? 'note' : 'meeting', id: String(r.id), title: String(r.title), ...this.untitled(r), at: Number(r.started_at) }))
+    return [...people, ...docs].slice(0, limit)
+  }
+
+  // ---------- people ----------
+  /** Everyone met (attendees, by the search's identity) and every task owner with an address, most meetings first */
+  peopleList(): PersonCard[] {
+    const fields = new Map((this.db.prepare('SELECT email, company, role FROM people').all() as Row[]).map((r) => [String(r.email), r]))
+    // open tasks with someone, as their page counts them: theirs by address, and those of the meetings they were at
+    const open = this.tasks({ done: false }), together = new Map<string, Set<string>>()
+    const add = (email: string, id: string) => { if (!together.has(email)) together.set(email, new Set()); together.get(email)!.add(id) }
+    for (const t of open) if (t.email) add(personEmail(t.email), t.id)
+    const byMeeting = new Map<string, MeetingTask[]>()
+    for (const t of open) if (t.meetingId) byMeeting.set(t.meetingId, [...byMeeting.get(t.meetingId) ?? [], t])
+    for (const r of this.db.prepare("SELECT id, attendees FROM meetings WHERE trashed_at IS NULL AND state != 'prepared'").all() as Row[]) {
+      const tasks = byMeeting.get(String(r.id))
+      if (tasks) for (const a of JSON.parse(String(r.attendees)) as Person[]) if (a.email?.trim()) for (const t of tasks) add(personEmail(a.email), t.id)
+    }
+    const card = (p: Person, meetings: number): PersonCard => {
+      const email = p.email?.trim() ? personEmail(p.email) : null, f = email ? fields.get(email) : undefined
+      return { email, name: p.name.trim() || email || '', company: f?.company == null ? null : String(f.company), role: f?.role == null ? null : String(f.role), domain: companyDomain(p) || null, meetings, openTasks: email ? together.get(email)?.size ?? 0 : 0 }
+    }
+    const out = Array.from(searchPeopleIndex(this.db).meetingCounts, ([p, n]) => card(p, n))
+    const listed = new Set(out.map((p) => p.email).filter(Boolean))
+    const owners = (this.db.prepare('SELECT DISTINCT lower(email) AS email, owner FROM meeting_tasks WHERE email IS NOT NULL AND deleted = 0 AND trashed_at IS NULL').all() as Row[])
+    for (const r of owners) if (!listed.has(String(r.email))) { listed.add(String(r.email)); out.push(card(resolvePeople(this.db, [{ name: r.owner == null ? '' : String(r.owner), email: String(r.email) }])[0], 0)) }
+    return out.filter((p) => !isRoom(p))
+  }
+  /** One person by address: their fields, their meetings and notes together, and the open tasks they own or that came from those meetings */
+  person(email: string): PersonView | undefined {
+    const key = personEmail(email)
+    const row = this.db.prepare('SELECT * FROM people WHERE email = ?').get(key) as Row | undefined
+    const met = this.meetingsWithPeople([{ name: '', email: key }], Number.MAX_SAFE_INTEGER, 200).map((x) => x.meeting)
+    const owned = this.db.prepare('SELECT owner FROM meeting_tasks WHERE lower(email) = ? AND deleted = 0 ORDER BY owner IS NULL LIMIT 1').get(key) as Row | undefined
+    if (!row && !met.length && !owned) return undefined
+    const name = resolvePeople(this.db, [{ name: owned?.owner == null ? '' : String(owned.owner), email: key }])[0].name
+    const together = new Set(met.map((m) => m.id))
+    const tasks = this.tasks({ done: false }).filter((t) => (t.email && personEmail(t.email) === key) || (t.meetingId && together.has(t.meetingId)))
+    const text = (v: unknown) => v == null ? null : String(v)
+    return { email: key, name, company: text(row?.company), role: text(row?.role), phone: text(row?.phone), notes: text(row?.notes_md) ?? '', domain: companyDomain({ name, email: key }) || null,
+      meetings: met.map((m) => ({ id: m.id, title: m.title, startedAt: m.startedAt, kind: m.kind ?? 'meeting' })), tasks }
+  }
+  /** A person's own fields; a person known only from a task gets their row */
+  updatePerson(email: string, patch: PersonPatch): boolean {
+    const key = personEmail(email)
+    if (!this.person(key)) return false
+    const now = Date.now()
+    this.db.prepare("INSERT OR IGNORE INTO people (email, display_name, seen_names, first_seen, last_seen) VALUES (?, NULL, '[]', ?, ?)").run(key, now, now)
+    for (const [field, col] of [['company', 'company'], ['role', 'role'], ['phone', 'phone'], ['notes', 'notes_md']] as const) {
+      if (patch[field] === undefined) continue
+      const v = patch[field]?.trim()
+      this.db.prepare(`UPDATE people SET ${col} = ? WHERE email = ?`).run(v ? v : null, key)
+    }
+    return true
   }
   /** Told when typed task lines made, changed or removed tasks (index.ts tells the window) */
   onTasksChanged: () => void = () => {}
@@ -1278,6 +1411,7 @@ export class Store {
         const next = setBoxByAnchor(notes[side] ?? '', String(r.anchor), done)
         if (next === undefined) continue
         this.db.prepare(`UPDATE notes SET ${side === 'mine' ? 'mine' : 'enhanced'} = ? WHERE meeting_id = ?`).run(next, String(r.meeting_id))
+        indexNoteWords(this.db, String(r.meeting_id))
         this.db.prepare('UPDATE meeting_tasks SET box_done = ?, side = ? WHERE id = ?').run(done ? 1 : 0, side, id)
         break
       }
@@ -1308,6 +1442,7 @@ export class Store {
           const body = (task.owner ? `**${escapeText(task.owner)}:** ` : '') + escapeText(patch.text.trim()) + (task.dueDate ? `, by ${task.dueDate}` : '')
           lines[i] = `${head[1]}${body} ^t${task.anchor}`
           this.db.prepare(`UPDATE notes SET ${side === 'mine' ? 'mine' : 'enhanced'} = ? WHERE meeting_id = ?`).run(lines.join('\n'), task.meetingId)
+          indexNoteWords(this.db, task.meetingId)
           break
         }
       }
@@ -1361,7 +1496,10 @@ export class Store {
       lines[line.line] = `${splitAnchor(lines[line.line]).text} ^t${anchor}`
       changed = true
     }
-    if (changed) this.db.prepare('UPDATE notes SET enhanced = ? WHERE meeting_id = ?').run(lines.join('\n'), meetingId)
+    if (changed) {
+      this.db.prepare('UPDATE notes SET enhanced = ? WHERE meeting_id = ?').run(lines.join('\n'), meetingId)
+      indexNoteWords(this.db, meetingId)
+    }
     return changed
   }
 
@@ -1449,6 +1587,7 @@ export class Store {
         const out = md.replace(/\r\n?/g, '\n').split('\n')
         for (const [line, anchor] of stamps) out[line] = `${splitAnchor(out[line]).text} ^t${anchor}`
         this.db.prepare('UPDATE notes SET mine = ? WHERE meeting_id = ?').run(out.join('\n'), meetingId)
+        indexNoteWords(this.db, meetingId)
       }
     })
     this.notePending.set(meetingId, pending)

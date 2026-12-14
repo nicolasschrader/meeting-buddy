@@ -4,6 +4,7 @@ import { eventIds } from '../shared/calendarIdentity'
 import type { CalEvent } from './calendar'
 import type { Meeting, Person } from './store'
 import { splitAnchor, stripAnchors } from '../shared/markdown'
+import { plainMentions } from '../shared/links'
 import { dateParsers } from '../shared/searchQuery'
 
 /**
@@ -43,7 +44,7 @@ const EMAIL = /[^\s@[\]<>()]+@[^\s@[\]<>()]+\.[^\s@[\]<>()]+/
 
 /** One task line: "**Name:** what, by when [owner: X] [email: x@y.z]" */
 export function parseTask(raw: string, done = false): ExtractedTask | undefined {
-  let body = stripAnchors(raw.replace(/<\/?mine>/g, '').trim())
+  let body = plainMentions(stripAnchors(raw.replace(/<\/?mine>/g, '').trim()))
   let owner: string | null = null, email: string | null = null, dueDate: string | null = null
   const bold = /^\*\*([^*\n]{1,60}?)(?::\*\*|\*\*:)\s*/.exec(body)
   if (bold) { owner = plainInline(bold[1]); body = body.slice(bold[0].length) }

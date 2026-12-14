@@ -10,6 +10,10 @@ publish:
   owner: nicolasschrader
   repo: meeting-buddy
   releaseType: release
+# meetingbuddy://meeting/<id>, …/note/<id>, …/person/<email> open in the app (src/main/deepLink.ts)
+protocols:
+  - name: Meeting Buddy
+    schemes: [meetingbuddy]
 extraMetadata:
   name: yogurt
 directories:

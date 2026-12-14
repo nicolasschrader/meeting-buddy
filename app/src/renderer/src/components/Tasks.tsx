@@ -8,6 +8,7 @@ import { toasts } from './TrashToast'
 import { motion as tokens, useReducedMotion } from '../motion'
 import { tickInOpenNote } from '../openNoteTasks'
 import { t } from '../../../shared/i18n'
+import { usePeek } from '../peek'
 import type { MeetingTask, TaskKind, TaskPatch, TaskPriority } from '../../../shared/types'
 
 /** The thumb of a date strip or segmented control slides on this spring; it jumps with reduced motion. */
@@ -113,17 +114,18 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
   action?: ReactNode
 }) {
   const kind = KIND_CHIP[task.kind]
+  const peek = usePeek()
   return <li className="buddy-task" data-testid="task-row" data-done={done}>
     <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => onToggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
     <div className="buddy-task-body">
-      <span className="buddy-task-text">{task.text}</span>
+      <button type="button" className="buddy-task-text" data-testid="task-peek" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
       <div className="buddy-task-meta">
         {task.owner && <span className="buddy-chip quiet"><UserRound size={12} /><span>{task.owner}</span></span>}
         {task.dueDate && task.dueAt == null && <span className="buddy-chip buddy-tint" data-hue="amber"><Clock size={12} /><span>{task.dueDate}</span></span>}
         <TaskChips task={task} set />
         {kind && <span className="buddy-chip buddy-tint" data-hue={kind.hue}>{kind.label()}</span>}
         {task.reminderId && <span className="buddy-chip buddy-tint" data-hue="green" data-testid="task-reminder-badge"><Bell size={12} /><span>{t('Reminder set')}</span></span>}
-        {showMeeting && task.meetingId && task.meetingKind !== 'day' && <button type="button" className="buddy-chip quiet" title={t('Open meeting')} onClick={() => go(`/note/${task.meetingId}`)}>
+        {showMeeting && task.meetingId && task.meetingKind !== 'day' && <button type="button" className="buddy-chip quiet" title={t('Open meeting')} onClick={() => peek({ kind: task.meetingKind === 'note' ? 'note' : 'meeting', id: task.meetingId! })}>
           <MeetingFile size={12} /><span>{task.meetingTitle || t('Meeting')}</span>
         </button>}
       </div>

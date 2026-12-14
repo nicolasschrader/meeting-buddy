@@ -442,6 +442,15 @@ const api: YogurtApi = {
   days: {
     note: (dayKey, create) => ipcRenderer.invoke('days:note', dayKey, create),
   },
+  links: {
+    backlinks: (kind, id) => ipcRenderer.invoke('links:backlinks', kind, id),
+    search: (q) => ipcRenderer.invoke('links:search', q),
+  },
+  people: {
+    list: () => ipcRenderer.invoke('people:list'),
+    get: (email) => ipcRenderer.invoke('people:get', email),
+    update: (email, patch) => ipcRenderer.invoke('people:update', email, patch),
+  },
   tasks: {
     list: (filter) => ipcRenderer.invoke('tasks:list', filter),
     timeline: (limit) => ipcRenderer.invoke('tasks:timeline', limit),

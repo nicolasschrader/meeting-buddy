@@ -56,7 +56,7 @@ export function DayNote({ dayKey }: { dayKey: string }) {
 
   return <section className="buddy-section buddy-day-note" aria-labelledby="today-day-note" data-testid="today-day-note">
     <div className="buddy-section-head"><h2 id="today-day-note">{t('Notes for the day')}</h2></div>
-    {id !== undefined && <Editor key={dayKey} testId="today-day-editor" label={t('Notes for the day')} taskScope={id ?? undefined} className="buddy-day-prose"
+    {id !== undefined && <Editor key={dayKey} mentions testId="today-day-editor" label={t('Notes for the day')} taskScope={id ?? undefined} className="buddy-day-prose"
       markdown={loaded.text} placeholder={t('Write anything for the day. Start a line with - [ ] to make it a task.')} onChange={change} onBlur={blur} />}
   </section>
 }

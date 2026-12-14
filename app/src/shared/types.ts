@@ -204,6 +204,17 @@ export type YogurtApi = {
     /** the day's note, made when create is on (the first keystroke); null when there is none yet */
     note(dayKey: string, create?: boolean): Promise<{ id: string } | null>
   }
+  /** mentions: what links to a meeting, note or person, and what @ offers */
+  links: {
+    backlinks(kind: 'meeting' | 'person', id: string): Promise<Backlink[]>
+    search(q: string): Promise<LinkSuggestion[]>
+  }
+  people: {
+    list(): Promise<PersonCard[]>
+    /** undefined: nobody with this address */
+    get(email: string): Promise<PersonView | undefined>
+    update(email: string, patch: PersonPatch): Promise<boolean>
+  }
   share: {
     /** opens the Mac share menu for the public Yogurt website, anchored in renderer CSS pixels */
     appLink(x: number, y: number): Promise<boolean>
@@ -732,6 +743,16 @@ export type MeetingTask = { id: string; meetingId: string | null; text: string; 
   priority?: TaskPriority
   body?: string }
 /** 1 high, 2 medium, 3 low; none is 0 (left out) */
+/** a meeting, note or day whose notes mention something */
+export type Backlink = { id: string; title: string; kind: 'meeting' | 'note' | 'day'; startedAt: number; dayKey?: string; titleSource?: 'generic'; preview?: string }
+/** what typing @ offers in a note */
+export type LinkSuggestion = { kind: 'meeting' | 'note' | 'person'; id: string; title: string; detail?: string; at?: number; titleSource?: 'generic'; preview?: string }
+/** someone met: an attendee (by the search's identity) or a task's owner with an address; no email, no page of their own */
+export type PersonCard = { email: string | null; name: string; company: string | null; role: string | null; domain: string | null; meetings: number; openTasks: number }
+export type PersonView = { email: string; name: string; company: string | null; role: string | null; phone: string | null; notes: string; domain: string | null
+  meetings: Array<{ id: string; title: string; startedAt: number; kind: 'meeting' | 'note' | 'day' }>; tasks: MeetingTask[] }
+/** a person's own fields (people:update); blank clears */
+export type PersonPatch = { company?: string | null; role?: string | null; phone?: string | null; notes?: string | null }
 export type TaskPriority = 1 | 2 | 3
 /** What a task can be changed to (tasks:update); null clears */
 export type TaskPatch = { priority?: TaskPriority | 0; dueAt?: number | null; hasDueTime?: boolean; text?: string; body?: string | null }

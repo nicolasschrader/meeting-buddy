@@ -12,7 +12,10 @@ import { SettingsSidebar } from './components/SettingsSidebar'
 import { Shortcuts } from './components/Shortcuts'
 import { Search } from './components/Search'
 import { MeetingSearch } from './screens/MeetingSearch'
-import { Workspace } from './components/Workspace'
+import { RAIL_MIN_WIDTH, Workspace } from './components/Workspace'
+import { PeekContext } from './peek'
+import { People, Person } from './screens/People'
+import { personOfRoute, routeOf, type PeekTarget } from '../../shared/links'
 import { command, onMac } from './keys'
 import { TrashToast } from './components/TrashToast'
 import { Trash } from './screens/Trash'
@@ -222,6 +225,25 @@ export function App() {
     }
   }, [ready, holding])
   const open = (id: string) => { setSearching(undefined); go(`/note/${id}`) }
+  // beside the page where the window has room for the panel, else in full; the page itself is never peeked
+  const [peekTarget, setPeekTarget] = useState<PeekTarget>()
+  // what opened the peek gets the focus back when it closes
+  const peekOpener = useRef<HTMLElement | null>(null)
+  const peek = (target: PeekTarget) => {
+    const full = target.kind === 'task' ? undefined : routeOf(target)
+    if (full && full === routeRef.current) return
+    // no room beside the page: it opens in full, and a task (no page of its own) stays where it is
+    if (window.innerWidth < RAIL_MIN_WIDTH) { if (full) go(full); return }
+    if (!peekTarget) peekOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setPeekTarget(target)
+  }
+  const closePeek = () => {
+    const opener = peekOpener.current
+    peekOpener.current = null
+    setPeekTarget(undefined)
+    requestAnimationFrame(() => { if (opener?.isConnected) opener.focus({ preventScroll: true }) })
+  }
+  useEffect(() => { if (peekTarget && peekTarget.kind !== 'task' && routeOf(peekTarget) === route) setPeekTarget(undefined) }, [route])
   /** A citation opens its matching notes paragraph or transcript segment. */
   const [jump, setJump] = useState<{ id: string; ms: number | null; match?: string; seq: number }>()
   const openSource = (s: LibrarySource, match?: string) => {
@@ -251,6 +273,7 @@ export function App() {
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
     : pageRoute === '/search' ? <MeetingSearch state={meetingSearch} change={setMeetingSearch} position={searchScroll} folders={folders} back={() => go(searchOrigin.current)} open={open} />
     : pageRoute === '/today' ? <Today go={go} /> : pageRoute === '/timeline' ? <Timeline go={go} /> : pageRoute === '/notes' ? <Notes open={open} />
+    : pageRoute === '/people' ? <People go={go} /> : personOfRoute(pageRoute) ? <Person key={pageRoute} email={personOfRoute(pageRoute)!} go={go} />
     : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={!!searching} />
   const mac = window.yogurt.platform === 'darwin'
   const startupError = !setup && setupFailed
@@ -264,12 +287,12 @@ export function App() {
         settings={settings && <SettingsOverlay close={back} sidebar={<SettingsSidebar onFilter={setIndexSettings} focus={settingsFocus} go={go} />}>
           <Settings indexing={indexSettings} shortcuts={openShortcuts} revision={settingsRevision} focus={settingsFocus} go={go} />
         </SettingsOverlay>}
-        collapsed={sidebarCollapsed} sidebarMotion={sidebarMotion} toggleSidebar={toggleSidebar}>{screen}</Workspace>
+        collapsed={sidebarCollapsed} sidebarMotion={sidebarMotion} toggleSidebar={toggleSidebar} peekTarget={peekTarget} closePeek={closePeek}>{screen}</Workspace>
     : <><TitleBar />{setup.phase === 'checking' && firstRunDone ? boot : <Onboarding state={setup} plan={plan} onDone={() => setPlan({ intro: false, steps: [] })} />}</>
   return <AskRecordingWait value={recordingWait}>
     {mac && <MacLaunch active={launching} />}
     <div data-testid="app-shell" inert={launching || undefined} className={starting ? 'app-shell flex h-full flex-col bg-bg' : `app-shell h-full text-ink ${ready ? 'bg-transparent' : 'bg-bg'}`}>
-      {page}
+      <PeekContext.Provider value={peek}>{page}</PeekContext.Provider>
       {inWorkspace && searching && <Search onSearchAll={searchAll} recent={searchRecents} inSettings={settings} folder={folder} folders={folders} onOpen={open} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(undefined)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={settings ? undefined : toggleSidebar} />}
       {inWorkspace && shortcuts && <Shortcuts onClose={() => setShortcuts(false)} />}
       {inWorkspace && <TrashToast go={go} />}

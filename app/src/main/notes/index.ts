@@ -5,6 +5,7 @@ import type { NoteSaveResult, NoteSide, NoteStatus, NoteView } from '../../share
 import { cleanTitle, enhance, languageName, titlePrompt, type Llm, type PartSummary, type SummaryContext } from './enhance'
 import { meetingWords } from '../vocab'
 import { stripAnchors } from '../../shared/markdown'
+import { plainMentions } from '../../shared/links'
 import type { Queue } from './queue'
 
 /** The notes wait for the transcript and the names from the call, but never longer than this for the names */
@@ -136,7 +137,7 @@ export function hookNotes(p: {
     if (!m || m.state === 'recording' || resuming.has(id)) return
     const was = currentNotes(id)
     // the prompt reads the words, never the task lines' anchors
-    const mine = stripAnchors(was.mine)
+    const mine = plainMentions(stripAnchors(was.mine))
     const segments = p.store.segments(id)
     // nothing said and nothing typed: there is nothing to write up
     if (!segments.length && !mine.trim()) { if (!quiet) finish(m, 'empty'); return }
@@ -213,7 +214,7 @@ export function hookNotes(p: {
       const me = p.me?.() ?? ''
       const n = currentNotes(id)
       // shortcut: title-only refreshes read the first 6000 characters; expand if long notes need later context.
-      const context = stripAnchors(n.enhanced ?? n.mine).slice(0, 6000)
+      const context = plainMentions(stripAnchors(n.enhanced ?? n.mine)).slice(0, 6000)
       const t = cleanTitle(await (ask ? ask(llm) : llm.chat(`${titlePrompt(p.summaryLanguage?.() ? '' : languageName(m.language ?? p.language(id)), me, m.attendees)}\n\nNotes:\n${context}`,
         () => {}, { maxTokens: 40, temperature: 0.3 })), me)
       // renamed or people changed while it was asked for: discard the obsolete answer.

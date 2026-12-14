@@ -1,4 +1,5 @@
 import { notesWithoutAnchors } from '../../shared/markdown'
+import { restoreMentions } from '../../shared/links'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { isMine } from '../../shared/micVoice'
@@ -187,8 +188,10 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
       const mode = (body as { mode?: unknown }).mode ?? 'replace'
       if (mode !== 'replace' && mode !== 'append') throw new HttpError(400, 'mode must be replace or append')
       const m = meetingOf(id)
-      const mine = d.store.notes(m.id).mine.replace(/\s+$/, '')
-      return saved(m.id, d.setMyNotes(m.id, mode === 'append' && mine ? `${mine}\n\n${md}` : md))
+      const was = d.store.notes(m.id).mine, mine = was.replace(/\s+$/, '')
+      // it read mentions as words: those words link again
+      const words = restoreMentions(was, md)
+      return saved(m.id, d.setMyNotes(m.id, mode === 'append' && mine ? `${mine}\n\n${words}` : words))
     },
   }
 

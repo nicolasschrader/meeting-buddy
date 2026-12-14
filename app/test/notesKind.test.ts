@@ -62,7 +62,7 @@ describe('the kind column', () => {
     const s = openStore(file)
     const kinds = () => Object.fromEntries((s.db.prepare('SELECT id, kind FROM meetings').all() as Array<{ id: string; kind: string }>).map((r) => [r.id, r.kind]))
     expect(kinds()).toEqual({ written: 'note', agenda: 'meeting', spoken: 'meeting', recorded: 'meeting' })
-    expect(Number((s.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(4)
+    expect(Number((s.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)).toBe(6)
     // once only: a prepared row written later stays a meeting
     s.db.prepare("INSERT INTO meetings (id, title, started_at, attendees, state) VALUES ('later', 'x', 1, '[]', 'prepared')").run()
     s.close()

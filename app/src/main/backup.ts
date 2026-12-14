@@ -1,5 +1,5 @@
 import { isRecordingIndicator, type RecordingIndicator } from '../shared/types'
-import { readDraftLines } from './store'
+import { indexNoteWords, readDraftLines } from './store'
 import { segmentSpeaker } from './speakerName'
 import { migrateMeetingChats } from './library/store'
 import backupFormat from '../shared/backupFormat.json'
@@ -122,6 +122,7 @@ export function mergeBackup(into: DatabaseSync, from: DatabaseSync): { added: st
           if (p.table === 'segments') row.speaker = lettered && row.track === 'them' ? null : segmentSpeaker(row.speaker)
           if (p.table === 'transcription_drafts') row.payload = JSON.stringify(readDraftLines(row.payload))
           const r = p.write.run(...p.cols.map((c) => row[c]))
+          if (p.table === 'notes') indexNoteWords(into, String(row.meeting_id))
           // the insert trigger puts every line in search; hidden echo lines come out again, as addSegments does
           if (p.table === 'segments') {
             const s = into.prepare('SELECT hidden, text FROM segments WHERE rowid = ?').get(r.lastInsertRowid) as Row | undefined

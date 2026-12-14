@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Bell, Check, Copy, Ellipsis, MeetingFile, Pencil, Share, Trash2 } from './Icons'
+import { Bell, Check, Copy, Ellipsis, MeetingFile, Pencil, Trash2 } from './Icons'
 import { Modal, ModalClose } from './Modal'
 import { toasts } from './TrashToast'
 import { t } from '../../../shared/i18n'
@@ -23,7 +23,7 @@ export async function sendTaskToAgent(task: MeetingTask, go: (route: string) => 
   return false
 }
 
-/** What can be done with a task: a reminder, a follow-up email, a hand-off to an agent, its meeting, or deleting it. */
+/** What can be done with a task: a reminder, a follow-up email, its meeting, or deleting it (agents are handed tasks in Settings only). */
 export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: string) => void }) {
   const button = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
@@ -56,7 +56,6 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
     else setPreview(d)
   })
   const copyEmail = () => run(async () => { const d = await draft(); if (d) await copy(d) })
-  const send = () => run(async () => { await sendTaskToAgent(task, go) })
   // for good: a task can't be put back with its reminder and email, so it asks first
   const remove = () => run(async () => {
     if (!await window.yogurt.tasks.delete(task.id)) throw new Error('not deleted')
@@ -76,7 +75,6 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
             </Menu.Item>}
             <Menu.Item data-testid="task-draft-email" onClick={openDraft}><Pencil size={14} aria-hidden="true" />{t('Draft follow-up email')}</Menu.Item>
             <Menu.Item data-testid="task-copy-email" onClick={copyEmail}><Copy size={14} aria-hidden="true" />{t('Copy email')}</Menu.Item>
-            <Menu.Item data-testid="task-send-agent" onClick={send}><Share size={14} aria-hidden="true" />{t('Send to agent')}</Menu.Item>
             {task.meetingId && <Menu.Item data-testid="task-open-meeting" onClick={() => go(`/note/${task.meetingId}`)}><MeetingFile size={14} aria-hidden="true" />{t('Open meeting')}</Menu.Item>}
             <Menu.Separator />
             <Menu.Item data-testid="task-delete" className="text-danger" onClick={() => setDeleting(true)}><Trash2 size={14} aria-hidden="true" />{t('Delete')}</Menu.Item>

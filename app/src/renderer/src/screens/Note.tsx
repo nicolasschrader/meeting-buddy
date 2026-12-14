@@ -24,6 +24,7 @@ import { Modal, ModalClose } from '../components/Modal'
 import { NotesModelWait } from '../components/NotesModelWait'
 import { SummaryWaiting } from '../components/SummaryWaiting'
 import { Editor } from '../components/Editor'
+import { LinkedFrom } from '../components/LinkedFrom'
 import { onNoteTick } from '../openNoteTasks'
 import { setBoxByAnchor } from '../../../shared/markdown'
 import { mergeNoteView } from '../noteMerge'
@@ -523,11 +524,12 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           <div ref={panels} className="note-panels">
           <NoteReadingPane active={primary === 'notes'} summary={shown === 'enhanced'} generating={shown === 'enhanced' && ['waiting', 'rewriting', 'handoff', 'reset', 'streaming'].includes(summaryState)} resetting={shown === 'enhanced' && summaryState === 'reset'} writing={shown === 'enhanced' && summaryState === 'streaming'} scroll={readingScroll}>
                 {shown === 'mine' ? <Editor
-                  focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
+                  focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} mentions testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
                   onChange={(md) => { typing.current = true; const next = { ...current.current!, mine: md }; current.current = next; setNotes(next); mineSave.change(md) }}
                   onBlur={() => { typing.current = false; void mineSave.flush().then(saved => { if (saved) window.yogurt.notes.settleTasks(id) }) }}
                 /> : manualSummary && notes.status === 'idle' ? <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
                 {shown === 'enhanced' && hasEnhanced && !trashed && !(manualSummary && notes.status === 'idle') && !['waiting', 'rewriting', 'handoff', 'reset', 'streaming', 'empty'].includes(summaryState) && <NoteTasks meetingId={id} go={go} />}
+                {!trashed && m.kind !== 'day' && <LinkedFrom kind="meeting" id={id} />}
           </NoteReadingPane>
           {(primary === 'transcript' || transcriptVisited) && <section hidden={primary !== 'transcript'} id="note-transcript-panel" role="tabpanel" aria-labelledby="note-transcript-tab" className="note-content note-transcript-pane">
             <Transcript notice={recording && waitingForTranscript ? { kind: m.transcriptionState === 'manual' ? 'manual-call' : 'after-call' } :

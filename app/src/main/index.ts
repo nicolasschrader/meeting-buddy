@@ -1,4 +1,7 @@
 import { stripAnchors } from '../shared/markdown'
+import { APP_SCHEME, plainMentions } from '../shared/links'
+import { createDeepLinks, deepLinkIn } from './deepLink'
+import { hookLinks } from './linksIpc'
 import { watchDisplayNotch } from './displayNotch'
 import type { DisplayNotch } from '../shared/widgetMorph'
 import { createPreCall, preCallIneligible } from './preCall'
@@ -179,12 +182,26 @@ let busyNow = () => !!activeMeeting()
 const parentName = () => { if (process.platform !== 'linux') return undefined; try { return readFileSync(`/proc/${process.ppid}/comm`, 'utf8').trim() } catch { return undefined } }
 // an AI app's yogurt-mcp or the login item starting Yogurt while it was still opening (--hidden) brings no window forward
 app.on('second-instance', (_e, argv) => {
+  const link = deepLinkIn(argv)
+  if (link) { deepLinks.receive(link); return }
   if (!app.isReady()) return
   const why: StartReason = startReason({ argv, env: {} })
   console.info('APP', `started again by=${why} args=${startArgs(argv)}`)
   if (why === 'ai-app' || why === 'login') quietStart?.startedAgain(why)
   else showMain()
 })
+
+/** meetingbuddy:// addresses (deepLink.ts): a meeting or note opens only if it exists and is out of the Trash, a person only if known */
+const deepLinks = createDeepLinks({
+  exists: (t) => {
+    if (t.kind === 'person') return !!storeRef?.person(t.id)
+    const m = storeRef?.meeting(t.id)
+    return !!m && m.trashedAt == null
+  },
+  open: (r) => goTo(r),
+})
+// the Mac hands an address over this way, also as the app starts: registered before ready so the first one isn't lost
+app.on('open-url', (e, url) => { e.preventDefault(); deepLinks.receive(url) })
 
 /** Links open in the user's browser, never inside the app window. */
 function openExternally(url: string) {
@@ -1100,7 +1117,7 @@ app.whenReady().then(() => {
     const workspaces = store.workspacesOf(id)
     const summary = store.notes(id).enhanced
     const payload = { meeting: { id: m.id, title: m.title, startedAt: new Date(m.startedAt).toISOString(), endedAt: m.endedAt == null ? null : new Date(m.endedAt).toISOString(), attendees: m.attendees },
-      workspaceId: workspaces[0]?.folderId ?? null, agentMd: agentMdFor(store, id) || null, summary: summary == null ? null : stripAnchors(summary), tasks: store.tasks({ meetingId: id }), timeline: store.timeline(1000, id) }
+      workspaceId: workspaces[0]?.folderId ?? null, agentMd: agentMdFor(store, id) || null, summary: summary == null ? null : plainMentions(stripAnchors(summary)), tasks: store.tasks({ meetingId: id }), timeline: store.timeline(1000, id) }
     appEvents.emit('summary.ready', payload)
     void webhooks.dispatch('summary.ready', payload, workspaces.map((w) => w.config.webhookUrl)).catch(() => {})
     win?.webContents.send('tasks:changed')
@@ -1314,6 +1331,7 @@ app.whenReady().then(() => {
   hookFolders({ store, changed: foldersChanged })
   hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => win?.webContents.send('meetings:changed'), me,
     ...(isFake() ? { reminders: async () => 'fake-reminder' } : {}) })
+  hookLinks({ store, changed: () => win?.webContents.send('meetings:changed') })
   // every meeting to one file and back; what an import adds shows up on home
   /** a finished meeting's recordings as they were made, one per side: what AI apps are given and what the export folder gets */
   const recordingFiles = async (id: string) => {
@@ -1748,6 +1766,12 @@ app.whenReady().then(() => {
   // opened at login: just the menu bar, until a call or a click
   // opened by an AI app's yogurt-mcp: the same, so no window jumps in front of it, and no call watching either (#147)
   if (quietStart!.window()) createWindow()
+  // after the window: an address that came with the start opens in it, not in a second one. Windows and Linux pass it as an argument
+  const launchLink = deepLinkIn(process.argv)
+  if (launchLink) deepLinks.receive(launchLink)
+  deepLinks.ready()
+  // a test or a copy run from source must not take the address over from the installed app
+  if (app.isPackaged && !isFake()) app.setAsDefaultProtocolClient(APP_SCHEME)
   startDetection(() => calendarLinks?.invalidate())
   void setup.start()
   // new versions from GitHub Releases, downloaded in the background and installed on quit
