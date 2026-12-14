@@ -1376,5 +1376,21 @@
   "Task": "משימה",
   "The people in your meetings show up here, with what you have open with them.": "כאן מופיעים האנשים מהפגישות שלך, עם מה שעדיין פתוח מולם.",
   "This is no longer here. It may be in the Trash.": "זה כבר לא כאן. אולי זה בפח.",
-  "Upcoming": "בקרוב"
+  "Upcoming": "בקרוב",
+  "All-day": "כל היום",
+  "Board": "לוח",
+  "Day": "יום",
+  "Delete view": "מחיקת תצוגה",
+  "Group by": "קיבוץ לפי",
+  "Later": "מאוחר יותר",
+  "List": "רשימה",
+  "Month": "חודש",
+  "Save view": "שמירת תצוגה",
+  "Table": "טבלה",
+  "Task moved": "המשימה הועברה",
+  "Week": "שבוע",
+  "Week {week}": "שבוע {week}",
+  "Waiting": "בהמתנה",
+  "Mark waiting": "סימון כבהמתנה",
+  "No longer waiting": "כבר לא בהמתנה"
 }

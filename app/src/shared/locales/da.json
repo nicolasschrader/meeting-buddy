@@ -1356,5 +1356,21 @@
   "Task": "Opgave",
   "The people in your meetings show up here, with what you have open with them.": "Personerne fra dine møder vises her, med det du stadig har åbent med dem.",
   "This is no longer here. It may be in the Trash.": "Det er her ikke længere. Det ligger måske i papirkurven.",
-  "Upcoming": "Kommende"
+  "Upcoming": "Kommende",
+  "All-day": "Hele dagen",
+  "Board": "Tavle",
+  "Day": "Dag",
+  "Delete view": "Slet visning",
+  "Group by": "Gruppér efter",
+  "Later": "Senere",
+  "List": "Liste",
+  "Month": "Måned",
+  "Save view": "Gem visning",
+  "Table": "Tabel",
+  "Task moved": "Opgave flyttet",
+  "Week": "Uge",
+  "Week {week}": "Uge {week}",
+  "Waiting": "Venter",
+  "Mark waiting": "Markér som ventende",
+  "No longer waiting": "Venter ikke længere"
 }

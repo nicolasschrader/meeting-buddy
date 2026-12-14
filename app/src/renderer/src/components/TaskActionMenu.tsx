@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Bell, Check, Copy, Ellipsis, MeetingFile, Pencil, Trash2 } from './Icons'
+import { Bell, Check, Clock, Copy, Ellipsis, MeetingFile, Pencil, Trash2 } from './Icons'
 import { Modal, ModalClose } from './Modal'
 import { toasts } from './TrashToast'
 import { t } from '../../../shared/i18n'
@@ -23,7 +23,7 @@ export async function sendTaskToAgent(task: MeetingTask, go: (route: string) => 
   return false
 }
 
-/** What can be done with a task: a reminder, a follow-up email, its meeting, or deleting it (agents are handed tasks in Settings only). */
+/** What can be done with a task: waiting on someone, a reminder, a follow-up email, its meeting, or deleting it (agents are handed tasks in Settings only). */
 export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: string) => void }) {
   const button = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
@@ -55,6 +55,7 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
     // no mail app took it: the draft is shown here instead, ready to copy
     else setPreview(d)
   })
+  const wait = () => run(async () => { if (!await window.yogurt.tasks.update(task.id, { waiting: task.waitingSince == null })) throw new Error('not saved') })
   const copyEmail = () => run(async () => { const d = await draft(); if (d) await copy(d) })
   // for good: a task can't be put back with its reminder and email, so it asks first
   const remove = () => run(async () => {
@@ -70,6 +71,7 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="ask-menu-positioner">
           <Menu.Popup className="menu-entry ask-actions-menu buddy-menu" aria-label={t('Task actions')} finalFocus={preview || deleting ? false : button}>
+            {!task.done && <Menu.Item data-testid="task-waiting" onClick={wait}><Clock size={14} aria-hidden="true" />{task.waitingSince == null ? t('Mark waiting') : t('No longer waiting')}</Menu.Item>}
             {window.yogurt.platform === 'darwin' && <Menu.Item data-testid="task-reminder" onClick={remind}>
               {task.reminderId ? <Check size={14} aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}{task.reminderId ? t('Create another reminder') : t('Create Apple Reminder')}
             </Menu.Item>}

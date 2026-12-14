@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Editor } from './Editor'
-import { Link, LineClose, LineContacts, LineNotes, LineOpenExternal, LineTasks, MeetingFile } from './Icons'
+import { Link, LineCalendar, LineClose, LineContacts, LineNotes, LineOpenExternal, LineTasks, MeetingFile, Mic } from './Icons'
 import { InlineError } from './InlineError'
 import { LinkedFrom } from './LinkedFrom'
 import { TaskRow, useTaskToggle } from './Tasks'
 import { toasts } from './TrashToast'
 import { useTaskList } from '../buddyData'
-import { noteDateLabel } from '../dates'
+import { dayLabel, noteDateLabel } from '../dates'
+import { eventTimeRange } from '../../../shared/dates'
+import { isAllDay } from '../../../shared/calendarLayout'
 import { usePeek } from '../peek'
 import { appUrl, routeOf, type PeekTarget } from '../../../shared/links'
 import { initials } from '../../../shared/people'
 import { t } from '../../../shared/i18n'
-import type { MeetingView, NoteView, PersonView } from '../../../shared/types'
+import type { AgendaEvent, MeetingView, NoteView, PersonView } from '../../../shared/types'
 
 /** a read that can fail or find nothing; reads again when the target or the app's data changes */
 export function useRead<T>(read: () => Promise<T | undefined>, key: string) {
@@ -34,13 +36,13 @@ export function useRead<T>(read: () => Promise<T | undefined>, key: string) {
 export function Peek({ target, go, close }: { target: PeekTarget; go: (route: string) => void; close: () => void }) {
   const [title, setTitle] = useState('')
   const [openRoute, setOpenRoute] = useState<string>()
-  const kindLabel = { meeting: t('Meeting'), note: t('Note'), task: t('Task'), person: t('Person') }[target.kind]
-  const Icon = { meeting: MeetingFile, note: LineNotes, task: LineTasks, person: LineContacts }[target.kind]
+  const kindLabel = { meeting: t('Meeting'), note: t('Note'), task: t('Task'), person: t('Person'), event: t('Event') }[target.kind]
+  const Icon = { meeting: MeetingFile, note: LineNotes, task: LineTasks, person: LineContacts, event: LineCalendar }[target.kind]
   const copyLink = () => {
-    if (target.kind === 'task') return
+    if (target.kind === 'task' || target.kind === 'event') return
     void navigator.clipboard.writeText(appUrl(target)).then(() => toasts.add({ title: t('Link copied'), data: { testId: 'peek-link-copied' } }), () => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
   }
-  const full = openRoute ?? (target.kind === 'task' ? undefined : routeOf(target))
+  const full = openRoute ?? (target.kind === 'task' ? undefined : target.kind === 'event' ? target.event.note && `/note/${target.event.note.id}` : routeOf(target))
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   // Escape closes the peek, unless it is closing a menu or dialog opened from inside it first
@@ -54,7 +56,7 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
       <span className="peek-kind"><Icon size={14} aria-hidden="true" />{kindLabel}</span>
       <span className="peek-actions">
         {full && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-open" aria-label={t('Open in full')} title={t('Open in full')} onClick={() => { close(); go(full) }}><LineOpenExternal size={15} aria-hidden="true" /></button>}
-        {target.kind !== 'task' && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-copy-link" aria-label={t('Copy link')} title={t('Copy link')} onClick={copyLink}><Link size={15} aria-hidden="true" /></button>}
+        {target.kind !== 'task' && target.kind !== 'event' && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-copy-link" aria-label={t('Copy link')} title={t('Copy link')} onClick={copyLink}><Link size={15} aria-hidden="true" /></button>}
         <button type="button" className="ghost-btn workspace-icon" data-testid="peek-close" aria-label={t('Close preview')} title={t('Close preview')} onClick={close}><LineClose size={15} aria-hidden="true" /></button>
       </span>
     </header>
@@ -62,9 +64,48 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
     <div className="peek-scroll" tabIndex={-1}>
       {target.kind === 'person' ? <PersonPeek email={target.id} setTitle={setTitle} go={go} />
         : target.kind === 'task' ? <TaskPeek id={target.id} setTitle={setTitle} setOpenRoute={setOpenRoute} go={go} />
+        : target.kind === 'event' ? <EventPeek event={target.event} setTitle={setTitle} go={go} close={close} />
         : <MeetingPeek id={target.id} setTitle={setTitle} go={go} />}
     </div>
   </section>
+}
+
+/** A calendar event: when, which calendar, who; Record while it is still today, else Prepare (or Open, once it has notes) */
+export function EventPeek({ event, setTitle, go, close }: { event: AgendaEvent; setTitle: (s: string) => void; go: (route: string) => void; close: () => void }) {
+  const peek = usePeek()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => setTitle(event.title || t('Meeting')), [event.title])
+  const now = Date.now()
+  const note = event.note && event.note.state !== 'prepared' ? event.note : undefined
+  const recordable = !note && !isAllDay(event) && event.end > now && new Date(event.start).toDateString() === new Date(now).toDateString()
+  const failed = (gone = false) => toasts.add({ id: 'peek-event-message', data: { testId: 'peek-event-message' }, title: gone ? t('That meeting is no longer on your calendar.') : t("Yogurt couldn't start the notes. Try again in a moment.") })
+  const run = async (what: 'record' | 'prepare') => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const r = what === 'record' ? await window.yogurt.meetings.start(event.id) : await window.yogurt.meetings.prepare(event.id, event.start)
+      if ('error' in r) { failed(r.error === 'gone'); return }
+      close()
+      // another recording runs: the app opened that one instead; this event got no note
+      if ('alreadyRecording' in r && r.alreadyRecording) { toasts.add({ id: 'peek-event-message', data: { testId: 'peek-event-message' }, title: t('Stop the recording first, then try again.') }); return }
+      go(`/note/${r.id}`)
+    } catch { failed() } finally { setBusy(false) }
+  }
+  return <>
+    <div className="peek-meta">
+      <span className="buddy-chip quiet" data-testid="peek-event-time">{dayLabel(event.start, { weekday: true })} · {eventTimeRange(event.start, event.end)}</span>
+      {event.calendar && <span className="buddy-chip quiet"><i className="cal-dot" style={{ background: event.calendar.color ?? 'var(--muted)' }} aria-hidden="true" />{event.calendar.name}</span>}
+      {event.attendees.filter(p => p.name.trim() || p.email).map((p, i) => p.email
+        ? <button key={i} type="button" className="buddy-chip quiet" data-testid="peek-person" onClick={() => peek({ kind: 'person', id: p.email! })}>{p.name || p.email}</button>
+        : <span key={i} className="buddy-chip quiet">{p.name}</span>)}
+    </div>
+    <div className="peek-event-actions">
+      {note ? <button type="button" className="workspace-button primary" data-testid="peek-event-open" onClick={() => { close(); go(`/note/${note.id}`) }}>{t('Open')}</button> : <>
+        {recordable && <button type="button" className="workspace-button primary" data-testid="peek-event-record" disabled={busy} onClick={() => void run('record')}><Mic size={14} aria-hidden="true" />{t('Record')}</button>}
+        <button type="button" className={`workspace-button ${recordable ? '' : 'primary'}`} data-testid="peek-event-prepare" disabled={busy} onClick={() => void run('prepare')}>{event.note ? t('Open') : t('Prepare note')}</button>
+      </>}
+    </div>
+  </>
 }
 
 const Missing = () => <p className="rail-empty" data-testid="peek-missing">{t('This is no longer here. It may be in the Trash.')}</p>

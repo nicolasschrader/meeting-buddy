@@ -20,6 +20,7 @@ import { hookRendererErrors } from './rendererErrors'
 import { hookSearch } from './searchIpc'
 import { searchThread } from './searchThread'
 import { resolvePeople } from './people'
+import { createRangeCache } from './calendarRange'
 import { createFolderSuggestions } from './folderSuggestions'
 import { speakerColor } from '../shared/speakerColors'
 import { createNotificationPermission } from './notificationPermission'
@@ -393,7 +394,14 @@ function goTo(next: string, resume = false) {
 let presented = 0
 /** fake mode: how many times the Mac's Calendar settings would have opened */
 let settingsOpened = 0
-let refreshCalendarConsumers = () => {}
+/** the calendar views' weeks and months: read once a minute at most, colours from the calendars they are in */
+const calendarRanges = createRangeCache<CalEvent[]>(async (from, to) => {
+  const events = await upcoming(from, to, event => eventIds(event).some(id => !!storeRef?.meetingForEvent(id)), undefined, { fullRange: true })
+  if (calendarStatus() !== 'granted') return { ok: false, value: events }
+  const colors = new Map((await calendars()).flatMap(c => c.color ? [[c.id, c.color] as const] : []))
+  return { ok: true, value: events.map(e => e.calendar && colors.has(e.calendar.id) ? { ...e, calendar: { ...e.calendar, color: colors.get(e.calendar.id) } } : e) }
+})
+let refreshCalendarConsumers = () => calendarRanges.clear()
 /** a call is on (recording or not): the corner never offers Restart then */
 /** fake mode: the System Settings panes the permission steps and Settings would have opened */
 const systemSettings: string[] = []
@@ -466,7 +474,7 @@ function startDetection(refreshCalendarLinks: () => void) {
   })
   let signals = makeSignals()
   app.on('will-quit', () => micWatch?.stop())
-  refreshCalendarConsumers = () => signals.invalidateCalendar()
+  refreshCalendarConsumers = () => { calendarRanges.clear(); signals.invalidateCalendar() }
   let lastReading: { micApps: MicApp[]; runningApps?: string[] } | undefined
   // yogurt-system (Windows, Linux) reads no single process yet; the Mac helper does
   if (process.platform === 'darwin') micPidsNow = (app) => (lastReading ? micPids(lastReading.micApps, lastReading.runningApps, app) : [])
@@ -703,7 +711,7 @@ function startDetection(refreshCalendarLinks: () => void) {
       if (join && event.url) openExternally(event.url.trim())
     },
   })
-  refreshCalendarConsumers = () => { signals.invalidateCalendar(); void tray.refreshCalendar() }
+  refreshCalendarConsumers = () => { calendarRanges.clear(); signals.invalidateCalendar(); void tray.refreshCalendar() }
   menuBar = tray
   recordingIndicatorChanged = (value) => {
     recordingIndicator = value
@@ -739,7 +747,7 @@ function startDetection(refreshCalendarLinks: () => void) {
         return m.id
       },
       manyMeetings: (o) => (typeof o === 'number' ? manyMeetings(storeRef!, o) : manyMeetings(storeRef!, o.n, o.clean)),
-      calendarChanged: refreshCalendarConsumers,
+      calendarChanged: () => refreshCalendarConsumers(),
       tray: () => tray.items(),
       trayClick: (id) => tray.click(id as Parameters<typeof tray.click>[0]),
       trayAccelerators: () => tray.accelerators(),
@@ -1723,6 +1731,16 @@ app.whenReady().then(() => {
     return { status: calendarStatus(), events, unavailable }
   }
   ipcMain.handle('calendar:day', (_e, at: unknown, purpose?: unknown) => calendarDay(at, purpose))
+  // Upcoming and Calendar: up to six weeks at once
+  ipcMain.handle('calendar:range', async (_e, from: unknown, to: unknown, fresh: unknown) => {
+    if (typeof from !== 'number' || typeof to !== 'number' || !Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 43 * 86_400_000) return { status: 'error' as const, events: [] }
+    const events = (await calendarRanges.get(from, to, fresh === true)).map((event) => {
+      const meeting = eventIds(event).map((id) => store.meetingForEvent(id)).find(Boolean)
+      const note = meeting && withStopState(meeting)
+      return { ...event, attendees: resolvePeople(store.db, event.attendees), ...(note ? { note: { id: note.id, state: note.state, ...(note.source ? { source: note.source } : {}) } } : {}) }
+    })
+    return { status: calendarStatus(), events }
+  })
   const calendarComingUp = async () => {
     const events = (await comingUp()).map(event => ({ ...event, attendees: resolvePeople(store.db, event.attendees) }))
     return { status: calendarStatus(), events }

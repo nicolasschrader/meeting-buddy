@@ -1356,5 +1356,21 @@
   "Task": "Taak",
   "The people in your meetings show up here, with what you have open with them.": "De mensen uit je meetings staan hier, met wat je nog met ze open hebt.",
   "This is no longer here. It may be in the Trash.": "Dit is hier niet meer. Misschien staat het in de prullenmand.",
-  "Upcoming": "Binnenkort"
+  "Upcoming": "Binnenkort",
+  "All-day": "Hele dag",
+  "Board": "Bord",
+  "Day": "Dag",
+  "Delete view": "Weergave verwijderen",
+  "Group by": "Groeperen op",
+  "Later": "Later",
+  "List": "Lijst",
+  "Month": "Maand",
+  "Save view": "Weergave bewaren",
+  "Table": "Tabel",
+  "Task moved": "Taak verplaatst",
+  "Week": "Week",
+  "Week {week}": "Week {week}",
+  "Waiting": "Wachtend",
+  "Mark waiting": "Markeren als wachtend",
+  "No longer waiting": "Niet meer wachtend"
 }

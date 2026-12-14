@@ -1275,5 +1275,21 @@
   "Task": "Tugas",
   "The people in your meetings show up here, with what you have open with them.": "Orang-orang dari rapat Anda muncul di sini, beserta hal yang masih terbuka dengan mereka.",
   "This is no longer here. It may be in the Trash.": "Ini sudah tidak ada di sini. Mungkin ada di Sampah.",
-  "Upcoming": "Mendatang"
+  "Upcoming": "Mendatang",
+  "All-day": "Sepanjang hari",
+  "Board": "Papan",
+  "Day": "Hari",
+  "Delete view": "Hapus tampilan",
+  "Group by": "Kelompokkan menurut",
+  "Later": "Nanti",
+  "List": "Daftar",
+  "Month": "Bulan",
+  "Save view": "Simpan tampilan",
+  "Table": "Tabel",
+  "Task moved": "Tugas dipindahkan",
+  "Week": "Minggu",
+  "Week {week}": "Minggu {week}",
+  "Waiting": "Menunggu",
+  "Mark waiting": "Tandai menunggu",
+  "No longer waiting": "Tidak lagi menunggu"
 }

@@ -1443,5 +1443,21 @@
   "Task": "مهمة",
   "The people in your meetings show up here, with what you have open with them.": "يظهر هنا الأشخاص من اجتماعاتك، مع ما لا يزال مفتوحًا معهم.",
   "This is no longer here. It may be in the Trash.": "لم يعد هذا هنا. ربما يكون في سلة المهملات.",
-  "Upcoming": "القادمة"
+  "Upcoming": "القادمة",
+  "All-day": "طوال اليوم",
+  "Board": "لوحة",
+  "Day": "يوم",
+  "Delete view": "حذف العرض",
+  "Group by": "تجميع حسب",
+  "Later": "لاحقًا",
+  "List": "قائمة",
+  "Month": "شهر",
+  "Save view": "حفظ العرض",
+  "Table": "جدول",
+  "Task moved": "تم نقل المهمة",
+  "Week": "أسبوع",
+  "Week {week}": "الأسبوع {week}",
+  "Waiting": "في الانتظار",
+  "Mark waiting": "وضع علامة: في الانتظار",
+  "No longer waiting": "لم يعد في الانتظار"
 }

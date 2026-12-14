@@ -1332,5 +1332,21 @@
   "Task": "কাজ",
   "The people in your meetings show up here, with what you have open with them.": "আপনার মিটিংয়ের মানুষেরা এখানে দেখা যায়, তাদের সঙ্গে যা এখনও খোলা আছে তা সহ।",
   "This is no longer here. It may be in the Trash.": "এটি আর এখানে নেই। হয়তো ট্র্যাশে আছে।",
-  "Upcoming": "আসন্ন"
+  "Upcoming": "আসন্ন",
+  "All-day": "সারাদিন",
+  "Board": "বোর্ড",
+  "Day": "দিন",
+  "Delete view": "ভিউ মুছুন",
+  "Group by": "গ্রুপ করুন",
+  "Later": "পরে",
+  "List": "তালিকা",
+  "Month": "মাস",
+  "Save view": "ভিউ সংরক্ষণ করুন",
+  "Table": "টেবিল",
+  "Task moved": "কাজ সরানো হয়েছে",
+  "Week": "সপ্তাহ",
+  "Week {week}": "সপ্তাহ {week}",
+  "Waiting": "অপেক্ষমাণ",
+  "Mark waiting": "অপেক্ষমাণ হিসেবে চিহ্নিত করুন",
+  "No longer waiting": "আর অপেক্ষমাণ নয়"
 }

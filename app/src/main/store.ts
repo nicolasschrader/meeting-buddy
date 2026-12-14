@@ -17,7 +17,7 @@ import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
 import { escapeText, mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, splitAnchor, stripAnchors, type PMNode } from '../shared/markdown'
-import type { Backlink, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
+import type { Backlink, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
 import { dueAtOf, extractNoteTasks, extractSummaryItems, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask } from './tasks'
 import { appEvents } from './events'
 import { linksIn, plainMentions } from '../shared/links'
@@ -142,7 +142,8 @@ const toTask = (r: Row): MeetingTask => ({ id: String(r.id), meetingId: r.meetin
   ...(r.m_kind === 'meeting' || r.m_kind === 'note' || r.m_kind === 'day' ? { meetingKind: r.m_kind } : {}),
   ...(r.anchor == null ? {} : { anchor: String(r.anchor) }), ...(r.side === 'mine' || r.side === 'enhanced' ? { side: r.side } : {}),
   ...(r.due_at == null ? {} : { dueAt: Number(r.due_at) }), ...(Number(r.has_due_time ?? 0) === 1 ? { hasDueTime: true as const } : {}),
-  ...([1, 2, 3].includes(Number(r.priority)) ? { priority: Number(r.priority) as 1 | 2 | 3 } : {}), ...(r.body == null ? {} : { body: String(r.body) }) })
+  ...([1, 2, 3].includes(Number(r.priority)) ? { priority: Number(r.priority) as 1 | 2 | 3 } : {}), ...(r.body == null ? {} : { body: String(r.body) }),
+  ...(r.waiting_since == null ? {} : { waitingSince: Number(r.waiting_since) }) })
 /** the task columns and its meeting's title, start and kind */
 const TASK_COLS = 't.*, m.title AS m_title, m.started_at AS m_started_at, m.kind AS m_kind'
 const toAttachment = (r: Row): MeetingAttachment => ({ id: String(r.id), meetingId: String(r.meeting_id), name: String(r.name), kind: String(r.kind) as MeetingAttachment['kind'],
@@ -1349,6 +1350,7 @@ ${NOTES_INDEX}
           const done = t.checkbox ? (old.box === null || old.box !== t.done ? t.done : old.task.done) : t.done || old.task.done
           this.db.prepare('UPDATE meeting_tasks SET text = ?, owner = ?, email = ?, due_date = ?, kind = ?, position = ?, done = ?, box_done = ?, updated_at = CASE WHEN text = ? AND owner IS ? AND due_date IS ? AND kind = ? AND position = ? AND done = ? THEN updated_at ELSE ? END, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?')
             .run(t.text, t.owner, t.email ?? old.task.email, t.dueDate, t.kind, position, done ? 1 : 0, box, t.text, t.owner, t.dueDate, t.kind, position, done ? 1 : 0, now, done ? 1 : 0, now, old.task.id)
+          if (done) this.endWaiting(old.task.id)
         } else {
           const id = randomUUID()
           const anchor = t.anchor && !taken.has(t.anchor) ? t.anchor : null
@@ -1380,11 +1382,17 @@ ${NOTES_INDEX}
     return r ? toTask(r) : undefined
   }
   /** Open tasks of meetings in the Trash are left out. Newest meeting first, then in the summary's order. */
-  tasks(filter: { meetingId?: string; done?: boolean } = {}): MeetingTask[] {
+  tasks(filter: TaskFilter = {}): MeetingTask[] {
+    const f = filter, person = f.person?.trim().toLocaleLowerCase() || null
     const rows = this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
       WHERE t.deleted = 0 AND t.trashed_at IS NULL AND (t.meeting_id IS NULL OR m.trashed_at IS NULL) AND (? IS NULL OR t.meeting_id = ?) AND (? IS NULL OR t.done = ?)
-      ORDER BY COALESCE(m.started_at, t.created_at) DESC, t.meeting_id, t.position, t.created_at`).all(filter.meetingId ?? null, filter.meetingId ?? null, filter.done == null ? null : 1, filter.done ? 1 : 0) as Row[]
-    return rows.map(toTask)
+        AND (? IS NULL OR t.due_at >= ?) AND (? IS NULL OR t.due_at < ?) AND (? IS NULL OR COALESCE(t.priority, 0) = ?)
+        AND (? IS NULL OR t.meeting_id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id = ?))
+      ORDER BY COALESCE(m.started_at, t.created_at) DESC, t.meeting_id, t.position, t.created_at`).all(f.meetingId ?? null, f.meetingId ?? null, f.done == null ? null : 1, f.done ? 1 : 0,
+      f.from ?? null, f.from ?? null, f.to ?? null, f.to ?? null, f.priority ?? null, f.priority ?? null, f.folderId ?? null, f.folderId ?? null) as Row[]
+    // a person in JS: SQLite's lower() leaves Özge and ÉMILE as they are
+    const tasks = rows.map(toTask)
+    return person ? tasks.filter((t) => t.email?.toLocaleLowerCase() === person || t.owner?.toLocaleLowerCase() === person) : tasks
   }
   createTask(input: { meetingId?: string | null; text: string; owner?: string | null; email?: string | null; dueDate?: string | null; kind?: TaskKind }): MeetingTask {
     const id = randomUUID(), now = Date.now()
@@ -1404,6 +1412,7 @@ ${NOTES_INDEX}
     this.writeAtomically(() => {
       // SET reads the row as it was: ticking a done task again keeps when it was first ticked
       this.db.prepare('UPDATE meeting_tasks SET done = ?, updated_at = ?, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?').run(done ? 1 : 0, now, done ? 1 : 0, now, id)
+      if (done) this.endWaiting(id)
       const r = this.db.prepare('SELECT meeting_id, anchor, side FROM meeting_tasks WHERE id = ?').get(id) as Row | undefined
       if (o.written || r?.meeting_id == null || r.anchor == null) return
       const notes = this.notes(String(r.meeting_id))
@@ -1418,7 +1427,9 @@ ${NOTES_INDEX}
     })
     return this.task(id)
   }
-  /** Priority, date, words or description changed; words change in its line too. undefined: no such task */
+  /** done: nobody is waited on any more, so reopening it doesn't bring Waiting back */
+  private endWaiting(id: string) { this.db.prepare('UPDATE meeting_tasks SET waiting_since = NULL WHERE id = ? AND waiting_since IS NOT NULL').run(id) }
+  /** Priority, date, words, description or waiting changed; words change in its line too. undefined: no such task */
   updateTask(id: string, patch: TaskPatch): MeetingTask | undefined {
     const task = this.task(id)
     if (!task) return undefined
@@ -1427,6 +1438,8 @@ ${NOTES_INDEX}
     if (patch.dueAt !== undefined) { sets.push('due_at = ?', 'has_due_time = ?'); vals.push(patch.dueAt, patch.dueAt != null && patch.hasDueTime ? 1 : 0) }
     if (patch.body !== undefined) { sets.push('body = ?'); vals.push(patch.body?.trim() ? patch.body : null) }
     if (patch.text !== undefined && patch.text.trim()) { sets.push('text = ?'); vals.push(patch.text.trim()) }
+    // marked again while waiting: it keeps waiting since the first time
+    if (patch.waiting !== undefined) { sets.push('waiting_since = ?'); vals.push(patch.waiting ? task.waitingSince ?? Date.now() : null) }
     if (!sets.length) return task
     this.writeAtomically(() => {
       this.db.prepare(`UPDATE meeting_tasks SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...vals, Date.now(), id)
@@ -1556,6 +1569,7 @@ ${NOTES_INDEX}
             updated_at = ?, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END
             WHERE id = ? AND (text IS NOT ? OR owner IS NOT ? OR due_date IS NOT ? OR kind IS NOT ? OR position IS NOT ? OR done IS NOT ? OR box_done IS NOT ? OR side IS NOT 'mine' OR trashed_at IS NOT NULL)`)
             .run(t.text, t.owner, t.dueDate, t.kind, i, done ? 1 : 0, box, now, done ? 1 : 0, now, old.task.id, t.text, t.owner, t.dueDate, t.kind, i, done ? 1 : 0, box)
+          if (done) this.endWaiting(old.task.id)
           if (Number(r.changes)) changed = true
           return
         }

@@ -18,6 +18,13 @@ import { casual as hant } from 'chrono-node/zh/hant'
 import type { ParsedComponents } from 'chrono-node'
 import type { Person } from './types'
 export type SearchDate = { start: number; end: number }
+/** the locale's first day of the week, as Intl gives it: 1 Monday … 7 Sunday (Monday where Intl can't tell) */
+export function weekStartOf(locale: string): number {
+  try {
+    const info = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
+    return info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay ?? 1
+  } catch { return 1 }
+}
 export const PALETTE_MEETINGS = 5
 export const SEARCH_PAGE_SIZE = 50
 export const SEARCH_FILTER_LIMIT = 20
@@ -57,8 +64,7 @@ export function parseSearchQuery(query: string, { now = new Date(), locale = new
       start = new Date(now.getFullYear(), now.getMonth() + offset, 1)
       end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 1)
     } else {
-      const info = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
-      const first = info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay ?? 1
+      const first = weekStartOf(locale)
       const offset = -((now.getDay() - first + 7) % 7) - (period[1].toLowerCase() === 'last' ? 7 : 0)
       start = day(offset); end = day(offset + 7)
     }

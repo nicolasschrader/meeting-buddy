@@ -1413,5 +1413,21 @@
   "Task": "Úkol",
   "The people in your meetings show up here, with what you have open with them.": "Zde se zobrazují lidé z vašich schůzek a to, co s nimi máte otevřené.",
   "This is no longer here. It may be in the Trash.": "Tohle už tu není. Možná je to v koši.",
-  "Upcoming": "Nadcházející"
+  "Upcoming": "Nadcházející",
+  "All-day": "Celý den",
+  "Board": "Nástěnka",
+  "Day": "Den",
+  "Delete view": "Smazat zobrazení",
+  "Group by": "Seskupit podle",
+  "Later": "Později",
+  "List": "Seznam",
+  "Month": "Měsíc",
+  "Save view": "Uložit zobrazení",
+  "Table": "Tabulka",
+  "Task moved": "Úkol přesunut",
+  "Week": "Týden",
+  "Week {week}": "Týden {week}",
+  "Waiting": "Čeká se",
+  "Mark waiting": "Označit jako čekající",
+  "No longer waiting": "Už se nečeká"
 }

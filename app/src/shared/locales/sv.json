@@ -1356,5 +1356,21 @@
   "Task": "Uppgift",
   "The people in your meetings show up here, with what you have open with them.": "Personerna från dina möten visas här, med det du fortfarande har öppet med dem.",
   "This is no longer here. It may be in the Trash.": "Det här finns inte kvar. Det kan ligga i papperskorgen.",
-  "Upcoming": "Kommande"
+  "Upcoming": "Kommande",
+  "All-day": "Heldag",
+  "Board": "Tavla",
+  "Day": "Dag",
+  "Delete view": "Radera vy",
+  "Group by": "Gruppera efter",
+  "Later": "Senare",
+  "List": "Lista",
+  "Month": "Månad",
+  "Save view": "Spara vy",
+  "Table": "Tabell",
+  "Task moved": "Uppgiften flyttades",
+  "Week": "Vecka",
+  "Week {week}": "Vecka {week}",
+  "Waiting": "Väntar",
+  "Mark waiting": "Markera som väntande",
+  "No longer waiting": "Väntar inte längre"
 }

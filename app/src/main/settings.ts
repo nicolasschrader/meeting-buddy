@@ -92,6 +92,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   mic?: string
   /** Calendars excluded from Yogurt's agenda and meeting detection. Others stay visible. */
   hiddenCalendarIds?: string[]
+  /** the Tasks page's saved views, as tabs */
+  taskViews?: import('../shared/taskViews').SavedTaskView[]
   /** Hide events without a call link; off unless enabled. */
   hideEventsWithoutCallLink?: boolean
   /** names, products and acronyms to spell right in transcripts and notes (shared/jargon.ts) */

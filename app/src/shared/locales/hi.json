@@ -1341,5 +1341,21 @@
   "Task": "टास्क",
   "The people in your meetings show up here, with what you have open with them.": "आपकी मीटिंग्स के लोग यहां दिखते हैं, साथ में वह भी जो उनके साथ अभी खुला है।",
   "This is no longer here. It may be in the Trash.": "यह अब यहां नहीं है। शायद यह ट्रैश में है।",
-  "Upcoming": "आगामी"
+  "Upcoming": "आगामी",
+  "All-day": "पूरे दिन",
+  "Board": "बोर्ड",
+  "Day": "दिन",
+  "Delete view": "व्यू हटाएँ",
+  "Group by": "इसके अनुसार समूह",
+  "Later": "बाद में",
+  "List": "सूची",
+  "Month": "महीना",
+  "Save view": "व्यू सहेजें",
+  "Table": "तालिका",
+  "Task moved": "काम खिसकाया गया",
+  "Week": "सप्ताह",
+  "Week {week}": "सप्ताह {week}",
+  "Waiting": "प्रतीक्षा में",
+  "Mark waiting": "प्रतीक्षा में चिह्नित करें",
+  "No longer waiting": "अब प्रतीक्षा में नहीं"
 }

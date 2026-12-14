@@ -1362,5 +1362,21 @@
   "Task": "Tehtävä",
   "The people in your meetings show up here, with what you have open with them.": "Kokoustesi henkilöt näkyvät täällä, ja mitä sinulla on heidän kanssaan vielä auki.",
   "This is no longer here. It may be in the Trash.": "Tätä ei ole enää täällä. Se voi olla roskakorissa.",
-  "Upcoming": "Tulossa"
+  "Upcoming": "Tulossa",
+  "All-day": "Koko päivä",
+  "Board": "Taulu",
+  "Day": "Päivä",
+  "Delete view": "Poista näkymä",
+  "Group by": "Ryhmittele",
+  "Later": "Myöhemmin",
+  "List": "Luettelo",
+  "Month": "Kuukausi",
+  "Save view": "Tallenna näkymä",
+  "Table": "Taulukko",
+  "Task moved": "Tehtävä siirretty",
+  "Week": "Viikko",
+  "Week {week}": "Viikko {week}",
+  "Waiting": "Odottaa",
+  "Mark waiting": "Merkitse odottavaksi",
+  "No longer waiting": "Ei enää odota"
 }

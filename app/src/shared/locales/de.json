@@ -1356,5 +1356,21 @@
   "Task": "Aufgabe",
   "The people in your meetings show up here, with what you have open with them.": "Die Personen aus deinen Meetings erscheinen hier, mit allem, was mit ihnen noch offen ist.",
   "This is no longer here. It may be in the Trash.": "Das gibt es hier nicht mehr. Vielleicht liegt es im Papierkorb.",
-  "Upcoming": "Demnächst"
+  "Upcoming": "Demnächst",
+  "All-day": "Ganztägig",
+  "Board": "Board",
+  "Day": "Tag",
+  "Delete view": "Ansicht löschen",
+  "Group by": "Gruppieren nach",
+  "Later": "Später",
+  "List": "Liste",
+  "Month": "Monat",
+  "Save view": "Ansicht sichern",
+  "Table": "Tabelle",
+  "Task moved": "Aufgabe verschoben",
+  "Week": "Woche",
+  "Week {week}": "KW {week}",
+  "Waiting": "Wartet",
+  "Mark waiting": "Als wartend markieren",
+  "No longer waiting": "Wartet nicht mehr"
 }

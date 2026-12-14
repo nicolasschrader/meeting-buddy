@@ -1299,5 +1299,21 @@
   "Task": "할 일",
   "The people in your meetings show up here, with what you have open with them.": "회의에 함께한 사람들이 그들과 남은 일과 함께 여기에 표시돼요.",
   "This is no longer here. It may be in the Trash.": "더 이상 여기에 없어요. 휴지통에 있을 수 있어요.",
-  "Upcoming": "예정"
+  "Upcoming": "예정",
+  "All-day": "종일",
+  "Board": "보드",
+  "Day": "일",
+  "Delete view": "보기 삭제",
+  "Group by": "그룹 기준",
+  "Later": "나중에",
+  "List": "목록",
+  "Month": "월",
+  "Save view": "보기 저장",
+  "Table": "표",
+  "Task moved": "작업을 옮겼습니다",
+  "Week": "주",
+  "Week {week}": "{week}주차",
+  "Waiting": "대기 중",
+  "Mark waiting": "대기 중으로 표시",
+  "No longer waiting": "대기 해제"
 }

@@ -1383,5 +1383,21 @@
   "Task": "Sarcină",
   "The people in your meetings show up here, with what you have open with them.": "Persoanele din întâlnirile tale apar aici, cu ce ai încă deschis cu ele.",
   "This is no longer here. It may be in the Trash.": "Nu mai este aici. Poate e în Coș.",
-  "Upcoming": "Urmează"
+  "Upcoming": "Urmează",
+  "All-day": "Toată ziua",
+  "Board": "Panou",
+  "Day": "Zi",
+  "Delete view": "Șterge vizualizarea",
+  "Group by": "Grupează după",
+  "Later": "Mai târziu",
+  "List": "Listă",
+  "Month": "Lună",
+  "Save view": "Salvează vizualizarea",
+  "Table": "Tabel",
+  "Task moved": "Sarcină mutată",
+  "Week": "Săptămână",
+  "Week {week}": "Săptămâna {week}",
+  "Waiting": "În așteptare",
+  "Mark waiting": "Marchează în așteptare",
+  "No longer waiting": "Nu mai este în așteptare"
 }

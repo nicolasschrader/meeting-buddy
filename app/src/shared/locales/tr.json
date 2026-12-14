@@ -1332,5 +1332,21 @@
   "Task": "Görev",
   "The people in your meetings show up here, with what you have open with them.": "Toplantılarınızdaki kişiler, onlarla açık olan işlerinizle birlikte burada görünür.",
   "This is no longer here. It may be in the Trash.": "Bu artık burada değil. Çöp Sepeti’nde olabilir.",
-  "Upcoming": "Yaklaşanlar"
+  "Upcoming": "Yaklaşanlar",
+  "All-day": "Tüm gün",
+  "Board": "Pano",
+  "Day": "Gün",
+  "Delete view": "Görünümü sil",
+  "Group by": "Gruplama ölçütü",
+  "Later": "Daha sonra",
+  "List": "Liste",
+  "Month": "Ay",
+  "Save view": "Görünümü kaydet",
+  "Table": "Tablo",
+  "Task moved": "Görev taşındı",
+  "Week": "Hafta",
+  "Week {week}": "{week}. hafta",
+  "Waiting": "Bekliyor",
+  "Mark waiting": "Bekliyor olarak işaretle",
+  "No longer waiting": "Artık beklemiyor"
 }

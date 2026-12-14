@@ -1299,5 +1299,21 @@
   "Task": "งาน",
   "The people in your meetings show up here, with what you have open with them.": "บุคคลจากการประชุมของคุณจะแสดงที่นี่ พร้อมงานที่ยังค้างกับพวกเขา",
   "This is no longer here. It may be in the Trash.": "รายการนี้ไม่อยู่ที่นี่แล้ว อาจอยู่ในถังขยะ",
-  "Upcoming": "กำลังจะมาถึง"
+  "Upcoming": "กำลังจะมาถึง",
+  "All-day": "ทั้งวัน",
+  "Board": "บอร์ด",
+  "Day": "วัน",
+  "Delete view": "ลบมุมมอง",
+  "Group by": "จัดกลุ่มตาม",
+  "Later": "ภายหลัง",
+  "List": "รายการ",
+  "Month": "เดือน",
+  "Save view": "บันทึกมุมมอง",
+  "Table": "ตาราง",
+  "Task moved": "ย้ายงานแล้ว",
+  "Week": "สัปดาห์",
+  "Week {week}": "สัปดาห์ที่ {week}",
+  "Waiting": "รออยู่",
+  "Mark waiting": "ทำเครื่องหมายว่ารออยู่",
+  "No longer waiting": "ไม่ได้รออยู่แล้ว"
 }

@@ -60,10 +60,10 @@ const limitOf = (v: string | null, def = 20) => {
   return Math.min(n, 100)
 }
 /** milliseconds since 1970, or an ISO date */
-const sinceOf = (v: string | null) => {
+const sinceOf = (v: string | null, name = 'since') => {
   if (v == null || v === '') return undefined
   const ms = /^\d+$/.test(v) ? Number(v) : Date.parse(v)
-  if (!Number.isFinite(ms)) throw new HttpError(400, 'since must be milliseconds since 1970 or an ISO 8601 date')
+  if (!Number.isFinite(ms)) throw new HttpError(400, `${name} must be milliseconds since 1970 or an ISO 8601 date`)
   return ms
 }
 
@@ -159,7 +159,14 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
       if (done != null && done !== 'true' && done !== 'false') throw new HttpError(400, 'done must be true or false')
       const meetingId = q.get('meeting')?.trim() || undefined
       if (meetingId) meetingOf(meetingId)
-      return { tasks: d.store.tasks({ meetingId, ...(done == null ? {} : { done: done === 'true' }) }) }
+      const priority = q.get('priority')
+      if (priority != null && !/^[0-3]$/.test(priority)) throw new HttpError(400, 'priority must be 0 (none), 1 (high), 2 (medium) or 3 (low)')
+      // a date alone is that local day (its midnight here), as the app shows due days; a time keeps its own zone
+      const dayOf = (v: string | null, name: string) => { const d = v && /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return d ? new Date(+d[1], +d[2] - 1, +d[3]).getTime() : sinceOf(v, name) }
+      const from = dayOf(q.get('from'), 'from'), to = dayOf(q.get('to'), 'to'), person = q.get('person')?.trim()
+      if (q.get('folder') != null && !q.get('folder')!.trim()) throw new HttpError(400, 'folder must be a folder id or name')
+      return { tasks: d.store.tasks({ meetingId, ...(done == null ? {} : { done: done === 'true' }), ...(from == null ? {} : { from }), ...(to == null ? {} : { to }),
+        ...(priority == null ? {} : { priority: Number(priority) as 0 | 1 | 2 | 3 }), ...(q.get('folder') ? { folderId: folderOf(q.get('folder'))!.id } : {}), ...(person ? { person } : {}) }) }
     },
     timeline: (q) => {
       const limit = q.get('limit') ? limitOf(q.get('limit')) : 100

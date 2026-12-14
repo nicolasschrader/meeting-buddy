@@ -1410,5 +1410,21 @@
   "Task": "Завдання",
   "The people in your meetings show up here, with what you have open with them.": "Тут з’являються люди з ваших зустрічей і те, що з ними ще відкрито.",
   "This is no longer here. It may be in the Trash.": "Цього тут більше немає. Можливо, воно в Кошику.",
-  "Upcoming": "Найближчі"
+  "Upcoming": "Найближчі",
+  "All-day": "Увесь день",
+  "Board": "Дошка",
+  "Day": "День",
+  "Delete view": "Видалити вигляд",
+  "Group by": "Групувати за",
+  "Later": "Пізніше",
+  "List": "Список",
+  "Month": "Місяць",
+  "Save view": "Зберегти вигляд",
+  "Table": "Таблиця",
+  "Task moved": "Завдання перенесено",
+  "Week": "Тиждень",
+  "Week {week}": "Тиждень {week}",
+  "Waiting": "Очікування",
+  "Mark waiting": "Позначити як очікуване",
+  "No longer waiting": "Більше не очікує"
 }

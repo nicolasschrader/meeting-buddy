@@ -685,3 +685,17 @@ export const LineContacts = icon('LineContacts', [
   ['circle', { cx: 12, cy: 10.25, r: 2.75, key: '1' }],
   ['path', { d: 'M7.5 17.25c.8-2 2.4-3 4.5-3s3.7 1 4.5 3', key: '2' }],
 ], LINE_STROKE_WIDTH)
+
+export const LineUpcoming = icon('LineUpcoming', [
+  ['rect', { x: '3.5', y: '5', width: '17', height: '15.5', rx: '3.5', key: '0' }],
+  ['path', { d: 'M3.5 9.5h17M8 3v4M16 3v4M9 15h6M12.75 12.75 15 15l-2.25 2.25', key: '1' }],
+], LINE_STROKE_WIDTH)
+
+export const LineCalendar = icon('LineCalendar', [
+  ['rect', { x: '3.5', y: '5', width: '17', height: '15.5', rx: '3.5', key: '0' }],
+  ['path', { d: 'M3.5 9.5h17M8 3v4M16 3v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01', key: '1' }],
+], LINE_STROKE_WIDTH)
+
+export const LineFilter = icon('LineFilter', [
+  ['path', { d: 'M4.5 6.5h15M7.5 12h9M10.5 17.5h3', key: '0' }],
+], LINE_STROKE_WIDTH)

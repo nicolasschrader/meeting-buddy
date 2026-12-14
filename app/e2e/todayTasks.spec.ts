@@ -181,14 +181,25 @@ test('Enter at the start of a task line keeps the task with its words; the new e
     await expect(railRow(page, 'Send the offer')).toHaveCount(1, { timeout: 10_000 })
     const before = (await page.evaluate(() => window.yogurt.tasks.list())).find(t => t.text === 'Send the offer')!
     await page.evaluate(id => window.yogurt.tasks.update(id, { priority: 1 }), before.id)
+    // the line has its anchor in the editor too: the write that stamped it can't replace the line (and the caret) any more
+    await expect(dayLine(page, 'Send the offer')).toHaveAttribute('data-anchor', before.anchor!, { timeout: 10_000 })
     await dayLine(page, 'Send the offer').locator('p').click()
-    for (let i = 0; i < 'Send the offer'.length; i++) await page.keyboard.press('ArrowLeft')
+    // to the line's start in one key (on macOS Home only scrolls), until the editor itself has the caret there: the key
+    // moves the page's selection first, and an Enter before the editor reads it would split the line at its end
+    const atStart = () => page.evaluate(() => {
+      const editor = (document.querySelector('[data-testid=today-day-editor].ProseMirror, [data-testid=today-day-editor] .ProseMirror') as HTMLElement & { editor?: { state: { selection: { empty: boolean; $from: { parentOffset: number; parent: { textContent: string } } } } } }).editor
+      const s = editor?.state.selection
+      return !!s && s.empty && s.$from.parentOffset === 0 && s.$from.parent.textContent === 'Send the offer'
+    })
+    await expect.poll(async () => { await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home'); return atStart() }).toBe(true)
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('today-day-editor').locator('li.note-task-item')).toHaveCount(2)
     await page.getByTestId('today-heading').click()
     // the saved line with the words still carries the task's anchor
-    await expect.poll(async () => (await page.evaluate(id => window.yogurt.notes.get(id), before.meetingId!))?.mine, { timeout: 10_000 })
-      .toContain(`Send the offer ^t${before.anchor}`)
+    const mine = () => page.evaluate(id => window.yogurt.notes.get(id), before.meetingId!).then(n => n?.mine ?? '')
+    await expect.poll(mine, { timeout: 10_000 }).toContain(`Send the offer ^t${before.anchor}`)
+    // Enter at the start: the new empty line sits before the words, not after them
+    expect(await mine()).toMatch(new RegExp(`^- \\[ \\] +(\\^t[0-9a-z]{8})?\\n- \\[ \\] Send the offer \\^t${before.anchor}`, 'm'))
     await page.getByTestId('today-day-editor').locator('li.note-task-item:has(p > br.ProseMirror-trailingBreak) p').click()
     await page.keyboard.type('Buy milk')
     await page.getByTestId('today-heading').click()
@@ -198,6 +209,8 @@ test('Enter at the start of a task line keeps the task with its words; the new e
     const milk = after.find(t => t.text === 'Buy milk')!
     expect(milk.id).not.toBe(before.id)
     expect(milk.priority ?? 0).toBe(0)
+    const text = await mine()
+    expect(text.indexOf('Buy milk')).toBeLessThan(text.indexOf('Send the offer'))
   } finally { await app.close() }
 })
 

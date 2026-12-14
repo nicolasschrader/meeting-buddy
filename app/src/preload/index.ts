@@ -238,6 +238,7 @@ const api: YogurtApi = {
     comingUp: () => ipcRenderer.invoke('calendar:coming-up'),
     connect: () => ipcRenderer.invoke('calendar:connect'),
     day: (at, purpose) => ipcRenderer.invoke('calendar:day', at, purpose),
+    range: (from, to, fresh) => ipcRenderer.invoke('calendar:range', from, to, fresh === true),
     links: () => ipcRenderer.invoke('calendar:links'),
     addLink: (url) => ipcRenderer.invoke('calendar:add-link', url),
     removeLink: (id) => ipcRenderer.invoke('calendar:remove-link', id),
@@ -463,6 +464,9 @@ const api: YogurtApi = {
     draftEmail: (taskId) => ipcRenderer.invoke('tasks:draft-email', taskId),
     sendToAgent: (taskId) => ipcRenderer.invoke('tasks:send-to-agent', taskId),
     todayBrief: (dateIso) => ipcRenderer.invoke('tasks:today-brief', dateIso),
+    views: () => ipcRenderer.invoke('views:list'),
+    saveView: (view) => ipcRenderer.invoke('views:save', view),
+    deleteView: (id) => ipcRenderer.invoke('views:delete', id),
     onChange: (cb) => {
       const on = () => cb()
       ipcRenderer.on('tasks:changed', on)

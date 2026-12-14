@@ -2,7 +2,8 @@ import { dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import { COMMUNICATION_FRAMEWORKS, DEFAULT_TEMPLATE_ID, allTemplates, cleanTemplate, findTemplate, type SummaryTemplate } from '../shared/templates'
 import { stripAnchors } from '../shared/markdown'
 import { plainMentions } from '../shared/links'
-import type { TaskKind, TaskPatch } from '../shared/types'
+import type { TaskFilter, TaskKind, TaskPatch } from '../shared/types'
+import { MAX_VIEWS, savedViewOf } from '../shared/taskViews'
 import { ATTACHMENT_EXTS, readAttachment, textAttachment } from './attachments'
 import type { CalEvent } from './calendar'
 import { appEvents } from './events'
@@ -83,8 +84,12 @@ export function hookBuddy(d: {
   // ---------- tasks ----------
   const taskOf = (id: unknown) => (isId(id) ? store.task(id) : undefined)
   ipcMain.handle('tasks:list', (_e, filter?: unknown) => {
-    const f = filter && typeof filter === 'object' ? filter as { meetingId?: unknown; done?: unknown } : {}
-    return store.tasks({ ...(isId(f.meetingId) ? { meetingId: f.meetingId } : {}), ...(typeof f.done === 'boolean' ? { done: f.done } : {}) })
+    const f = filter && typeof filter === 'object' ? filter as Record<string, unknown> : {}
+    const ms = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+    return store.tasks({ ...(isId(f.meetingId) ? { meetingId: f.meetingId } : {}), ...(typeof f.done === 'boolean' ? { done: f.done } : {}),
+      ...(ms(f.from) ? { from: f.from as number } : {}), ...(ms(f.to) ? { to: f.to as number } : {}),
+      ...([0, 1, 2, 3].includes(f.priority as number) ? { priority: f.priority as TaskFilter['priority'] } : {}),
+      ...(isId(f.folderId) ? { folderId: f.folderId } : {}), ...(typeof f.person === 'string' && f.person.trim() ? { person: f.person.slice(0, 200) } : {}) })
   })
   ipcMain.handle('tasks:timeline', (_e, limit?: unknown) => store.timeline(typeof limit === 'number' && Number.isFinite(limit) ? limit : 200))
   // written: the open note's editor ticked the line, its autosave brings it; else the line is ticked here with it
@@ -102,9 +107,28 @@ export function hookBuddy(d: {
     if (o.dueAt !== undefined) { if (o.dueAt !== null && !(typeof o.dueAt === 'number' && Number.isFinite(o.dueAt))) return null; patch.dueAt = o.dueAt as number | null; patch.hasDueTime = o.hasDueTime === true }
     if (o.text !== undefined) { const t = text(o.text, 2000)?.trim(); if (!t) return null; patch.text = t }
     if (o.body !== undefined) { if (o.body !== null && typeof o.body !== 'string') return null; patch.body = o.body === null ? null : o.body.slice(0, 20_000) }
+    if (o.waiting !== undefined) { if (typeof o.waiting !== 'boolean') return null; patch.waiting = o.waiting }
     const t = store.updateTask(id as string, patch)
     tasksChanged()
     return t ?? null
+  })
+  // the Tasks page's saved views live with the settings: nothing in the database changes
+  // a hand-edited settings file may hold anything here
+  const views = () => { const v: unknown = loadSettings(d.file).taskViews; return Array.isArray(v) ? v.flatMap((x) => savedViewOf(x) ?? []) : [] }
+  ipcMain.handle('views:list', views)
+  ipcMain.handle('views:save', (_e, raw: unknown) => {
+    const view = savedViewOf(raw)
+    if (!view) return views()
+    const list = views(), at = list.findIndex((v) => v.id === view.id)
+    if (at === -1 && list.length >= MAX_VIEWS) return list
+    const next = at === -1 ? [...list, view] : list.map((v, i) => (i === at ? view : v))
+    updateSettings(d.file, { taskViews: next })
+    return next
+  })
+  ipcMain.handle('views:delete', (_e, id: unknown) => {
+    const next = views().filter((v) => v.id !== id)
+    updateSettings(d.file, { taskViews: next })
+    return next
   })
   ipcMain.handle('tasks:move-to-day', (_e, ids: unknown, dayKey: unknown) => {
     if (!Array.isArray(ids) || typeof dayKey !== 'string' || noonOf(dayKey) === undefined) return 0

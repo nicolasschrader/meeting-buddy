@@ -1347,5 +1347,21 @@
   "Task": "Gawain",
   "The people in your meetings show up here, with what you have open with them.": "Lumalabas dito ang mga tao mula sa iyong mga meeting, kasama ang mga bukas pa sa inyo.",
   "This is no longer here. It may be in the Trash.": "Wala na ito rito. Baka nasa Trash ito.",
-  "Upcoming": "Paparating"
+  "Upcoming": "Paparating",
+  "All-day": "Buong araw",
+  "Board": "Board",
+  "Day": "Araw",
+  "Delete view": "Burahin ang view",
+  "Group by": "I-grupo ayon sa",
+  "Later": "Mamaya",
+  "List": "Listahan",
+  "Month": "Buwan",
+  "Save view": "I-save ang view",
+  "Table": "Talahanayan",
+  "Task moved": "Nailipat ang gawain",
+  "Week": "Linggo",
+  "Week {week}": "Linggo {week}",
+  "Waiting": "Naghihintay",
+  "Mark waiting": "Markahan bilang naghihintay",
+  "No longer waiting": "Hindi na naghihintay"
 }

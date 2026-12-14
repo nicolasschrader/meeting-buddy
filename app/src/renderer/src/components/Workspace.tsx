@@ -8,7 +8,7 @@ import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SIDEBAR_WIDTH, useSidebarWidth } from '../sidebarWidth'
-import { LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, Mic, SidebarToggle } from './Icons'
+import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, LineUpcoming, Mic, SidebarToggle } from './Icons'
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import type { PeekTarget } from '../../../shared/links'
 import { t } from '../../../shared/i18n'
@@ -21,6 +21,7 @@ import { NotesSetup } from './NotesSetup'
 import { CornerMenu } from './CornerMenu'
 import { RightPanel } from './RightPanel'
 import { useBuddyCounts } from '../buddyData'
+import { useCalendarPages } from '../calendarData'
 
 const RAIL_KEY = 'workspace.railOpen'
 /** below this the window has no room for a third column */
@@ -48,6 +49,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   }, [])
   const covered = !!settings || undefined
   const counts = useBuddyCounts(route)
+  const calendarPages = useCalendarPages()
   // the Inbox rail: open unless closed by hand, and only where the window has room for it
   const [railWanted, setRailWanted] = useState(() => { try { return window.localStorage.getItem(RAIL_KEY) !== 'false' } catch { return true } })
   const [roomy, setRoomy] = useState(() => (globalThis.window?.innerWidth ?? 0) >= RAIL_MIN_WIDTH)
@@ -125,6 +127,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   }, [route, go, dismissDialogs])
   const links: Array<{ route: string; label: string; Icon: typeof LineNotes; testId: string; count?: number; countLabel?: string }> = [
     { route: '/today', label: t('Today'), Icon: LineToday, testId: 'nav-today', count: counts.today, countLabel: t('{count} meetings and open tasks today', { count: counts.today ?? 0 }) },
+    ...(calendarPages ? [{ route: '/upcoming', label: t('Upcoming'), Icon: LineUpcoming, testId: 'nav-upcoming' }, { route: '/calendar', label: t('Calendar'), Icon: LineCalendar, testId: 'nav-calendar' }] : []),
     { route: '', label: t('Meetings'), Icon: LineEvents, testId: 'nav-home' },
     { route: '/notes', label: t('Notes'), Icon: LineNotes, testId: 'nav-notes' },
     { route: '/timeline', label: t('Timeline & Tasks'), Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },

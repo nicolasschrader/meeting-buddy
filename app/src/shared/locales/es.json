@@ -1379,5 +1379,21 @@
   "Task": "Tarea",
   "The people in your meetings show up here, with what you have open with them.": "Las personas de tus reuniones aparecen aquí, con lo que tienes pendiente con ellas.",
   "This is no longer here. It may be in the Trash.": "Esto ya no está aquí. Puede que esté en la Papelera.",
-  "Upcoming": "Próximas"
+  "Upcoming": "Próximas",
+  "All-day": "Todo el día",
+  "Board": "Tablero",
+  "Day": "Día",
+  "Delete view": "Eliminar vista",
+  "Group by": "Agrupar por",
+  "Later": "Más tarde",
+  "List": "Lista",
+  "Month": "Mes",
+  "Save view": "Guardar vista",
+  "Table": "Tabla",
+  "Task moved": "Tarea movida",
+  "Week": "Semana",
+  "Week {week}": "Semana {week}",
+  "Waiting": "En espera",
+  "Mark waiting": "Marcar en espera",
+  "No longer waiting": "Ya no está en espera"
 }

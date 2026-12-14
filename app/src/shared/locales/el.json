@@ -1359,5 +1359,21 @@
   "Task": "Εργασία",
   "The people in your meetings show up here, with what you have open with them.": "Τα άτομα από τις συσκέψεις σας εμφανίζονται εδώ, μαζί με ό,τι είναι ακόμη ανοιχτό μαζί τους.",
   "This is no longer here. It may be in the Trash.": "Αυτό δεν υπάρχει πια εδώ. Ίσως είναι στον Κάδο.",
-  "Upcoming": "Επερχόμενες"
+  "Upcoming": "Επερχόμενες",
+  "All-day": "Ολοήμερο",
+  "Board": "Πίνακας καρτών",
+  "Day": "Ημέρα",
+  "Delete view": "Διαγραφή προβολής",
+  "Group by": "Ομαδοποίηση κατά",
+  "Later": "Αργότερα",
+  "List": "Λίστα",
+  "Month": "Μήνας",
+  "Save view": "Αποθήκευση προβολής",
+  "Table": "Πίνακας",
+  "Task moved": "Η εργασία μετακινήθηκε",
+  "Week": "Εβδομάδα",
+  "Week {week}": "Εβδομάδα {week}",
+  "Waiting": "Σε αναμονή",
+  "Mark waiting": "Σήμανση ως σε αναμονή",
+  "No longer waiting": "Όχι πλέον σε αναμονή"
 }

@@ -24,7 +24,9 @@ import { BootScreen, MacLaunch } from './components/BootScreen'
 import { bootHoldMs } from '../../shared/onboarding'
 import { Folder } from './screens/Folder'
 import { Today } from './screens/Today'
-import { Timeline } from './screens/Timeline'
+import { Tasks } from './screens/Tasks'
+import { Upcoming } from './screens/Upcoming'
+import { Calendar } from './screens/Calendar'
 import { Notes } from './screens/Notes'
 import { SettingsOverlay } from './components/SettingsOverlay'
 import { AskRecordingWait, watchRecordingWait } from './askAvailability'
@@ -230,9 +232,10 @@ export function App() {
   // what opened the peek gets the focus back when it closes
   const peekOpener = useRef<HTMLElement | null>(null)
   const peek = (target: PeekTarget) => {
-    const full = target.kind === 'task' ? undefined : routeOf(target)
+    const full = target.kind === 'task' ? undefined : target.kind === 'event' ? target.event.note && `/note/${target.event.note.id}` : routeOf(target)
     if (full && full === routeRef.current) return
-    // no room beside the page: it opens in full, and a task (no page of its own) stays where it is
+    // no room beside the page: it opens in full; a task (no page of its own) stays where it is, and an event without
+    // notes shows its card's own popover (calendar/CalendarItems.tsx), so a click never writes anything
     if (window.innerWidth < RAIL_MIN_WIDTH) { if (full) go(full); return }
     if (!peekTarget) peekOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setPeekTarget(target)
@@ -243,7 +246,7 @@ export function App() {
     setPeekTarget(undefined)
     requestAnimationFrame(() => { if (opener?.isConnected) opener.focus({ preventScroll: true }) })
   }
-  useEffect(() => { if (peekTarget && peekTarget.kind !== 'task' && routeOf(peekTarget) === route) setPeekTarget(undefined) }, [route])
+  useEffect(() => { if (peekTarget && peekTarget.kind !== 'task' && peekTarget.kind !== 'event' && routeOf(peekTarget) === route) setPeekTarget(undefined) }, [route])
   /** A citation opens its matching notes paragraph or transcript segment. */
   const [jump, setJump] = useState<{ id: string; ms: number | null; match?: string; seq: number }>()
   const openSource = (s: LibrarySource, match?: string) => {
@@ -272,7 +275,8 @@ export function App() {
     folderSuggestion={suggestedFolder ? { folder: suggestedFolder, dismiss: () => dismissFolderSuggestion(noteId) } : undefined} />
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
     : pageRoute === '/search' ? <MeetingSearch state={meetingSearch} change={setMeetingSearch} position={searchScroll} folders={folders} back={() => go(searchOrigin.current)} open={open} />
-    : pageRoute === '/today' ? <Today go={go} /> : pageRoute === '/timeline' ? <Timeline go={go} /> : pageRoute === '/notes' ? <Notes open={open} />
+    : pageRoute === '/today' ? <Today go={go} /> : pageRoute === '/timeline' ? <Tasks go={go} />
+    : pageRoute === '/upcoming' ? <Upcoming /> : pageRoute === '/calendar' ? <Calendar /> : pageRoute === '/notes' ? <Notes open={open} />
     : pageRoute === '/people' ? <People go={go} /> : personOfRoute(pageRoute) ? <Person key={pageRoute} email={personOfRoute(pageRoute)!} go={go} />
     : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={!!searching} />
   const mac = window.yogurt.platform === 'darwin'

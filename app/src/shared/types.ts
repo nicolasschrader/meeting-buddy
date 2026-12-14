@@ -30,6 +30,7 @@ import type { ContextChip, ContextTarget } from './askContext'
 import type { FolderAppearance } from './folderAppearance'
 import type { CommunicationFramework, SummaryTemplate } from './templates'
 import type { LiveWord } from './liveWords'
+import type { SavedTaskView } from './taskViews'
 import type { Meeting, MeetingCard as StoredMeetingCard, Person, Segment, SnippetPart, Folder } from '../main/store'
 import type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
 /** a connected calendar link, as the window sees it: never its address */
@@ -389,6 +390,8 @@ export type YogurtApi = {
     connect(): Promise<CalendarStatus>
     /** the events on the day of this time, earliest first (none without Calendar access) */
     day(at: number, purpose?: 'link-event'): Promise<{ status: CalendarStatus; events: AgendaEvent[]; unavailable?: string[] }>
+    /** the events between two times (at most six weeks), with their calendar's colour; read again at most once a minute */
+    range(from: number, to: number, fresh?: boolean): Promise<{ status: CalendarStatus; events: AgendaEvent[] }>
     /** Windows and Linux: the calendar links connected (never their addresses) */
     links(): Promise<CalendarLinkInfo[]>
     /** connect a private calendar address; why not when it can't be */
@@ -521,7 +524,7 @@ export type YogurtApi = {
   }
   /** Structured tasks and timeline extracted from summaries, plus manual tasks */
   tasks: {
-    list(filter?: { meetingId?: string; done?: boolean }): Promise<MeetingTask[]>
+    list(filter?: TaskFilter): Promise<MeetingTask[]>
     timeline(limit?: number): Promise<TimelineEntry[]>
     /** written: the open note already ticked its line (an editor transaction); else its line is ticked here */
     toggle(taskId: string, done: boolean, written?: boolean): Promise<MeetingTask | null>
@@ -538,6 +541,10 @@ export type YogurtApi = {
     /** dateIso: any time on the day wanted (local day); today when left out */
     todayBrief(dateIso?: string): Promise<TodayBrief>
     onChange(cb: () => void): () => void
+    /** the Tasks page's saved views; saving one with a known id replaces it */
+    views(): Promise<SavedTaskView[]>
+    saveView(view: SavedTaskView): Promise<SavedTaskView[]>
+    deleteView(id: string): Promise<SavedTaskView[]>
   }
   /** Files and text attached to a meeting, read by summaries and Ask */
   attachments: {
@@ -741,7 +748,9 @@ export type MeetingTask = { id: string; meetingId: string | null; text: string; 
   /** when it is due: a day alone is that day's local noon (hasDueTime off) */
   dueAt?: number; hasDueTime?: true
   priority?: TaskPriority
-  body?: string }
+  body?: string
+  /** marked as waiting on someone else, since then */
+  waitingSince?: number }
 /** 1 high, 2 medium, 3 low; none is 0 (left out) */
 /** a meeting, note or day whose notes mention something */
 export type Backlink = { id: string; title: string; kind: 'meeting' | 'note' | 'day'; startedAt: number; dayKey?: string; titleSource?: 'generic'; preview?: string }
@@ -754,8 +763,10 @@ export type PersonView = { email: string; name: string; company: string | null; 
 /** a person's own fields (people:update); blank clears */
 export type PersonPatch = { company?: string | null; role?: string | null; phone?: string | null; notes?: string | null }
 export type TaskPriority = 1 | 2 | 3
+/** Which tasks to list: due from (inclusive) to (exclusive); priority 0 is none; person: an owner's name or address */
+export type TaskFilter = { meetingId?: string; done?: boolean; from?: number; to?: number; priority?: TaskPriority | 0; folderId?: string; person?: string }
 /** What a task can be changed to (tasks:update); null clears */
-export type TaskPatch = { priority?: TaskPriority | 0; dueAt?: number | null; hasDueTime?: boolean; text?: string; body?: string | null }
+export type TaskPatch = { priority?: TaskPriority | 0; dueAt?: number | null; hasDueTime?: boolean; text?: string; body?: string | null; waiting?: boolean }
 export type TimelineKind = 'milestone' | 'decision' | 'follow-up' | 'event'
 /** A line of a summary's "## Timeline", with its meeting */
 export type TimelineEntry = { id: string; meetingId: string; label: string; detail: string | null; kind: TimelineKind; atText: string | null; createdAt: number

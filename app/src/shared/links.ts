@@ -1,4 +1,5 @@
 import { isAppRoute } from './routes'
+import type { AgendaEvent } from './types'
 
 /**
  * The app's own addresses: meetingbuddy://meeting/<id>, …/note/<id>, …/person/<email>. In notes they are plain Markdown
@@ -7,8 +8,8 @@ import { isAppRoute } from './routes'
 export const APP_SCHEME = 'meetingbuddy'
 export type LinkKind = 'meeting' | 'note' | 'person'
 export type LinkTarget = { kind: LinkKind; id: string }
-/** what the side panel can show: anything linkable, and a task */
-export type PeekTarget = LinkTarget | { kind: 'task'; id: string }
+/** what the side panel can show: anything linkable, a task, and a calendar event (as read, since the calendar has no lookup by id) */
+export type PeekTarget = LinkTarget | { kind: 'task'; id: string } | { kind: 'event'; id: string; event: AgendaEvent }
 
 // encodeURIComponent keeps ( ) ' ! *: a ")" would end the Markdown link early
 const encode = (id: string) => encodeURIComponent(id).replace(/[()'!*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())

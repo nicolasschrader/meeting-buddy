@@ -269,6 +269,58 @@ describe('Local API v2', () => {
     expect((await call('/api/v1/tasks', null)).status).toBe(401)
   })
 
+  it('filters tasks by due date, priority, folder and person, in the store and the API', async () => {
+    const { store, call } = await api()
+    const m = store.createMeeting({ ...base, title: 'Acme', startedAt: Date.parse('2026-12-01T10:00:00Z') })
+    const other = store.createMeeting({ ...base, title: 'Other', startedAt: Date.parse('2026-12-02T10:00:00Z') })
+    store.setNotes(m.id, { enhanced: SUMMARY })
+    const loose = store.createTask({ meetingId: other.id, text: 'Elsewhere' })
+    const [quote, review] = store.tasks({ meetingId: m.id })
+    store.updateTask(quote.id, { dueAt: Date.parse('2026-12-05T12:00:00Z'), priority: 1 })
+    store.updateTask(review.id, { dueAt: Date.parse('2026-12-09T12:00:00Z') })
+    const folder = store.createFolder('Clients')
+    store.addToFolder(folder.id, m.id)
+    const texts = (list: Array<{ text: string }>) => list.map(t => t.text).sort()
+    expect(texts(store.tasks({ from: Date.parse('2026-12-04T00:00:00Z'), to: Date.parse('2026-12-06T00:00:00Z') }))).toEqual(['Send the revised quote to Acme'])
+    expect(texts(store.tasks({ priority: 1 }))).toEqual(['Send the revised quote to Acme'])
+    expect(store.tasks({ priority: 0 })).toHaveLength(3)
+    expect(texts(store.tasks({ folderId: folder.id }))).not.toContain(loose.text)
+    expect(store.tasks({ folderId: folder.id })).toHaveLength(3)
+    expect(texts(store.tasks({ person: 'MAYA@acme.com' }))).toEqual(['Send the revised quote to Acme'])
+    expect(texts(store.tasks({ person: 'leo' }))).toEqual(['Update the pricing page'])
+    expect(texts((await call('/api/v1/tasks?from=2026-12-04&to=2026-12-10')).body.tasks)).toEqual(['Book the security review', 'Send the revised quote to Acme'])
+    expect(texts((await call('/api/v1/tasks?priority=1')).body.tasks)).toEqual(['Send the revised quote to Acme'])
+    expect((await call('/api/v1/tasks?folder=clients')).body.tasks).toHaveLength(3)
+    expect(texts((await call('/api/v1/tasks?person=Leo')).body.tasks)).toEqual(['Update the pricing page'])
+    expect((await call('/api/v1/tasks?priority=4')).status).toBe(400)
+    expect((await call('/api/v1/tasks?from=soon')).status).toBe(400)
+    expect((await call('/api/v1/tasks?folder=nowhere')).status).toBe(404)
+    expect((await call('/api/v1/tasks?folder=%20')).status).toBe(400)
+    // a date alone is a local day: due 00:30 on the 9th here is in from=2026-12-09
+    store.updateTask(review.id, { dueAt: new Date(2026, 11, 9, 0, 30).getTime(), hasDueTime: true })
+    expect(texts((await call('/api/v1/tasks?from=2026-12-09&to=2026-12-10')).body.tasks)).toEqual(['Book the security review'])
+    expect(texts((await call('/api/v1/tasks?from=2026-12-08&to=2026-12-09')).body.tasks)).toEqual([])
+    // names and addresses beyond ASCII match in any case
+    const ozge = store.createTask({ meetingId: other.id, text: 'Ask Özge', owner: 'Özge', email: 'ÉMILE@x.fr' })
+    expect(store.tasks({ person: 'özge' }).map(t => t.id)).toEqual([ozge.id])
+    expect(store.tasks({ person: 'émile@X.FR' }).map(t => t.id)).toEqual([ozge.id])
+  })
+
+  it('marks a task as waiting, keeping when it started', () => {
+    const store = newStore()
+    const t = store.createTask({ text: 'Hear back from Ann' })
+    expect(t.waitingSince).toBeUndefined()
+    const since = store.updateTask(t.id, { waiting: true })!.waitingSince!
+    expect(since).toBeGreaterThan(0)
+    expect(store.updateTask(t.id, { waiting: true })!.waitingSince).toBe(since)
+    expect(store.updateTask(t.id, { waiting: false })!.waitingSince).toBeUndefined()
+    // done ends the wait: reopened, it isn't waiting again
+    store.updateTask(t.id, { waiting: true })
+    store.setTaskDone(t.id, true)
+    expect(store.task(t.id)!.waitingSince).toBeUndefined()
+    expect(store.setTaskDone(t.id, false)!.waitingSince).toBeUndefined()
+  })
+
   it('since-polling returns a late summary and points nextSince at that change', async () => {
     const { store, call } = await api()
     const old = store.createMeeting({ ...base, title: 'Old', startedAt: Date.parse('2026-01-01T10:00:00Z'), endedAt: Date.parse('2026-01-01T11:00:00Z') })

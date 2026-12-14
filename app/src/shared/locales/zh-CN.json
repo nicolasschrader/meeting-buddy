@@ -1299,5 +1299,21 @@
   "Task": "任务",
   "The people in your meetings show up here, with what you have open with them.": "你会议中的人会显示在这里，并附上与他们之间仍未完成的事项。",
   "This is no longer here. It may be in the Trash.": "此项已不在这里，可能在废纸篓中。",
-  "Upcoming": "即将到期"
+  "Upcoming": "即将到期",
+  "All-day": "全天",
+  "Board": "看板",
+  "Day": "日",
+  "Delete view": "删除视图",
+  "Group by": "分组方式",
+  "Later": "稍后",
+  "List": "列表",
+  "Month": "月",
+  "Save view": "保存视图",
+  "Table": "表格",
+  "Task moved": "任务已移动",
+  "Week": "周",
+  "Week {week}": "第 {week} 周",
+  "Waiting": "等待中",
+  "Mark waiting": "标记为等待中",
+  "No longer waiting": "取消等待"
 }

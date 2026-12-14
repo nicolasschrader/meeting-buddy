@@ -1299,5 +1299,21 @@
   "Task": "Việc cần làm",
   "The people in your meetings show up here, with what you have open with them.": "Những người trong các cuộc họp của bạn xuất hiện ở đây, cùng những việc còn mở với họ.",
   "This is no longer here. It may be in the Trash.": "Mục này không còn ở đây. Có thể nó đang ở Thùng rác.",
-  "Upcoming": "Sắp tới"
+  "Upcoming": "Sắp tới",
+  "All-day": "Cả ngày",
+  "Board": "Bảng",
+  "Day": "Ngày",
+  "Delete view": "Xóa chế độ xem",
+  "Group by": "Nhóm theo",
+  "Later": "Để sau",
+  "List": "Danh sách",
+  "Month": "Tháng",
+  "Save view": "Lưu chế độ xem",
+  "Table": "Bảng biểu",
+  "Task moved": "Đã chuyển việc",
+  "Week": "Tuần",
+  "Week {week}": "Tuần {week}",
+  "Waiting": "Đang chờ",
+  "Mark waiting": "Đánh dấu đang chờ",
+  "No longer waiting": "Không còn chờ"
 }

@@ -1299,5 +1299,21 @@
   "Task": "タスク",
   "The people in your meetings show up here, with what you have open with them.": "ミーティングの参加者が、その人との未完了の事項と一緒にここに表示されます。",
   "This is no longer here. It may be in the Trash.": "これはもうここにありません。ゴミ箱にあるかもしれません。",
-  "Upcoming": "今後"
+  "Upcoming": "今後",
+  "All-day": "終日",
+  "Board": "ボード",
+  "Day": "日",
+  "Delete view": "ビューを削除",
+  "Group by": "グループ化",
+  "Later": "あとで",
+  "List": "リスト",
+  "Month": "月",
+  "Save view": "ビューを保存",
+  "Table": "表",
+  "Task moved": "タスクを移動しました",
+  "Week": "週",
+  "Week {week}": "第{week}週",
+  "Waiting": "待機中",
+  "Mark waiting": "待機中にする",
+  "No longer waiting": "待機中を解除"
 }

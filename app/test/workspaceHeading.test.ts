@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const folders = [{ id: 's1', name: 'Acme & co', createdAt: 1, count: 2, icon: 'folder' as const, color: 'default' as const }]
 function heading(route: string, meeting?: { id: string; title: string }) {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin' } })
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin', capabilities: { calendar: true, calendarLink: false } } })
   const html = renderToStaticMarkup(createElement(Workspace, { route, meeting, folders, go() {}, search() {}, shortcuts() {}, dismissDialogs() {}, collapsed: false, sidebarMotion: false, toggleSidebar() {}, children: null }))
   return html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? ''
 }
@@ -52,10 +52,10 @@ it('shows the current meeting title without leaking the previous meeting heading
 })
 
 it('has no Agents destination in the sidebar and no agent status in the Inbox rail', () => {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin' } })
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin', capabilities: { calendar: true, calendarLink: false } } })
   const html = renderToStaticMarkup(createElement(Workspace, { route: '/today', folders, go() {}, search() {}, shortcuts() {}, dismissDialogs() {}, collapsed: false, sidebarMotion: false, toggleSidebar() {}, children: null }))
   const sidebar = html.match(/<nav aria-label="Workspace">[\s\S]*?<\/nav>/)![0]
-  expect([...sidebar.matchAll(/data-testid="(nav-[\w-]+)"/g)].map(m => m[1]).filter(id => !id.endsWith('-count'))).toEqual(['nav-today', 'nav-home', 'nav-notes', 'nav-timeline', 'nav-people', 'nav-chat'])
+  expect([...sidebar.matchAll(/data-testid="(nav-[\w-]+)"/g)].map(m => m[1]).filter(id => !id.endsWith('-count'))).toEqual(['nav-today', 'nav-upcoming', 'nav-calendar', 'nav-home', 'nav-notes', 'nav-timeline', 'nav-people', 'nav-chat'])
   expect(sidebar).not.toContain('Agents')
   const rail = html.match(/<aside id="workspace-rail"[\s\S]*?<\/aside>/)![0]
   // the Inbox is one list of the panel's switcher
@@ -67,7 +67,7 @@ it('has no Agents destination in the sidebar and no agent status in the Inbox ra
 })
 
 it('renders the Settings sheet over an inert page', () => {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin' } })
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin', capabilities: { calendar: true, calendarLink: false } } })
   const html = renderToStaticMarkup(createElement(Workspace, { route: '/today', folders, go() {}, search() {}, shortcuts() {}, dismissDialogs() {}, collapsed: false, sidebarMotion: false, toggleSidebar() {}, settings: createElement('div', { id: 'sheet' }), children: null }))
   expect(html).toMatch(/<header class="workspace-toolbar" inert=""/)
   expect(html).toMatch(/<div class="workspace-content" inert=""/)
