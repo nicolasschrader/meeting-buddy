@@ -150,7 +150,38 @@ it('a copy waiting to restart onto a new version still fetches the feed once a d
 
 it('the feed for each platform is the file the updater reads, from the newest release', async () => {
   const { feedUrl } = await import('../src/main/updates')
-  expect(feedUrl('darwin')).toBe('https://github.com/FrigadeHQ/yogurt/releases/latest/download/latest-mac.yml')
-  expect(feedUrl('win32')).toBe('https://github.com/FrigadeHQ/yogurt/releases/latest/download/latest.yml')
-  expect(feedUrl('linux')).toBe('https://github.com/FrigadeHQ/yogurt/releases/latest/download/latest-linux.yml')
+  expect(feedUrl('darwin')).toBe('https://github.com/nicolasschrader/meeting-buddy/releases/latest/download/latest-mac.yml')
+  expect(feedUrl('win32')).toBe('https://github.com/nicolasschrader/meeting-buddy/releases/latest/download/latest.yml')
+  expect(feedUrl('linux')).toBe('https://github.com/nicolasschrader/meeting-buddy/releases/latest/download/latest-linux.yml')
+})
+
+it('an unsigned build and a lost connection get their own words; MEETING_BUDDY_UPDATE_REPO points at another repository', async () => {
+  const { describeError, feedRepo } = await import('../src/main/updates')
+  expect(describeError(new Error('Code signature at URL file:///… did not pass validation: code failed to satisfy specified code requirement(s)'))).toMatch(/isn't signed with an Apple Developer ID yet/)
+  expect(describeError(new Error('net::ERR_INTERNET_DISCONNECTED'))).toMatch(/internet connection/)
+  expect(describeError(new Error('something else'))).toBe("Couldn't check for updates.")
+  expect(feedRepo('someone/fork')).toBe('someone/fork')
+  expect(feedRepo('not a repo')).toBe('nicolasschrader/meeting-buddy')
+  expect(feedRepo(undefined)).toBe('nicolasschrader/meeting-buddy')
+})
+
+it('Settings sees the download percentage, and an error message that a new check clears', async () => {
+  vi.useFakeTimers()
+  try {
+    updater.removeAllListeners()
+    const { hookUpdates } = await import('../src/main/updates')
+    const file = join(mkdtempSync(join(tmpdir(), 'yogurt-updates-')), 'settings.json')
+    await hookUpdates({ file, available: true, recording: () => false })
+    const status = () => handlers.get('updates:status')!() as import('../src/shared/types').UpdateStatus
+    updater.emit('update-available', { version: '0.4.0' })
+    expect(status()).toMatchObject({ state: 'downloading', downloadPercent: 0 })
+    updater.emit('download-progress', { percent: 41.7 })
+    expect(status().downloadPercent).toBe(41)
+    updater.emit('error', new Error('code requirement not satisfied'))
+    expect(status()).toMatchObject({ state: 'error' })
+    expect(status().errorMessage).toMatch(/Apple Developer ID/)
+    expect(status().downloadPercent).toBeUndefined()
+    updater.emit('checking-for-update')
+    expect(status().errorMessage).toBeUndefined()
+  } finally { vi.clearAllTimers(); vi.useRealTimers() }
 })

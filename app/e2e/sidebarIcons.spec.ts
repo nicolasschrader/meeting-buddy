@@ -53,10 +53,10 @@ for (const theme of ['light', 'dark'] as const) test(`sidebar icon scope and mot
     for (const id of ['nav-home', 'nav-chat']) await hover(id)
     const corner = page.getByTestId('corner-menu-button')
     const mark = corner.locator('svg path')
-    const muted = theme === 'dark' ? 'rgb(167, 164, 173)' : 'rgb(96, 96, 102)'
-    const ink = theme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)'
+    const muted = theme === 'dark' ? 'rgb(169, 169, 171)' : 'rgb(108, 108, 110)'
+    const ink = theme === 'dark' ? 'rgb(243, 243, 244)' : 'rgb(27, 27, 29)'
     await expect(mark).toHaveCSS('fill', muted)
-    await expect(corner.getByTestId('corner-notice-dot')).toHaveCSS('background-color', theme === 'dark' ? 'rgb(183, 128, 255)' : 'rgb(111, 0, 255)')
+    await expect(corner.getByTestId('corner-notice-dot')).toHaveCSS('background-color', 'rgb(1, 123, 255)')
     await corner.hover()
     await expect(mark).toHaveCSS('fill', ink)
     await expect(page.getByRole('tooltip')).toHaveText('Help and settings')
@@ -72,8 +72,10 @@ for (const theme of ['light', 'dark'] as const) test(`sidebar icon scope and mot
     await hover('sidebar-folder-open')
     await page.mouse.move(600, 80)
     const search = page.getByTestId('search-open').locator('svg')
-    await expect(search).toHaveAttribute('width', '16')
-    await expect(search).toHaveAttribute('stroke-width', String(ICON_STROKE_WIDTH))
+    // the search pill in the toolbar draws the shell's line icon: 17px at its own 1.75 stroke
+    await expect(search).toHaveAttribute('width', '17')
+    await expect(search).toHaveAttribute('data-icon', 'LineSearch')
+    await expect(search).toHaveAttribute('stroke-width', '1.75')
     if (capture) {
       const svg = await search.evaluate(el => {
         const copy = el.cloneNode(true) as SVGElement

@@ -1,7 +1,7 @@
 import { isFolderAppearance } from '../shared/folderAppearance'
 import { ipcMain } from 'electron'
 import { isId, text } from './ipcArgs'
-import type { Store } from './store'
+import { cleanWorkspace, type Store } from './store'
 
 /**
  * Folders: named folders of meetings, from the sidebar, a note's menu and its header chip. Every change tells the
@@ -53,5 +53,13 @@ export function hookFolders(d: { store: Store; changed: () => void }) {
     return true
   })
   ipcMain.handle('folders:add', (_e, id: unknown, meetingId: unknown) => { if (folder(id) && meeting(meetingId)) { store.addToFolder(id, meetingId); d.changed() } })
+  // Smart Workspaces: calendars whose meetings land here, the summary template, agent instructions and a webhook
+  ipcMain.handle('folders:get-workspace', (_e, id: unknown) => (folder(id) ? store.workspace(id) ?? null : null))
+  ipcMain.handle('folders:set-workspace', (_e, id: unknown, config: unknown) => {
+    const c = cleanWorkspace(config)
+    if (!folder(id) || !c || !store.setWorkspace(id, c)) return null
+    d.changed()
+    return store.workspace(id) ?? null
+  })
   ipcMain.handle('folders:remove', (_e, id: unknown, meetingId: unknown) => { if (isId(id) && isId(meetingId)) { store.removeFromFolder(id, meetingId); d.changed() } })
 }

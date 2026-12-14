@@ -63,8 +63,8 @@ describe('Windows and Linux tray', () => {
     expect([settings(), settings('darwin'), settings('win32'), settings('linux')]).toEqual(['Command+,', 'Command+,', 'Ctrl+,', 'Ctrl+,'])
   })
   it('a Mac keeps its template icon and timer title', () => {
-    expect(trayLook('darwin', null, 0)).toEqual({ icon: 'tray', template: true, title: '', tooltip: 'Yogurt' })
-    expect(trayLook('darwin', { paused: false }, 723000)).toEqual({ icon: 'tray-titled', template: true, title: '12:03', tooltip: 'Yogurt is recording' })
+    expect(trayLook('darwin', null, 0)).toEqual({ icon: 'tray', template: true, title: '', tooltip: 'Meeting Buddy' })
+    expect(trayLook('darwin', { paused: false }, 723000)).toEqual({ icon: 'tray-titled', template: true, title: '12:03', tooltip: 'Meeting Buddy is recording' })
     expect(trayLook('darwin', { paused: true }, 723000)).toEqual({ icon: 'tray-titled', template: true, title: 'Paused', tooltip: 'Recording paused' })
   })
   // Each tooltip change makes Electron's Linux tray send its whole menu again, and GNOME redraws an open menu: a clock in
@@ -75,7 +75,7 @@ describe('Windows and Linux tray', () => {
   })
 
   it('a Mac shows only the mark while Yogurt’s pill or notch shows the recording: one live timer on screen (Y593)', () => {
-    expect(trayLook('darwin', { paused: false, indicatorShown: true }, 723000)).toEqual({ icon: 'tray', template: true, title: '', tooltip: 'Yogurt is recording' })
+    expect(trayLook('darwin', { paused: false, indicatorShown: true }, 723000)).toEqual({ icon: 'tray', template: true, title: '', tooltip: 'Meeting Buddy is recording' })
     expect(trayLook('darwin', { paused: true, indicatorShown: true }, 723000)).toEqual({ icon: 'tray', template: true, title: '', tooltip: 'Recording paused' })
     expect(trayLook('darwin', { paused: false, indicatorShown: false }, 723000).title).toBe('12:03')
     // not recording: the next meeting stays, whatever the indicator
@@ -85,9 +85,9 @@ describe('Windows and Linux tray', () => {
   })
   it('elsewhere a colour icon, a recording one while it records, and the time in the tooltip (no title there)', () => {
     for (const os of ['win32', 'linux']) {
-      expect(trayLook(os, null, 0)).toEqual({ icon: 'tray-color', template: false, title: null, tooltip: 'Yogurt' })
+      expect(trayLook(os, null, 0)).toEqual({ icon: 'tray-color', template: false, title: null, tooltip: 'Meeting Buddy' })
       // Linux: no running clock (#265), see the next test
-      expect(trayLook(os, { paused: false }, 723000)).toEqual({ icon: 'tray-recording', template: false, title: null, tooltip: os === 'linux' ? 'Yogurt is recording' : '● 12:03' })
+      expect(trayLook(os, { paused: false }, 723000)).toEqual({ icon: 'tray-recording', template: false, title: null, tooltip: os === 'linux' ? 'Meeting Buddy is recording' : '● 12:03' })
       expect(trayLook(os, { paused: true }, 723000)).toEqual({ icon: 'tray-color', template: false, title: null, tooltip: 'Paused' })
     }
   })
@@ -179,7 +179,7 @@ describe('idle meeting title', () => {
     for (const paused of [false, true]) {
       expect(trayLook('darwin', { paused }, 754000, live, now).title).toBe(paused ? 'En pause' : '12:34')
       expect(trayLook('win32', { paused }, 754000, live, now).tooltip).toBe(paused ? 'En pause' : '● 12:34')
-      expect(trayLook('linux', { paused }, 754000, live, now).tooltip).toBe(paused ? 'En pause' : t('Yogurt is recording'))
+      expect(trayLook('linux', { paused }, 754000, live, now).tooltip).toBe(paused ? 'En pause' : t('Meeting Buddy is recording'))
     }
   })
 

@@ -104,6 +104,15 @@ describe('backup merge', () => {
     expect(mergeBackup(into.db, from.db)).toEqual({ added: [], skipped: 2 })
   })
 
+  it('carries a note as a note, with its favourite mark: new meetings columns copy by themselves', () => {
+    const from = fresh(), into = fresh()
+    const note = from.createMeeting({ ...base, state: 'prepared', kind: 'note', title: 'Ideas', startedAt: 1000 })
+    from.db.prepare('UPDATE meetings SET favorited_at = 7 WHERE id = ?').run(note.id)
+    expect(mergeBackup(into.db, from.db)).toEqual({ added: [note.id], skipped: 0 })
+    expect(into.db.prepare('SELECT kind, favorited_at FROM meetings WHERE id = ?').get(note.id)).toEqual({ kind: 'note', favorited_at: 7 })
+    expect(into.meetings({ limit: 10 })).toEqual([])
+  })
+
   it('finds imported text in search, never the hidden lines', () => {
     const from = fresh(), into = fresh()
     fill(into, 'Mine', 'roadmap')
@@ -160,13 +169,15 @@ describe('backup merge', () => {
 
   it('knows every table that holds a meeting\'s rows, and every table is one of them', () => {
     const s = fresh()
-    expect(meetingTables(s.db).map((t) => t.table).sort()).toEqual(['chat_turns', 'folder_meetings', 'library_chunks', 'library_sources', 'notes', 'recording_speakers', 'segments', 'transcription_drafts'])
+    expect(meetingTables(s.db).map((t) => t.table).sort()).toEqual(['chat_turns', 'folder_meetings', 'library_chunks', 'library_sources', 'meeting_attachments', 'meeting_tasks', 'meeting_timeline', 'notes', 'recording_speakers', 'segments', 'transcription_drafts'])
     // a new table that is not tied to a meeting would be left out of backups: decide what a backup does with it, then list it here
     const all = (s.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts%'").all() as Array<{ name: string }>).map((r) => r.name)
-    expect(all.filter((t) => t !== 'meetings' && !meetingTables(s.db).some((m) => m.table === t)).sort()).toEqual(['companion_changes', 'companion_devices', 'companion_meta', 'conversation_turns', 'conversations', 'folders', 'own_emails', 'people'])
+    expect(all.filter((t) => t !== 'meetings' && !meetingTables(s.db).some((m) => m.table === t)).sort()).toEqual(['companion_changes', 'companion_devices', 'companion_meta', 'conversation_turns', 'conversations', 'folders', 'own_emails', 'people', 'workspace_configs'])
     // The companion's tables are this Mac's own (its paired phone, what that phone has fetched): never carried.
     // Own addresses merge by email, like the people records. The remaining tables are carried on their own: a conversation and every turn of it, and folders (test/folders.test.ts)
-    expect(carriedTables(s.db)).toEqual([{ table: 'conversations', column: 'id' }, { table: 'conversation_turns', column: 'conversation_id' }, { table: 'folders', column: 'id' }])
+    // Tasks of no meeting (the Inbox's own) come by their id; a meeting's tasks come with the meeting
+    expect(carriedTables(s.db)).toEqual([{ table: 'conversations', column: 'id' }, { table: 'conversation_turns', column: 'conversation_id' }, { table: 'folders', column: 'id' },
+      { table: 'meeting_tasks', column: 'id', where: 'meeting_id IS NULL' }])
   })
 
   it('brings the chats across meetings that are not here, with their turns and sources, and never changes one that is', () => {

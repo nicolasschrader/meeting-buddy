@@ -10,7 +10,7 @@
   "Then I can get the final copy ready for Tuesday.": "Then I can get the final copy ready for Tuesday.",
   "Hide Agenda": "Hide Agenda",
   "Show Agenda": "Show Agenda",
-  "About Yogurt": "About Yogurt",
+  "About Meeting Buddy": "About Meeting Buddy",
   "Like Yogurt? Sharing it or starring it on GitHub helps us keep building it.": "Like Yogurt? Sharing it or starring it on GitHub helps us keep building it.",
   "Copy link": "Copy link",
   "Share": "Share",
@@ -321,7 +321,7 @@
   "Mic on in Yogurt": "Mic on in Yogurt",
   "Mic mute couldn’t be confirmed.": "Mic mute couldn’t be confirmed.",
   "Mic off. Yogurt can’t hear call audio.": "Mic off. Yogurt can’t hear call audio.",
-  "Connections": "Connections",
+  "Agents & Connections": "Agents & Connections",
   "Storage & backup": "Storage & backup",
   "Closing the window keeps Yogurt running.": "Closing the window keeps Yogurt running.",
   "Automatic meeting detection is off.": "Automatic meeting detection is off.",
@@ -502,5 +502,43 @@
   "Clean": "Clean",
   "Verbatim": "Verbatim",
   "Leaves out filler words and repeats": "Leaves out filler words and repeats",
-  "Every word, as it was heard": "Every word, as it was heard"
+  "Every word, as it was heard": "Every word, as it was heard",
+  "{count} open tasks": {
+    "one": "1 open task",
+    "other": "{count} open tasks"
+  },
+  "{count} done": {
+    "one": "{count} done",
+    "other": "{count} done"
+  },
+  "{count} added. Keep typing for the next one.": {
+    "one": "{count} added. Keep typing for the next one.",
+    "other": "{count} added. Keep typing for the next one."
+  },
+  "{count} attachments": {
+    "one": "1 attachment",
+    "other": "{count} attachments"
+  },
+  "{count} apps connected": {
+    "one": "{count} app connected",
+    "other": "{count} apps connected"
+  },
+  "{count} calendars linked": {
+    "one": "{count} calendar linked",
+    "other": "{count} calendars linked"
+  },
+  "{count} follow-ups": {
+    "one": "{count} follow-up",
+    "other": "{count} follow-ups"
+  },
+  "{count} meetings and open tasks today": {
+    "one": "{count} meeting or open task today",
+    "other": "{count} meetings and open tasks today"
+  },
+  "Hide Inbox": "Hide Inbox",
+  "Show Inbox": "Show Inbox",
+  "Notes": "Notes",
+  "No notes yet": "No notes yet",
+  "Start writing…": "Start writing…",
+  "Write down ideas, plans and anything that is not a meeting. Search and Ask Buddy find them too.": "Write down ideas, plans and anything that is not a meeting. Search and Ask Buddy find them too."
 }

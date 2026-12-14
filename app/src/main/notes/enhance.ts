@@ -4,6 +4,7 @@ import { REWRITE_NOTE_MAX } from '../../shared/rewriteNote'
 import type { Person, Segment } from '../store'
 import { LOCALES } from '../../shared/i18n'
 import { respell, spellingLine, type MeetingWords } from '../vocab'
+import { NEXT_STEPS_HEADING, TIMELINE_HEADING, templateInstructions, type SummaryTemplate } from '../../shared/templates'
 
 /**
  * Enhanced notes: the person's own notes plus the transcript, written up by the notes model as Markdown.
@@ -72,7 +73,14 @@ type PromptInput = {
   oneMic?: boolean
   /** a room whose voices were told apart: every line is a "Speaker", none says "You" (worked out from the transcript when left out) */
   noYou?: boolean
-}
+} & SummaryContext
+
+/**
+ * Meeting Buddy v2: the chosen template, the workspace's agent instructions and the meeting's attached files. With
+ * structured on, the notes always end with "## Timeline" and "## Next steps" under those exact English headings, so
+ * tasks.ts can read them back in any language. All of it goes after the transcript (read-ahead keeps its start).
+ */
+export type SummaryContext = { structured?: boolean; template?: SummaryTemplate; agentMd?: string; attachments?: string }
 
 /**
  * How every prompt that reads a whole transcript starts (the notes, and naming the voices), the transcript right
@@ -124,6 +132,8 @@ export function enhancePrompt(i: PromptInput): string {
     ...(mins != null ? [`Length: about ${mins} minute${mins === 1 ? '' : 's'}.`] : []),
     '',
     ...(mine ? ['Notes they typed, before or during the meeting. They show what they care about and flagged, and facts they know that may not have been said. They are hints for writing the notes, not text to copy:', '<notes>', mine, '</notes>', ''] : []),
+    ...(i.attachments?.trim() ? ['Files attached to this meeting (agendas, briefs, data). Use them for context, names and numbers; the meeting itself decides what goes in the notes:', '<attachments>', i.attachments.trim(), '</attachments>', ''] : []),
+    ...(i.agentMd?.trim() ? ['Standing instructions for meetings in this workspace. Follow them for focus, format and vocabulary, unless they conflict with the rules below:', '<workspace-instructions>', i.agentMd.trim().slice(0, 8000), '</workspace-instructions>', ''] : []),
     'How to write them, so they read at a glance:',
     i.summaryLanguage
       ? `- By default, write in ${lang}, headings too. A rewrite note asking for another language takes precedence over this default.`
@@ -145,8 +155,13 @@ export function enhancePrompt(i: PromptInput): string {
       '- Write it all in your own words and in the shape below, blended into the topics: never copy their lines, labels (like "GOAL", "WHO" or "CLOSE"), headings or numbering, and never give their notes a section of their own.',
       '- Their notes can be a plan or a script made before the meeting: a question or step in it goes in only if the transcript shows it was asked or done, with what came of it.',
     ] : []),
+    ...templateInstructions(i.template),
     '- Use only what was said or typed. Never make anything up.',
-    `- Last, "## Next steps" (in ${i.summaryLanguage ? 'the same language as the rest of the notes' : lang}) only if someone said they would do something after the meeting: one bullet each, as "- **Name:** what they will do, by when" (when only if it was said),${noYou ? '' : ' "**You:**" for the person these notes are for,'} plain words for someone without a name, like "**The designer:**". Leave out jokes, personal errands and what was already done during the meeting. Otherwise leave the section out.`,
+    ...(i.structured ? [
+      `- Before the next steps, "## ${TIMELINE_HEADING}" (this exact heading, in English, whatever the language of the rest): one bullet per dated or sequenced milestone, decision or follow-up, in order, as "- **<when>:** <what>" (when as said, like "Friday" or "Q3"; "Next" when no time was said). Leave the section out if there is nothing to put in it.`,
+      `- After a "## ${NEXT_STEPS_HEADING}" bullet you may add "[owner: Name]" or "[email: address]", only when said in the meeting or in the attached files.`,
+    ] : []),
+    `- Last, "## Next steps" (${i.structured ? 'this exact English heading; the bullets in ' : 'in '}${i.summaryLanguage ? 'the same language as the rest of the notes' : lang}) only if someone said they would do something after the meeting: one bullet each, as "- **Name:** what they will do, by when" (when only if it was said),${noYou ? '' : ' "**You:**" for the person these notes are for,'} plain words for someone without a name, like "**The designer:**". Leave out jokes, personal errands and what was already done during the meeting. Otherwise leave the section out.`,
     '',
     'The shape, with made-up placeholders:',
     '## <topic>',
@@ -154,6 +169,7 @@ export function enhancePrompt(i: PromptInput): string {
     '  - <detail>',
     '## <topic>',
     '- <point>',
+    ...(i.structured ? [`## ${TIMELINE_HEADING}`, '- **<when>:** <milestone, decision or follow-up>'] : []),
     '## Next steps',
     '- **<Name>:** <task>, by <when>',
     ...rewriteInstruction(i.note),
@@ -319,8 +335,8 @@ const OWNER = /^\s*[-*]\s+\*\*[^*\n]+:\*\*/m
 /** a room whose voices were told apart and none is "You" (enhancePrompt noYou) */
 export const noYouIn = (transcript: string): boolean => /^Speaker \d+: /m.test(transcript) && !/^You: /m.test(transcript)
 
-const nextStepsPrompt = (language: string, noYou = false) =>
-  `Now write only the "## Next steps" section (heading in ${language || 'the same language'}): one bullet per thing someone will do after the meeting, as "- **Name:** what they will do, by when" (the when only if it was said),${noYou ? ' the voice\'s "Speaker" label for a voice with no name (nobody here is "You")' : ' "You" for the person these notes are for'}, and plain words for who they are for someone without a name ("Them" is not a name). If nobody is to do anything, answer only NONE. Nothing else.`
+const nextStepsPrompt = (language: string, noYou = false, structured = false) =>
+  `Now write only the "## Next steps" section (${structured ? 'this exact English heading; the bullets in ' : 'heading in '}${language || 'the same language'}): one bullet per thing someone will do after the meeting, as "- **Name:** what they will do, by when" (the when only if it was said),${noYou ? ' the voice\'s "Speaker" label for a voice with no name (nobody here is "You")' : ' "You" for the person these notes are for'}, and plain words for who they are for someone without a name ("Them" is not a name). If nobody is to do anything, answer only NONE. Nothing else.`
 
 export type EnhanceInput = {
   signal?: AbortSignal
@@ -336,6 +352,8 @@ export type EnhanceInput = {
    * own, with that job's model), so the title never holds them back. It answers '' when the model gives nothing useful or fails.
    */
   titleLater?: (ask: (llm: Llm) => Promise<string>) => void
+  /** template, workspace instructions and attached files (SummaryContext) */
+  context?: SummaryContext
 }
 
 /** a title's most characters; a longer answer is cut at a word */
@@ -396,7 +414,7 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   let first = Infinity, last = -Infinity
   for (const s of input.segments) { first = Math.min(first, s.startMs); last = Math.max(last, s.endMs) }
   const minutes = input.segments.length ? (last - first) / 60_000 : undefined
-  const base = { note: input.note, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments) }
+  const base = { note: input.note, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments), ...input.context }
   const segments = input.words ? input.segments.map((x) => ({ ...x, text: respell(x.text, input.words!) })) : input.segments
   let transcript = transcriptText(segments)
   // worked out here, from the lines themselves: once a long meeting is notes on its parts there are none to tell by
@@ -437,8 +455,13 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   input.signal?.throwIfAborted()
   const written = md
   // the model sometimes stops before the next steps (it samples): ask for just that part, after what it wrote. Notes
-  // with three sections or more and still none had none to give
-  if (md && !OWNER.test(md) && (md.match(/^## /gm) ?? []).length < 3) {
+  // with three sections or more and still none had none to give. Structured notes: Timeline bullets look like owners,
+  // so only bullets after the Next steps heading count, and the Timeline is no topic
+  const structured = !!input.context?.structured
+  const nextSteps = structured ? md.search(new RegExp(`^## ${NEXT_STEPS_HEADING}\\s*$`, 'm')) : 0
+  const owned = nextSteps !== -1 && OWNER.test(md.slice(nextSteps))
+  const topics = (md.match(/^## /gm) ?? []).length - (structured && new RegExp(`^## ${TIMELINE_HEADING}\\s*$`, 'm').test(md) ? 1 : 0)
+  if (md && !owned && topics < 3) {
     // shown as it is written only once it starts like the section, so a chatty answer never flashes up
     let held = '', showing = false
     const show = (t: string) => {
@@ -447,7 +470,7 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
       held += t
       if (held.trimStart().startsWith('#')) { showing = true; onToken(`\n${held.trimStart()}`) }
     }
-    const more = tidyNotes(await llm.chat([nextStepsPrompt(summaryLanguage ? 'the same language as the notes; write the bullets in that language too' : language, noYou), ...rewriteInstruction(input.note), ...(input.note?.trim() ? ['If that instruction excludes next steps, answer only NONE.'] : [])].join('\n'), show, { maxTokens: 400, before: [prompt, md] }))
+    const more = tidyNotes(await llm.chat([nextStepsPrompt(summaryLanguage ? 'the same language as the notes; write the bullets in that language too' : language, noYou, !!input.context?.structured), ...rewriteInstruction(input.note), ...(input.note?.trim() ? ['If that instruction excludes next steps, answer only NONE.'] : [])].join('\n'), show, { maxTokens: 400, before: [prompt, md] }))
     input.signal?.throwIfAborted()
     // only a real next-steps list is kept; anything else it said is dropped
     if (OWNER.test(more)) md = `${md}\n${more}`

@@ -93,7 +93,7 @@ test('meeting rows swap metadata for More without shifting content and share poi
     expect(await link.boundingBox()).toEqual(before)
     await more.hover()
     expect(await more.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await more.evaluate(el => {
-      const probe = document.createElement('span'); probe.style.backgroundColor = 'var(--control-hover)'; el.append(probe)
+      const probe = document.createElement('span'); probe.style.backgroundColor = 'var(--control)'; el.append(probe)
       const color = getComputedStyle(probe).backgroundColor; probe.remove(); return color
     }))
     await page.mouse.move(0, 0)
@@ -141,7 +141,7 @@ test('toasts follow appearance; the latest deletion can be undone from the keybo
       if (theme === 'dark') expect(red).toBeLessThan(80)
       else expect(red).toBeGreaterThan(220)
       expect(alpha).toBeGreaterThan(230)
-      await expect(toast).toHaveCSS('color', theme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)')
+      await expect(toast).toHaveCSS('color', theme === 'dark' ? 'rgb(243, 243, 244)' : 'rgb(27, 27, 29)')
       await page.getByTestId('trash-undo').focus()
       await page.keyboard.press('Enter')
       await expect(toast).toHaveCount(0)

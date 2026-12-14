@@ -28,8 +28,24 @@ export function feedFile(platform: string): string {
   return platform === 'darwin' ? 'latest-mac.yml' : platform === 'win32' ? 'latest.yml' : 'latest-linux.yml'
 }
 
+/** Meeting Buddy's releases; MEETING_BUDDY_UPDATE_REPO (owner/repo) points a copy at another repository, e.g. for testing a release */
+export const feedRepo = (env: string | undefined = process.env.MEETING_BUDDY_UPDATE_REPO): string =>
+  env && /^[\w.-]+\/[\w.-]+$/.test(env) ? env : 'nicolasschrader/meeting-buddy'
+
 /** The newest release's feed, as GitHub serves it: the same file, and the same download count, as the updater's own check. */
-export const feedUrl = (platform: string): string => `https://github.com/FrigadeHQ/yogurt/releases/latest/download/${feedFile(platform)}`
+export const feedUrl = (platform: string): string => `https://github.com/${feedRepo()}/releases/latest/download/${feedFile(platform)}`
+
+/** What Settings says when an update fails: an unsigned build and a lost connection get their own words, anything else a general line */
+export function describeError(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err ?? '')
+  if (/code signature|code requirement/i.test(text)) {
+    return t("This copy of Meeting Buddy isn't signed with an Apple Developer ID yet, so macOS won't auto-install updates. Download the new version or sign the release.")
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|net::|network|socket hang up/i.test(text)) {
+    return t("Couldn't reach the update server. Check your internet connection and try again.")
+  }
+  return t("Couldn't check for updates.")
+}
 
 /**
  * Installed copies update themselves from GitHub Releases (latest-mac.yml, latest.yml for the Windows installer,
@@ -65,14 +81,20 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   let runningVersion = app.getVersion()
   let state: UpdateStatus['state'] = 'idle'
   let next: string | undefined, dismissedVersion: string | undefined
+  let downloadPercent: number | undefined, errorMessage: string | undefined
   const status = (): UpdateStatus => {
     const on = autoUpdateOn(loadSettings(d.file))
-    return { version: runningVersion, available: d.available || !!d.fake, on, state, next, dismissed: !!next && next === dismissedVersion }
+    return { version: runningVersion, available: d.available || !!d.fake, on, state, next, dismissed: !!next && next === dismissedVersion,
+      ...(downloadPercent != null ? { downloadPercent } : {}), ...(errorMessage ? { errorMessage } : {}) }
   }
-  const set = (s: UpdateStatus['state'], version?: string) => {
+  const broadcast = () => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', status()) }
+  // a new state starts clean: no progress or error left over from the one before
+  const set = (s: UpdateStatus['state'], version?: string, o: { percent?: number; error?: string } = {}) => {
     state = s
     if (version) next = version
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', status())
+    downloadPercent = o.percent
+    errorMessage = o.error
+    broadcast()
   }
 
   ipcMain.handle('updates:status', status)
@@ -132,9 +154,21 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   updater.autoDownload = true
   updater.autoInstallOnAppQuit = autoUpdateOn(loadSettings(d.file))
   updater.logger = null
+  // the feed baked in at build time (app-update.yml) unless the environment names another repository
+  if (process.env.MEETING_BUDDY_UPDATE_REPO) {
+    const [owner, repo] = feedRepo().split('/')
+    updater.setFeedURL({ provider: 'github', owner, repo })
+  }
   updater.on('checking-for-update', () => set('checking'))
   updater.on('update-not-available', () => { checked(); set('latest') })
-  updater.on('update-available', (info) => { checked(); set('downloading', info.version) })
+  updater.on('update-available', (info) => { checked(); set('downloading', info.version, { percent: 0 }) })
+  // whole percents only, so the windows hear about it at most a hundred times
+  updater.on('download-progress', (p) => {
+    const percent = Math.max(0, Math.min(100, Math.floor(p.percent)))
+    if (state !== 'downloading' || percent === downloadPercent) return
+    downloadPercent = percent
+    broadcast()
+  })
   updater.on('update-downloaded', (info) => {
     set('ready', info.version)
     if (!Notification.isSupported() || d.quiet?.()) return
@@ -142,7 +176,7 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   })
   updater.on('error', (err) => {
     console.warn('checking for a new version failed', err.message)
-    set('error')
+    set('error', undefined, { error: describeError(err) })
   })
   setTimeout(checkIfDue, 30_000)
   setInterval(checkIfDue, TICK_MS)

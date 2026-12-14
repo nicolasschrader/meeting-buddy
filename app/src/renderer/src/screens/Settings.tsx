@@ -1,9 +1,14 @@
 import { DictationSettings } from '../components/DictationSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { ModelsSettings } from '../components/ModelsSettings'
+import { NotesProviderSettings } from '../components/NotesProviderSettings'
+import { LocalApiSettings } from '../components/LocalApiSettings'
+import { ConnectionsV2Settings } from '../components/ConnectionsV2Settings'
+import { AgentStatusOverview, AgentsSettings } from './Agents'
 import type { SettingsSection } from '../../../shared/routes'
 import { TRASH_DAYS } from '../../../shared/trash'
 import { sectionFor, sections } from '../settingsSections'
+import { setAgentStatus } from '../buddyData'
 import { BETA_FEATURES } from '../../../shared/beta'
 import { ImportSettings } from '../components/GranolaImport'
 import { AboutYogurt } from '../components/AboutYogurt'
@@ -48,6 +53,24 @@ export function NextMeetingSetting({ visible, on, onChange }: { visible: boolean
 }
 
 const THEMES = () => [['system', osWords({ mac: t('Match my Mac'), windows: t('Match Windows'), linux: t('Match my system') })], ['light', t('Light')], ['dark', t('Dark')]] as const
+
+/** Appearance: the three choices side by side, one click each; arrow keys move between them (a radio group) */
+export function ThemeSwitch({ value, disabled, onChange }: { value: Theme; disabled?: boolean; onChange(v: Theme): void }) {
+  const themes = THEMES()
+  const key = (e: { key: string; preventDefault(): void; currentTarget: HTMLElement }) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step || disabled) return
+    e.preventDefault()
+    const at = themes.findIndex(([v]) => v === value)
+    const next = themes[(at + step + themes.length) % themes.length][0]
+    onChange(next)
+    e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-value="${next}"]`)?.focus()
+  }
+  return <div role="radiogroup" aria-labelledby="settings-theme-label" data-testid="settings-theme" data-value={value} className="settings-segmented">
+    {themes.map(([v, label]) => <button key={v} type="button" role="radio" aria-checked={value === v} tabIndex={value === v ? 0 : -1} data-value={v}
+      data-testid={`settings-theme-${v}`} disabled={disabled} onKeyDown={key} onClick={() => { if (value !== v) onChange(v) }} className="ghost-btn">{label}</button>)}
+  </div>
+}
 // each computer's own words for starting at login and its icon's place: the menu bar, the notification area, the tray
 const loginLabel = () => osWords({ mac: t('Open Yogurt when your Mac starts'), windows: t('Open Yogurt when Windows starts'), linux: t('Open Yogurt when you log in') })
 const trayLabel = () => window.yogurt.os === 'win32' ? t('Show Yogurt in the notification area') : t('Show Yogurt in the tray')
@@ -87,7 +110,7 @@ function useSettingSave(actionId: string, refresh: () => void) {
   return { save, busy: (id: string) => busy.has(id + '-error') }
 }
 
-export function Settings({ revision = 0, indexing = false, focus, shortcuts }: { revision?: number; indexing?: boolean; focus?: string; shortcuts?(): void }) {
+export function Settings({ revision = 0, indexing = false, focus, shortcuts, go }: { revision?: number; indexing?: boolean; focus?: string; shortcuts?(): void; go?(route: string): void }) {
   const section = sectionFor(focus)
   const [perms, setPerms] = useState<PermissionStatus>()
   const [calendar, setCalendar] = useState<CalendarStatus>()
@@ -193,14 +216,8 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
         {page('general', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
             <div className="settings-row">
-              <label htmlFor="settings-theme" data-settings-keywords={[t('Light theme'), t('Dark theme')].join(' ')} className="settings-label settings-row-copy">{t('Appearance')}</label>
-              <span className="settings-select-wrap">
-                <select id="settings-theme" data-testid="settings-theme" value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')}
-                  onChange={(e) => theme(e.target.value as Theme)} className="settings-select">
-                  {THEMES().map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-                </select>
-                <ChevronDown size={14} aria-hidden="true" />
-              </span>
+              <p id="settings-theme-label" data-settings-keywords={[t('Light theme'), t('Dark theme'), t('Dark mode')].join(' ')} className="settings-label settings-row-copy">{t('Appearance')}</p>
+              <ThemeSwitch value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')} onChange={theme} />
             </div>
             <AppLanguage language={prefs?.language ?? ''} systemLocale={prefs?.systemLocale} onChange={value => {
               void window.yogurt.settings.setLanguage(value).then(locale => {
@@ -339,9 +356,19 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
           </div>
           <h2 className="settings-section-heading">{t('Summary')}</h2>
           <div className="settings-group">
+            <NotesProviderSettings
+              provider={prefs?.notesProvider ?? 'local'}
+              agentProviders={prefs?.agentProviders ?? { claude: {}, codex: {} }}
+              disabled={!prefs || general.busy('notes-provider-retry')}
+              onProviderChange={value => general.save(async () => {
+                await window.yogurt.settings.setNotesProvider(value)
+                setPrefs(p => p && { ...p, notesProvider: value })
+              }, 'notes-provider-retry')}
+              onAgentConfigChange={(id, cfg) => setPrefs(p => p && { ...p, agentProviders: { ...p.agentProviders, [id]: cfg } })}
+            />
             <div className="settings-row">
               <div className="settings-row-copy">
-                <label htmlFor="recording-credit" className="settings-label">{t('Add “{credit}”', { credit: t('Recorded with {app}', { app: 'Yogurt' }) })}</label>
+                <label htmlFor="recording-credit" className="settings-label">{t('Add “{credit}”', { credit: t('Recorded with {app}', { app: 'Meeting Buddy' }) })}</label>
                 <p id="recording-credit-description" className="settings-description">{t('On copied summaries and saved Markdown files.')}</p>
               </div>
               <SettingsToggle id="recording-credit" role="switch" aria-checked={prefs?.includeRecordingCredit ?? true} aria-describedby="recording-credit-description"
@@ -354,7 +381,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
                   }, 'recording-credit-retry')
                 }}><span className="settings-toggle-knob" /></SettingsToggle>
             </div>
-            <NotesModel reveal={focus === 'notes-model'} />
+            {(prefs?.notesProvider ?? 'local') === 'local' && <NotesModel reveal={focus === 'notes-model'} />}
           </div>
         </>)}
         {page('notifications', () => <>
@@ -379,10 +406,14 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts }: {
         </>)}
         {page('dictation', () => <DictationSettings />)}
         {page('connections', () => <>
+          <AgentStatusOverview />
           {window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar'} access={perms?.calendar} onAccessChanged={reload} />}
           <AiApps />
+          <LocalApiSettings />
+          <ConnectionsV2Settings />
 
           {onMac() && <PhoneSettings />}
+          {go && <AgentsSettings go={go} />}
         </>)}
         {page('storage', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setStorageReady(true)}>
@@ -664,6 +695,7 @@ function AiApps() {
   const toggle = () => status && change.save(async () => {
     const next = await window.yogurt.mcp.set(!status.enabled)
     setStatus(s => s && { ...s, enabled: next.enabled, command: next.command })
+    setAgentStatus({ mcp: { ...status, enabled: next.enabled, command: next.command } })
   })
   const toggleChanges = () => status && change.save(async () => {
     const next = await window.yogurt.mcp.setChanges(!status.changes)
@@ -729,8 +761,10 @@ function Updates() {
   const toggle = () => status && change.save(async () => { setStatus(await window.yogurt.updates.set(!status.on)) })
   const restart = () => void window.yogurt.updates.restart().then((ok) => setBlocked(!ok))
   const said = status?.available ? {
-    idle: '', latest: t('Up to date'), checking: t('Checking for updates…'), error: t("Couldn't check for updates."),
-    downloading: t('Downloading version {version}…', { version: status.next ?? '' }), ready: t('Yogurt {version} is ready', { version: status.next ?? '' }),
+    idle: '', latest: t('Up to date'), checking: t('Checking for updates…'), error: status.errorMessage ?? t("Couldn't check for updates."),
+    downloading: status.downloadPercent != null
+      ? t('Downloading version {version}… {percent}%', { version: status.next ?? '', percent: status.downloadPercent })
+      : t('Downloading version {version}…', { version: status.next ?? '' }), ready: t('Yogurt {version} is ready', { version: status.next ?? '' }),
   }[status.state] : ''
   return (
     <>

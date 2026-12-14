@@ -18,9 +18,11 @@ export function summaryAction({ hasSummary, hasContent, recording, busy, downloa
 }
 
 /** The note's actions share one menu and one anchor for folders and generation. */
-export function NoteMenu({ recordingActions, onResume, resumeDisabled, transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain }: {
+export function NoteMenu({ recordingActions, onResume, onRecord, resumeDisabled, transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain }: {
   recordingActions?: RecordingMenuActions
   onResume?: () => void; resumeDisabled?: boolean
+  /** a note of its own records only when asked, from here */
+  onRecord?: () => void
   transcription?: {reason?:string;run:()=>void}
   recording: boolean; savePending?: boolean; onRename: () => void; onDelete: () => void; folders?: (close: () => void) => ReactNode
   /** in the Trash already: Delete is for good */
@@ -80,6 +82,9 @@ export function NoteMenu({ recordingActions, onResume, resumeDisabled, transcrip
             requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[role="menuitemcheckbox"], [role="menuitem"]')?.focus())
           }} className={row}>
             <FolderIcon size={15} aria-hidden="true" className="text-muted" /><span className="flex-1">{t('Add to folder')}</span><ChevronRight size={14} aria-hidden="true" className="text-muted rtl:-scale-x-100" />
+          </button>}
+          {onRecord && <button role="menuitem" data-testid="note-menu-record" disabled={resumeDisabled} onClick={() => { close(); onRecord() }} className={row}>
+            <Mic size={15} aria-hidden="true" className="text-muted" />{t('Start recording')}
           </button>}
           {onResume && <button role="menuitem" disabled={resumeDisabled} onClick={() => { close(); onResume() }} className={row}>
             <Mic size={15} aria-hidden="true" className="text-muted" />{t('Resume recording')}

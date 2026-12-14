@@ -43,7 +43,7 @@ test('a failed rewrite keeps the previous edited Enhanced note visible, copyable
     await expect(page.getByTestId('note-enhanced-rewrite-failed')).toHaveAttribute('role', 'alert')
     const retry = page.getByTestId('note-enhanced-rewrite-failed').getByRole('button', { name: 'Try again' })
     await expect(retry).toHaveClass('workspace-button')
-    await expect(retry).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(retry).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
     await retry.hover()
     await expect(retry).toHaveCSS('text-decoration-line', 'none')
     await expect(page.getByTestId('note-enhanced-editor')).toHaveText(prior)
@@ -51,7 +51,7 @@ test('a failed rewrite keeps the previous edited Enhanced note visible, copyable
     await page.getByTestId('share-copy-summary').click()
     await expect(page.getByTestId('share-said')).toHaveText('Copied')
     // the meeting's title and date head the copy; the kept note follows
-    expect((await app.evaluate(() => (globalThis as unknown as { __copied: string }).__copied)).split('\n\n').slice(-2)).toEqual([prior, 'Recorded with Yogurt · yogurt.so'])
+    expect((await app.evaluate(() => (globalThis as unknown as { __copied: string }).__copied)).split('\n\n').slice(-2)).toEqual([prior, 'Recorded with Meeting Buddy'])
     await page.getByTestId('share-button').click()
     await page.getByTestId('share-export').click()
     await expect(page.getByTestId('share-said')).toHaveText('Saved')

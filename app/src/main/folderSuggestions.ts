@@ -27,7 +27,7 @@ export function createFolderSuggestions(o: { store: Store; queue: Queue; model: 
       const m = store.meeting(id)!
       const folders = store.folders().map(f => ({ id: f.id, name: f.name, examples: store.folderMeetingIds(f.id).slice(0, 4).map(id => store.meeting(id)!.title) }))
       const llm = await o.model.llm(signal)
-      const prompt = folderSuggestionPrompt(folders, { ...m, summary: store.notes(id).enhanced! })
+      const prompt = folderSuggestionPrompt(folders, { ...m, summary: store.notesOut(id).enhanced! })
       // Do not quietly drop folders when an unusually large library exceeds the model's context.
       if ((await llm.count([prompt]))[0] + 128 > llm.contextSize) {
         if (!signal.aborted) store.saveFolderSuggestion(id, { folderId: null, confidence: null }, stamp)

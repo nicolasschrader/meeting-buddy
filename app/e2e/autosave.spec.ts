@@ -40,7 +40,7 @@ test('failed My notes saves retain exact text across navigation and reload; Copy
     await expect(page.getByTestId('note-save-status')).toHaveAttribute('data-state', 'failed')
     await expect(page.getByTestId('note-save-warning')).toBeVisible()
     await expect(page.getByTestId('note-save-status')).toHaveAttribute('role', 'alert')
-    await expect(page.getByTestId('note-save-status')).not.toContainText('Yogurt can make mistakes.')
+    await expect(page.getByTestId('note-save-status')).not.toContainText('Meeting Buddy can make mistakes.')
     await expect(page.getByTestId('note-mine')).toBeFocused()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('#'))!.setSize(720, 520))
     await expect(page.getByTestId('note-mine')).toBeInViewport()
@@ -175,9 +175,10 @@ test('backup refuses unsaved text without replacing the previous archive; retry 
     await page.keyboard.press('Meta+,')
     await page.getByTestId('settings-nav-storage').click()
     await page.getByTestId('backup-export').click()
-    await expect(page.getByTestId('backup-said')).toContainText('Save your latest note changes before exporting a backup.')
+    // the note is still open beneath the sheet, so its own save is tried first and its failure reported
+    await expect(page.getByTestId('backup-said')).toContainText("Couldn't save your latest changes. Return to your note and try again.")
     expect(readFileSync(out)).toEqual(original)
-    await page.getByTestId('backup-open-note').click()
+    await page.getByTestId('settings-back').click()
     // The failed side is visible immediately; no need to discover it behind Enhanced.
     await expect(page.getByTestId('note-mine')).toHaveText(latest)
     recoverWrites(db)

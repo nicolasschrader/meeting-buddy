@@ -12,7 +12,7 @@ test('@everywhere opens a window called Yogurt with the app shell', async () => 
   try {
     const page = await app.firstWindow()
     await expect(page.getByTestId('app-shell')).toBeVisible()
-    await expect(page).toHaveTitle('Yogurt')
+    await expect(page).toHaveTitle('Meeting Buddy')
     // the bridge is there, and knows it's a test run
     expect(await page.evaluate(() => window.yogurt.fake)).toBe(true)
   } finally { await app.close() }
@@ -25,7 +25,7 @@ test('@everywhere shows the Yogurt mark at launch and on the sidebar menu button
   } })
   try {
     const page = await app.firstWindow()
-    const launch = page.getByRole('status', { name: 'Yogurt', exact: true })
+    const launch = page.getByRole('status', { name: 'Meeting Buddy', exact: true })
     const launchMark = launch.locator('svg')
     await expect(launchMark).toBeVisible()
     await expect(launchMark.locator('path')).toHaveAttribute('d', MARK)

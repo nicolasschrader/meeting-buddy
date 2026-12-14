@@ -84,7 +84,7 @@ for (const theme of ['light', 'dark'] as const) test(`standard recording reminde
     await expect(toast).toHaveCount(0)
     await openFromCorner(page, 'settings-open', 'notifications')
     await toggle.click()
-    await page.getByTestId('recording-return').click()
+    await page.getByTestId('settings-back').click()
     await expect(toast).toHaveCount(0)
     await page.getByTestId('note-stop').click()
     await page.getByTestId('nav-home').click()

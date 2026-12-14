@@ -32,7 +32,7 @@ export const libraryHead = [
 
 const day = (t: number) => new Date(t).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 
-export const meetingLabel = (i: Pick<Item, 'title' | 'startedAt'>): string => `Meeting: ${i.title || 'Untitled'} · ${day(i.startedAt)}`
+export const meetingLabel = (i: Pick<Item, 'title' | 'startedAt' | 'note'>): string => `${i.note ? 'Note' : 'Meeting'}: ${i.title || 'Untitled'} · ${day(i.startedAt)}`
 
 export function sourceLabel(i: Pick<Item, 'atMs'>, n: number): string {
   return `[${n}] ${i.atMs == null ? 'the meeting notes' : `${clock(i.atMs)} into the meeting`}`

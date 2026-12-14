@@ -11,7 +11,7 @@ import type { StartReason } from './startReason'
  */
 export const QUIT_MARKER = 'quit-by-user'
 /** what yogurt-mcp tells the AI app instead (both helpers have the same words) */
-export const CLOSED = 'Yogurt is closed. Open Yogurt to use your meetings.'
+export const CLOSED = 'Meeting Buddy is closed. Open Meeting Buddy to use your meetings.'
 
 let asked = false
 let quitFromMenu = () => app.quit()

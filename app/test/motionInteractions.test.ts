@@ -497,7 +497,7 @@ it.each([
   expect(options.at(-1).props.disabled).toBe(os === 'darwin' && !showInMenuBar)
   const hint = renderToStaticMarkup(find(tree, select.props['aria-describedby']))
   expect(hint).toContain(os === 'darwin' && !showInMenuBar
-    ? 'Show Yogurt in the menu bar to turn this off.' : 'Appears while you record with Yogurt in the background.')
+    ? 'Show Meeting Buddy in the menu bar to turn this off.' : 'Appears while you record with Meeting Buddy in the background.')
   expect(hint.includes('The Notch option uses your MacBook’s built-in screen.')).toBe(os === 'darwin' && (notchAvailable || recordingIndicator === 'notch'))
 })
 
@@ -544,7 +544,7 @@ it('keeps a failed preference actionable when another preference saves', async (
     const failed = toast.mock.lastCall![0]
     close.mockClear()
     focus = 'general'
-    find(draw(), 'settings-theme').props.onChange({ target: { value: 'light' } })
+    find(draw(), 'ThemeSwitch').props.onChange('light')
     await vi.waitFor(() => expect(settings.setTheme).toHaveBeenCalledWith('light'))
     expect(close).not.toHaveBeenCalledWith(failed.id)
     await (failed.actionProps!.onClick as Function)()
@@ -635,7 +635,7 @@ it.each([false, true])('opens a pending command-search question as a draft when 
 
 it.each([
   ['General', '/settings'], ['Notifications', '/settings/notifications'], ['Recording & notes', '/settings/recording'],
-  ['Connections', '/settings/connections'], ['Storage & backup', '/settings/storage'], ['Beta', '/settings/beta'],
+  ['Agents & Connections', '/settings/connections'], ['Storage & backup', '/settings/storage'], ['Beta', '/settings/beta'],
 ])('opens Settings: %s from the palette inside Settings with Enter', async (name, route) => {
   vi.useFakeTimers()
   vi.stubGlobal('document', { activeElement: null })
@@ -1928,7 +1928,7 @@ it('hands the same shell from the Mac launch to a read error, checking and the r
   expect(workspace.props.route).toBe('')
 })
 
-it.each([false, true])('Back from a Settings detail restores the note and its sidebar (collapsed: %s)', async collapsed => {
+it.each([false, true])('Settings opens as a sheet over the note, and closing it returns to the note and its sidebar (collapsed: %s)', async collapsed => {
   vi.useFakeTimers()
   const go = vi.fn()
   vi.stubGlobal('window', { innerWidth: collapsed ? 800 : 1100, yogurt: {
@@ -1947,19 +1947,52 @@ it.each([false, true])('Back from a Settings detail restores the note and its si
   workspace().go('/note/standup')
   workspace().go('/settings/calendar')
   const shell = workspace()
-  expect(shell.collapsed).toBe(false)
-  const layout = renderer(() => Workspace(shell))()
-  const sidebar = find(find(layout, 'workspace-sidebar'), 'SettingsSidebar')
+  // the note stays the page, with its own sidebar; Settings lies over it with its own list of sections
+  expect(shell.route).toBe('/note/standup')
+  expect(shell.collapsed).toBe(collapsed)
+  expect(find(draw(), 'Note').props.id).toBe('standup')
+  const sidebar = shell.settings.props.sidebar
   expect(renderToStaticMarkup(sidebar)).toContain('data-testid="settings-nav-connections" aria-current="page"')
-  expect(() => find(layout, 'nav-home')).toThrow()
+  expect(shell.settings.props.children.props.focus).toBe('calendar')
+  const layout = renderer(() => Workspace(shell))()
+  expect(find(layout, 'nav-home')).toBeTruthy()
+  expect(find(layout, 'workspace-sidebar').props.inert).toBe(true)
   shell.toggleSidebar()
   sidebar.props.go('/settings/notifications')
   workspace().go('/settings/recordings')
-  workspace().settingsSidebar.props.back()
+  expect(workspace().route).toBe('/note/standup')
+  workspace().settings.props.close()
   expect(go).toHaveBeenLastCalledWith('/note/standup')
+  expect(workspace().settings).toBe(false)
+  expect(workspace().route).toBe('/note/standup')
   expect(workspace().collapsed).toBe(collapsed)
   workspace().forward()
-  expect(workspace().route).toBe('/settings/recordings')
+  expect(workspace().route).toBe('/note/standup')
+  expect(workspace().settings.props.children.props.focus).toBe('recordings')
+})
+
+it('opens Agents & Connections in Settings for the old Agents address, over the page it came from', async () => {
+  vi.useFakeTimers()
+  const go = vi.fn()
+  vi.stubGlobal('window', { innerWidth: 1100, yogurt: {
+    nav: { go }, setup: { state: async () => ({ phase: 'ready' }), onState: vi.fn() },
+    onboarding: { plan: async () => ({ steps: [], intro: false }) },
+  } })
+  const draw = renderer(App)
+  draw()
+  const [setup, plan] = vi.mocked(useEffect).mock.calls.slice(2, 4)
+  setup[0](); plan[0]()
+  await Promise.resolve()
+  draw()
+  vi.mocked(useEffect).mock.calls[4][0]()
+  vi.runAllTimers()
+  const workspace = () => find(draw(), 'Workspace').props
+  workspace().go('/today')
+  workspace().go('/agents')
+  expect(go).toHaveBeenLastCalledWith('/settings/connections')
+  expect(workspace().route).toBe('/today')
+  expect(workspace().settings.props.children.props.focus).toBe('connections')
+  expect(() => find(draw(), 'AgentsHub')).toThrow()
 })
 
 it('indexes the Markdown folder setting in Storage & backup in every language', async () => {
@@ -2026,7 +2059,7 @@ it('keeps Settings open when Escape dismisses a native select, then allows Back 
   escape(event)
   expect(go).not.toHaveBeenCalled()
   expect(event.preventDefault).not.toHaveBeenCalled()
-  expect(find(draw(), 'Workspace').props.route).toBe('/settings/recording')
+  expect(find(draw(), 'Workspace').props.settings.props.children.props.focus).toBe('recording')
   doc.activeElement = { tagName: 'BUTTON' }
   escape(event)
   expect(go).toHaveBeenCalledExactlyOnceWith('')

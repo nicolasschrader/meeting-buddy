@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { isAppRoute } from '../src/shared/routes'
+import { canonicalRoute, isAppRoute } from '../src/shared/routes'
 import { shiftDay, stepAgendaDay, weekDates, eventPhase } from '../src/renderer/src/agenda'
 
 it('keeps the logo in place without continuing the note footer divider across the sidebar', () => {
@@ -18,6 +18,11 @@ describe('workspace routes', () => {
     for (const route of ['', '/meetings', '/search', '/chat', '/trash', '/settings', '/settings/recording', '/settings/dictation', '/settings/notifications', '/settings/import', '/settings/connections', '/settings/storage', '/settings/beta', '/settings/calendar', '/settings/recordings', '/settings/notes-model', '/note/a-123', '/chat/c-123', '/folder/b-456']) expect(isAppRoute(route)).toBe(true)
     for (const route of [null, 1, '/note/', '/note/../secrets', '/note/a?x=1', '/search?q=sample', '/folder/', '/folder/../x', '/folders', '/settings/unknown', '/settings/notifications/unknown', '/settings/notes/updates', 'https://example.com', '/other']) expect(isAppRoute(route)).toBe(false)
   })
+})
+it('sends the old Agents address to Agents & Connections in Settings and leaves every other route alone', () => {
+  expect(isAppRoute('/agents')).toBe(true)
+  expect(canonicalRoute('/agents')).toBe('/settings/connections')
+  for (const route of ['', '/today', '/settings', '/settings/connections', '/note/a-123']) expect(canonicalRoute(route)).toBe(route)
 })
 describe('agenda dates', () => {
   it.each([

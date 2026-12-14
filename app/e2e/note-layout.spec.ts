@@ -76,7 +76,9 @@ test('the workspace keeps Meetings and Back navigation, including a return from 
     await expect(page.getByTestId('nav-back')).toBeVisible()
     await page.keyboard.press('Meta+,')
     await expect(page.getByTestId('settings')).toBeVisible()
-    await page.getByTestId('nav-back').click()
+    // Settings lies over the note; closing it is the way back
+    await page.getByTestId('settings-back').click()
+    await expect(page.getByTestId('settings')).toHaveCount(0)
     await expect(page.getByTestId('note-title')).toBeVisible()
     await expect(page.getByTestId('nav-back')).toBeVisible()
     await page.getByTestId('nav-home').click()

@@ -24,7 +24,7 @@ async function render(status: CompanionStatus | null, ...extra: unknown[]) {
 it('not paired: explains it and offers Pair a phone, with the Wi-Fi note', async () => {
   const html = await render(idle)
   expect(html).toMatch(/<h2[^>]*>iPhone<\/h2>/)
-  expect(html).toContain('Already have Yogurt on your iPhone?')
+  expect(html).toContain('Already have Meeting Buddy on your iPhone?')
   expect(html).not.toContain('href=')
   expect(html).toContain('data-testid="phone-pair"')
   expect(html).toContain('Pair a phone')
@@ -36,7 +36,7 @@ it('not paired: explains it and offers Pair a phone, with the Wi-Fi note', async
 it('pairing: the six digits large in two groups, what to do with them, a countdown and Cancel', async () => {
   const html = await render({ ...idle, pairing: { code: '482913', expiresAt: NOW + 102_000, attemptsLeft: 5 } })
   expect(html).toMatch(/data-testid="phone-code"[^>]*>.*482.*913/)
-  expect(html).toContain('Open Yogurt on your iPhone and type this code')
+  expect(html).toContain('Open Meeting Buddy on your iPhone and type this code')
   expect(html).toContain('Code works for 1:42')
   expect(html).toContain('data-testid="phone-cancel"')
   expect(html).toContain(WIFI)
@@ -48,19 +48,19 @@ it('closed pairing and failures say why, and offer to start again', async () => 
   for (const [s, text] of [
     [{ ...idle, pairingClosed: 'tooMany' }, 'Too many wrong codes. Start pairing again.'],
     [{ ...idle, pairingClosed: 'expired' }, 'The code ran out. Start pairing again.'],
-    [{ ...idle, error: 'listen' }, "Yogurt couldn't start pairing. Try again."],
+    [{ ...idle, error: 'listen' }, "Meeting Buddy couldn't start pairing. Try again."],
   ] as const) {
     const html = await render(s as CompanionStatus)
     expect(html).toContain(text)
     expect(html).toContain('data-testid="phone-pair"')
   }
   // a start that failed without a reason from the companion
-  expect(await render(idle, true)).toContain("Yogurt couldn't start pairing. Try again.")
+  expect(await render(idle, true)).toContain("Meeting Buddy couldn't start pairing. Try again.")
 })
 
 it('a keychain that will not open says so and offers no pairing', async () => {
   const html = await render({ ...idle, error: 'keychain' })
-  expect(html).toContain("Yogurt couldn't reach this computer's secure storage, so it can't pair right now.")
+  expect(html).toContain("Meeting Buddy couldn't reach this computer's secure storage, so it can't pair right now.")
   expect(html).not.toContain('data-testid="phone-pair"')
 })
 
@@ -87,13 +87,15 @@ const MAC_NETWORK = 'Yogurt needs Local Network access'
 const NETWORK_HELP = 'Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.'
 const NETWORK_BUTTON = 'Open Privacy & Security settings'
 const PC_NETWORK = "Your iPhone can't see this computer. Allow Yogurt through your firewall on private networks."
+// the keys keep the old name; what is shown says Meeting Buddy
+const shown = (key: string) => key.replace(/\bYogurt\b/g, 'Meeting Buddy')
 
 it('an advert the network refused says how to let the iPhone see this computer, while pairing and once paired', async () => {
   vi.stubGlobal('window', { yogurt: { phone: true, platform: 'darwin' } })
   try {
     const pairing = await render({ ...idle, error: 'network', pairing: { code: '482913', expiresAt: NOW + 102_000, attemptsLeft: 5 } })
-    expect(pairing).toContain(MAC_NETWORK)
-    expect(pairing).toContain(NETWORK_HELP)
+    expect(pairing).toContain(shown(MAC_NETWORK))
+    expect(pairing).toContain(shown(NETWORK_HELP))
     expect(pairing).toContain(NETWORK_BUTTON)
     expect(pairing).toContain('role="alert"')
     expect(pairing).toContain('data-testid="phone-code"')
@@ -102,13 +104,13 @@ it('an advert the network refused says how to let the iPhone see this computer, 
     expect(pairing).toContain('<svg')
     expect(pairing).not.toContain("Your iPhone can't reach this Mac.")
     const paired = await render({ ...idle, error: 'network', paired: { name: 'Test iPhone', lastSeen: NOW } })
-    expect(paired).toContain(MAC_NETWORK)
+    expect(paired).toContain(shown(MAC_NETWORK))
     expect(paired).not.toContain(WIFI)
     for (const platform of ['win32', 'linux']) {
       vi.stubGlobal('window', { yogurt: { phone: true, platform } })
       const other = await render({ ...idle, error: 'network', paired: { name: 'Test iPhone', lastSeen: NOW } })
-      expect(other).toContain(PC_NETWORK)
-      expect(other).not.toContain(MAC_NETWORK)
+      expect(other).toContain(shown(PC_NETWORK))
+      expect(other).not.toContain(shown(MAC_NETWORK))
       expect(other).not.toContain(NETWORK_BUTTON)
     }
   } finally { vi.stubGlobal('window', { yogurt: { phone: true } }) }
@@ -119,12 +121,12 @@ it('keeps the callout while the network error persists, and removes it when the 
   for (const pairingClosed of [null, 'expired', 'tooMany'] as const) {
     const status = { ...idle, pairingClosed, error: 'network' as const }
     const html = await render(status)
-    expect(html).toContain(MAC_NETWORK)
+    expect(html).toContain(shown(MAC_NETWORK))
     expect(html).toContain('data-testid="phone-network-settings"')
     expect(html).toContain('data-testid="phone-pair"')
     expect(await render({ ...status, error: null })).not.toContain('data-testid="phone-network"')
   }
-  expect(await render({ ...idle, paired: { name: 'Test iPhone', lastSeen: NOW }, connected: true })).not.toContain(MAC_NETWORK)
+  expect(await render({ ...idle, paired: { name: 'Test iPhone', lastSeen: NOW }, connected: true })).not.toContain(shown(MAC_NETWORK))
 })
 
 it('shows nothing when the companion is not running', async () => {

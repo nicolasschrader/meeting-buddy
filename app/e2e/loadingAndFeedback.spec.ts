@@ -33,7 +33,9 @@ test('first reads have skeletons; a loaded transcript stays mounted across tabs'
     await page.screenshot({ path: testInfo.outputPath('settings-loading.png') })
     await expect(page.getByTestId('settings-loading')).toHaveCount(0)
     await page.getByTestId('settings-back').click()
-    await expect(page.getByTestId('meetings-loading')).toBeVisible()
+    // Meetings stayed mounted beneath the sheet: nothing to read again
+    await expect(page.getByTestId('settings')).toHaveCount(0)
+    await expect(page.getByTestId('meetings-loading')).toHaveCount(0)
     await expect(page.getByTestId('new-note')).toBeVisible()
     expect((await page.getByTestId('workspace-heading').boundingBox())!.x).toBe(startX)
     await expect(page.getByTestId('meetings-loading')).toHaveCount(0)
@@ -87,7 +89,9 @@ test('the same Undo toast clears docked controls across pages and stays reachabl
     const expectPosition = (bar?: string) => expect.poll(() => toast.evaluate((el, selector) => {
       const rect = el.getBoundingClientRect()
       const edge = selector ? document.querySelector(selector)?.getBoundingClientRect().top : innerHeight
-      return edge === undefined ? null : [Math.round(innerWidth - rect.right), Math.round(edge - rect.bottom)]
+      // 20px clear of the window edge, or of the Inbox & Agents rail while it is open
+      const end = document.querySelector('.workspace[data-rail=true] .workspace-rail-gap')?.getBoundingClientRect().left ?? innerWidth
+      return edge === undefined ? null : [Math.round(end - rect.right), Math.round(edge - rect.bottom)]
     }, bar)).toEqual([20, bar ? 12 : 20])
     await expectPosition()
     const original = await toast.elementHandle()
@@ -104,7 +108,10 @@ test('the same Undo toast clears docked controls across pages and stays reachabl
     expect(await page.locator(threadComposer).boundingBox()).toEqual(beforeToast)
     await page.evaluate(() => window.yogurt.nav.go('/settings'))
     await expect(page.locator('.settings-screen')).toBeVisible()
-    await expectPosition()
+    // Settings is a sheet over the thread: the toast keeps its place above the composer beneath, and stays in reach
+    await expectPosition(threadComposer)
+    await expect(page.getByTestId('trash-undo')).toBeInViewport()
+    expect(await page.getByTestId('trash-undo').evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })).toBe(true)
     await page.getByTestId('settings-back').click()
     await expectPosition(threadComposer)
     await page.getByTestId('sidebar-collapse').click()

@@ -16,7 +16,10 @@ import { randomUUID } from 'node:crypto'
 import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
-import { mdToDoc, type PMNode } from '../shared/markdown'
+import { escapeText, mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, splitAnchor, stripAnchors, type PMNode } from '../shared/markdown'
+import type { MeetingAttachment, MeetingTask, NoteSide, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
+import { dueAtOf, extractNoteTasks, extractSummaryItems, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask } from './tasks'
+import { appEvents } from './events'
 
 type Row = Record<string, unknown>
 
@@ -30,6 +33,12 @@ export type Meeting = {
   eventTitle?: string | null
   eventCalendarName?: string | null
   eventCalendarSource?: string | null
+  /** The calendar's own id, so a Smart Workspace can claim its meetings */
+  eventCalendarId?: string | null
+  /** Set by touchMeeting when something changed late (a summary, an import): the Local API's since-polling sees it */
+  updatedAt?: number
+  /** The summary template chosen for this meeting (templates:setForMeeting); its workspace's or the default otherwise */
+  templateId?: string
   /** The event address, or a known own address matching an attendee on an unlinked note. */
   ownEmail?: string | null
   source?: string
@@ -52,7 +61,10 @@ export type Meeting = {
   transcriptionAgain?: boolean
   /** when it was moved to the Trash; there it is out of every list, search and chat until restored */
   trashedAt?: number
+  /** 'note': a note of its own, out of the meeting lists until it records; a meeting otherwise */
+  kind?: MeetingKind
 }
+export type MeetingKind = 'meeting' | 'note' | 'day'
 /** speaker: 'me' on the mic; on the other side the name the call app showed talking (callNames), null for Them */
 export type Segment = { id: number; meetingId: string; track: 'me' | 'them'; startMs: number; endMs: number; text: string; speaker: string | null
   /** an echo of the other side found on the mic: kept, but out of the transcript, notes, search and export until shown again */
@@ -82,8 +94,12 @@ const toMeeting = (r: Row): Meeting => ({
   ...(r.event_title == null ? {} : { eventTitle: String(r.event_title) }),
   ...(r.event_calendar_name == null ? {} : { eventCalendarName: String(r.event_calendar_name) }),
   ...(r.event_calendar_source == null ? {} : { eventCalendarSource: String(r.event_calendar_source) }),
+  ...(r.event_calendar_id == null ? {} : { eventCalendarId: String(r.event_calendar_id) }),
+  ...(r.updated_at == null ? {} : { updatedAt: Number(r.updated_at) }),
+  ...(r.template_id == null ? {} : { templateId: String(r.template_id) }),
   ...(r.duration_ms == null ? {} : { durationMs: Number(r.duration_ms) }),
   ...(r.trashed_at == null ? {} : { trashedAt: Number(r.trashed_at) }),
+  ...(r.kind === 'note' || r.kind === 'day' ? { kind: r.kind } : {}),
 })
 const draftLine = (s: Omit<Segment, 'id'>) => ({ ...s, speaker: segmentSpeaker(s.speaker) })
 export const readDraftLines = (payload: unknown): Omit<Segment, 'id'>[] => JSON.parse(String(payload)).map(draftLine)
@@ -99,14 +115,43 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hang
 const CJK_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu
 
 /** A named group of meetings; a meeting can be in several. count: how many meetings are in it */
-export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start; none when empty */ latestAt?: number }
+export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start; none when empty */ latestAt?: number
+  /** Smart Workspace settings, when the folder has any */
+  workspace?: WorkspaceConfig }
 const toFolder = (r: Row): Folder => ({ id: String(r.id), name: String(r.name), createdAt: Number(r.created_at), count: Number(r.count ?? 0), ...folderAppearance(r.icon, r.color),
-  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }) })
+  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }), ...(r.workspace == null ? {} : { workspace: readWorkspace(r.workspace) }) })
+/** A workspace config from the window or the database, cleaned; undefined when it isn't one */
+export function cleanWorkspace(v: unknown): WorkspaceConfig | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const o = v as Record<string, unknown>
+  const str = (x: unknown, max: number) => typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined
+  if (o.calendarIds !== undefined && !Array.isArray(o.calendarIds)) return undefined
+  const calendarIds = [...new Set(((o.calendarIds as unknown[] | undefined) ?? []).flatMap((x) => str(x, 500) ?? []))].slice(0, 50)
+  const webhookUrl = str(o.webhookUrl, 2000)
+  if (webhookUrl && !/^https?:\/\//i.test(webhookUrl)) return undefined
+  const defaultTemplateId = str(o.defaultTemplateId, 64), agentMd = str(o.agentMd, 20_000)
+  return { calendarIds, autoAssign: o.autoAssign !== false, ...(defaultTemplateId ? { defaultTemplateId } : {}), ...(agentMd ? { agentMd } : {}), ...(webhookUrl ? { webhookUrl } : {}) }
+}
+const readWorkspace = (raw: unknown): WorkspaceConfig => { try { return cleanWorkspace(JSON.parse(String(raw))) ?? { calendarIds: [], autoAssign: true } } catch { return { calendarIds: [], autoAssign: true } } }
+const toTask = (r: Row): MeetingTask => ({ id: String(r.id), meetingId: r.meeting_id == null ? null : String(r.meeting_id), text: String(r.text), owner: r.owner == null ? null : String(r.owner),
+  email: r.email == null ? null : String(r.email), dueDate: r.due_date == null ? null : String(r.due_date), kind: String(r.kind) as TaskKind, done: Number(r.done) === 1,
+  reminderId: r.reminder_id == null ? null : String(r.reminder_id), source: r.source === 'manual' || r.source === 'note' ? r.source : 'summary', createdAt: Number(r.created_at), updatedAt: Number(r.updated_at),
+  completedAt: r.completed_at == null ? null : Number(r.completed_at),
+  ...(r.m_title == null ? {} : { meetingTitle: String(r.m_title), meetingStartedAt: Number(r.m_started_at) }),
+  ...(r.m_kind === 'meeting' || r.m_kind === 'note' || r.m_kind === 'day' ? { meetingKind: r.m_kind } : {}),
+  ...(r.anchor == null ? {} : { anchor: String(r.anchor) }), ...(r.side === 'mine' || r.side === 'enhanced' ? { side: r.side } : {}),
+  ...(r.due_at == null ? {} : { dueAt: Number(r.due_at) }), ...(Number(r.has_due_time ?? 0) === 1 ? { hasDueTime: true as const } : {}),
+  ...([1, 2, 3].includes(Number(r.priority)) ? { priority: Number(r.priority) as 1 | 2 | 3 } : {}), ...(r.body == null ? {} : { body: String(r.body) }) })
+/** the task columns and its meeting's title, start and kind */
+const TASK_COLS = 't.*, m.title AS m_title, m.started_at AS m_started_at, m.kind AS m_kind'
+const toAttachment = (r: Row): MeetingAttachment => ({ id: String(r.id), meetingId: String(r.meeting_id), name: String(r.name), kind: String(r.kind) as MeetingAttachment['kind'],
+  path: r.path == null ? null : String(r.path), textExcerpt: String(r.text_excerpt ?? ''), createdAt: Number(r.created_at) })
 const folderAppearance = (icon: unknown, color: unknown): FolderAppearance => ({ icon: isFolderIcon(icon) ? icon : 'folder', color: isFolderColor(color) ? color : 'default' })
 /** a meeting column's value is not a meeting in the Trash */
 const notTrashed = (col: string) => ` AND ${col} NOT IN (SELECT id FROM meetings WHERE trashed_at IS NOT NULL)`
 const FOLDER_COLS = `sp.*, (SELECT count(*) FROM folder_meetings x WHERE x.folder_id = sp.id${notTrashed('x.meeting_id')}) AS count,
-  (SELECT max(m.started_at) FROM folder_meetings x JOIN meetings m ON m.id = x.meeting_id WHERE x.folder_id = sp.id AND m.trashed_at IS NULL) AS latest_at`
+  (SELECT max(m.started_at) FROM folder_meetings x JOIN meetings m ON m.id = x.meeting_id WHERE x.folder_id = sp.id AND m.trashed_at IS NULL) AS latest_at,
+  (SELECT w.config FROM workspace_configs w WHERE w.folder_id = sp.id) AS workspace`
 /** a folder name: one line, trimmed, at most 200 characters; blank is no name */
 const folderName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 200)
 
@@ -133,7 +178,7 @@ function decodeEntities(text: string): string {
 }
 /** Use the editor's Markdown parser, then discard formatting and link destinations. */
 function plainLine(line: string): string {
-  const body = line.replace(/^\s*#{1,6}\s+/, '').replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/^\[[ xX]\]\s+/, '')
+  const body = stripAnchors(line).replace(/^\s*#{1,6}\s+/, '').replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/^\[[ xX]\]\s+/, '')
   return decodeEntities(nodeText(mdToDoc(body, { inlineCode: true })))
 }
 const HEADING_LINE = /^\s*#{1,6}\s+/
@@ -145,16 +190,21 @@ const plain = (md: string) => md.split('\n').map(l => {
 
 /** the first lines of the notes, headings left out (they say little on their own) */
 function previewOf(enhanced: string | null, mine: string): string {
-  const md = enhanced?.trim() ? enhanced : mine
+  // a checklist line reads as its words: "- [ ] Book the venue" -> "Book the venue"
+  // the notes come cut at 600 characters: an anchor cut there is stripped too
+  const md = stripAnchors(enhanced?.trim() ? enhanced : mine).replace(/[ \t]\^(?:t[0-9a-z]{0,7})?$/, '').replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[[ xX]\]\s+/gm, '$1')
   const body = md.split('\n').filter((l) => !HEADING_LINE.test(l)).join('\n')
   const text = plain(body.trim() ? body : md)
   return text.length > 240 ? text.slice(0, 240).replace(/\s+\S*$/, '') + '…' : text
 }
 
+/** a line's anchor in FTS highlight output, a mark inside it (the words split at "^"), so stripAnchors misses it: the marks stay, empty */
+const MARKED_ANCHOR = /[ \t]\^[\u0002\u0003]*t(?:[\u0002\u0003]*[0-9a-z]){8}[\u0002\u0003]*(?=[ \t]*$)/gm
+const unmarkAnchors = (s: string) => s.replace(MARKED_ANCHOR, (a) => a.replace(/[^\u0002\u0003]/g, '')).replaceAll(OPEN + CLOSE, '')
 /** an FTS snippet with OPEN/CLOSE marks → pieces of plain text */
 function partsOf(snippet: string): SnippetPart[] {
   const parts: SnippetPart[] = []
-  const text = plain(snippet), words = [...text.matchAll(/\S+/g)]
+  const text = plain(unmarkAnchors(snippet)), words = [...text.matchAll(/\S+/g)]
   const first = Math.max(0, words.findIndex(w => w[0].includes(OPEN)) - 6), last = Math.min(words.length, first + 24)
   // Crop after cleaning: a raw FTS snippet can cut off the start of bold text or a link.
   const excerpt = (first ? '…' : '') + text.slice(words[first]?.index ?? 0, last < words.length ? words[last].index : text.length).trimEnd() + (last < words.length ? '…' : '')
@@ -317,6 +367,32 @@ export class Store {
     if (!meetingCols.includes('duration_ms')) this.db.exec('ALTER TABLE meetings ADD COLUMN duration_ms INTEGER')
     if (!meetingCols.includes('language')) this.db.exec('ALTER TABLE meetings ADD COLUMN language TEXT')
     if (!meetingCols.includes('trashed_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN trashed_at INTEGER')
+    for (const [name, type] of [['event_calendar_id', 'TEXT'], ['updated_at', 'INTEGER'], ['template_id', 'TEXT']]) {
+      if (!meetingCols.includes(name)) this.db.exec(`ALTER TABLE meetings ADD COLUMN ${name} ${type}`)
+    }
+    // Meeting Buddy v2: Smart Workspaces, tasks and timeline from summaries, files attached to a meeting
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS workspace_configs (folder_id TEXT PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE, config TEXT NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS meeting_tasks (
+        id TEXT PRIMARY KEY, meeting_id TEXT REFERENCES meetings(id) ON DELETE CASCADE, text TEXT NOT NULL, owner TEXT, email TEXT, due_date TEXT,
+        kind TEXT NOT NULL DEFAULT 'action', done INTEGER NOT NULL DEFAULT 0, reminder_id TEXT, source TEXT NOT NULL DEFAULT 'summary', position INTEGER NOT NULL DEFAULT 0,
+        announced INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS meeting_tasks_meeting ON meeting_tasks(meeting_id, position);
+      CREATE TABLE IF NOT EXISTS meeting_timeline (
+        id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, label TEXT NOT NULL, detail TEXT, kind TEXT NOT NULL DEFAULT 'event',
+        at_text TEXT, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS meeting_timeline_meeting ON meeting_timeline(meeting_id, position);
+      CREATE TABLE IF NOT EXISTS meeting_attachments (
+        id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL, path TEXT,
+        text_excerpt TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS meeting_attachments_meeting ON meeting_attachments(meeting_id, created_at);`)
+    const taskCols = (this.db.prepare('PRAGMA table_info(meeting_tasks)').all() as Row[]).map((r) => String(r.name))
+    if (!taskCols.includes('announced')) this.db.exec('ALTER TABLE meeting_tasks ADD COLUMN announced INTEGER NOT NULL DEFAULT 0')
+    // deleted: a summary task removed by hand stays as a tombstone so a resync never brings it back. box_done: a "- [ ]" box as last read
+    if (!taskCols.includes('deleted')) this.db.exec('ALTER TABLE meeting_tasks ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0')
+    if (!taskCols.includes('box_done')) this.db.exec('ALTER TABLE meeting_tasks ADD COLUMN box_done INTEGER')
+    // completed_at: when it was ticked, for Today's done count (updated_at moves on every edit). Tasks done before it existed: their last edit
+    if (!taskCols.includes('completed_at')) this.db.exec('ALTER TABLE meeting_tasks ADD COLUMN completed_at INTEGER; UPDATE meeting_tasks SET completed_at = updated_at WHERE done = 1')
     // Existing notes and older backups have no attendee edit history, including lists cleared by hand.
     if (!meetingCols.includes('keep_attendees')) this.db.exec('ALTER TABLE meetings ADD COLUMN keep_attendees INTEGER NOT NULL DEFAULT 1')
     if (!meetingCols.includes('title_source')) {
@@ -367,6 +443,42 @@ export class Store {
       this.db.exec(`UPDATE meetings SET transcription_pending = 1 WHERE state IN ('stopped', 'done') AND trashed_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id = meetings.id)`)
       this.db.exec('PRAGMA user_version = 2')
+    }
+    // Notes of their own (kind 'note') live in meetings too, so they keep search, folders, Trash, backup and the phone.
+    if (!meetingCols.includes('kind')) this.db.exec("ALTER TABLE meetings ADD COLUMN kind TEXT NOT NULL DEFAULT 'meeting'")
+    if (!meetingCols.includes('favorited_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN favorited_at INTEGER')
+    // Once: hand-written notes from before (no event, never recorded) become notes.
+    if (Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version) < 3) {
+      this.db.exec(`UPDATE meetings SET kind = 'note' WHERE state = 'prepared' AND event_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id = meetings.id)`)
+      this.db.exec('PRAGMA user_version = 3')
+    }
+    // A day of its own as a note (kind 'day' with its day_key, one per local day), and tasks that are whole: the anchor of their line, a date, a priority
+    if (!meetingCols.includes('day_key')) this.db.exec('ALTER TABLE meetings ADD COLUMN day_key TEXT')
+    // one day note per day; the first version of the index held every day_key, so a day note that recorded kept its day
+    const dayIndex = this.db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'meetings_day'").get() as Row | undefined
+    if (dayIndex && !String(dayIndex.sql).includes("kind = 'day'")) this.db.exec("DROP INDEX meetings_day; UPDATE meetings SET day_key = NULL WHERE kind != 'day'")
+    this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS meetings_day ON meetings(day_key) WHERE kind = 'day'")
+    for (const [name, type] of [['anchor', 'TEXT'], ['side', 'TEXT'], ['due_at', 'INTEGER'], ['has_due_time', 'INTEGER NOT NULL DEFAULT 0'], ['priority', 'INTEGER NOT NULL DEFAULT 0'],
+      ['body', 'TEXT'], ['waiting_since', 'INTEGER'], ['favorited_at', 'INTEGER'], ['trashed_at', 'INTEGER']]) {
+      if (!taskCols.includes(name)) this.db.exec(`ALTER TABLE meeting_tasks ADD COLUMN ${name} ${type}`)
+    }
+    this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS meeting_tasks_anchor ON meeting_tasks(meeting_id, anchor) WHERE anchor IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS meeting_tasks_due ON meeting_tasks(due_at) WHERE done = 0`)
+    // tasks hidden while typing that a quit never purged (a crash)
+    this.purgeHiddenNoteTasks()
+    // Once: a task's free-text due date ("Friday") read as a date, from when it was said; the text stays for what can't be read
+    if (Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version) < 4) {
+      this.db.exec('BEGIN')
+      try {
+        const set = this.db.prepare('UPDATE meeting_tasks SET due_at = ?, has_due_time = ? WHERE id = ?')
+        for (const r of this.db.prepare(`SELECT t.id, t.due_date, COALESCE(m.started_at, t.created_at) AS said FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
+          WHERE t.due_date IS NOT NULL AND t.due_at IS NULL`).all() as Row[]) {
+          const due = dueAtOf(String(r.due_date), Number(r.said))
+          if (due) set.run(due.at, due.hasTime ? 1 : 0, String(r.id))
+        }
+        this.db.exec('PRAGMA user_version = 4; COMMIT')
+      } catch (e) { this.db.exec('ROLLBACK'); throw e }
     }
   }
   private readMeeting(r: Row): Meeting {
@@ -428,6 +540,8 @@ export class Store {
   }
 
   createMeeting(m: Omit<Meeting, 'id' | 'language' | 'titleSource'> & { language?: string | null; titleSource?: TitleSource; folderId?: string }, id: string = randomUUID()): Meeting {
+    // imports (another app, an uploaded file) can be dated long ago: stamped so since-polling still sees them arrive
+    const updatedAt = m.updatedAt ?? (m.source != null ? Date.now() : null)
     return this.writeAtomically(() => {
       const language = m.language ?? null
       const ownEmail = m.eventId ? normalizedEmail(m.ownEmail) : null
@@ -435,16 +549,19 @@ export class Store {
       const titleSource = m.titleSource ?? sourceOf(m.title, m.eventId)
       this.db.prepare('INSERT INTO meetings (id, title, started_at, ended_at, event_id, app, attendees, state, language, title_source, duration_ms, event_started_at, event_ended_at, event_title, event_calendar_name, event_calendar_source, source, source_id, transcription_pending, transcription_deferred, own_email, keep_attendees, summary_manual, transcription_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, m.title, m.startedAt, m.endedAt, m.eventId, m.app, JSON.stringify(m.attendees), m.state, language, titleSource, m.durationMs ?? null, m.eventStartedAt ?? null, m.eventEndedAt ?? null, m.eventTitle ?? null, m.eventCalendarName ?? null, m.eventCalendarSource ?? null, m.source ?? null, m.sourceId ?? null, Number(!!m.transcriptionPending), Number(!!m.transcriptionDeferred), ownEmail, Number(!!m.keepAttendees), Number(!!m.summaryManual), m.transcriptionState ?? null)
+      this.db.prepare('UPDATE meetings SET event_calendar_id = ?, updated_at = ?, template_id = ?, kind = ? WHERE id = ?').run(m.eventId ? m.eventCalendarId ?? null : null, updatedAt, m.templateId ?? null, m.kind ?? 'meeting', id)
       rememberPeople(this.db, m.attendees)
       if (m.trashedAt != null) this.trashMeeting(id, m.trashedAt)
       if (m.folderId !== undefined) this.addToFolder(m.folderId, id)
+      // a prepared agenda note stays out of folders until it records: tidyPrepared only removes unused notes that are in none
+      if (m.eventId && m.eventCalendarId && m.state !== 'prepared') this.autoAssignWorkspaces(id, m.eventCalendarId)
       return this.meeting(id)!
     })
   }
   updateMeeting(id: string, patch: Partial<Omit<Meeting, 'id'>>) {
     if (patch.ownEmail) this.rememberOwnEmail(patch.ownEmail)
     if (patch.attendees) rememberPeople(this.db, patch.attendees)
-    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', sourceId: 'source_id' }
+    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', sourceId: 'source_id', eventCalendarId: 'event_calendar_id', templateId: 'template_id', updatedAt: 'updated_at', kind: 'kind' }
     const keys = Object.keys(patch).filter((k) => k in col && (patch as Row)[k] !== undefined)
     if (!keys.length) return
     const vals = keys.map(k => {
@@ -453,19 +570,36 @@ export class Store {
       return typeof value === 'boolean' ? Number(value) : value as string | number | null
     })
     const assignments = keys.map(k => `${col[k]} = ?`)
+    // a note that records, or is given audio to transcribe, is a meeting from then on
+    const toMeeting = patch.kind === undefined && (patch.state && patch.state !== 'prepared' || patch.transcriptionPending)
+    if (toMeeting) assignments.push("kind = 'meeting'")
+    // a day note that becomes anything else leaves its day, so the day gets a note of its own again
+    if (toMeeting || patch.kind !== undefined && patch.kind !== 'day') assignments.push('day_key = NULL')
     if (patch.attendees) {
       // Expire the dismissal on the first different set, even if the old set returns later.
       assignments.push('dismissed_attendees = CASE WHEN dismissed_attendees = ? THEN dismissed_attendees END')
       vals.push(attendeeMembership(patch.attendees))
     }
+    const claim = patch.eventCalendarId || patch.state === 'recording'
+    const before = claim ? this.db.prepare('SELECT state, event_calendar_id FROM meetings WHERE id = ?').get(id) as Row | undefined : undefined
     this.db.prepare(`UPDATE meetings SET ${assignments.join(', ')} WHERE id = ?`).run(...vals, id)
+    // linked to another calendar, or a prepared note started recording: a Smart Workspace for that calendar claims it.
+    // A resume is neither, so a meeting taken out of a workspace by hand stays out. Read raw: a prepared start must not
+    // depend on reading the meeting back (meeting.test)
+    if (claim) {
+      const r = this.db.prepare('SELECT state, event_calendar_id FROM meetings WHERE id = ?').get(id) as Row | undefined
+      const fresh = before?.state === 'prepared' || before?.event_calendar_id !== r?.event_calendar_id
+      if (fresh && r?.event_calendar_id != null && r.state !== 'prepared') this.autoAssignWorkspaces(id, String(r.event_calendar_id))
+    }
   }
+  /** Something about the meeting changed after it was first listed (a summary, an import): since-polling sees it again */
+  touchMeeting(id: string, at = Date.now()) { this.db.prepare('UPDATE meetings SET updated_at = ? WHERE id = ?').run(at, id) }
   /** Refresh every note still linked to this occurrence, including alternate calendar IDs. */
   rememberEvent(event: CalEvent): Meeting[] {
     this.rememberOwnEmail(event.ownEmail)
     const ids = eventIds(event)
-    const values = [event.start, event.end, event.title, event.calendar?.name ?? null, event.calendar?.source ?? null, normalizedEmail(event.ownEmail)]
-    const columns = ['event_started_at', 'event_ended_at', 'event_title', 'event_calendar_name', 'event_calendar_source', 'own_email']
+    const values = [event.start, event.end, event.title, event.calendar?.name ?? null, event.calendar?.source ?? null, normalizedEmail(event.ownEmail), event.calendar?.id ?? null]
+    const columns = ['event_started_at', 'event_ended_at', 'event_title', 'event_calendar_name', 'event_calendar_source', 'own_email', 'event_calendar_id']
     const rows = this.db.prepare(`UPDATE meetings SET ${columns.map(c => `${c} = ?`).join(', ')}
       WHERE event_id IN (${ids.map(() => '?').join(', ')}) AND (${columns.map(c => `${c} IS NOT ?`).join(' OR ')}) RETURNING *`)
       .all(...values, ...ids, ...values) as Row[]
@@ -524,8 +658,20 @@ export class Store {
   }
   meetings({ before, limit }: { before?: number; limit: number }): Meeting[] {
     const rows = before == null
-      ? this.db.prepare('SELECT * FROM meetings WHERE trashed_at IS NULL ORDER BY started_at DESC, rowid DESC LIMIT ?').all(limit)
-      : this.db.prepare('SELECT * FROM meetings WHERE trashed_at IS NULL AND started_at < ? ORDER BY started_at DESC, rowid DESC LIMIT ?').all(before, limit)
+      ? this.db.prepare("SELECT * FROM meetings WHERE trashed_at IS NULL AND kind = 'meeting' ORDER BY started_at DESC, rowid DESC LIMIT ?").all(limit)
+      : this.db.prepare("SELECT * FROM meetings WHERE trashed_at IS NULL AND kind = 'meeting' AND started_at < ? ORDER BY started_at DESC, rowid DESC LIMIT ?").all(before, limit)
+    return (rows as Row[]).map(r => this.readMeeting(r))
+  }
+
+  /**
+   * The local API's polling (api/server.ts): meetings that started or ended at or after `since`, oldest change first so a
+   * poller can page forward; optionally only one folder's. Never the Trash.
+   */
+  meetingsSince({ since, limit, folder }: { since: number; limit: number; folder?: string }): Meeting[] {
+    // updated_at: a summary written late or an import dated long ago is a change too (changeOf in api/server.ts orders the same way)
+    const rows = this.db.prepare(`SELECT * FROM meetings WHERE trashed_at IS NULL AND kind = 'meeting' AND (started_at >= ? OR ended_at >= ? OR updated_at >= ?)
+      AND (? IS NULL OR id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id = ?))
+      ORDER BY MAX(started_at, COALESCE(ended_at, started_at), COALESCE(updated_at, 0)) ASC, rowid ASC LIMIT ?`).all(since, since, since, folder ?? null, folder ?? null, limit)
     return (rows as Row[]).map(r => this.readMeeting(r))
   }
 
@@ -684,14 +830,28 @@ export class Store {
     const r = this.db.prepare('SELECT mine, enhanced, edited FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
     return r ? { mine: String(r.mine), enhanced: r.enhanced == null ? null : String(r.enhanced), edited: Number(r.edited) === 1 } : { mine: '', enhanced: null, edited: false }
   }
-  setNotes(meetingId: string, patch: Partial<Notes>) {
+  /** typing: a save from the editor as someone types, so a "- [ ]" line becomes a task only once it holds still (syncNoteItems) */
+  /** The notes as they leave the app (exports, share, prompts, AI apps, the API, the phone): without task anchors */
+  notesOut(meetingId: string): Notes {
+    return notesWithoutAnchors(this.notes(meetingId))
+  }
+  setNotes(meetingId: string, patch: Partial<Notes>, o: { typing?: boolean } = {}) {
     const cur = this.notes(meetingId)
     const mine = patch.mine ?? cur.mine
     const enhanced = patch.enhanced === undefined ? cur.enhanced : patch.enhanced
     const edited = patch.edited ?? cur.edited
     this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited) VALUES (?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited')
       .run(meetingId, mine, enhanced, edited ? 1 : 0)
+    // every way a summary is saved (written, edited, an API or MCP write, an import) keeps its tasks and timeline in step
+    if (enhanced !== cur.enhanced) {
+      try { this.syncSummaryItems(meetingId, enhanced ?? '') } catch (e) { console.error('could not read tasks from the summary', meetingId, e) }
+    }
+    if (mine !== cur.mine) {
+      try { this.syncNoteItems(meetingId, mine, { stable: !o.typing, rewrite: !o.typing }) } catch (e) { console.error('could not read tasks from the notes', meetingId, e) }
+    }
   }
+  /** Told when typed task lines made, changed or removed tasks (index.ts tells the window) */
+  onTasksChanged: () => void = () => {}
 
   /** Who was at the meeting when the enhanced notes were last written (null: not recorded) */
   writtenWith(meetingId: string): string | null {
@@ -721,14 +881,17 @@ export class Store {
   }
 
   /** Past meetings for the home screen, newest first, a page at a time: before is the last card of the page before */
-  meetingCards({ before, limit, folder, ids }: { ids?: string[]; before?: { at: number; id: string }; limit: number; /** only the meetings in this folder */ folder?: string }): MeetingCard[] {
+  meetingCards({ before, limit, folder, ids, kind }: { ids?: string[]; before?: { at: number; id: string }; limit: number; /** only the meetings in this folder */ folder?: string
+    /** meetings unless asked; a folder's page and cards for search hits hold notes too */
+    kind?: MeetingKind | 'all' }): MeetingCard[] {
+    const only = kind ?? (folder != null || ids ? 'all' : 'meeting')
     const cols = `m.*, substr(n.mine, 1, 600) AS n_mine, substr(n.enhanced, 1, 600) AS n_enhanced,
       (SELECT json_group_array(json_object('id', id, 'name', name, 'icon', icon, 'color', color)) FROM
         (SELECT f.id, f.name, f.icon, f.color FROM folders f JOIN folder_meetings fm ON fm.folder_id = f.id
           WHERE fm.meeting_id = m.id ORDER BY f.name COLLATE NOCASE, f.created_at)) AS card_folders`
     const from = `FROM meetings m LEFT JOIN notes n ON n.meeting_id = m.id${folder == null ? '' : ' JOIN folder_meetings sm ON sm.meeting_id = m.id AND sm.folder_id = ?'} WHERE m.trashed_at IS NULL
-      ${ids ? 'AND m.id IN (SELECT value FROM json_each(?))' : ''}`
-    const sp = [...(folder == null ? [] : [folder]), ...(ids ? [JSON.stringify(ids)] : [])]
+      ${ids ? 'AND m.id IN (SELECT value FROM json_each(?))' : ''}${only === 'all' ? '' : ' AND m.kind = ?'}`
+    const sp = [...(folder == null ? [] : [folder]), ...(ids ? [JSON.stringify(ids)] : []), ...(only === 'all' ? [] : [only])]
     const rows = before == null
       ? this.db.prepare(`SELECT ${cols} ${from} ORDER BY m.started_at DESC, m.id DESC LIMIT ?`).all(...sp, limit)
       : this.db.prepare(`SELECT ${cols} ${from} AND (m.started_at < ? OR (m.started_at = ? AND m.id < ?)) ORDER BY m.started_at DESC, m.id DESC LIMIT ?`)
@@ -760,7 +923,7 @@ export class Store {
   searchPage(q: string, limit: number, folder?: string, options: SearchOptions & Omit<MeetingSearch, 'text'> = {}, browse = false) {
     const folders = options.folders?.length ? options.folders : folder ? [folder] : []
     if (browse && !q.trim() && !options.people?.length && !options.companies?.length) {
-      const where = 'FROM meetings WHERE trashed_at IS NULL'
+      const where = "FROM meetings WHERE trashed_at IS NULL AND kind != 'day'"
         + (folders.length ? ' AND id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN (SELECT value FROM json_each(?)))' : '')
         + (options.date ? ' AND started_at >= ? AND started_at < ?' : '')
       const args = [...(folders.length ? [JSON.stringify(folders)] : []), ...(options.date ? [options.date.start, options.date.end] : [])]
@@ -828,10 +991,12 @@ export class Store {
         if (options.field && options.field !== source.field) continue
         const term = `${source.column}: "${word}"${i === words.length - 1 ? '*' : ''}`
         const collect = (pairs?: string[]) => {
-          const ids = this.db.prepare(`SELECT DISTINCT r.meeting_id ${sourceSql(source, pairs)}${inScope('r.meeting_id')}`)
+          // a word like "te" can match an anchor's letters ("^tea3k2m1q"): notes matched only there are no hit
+          const check = !pairs && source.table === 'notes' && /^t[0-9a-z]{0,8}$/i.test(word)
+          const ids = this.db.prepare(`SELECT ${check ? `r.meeting_id, highlight(notes_fts, ${source.index}, '${OPEN}', '${CLOSE}') AS h` : 'DISTINCT r.meeting_id'} ${sourceSql(source, pairs)}${inScope('r.meeting_id')}`)
           for (const r of ids.iterate(...(pairs ?? [term]), ...args)) {
             const hit = found.get(String(r.meeting_id))
-            if (!hit) continue
+            if (!hit || check && !unmarkAnchors(String(r.h)).includes(OPEN)) continue
             const value = source.field === 'transcript' ? 10 : 20
             hit.scores[i] = Math.max(hit.scores[i], value)
             if (!hit.passage || hit.passage.source.field === 'transcript' && value > 10) hit.passage = { source, term, pairs }
@@ -971,6 +1136,418 @@ export class Store {
   /** The meetings in a folder, newest first: what a question about the whole folder would read */
   folderMeetingIds(folderId: string): string[] {
     return (this.db.prepare('SELECT m.id FROM meetings m JOIN folder_meetings l ON l.meeting_id = m.id WHERE l.folder_id = ? AND m.trashed_at IS NULL ORDER BY m.started_at DESC, m.id DESC').all(folderId) as Row[]).map((r) => String(r.id))
+  }
+
+  // ---------- Smart Workspaces ----------
+  workspace(folderId: string): WorkspaceConfig | undefined {
+    const r = this.db.prepare('SELECT config FROM workspace_configs WHERE folder_id = ?').get(folderId) as Row | undefined
+    return r ? readWorkspace(r.config) : undefined
+  }
+  /** false: no such folder */
+  setWorkspace(folderId: string, config: WorkspaceConfig): boolean {
+    if (!this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(folderId)) return false
+    this.db.prepare('INSERT INTO workspace_configs (folder_id, config, updated_at) VALUES (?, ?, ?) ON CONFLICT(folder_id) DO UPDATE SET config = excluded.config, updated_at = excluded.updated_at')
+      .run(folderId, JSON.stringify(config), Date.now())
+    return true
+  }
+  /** the workspaces of the folders a meeting is in */
+  workspacesOf(meetingId: string): Array<{ folderId: string; config: WorkspaceConfig }> {
+    return (this.db.prepare('SELECT w.folder_id, w.config FROM workspace_configs w JOIN folder_meetings fm ON fm.folder_id = w.folder_id WHERE fm.meeting_id = ? ORDER BY fm.added_at, w.folder_id').all(meetingId) as Row[])
+      .map((r) => ({ folderId: String(r.folder_id), config: readWorkspace(r.config) }))
+  }
+  /** Puts the meeting in every folder whose workspace lists this calendar (and hasn't turned auto-assign off); the folder ids it was added to */
+  autoAssignWorkspaces(meetingId: string, calendarId: string): string[] {
+    const m = this.db.prepare('SELECT trashed_at FROM meetings WHERE id = ?').get(meetingId) as Row | undefined
+    if (!m || m.trashed_at != null) return []
+    const added: string[] = []
+    for (const r of this.db.prepare('SELECT folder_id, config FROM workspace_configs').all() as Row[]) {
+      const config = readWorkspace(r.config), folderId = String(r.folder_id)
+      if (config.autoAssign === false || !config.calendarIds.includes(calendarId)) continue
+      if (this.db.prepare('SELECT 1 FROM folder_meetings WHERE folder_id = ? AND meeting_id = ?').get(folderId, meetingId)) continue
+      this.addToFolder(folderId, meetingId)
+      added.push(folderId)
+    }
+    return added
+  }
+
+  // ---------- tasks and timeline ----------
+  /**
+   * The summary's tasks and timeline, saved for the meeting. Tasks that are still there keep their id, done and reminder;
+   * hand-made tasks are never touched. The timeline is replaced. Nothing is announced here: a summary typed in the
+   * editor saves on every pause, so task.created waits for announceTasks (a finished summary, an API or MCP write).
+   * A line is the same task when its words match exactly, then without case and punctuation, then nearly (same owner, see sameTask).
+   * A task deleted by hand stays deleted when its line comes back.
+   */
+  syncSummaryItems(meetingId: string, md: string): { created: MeetingTask[] } {
+    const { tasks, timeline } = extractSummaryItems(md)
+    const now = Date.now()
+    const created: string[] = []
+    this.writeAtomically(() => {
+      // live tasks first, so a tie goes to the task still on the lists rather than a tombstone
+      const free = (this.db.prepare("SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = 'summary' ORDER BY deleted, position").all(meetingId) as Row[])
+        .map((r) => ({ task: toTask(r), deleted: Number(r.deleted) === 1, box: r.box_done == null ? null : Number(r.box_done) === 1 }))
+      const taken = this.anchorsOf(meetingId)
+      const lines = tasks.map((t, position) => ({ t, position })).filter(({ t }, i) => tasks.findIndex((u) => taskKey(u) === taskKey(t)) === i)
+      const matched = new Map<number, (typeof free)[number]>()
+      const claim = (pick: (t: ExtractedTask, candidates: typeof free) => (typeof free)[number] | undefined) => lines.forEach(({ t }, i) => {
+        if (matched.has(i)) return
+        const old = pick(t, free)
+        if (old) { matched.set(i, old); free.splice(free.indexOf(old), 1) }
+      })
+      // a line that kept its anchor is its task whatever its words now; the words decide for lines without one (a summary written again)
+      claim((t, c) => t.anchor ? c.find((o) => o.task.anchor === t.anchor) : undefined)
+      claim((t, c) => c.find((o) => taskKey(o.task) === taskKey(t)))
+      claim((t, c) => c.find((o) => looseTaskKey(o.task) === looseTaskKey(t)))
+      // reworded lines: live tasks only (a tombstone needs the same words), closest pair first so no worse line takes a task
+      // an owner fixed or half-typed ("May" -> "Maya") is still the same person; no owner only matches no owner
+      const owner = (o: string | null) => looseTaskKey({ text: '', owner: o }).slice(0, -1)
+      const sameOwner = (a: string | null, b: string | null) => owner(a) === owner(b) || (!!owner(a) && !!owner(b) && typo(owner(a), owner(b)))
+      const pairs = lines.flatMap(({ t }, i) => matched.has(i) ? [] : free.filter((o) => !o.deleted && sameOwner(o.task.owner, t.owner) && sameTask(o.task.text, t.text))
+        .map((o) => ({ i, o, d: taskDistance(o.task.text, t.text) })))
+      for (const { i, o } of pairs.sort((a, b) => a.d - b.d)) {
+        if (matched.has(i) || !free.includes(o)) continue
+        matched.set(i, o); free.splice(free.indexOf(o), 1)
+      }
+      lines.forEach(({ t, position }, i) => {
+        const old = matched.get(i)
+        const box = t.checkbox ? (t.done ? 1 : 0) : null
+        if (old) {
+          // a "- [ ]" box decides done only when it changed since it was last read; a plain Next steps bullet keeps what was ticked in the app
+          const done = t.checkbox ? (old.box === null || old.box !== t.done ? t.done : old.task.done) : t.done || old.task.done
+          this.db.prepare('UPDATE meeting_tasks SET text = ?, owner = ?, email = ?, due_date = ?, kind = ?, position = ?, done = ?, box_done = ?, updated_at = CASE WHEN text = ? AND owner IS ? AND due_date IS ? AND kind = ? AND position = ? AND done = ? THEN updated_at ELSE ? END, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?')
+            .run(t.text, t.owner, t.email ?? old.task.email, t.dueDate, t.kind, position, done ? 1 : 0, box, t.text, t.owner, t.dueDate, t.kind, position, done ? 1 : 0, now, done ? 1 : 0, now, old.task.id)
+        } else {
+          const id = randomUUID()
+          const anchor = t.anchor && !taken.has(t.anchor) ? t.anchor : null
+          if (anchor) taken.add(anchor)
+          const due = t.dueDate ? dueAtOf(t.dueDate, now) : undefined
+          this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, box_done, created_at, updated_at, completed_at, anchor, side, due_at, has_due_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'summary', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            .run(id, meetingId, t.text, t.owner, t.email, t.dueDate, t.kind, t.done ? 1 : 0, position, box, now, now, t.done ? now : null, anchor, anchor ? 'enhanced' : null, due?.at ?? null, due?.hasTime ? 1 : 0)
+          created.push(id)
+        }
+      })
+      // a line taken out of the summary takes its task along; a tombstone stays, in case the line comes back
+      for (const gone of free) if (!gone.deleted) this.db.prepare('DELETE FROM meeting_tasks WHERE id = ?').run(gone.task.id)
+      this.db.prepare('DELETE FROM meeting_timeline WHERE meeting_id = ?').run(meetingId)
+      const ins = this.db.prepare('INSERT INTO meeting_timeline (id, meeting_id, label, detail, kind, at_text, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      timeline.forEach((e, position) => ins.run(randomUUID(), meetingId, e.label, e.detail, e.kind, e.atText, position, now))
+    })
+    return { created: created.map((id) => this.task(id)!).filter(Boolean) }
+  }
+  /** task.created for the meeting's tasks not announced yet (once each); the tasks announced. Their lines get their anchors first */
+  announceTasks(meetingId: string): MeetingTask[] {
+    try { this.stampSummary(meetingId) } catch (e) { console.error('could not mark the summary tasks', meetingId, e) }
+    const ids = (this.db.prepare('UPDATE meeting_tasks SET announced = 1 WHERE meeting_id = ? AND announced = 0 AND deleted = 0 RETURNING id').all(meetingId) as Row[]).map((r) => String(r.id))
+    const tasks = ids.map((id) => this.task(id)).filter((t): t is MeetingTask => !!t)
+    for (const task of tasks) appEvents.emit('task.created', { task })
+    return tasks
+  }
+  task(id: string): MeetingTask | undefined {
+    const r = this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id WHERE t.id = ? AND t.deleted = 0 AND t.trashed_at IS NULL`).get(id) as Row | undefined
+    return r ? toTask(r) : undefined
+  }
+  /** Open tasks of meetings in the Trash are left out. Newest meeting first, then in the summary's order. */
+  tasks(filter: { meetingId?: string; done?: boolean } = {}): MeetingTask[] {
+    const rows = this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
+      WHERE t.deleted = 0 AND t.trashed_at IS NULL AND (t.meeting_id IS NULL OR m.trashed_at IS NULL) AND (? IS NULL OR t.meeting_id = ?) AND (? IS NULL OR t.done = ?)
+      ORDER BY COALESCE(m.started_at, t.created_at) DESC, t.meeting_id, t.position, t.created_at`).all(filter.meetingId ?? null, filter.meetingId ?? null, filter.done == null ? null : 1, filter.done ? 1 : 0) as Row[]
+    return rows.map(toTask)
+  }
+  createTask(input: { meetingId?: string | null; text: string; owner?: string | null; email?: string | null; dueDate?: string | null; kind?: TaskKind }): MeetingTask {
+    const id = randomUUID(), now = Date.now()
+    const position = Number((this.db.prepare('SELECT COALESCE(MAX(position) + 1, 0) AS p FROM meeting_tasks WHERE meeting_id IS ?').get(input.meetingId ?? null) as Row).p)
+    this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, announced, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'manual', ?, 1, ?, ?)")
+      .run(id, input.meetingId ?? null, input.text, input.owner ?? null, input.email ?? null, input.dueDate ?? null, input.kind ?? 'action', position, now, now)
+    const task = this.task(id)!
+    appEvents.emit('task.created', { task })
+    return task
+  }
+  /**
+   * Ticked or unticked. Its "- [ ]" line follows in the same write, unless written: the open note's editor ticked the
+   * line itself and its autosave brings it (a write here would be undone by the editor's next save).
+   */
+  setTaskDone(id: string, done: boolean, o: { written?: boolean } = {}): MeetingTask | undefined {
+    const now = Date.now()
+    this.writeAtomically(() => {
+      // SET reads the row as it was: ticking a done task again keeps when it was first ticked
+      this.db.prepare('UPDATE meeting_tasks SET done = ?, updated_at = ?, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?').run(done ? 1 : 0, now, done ? 1 : 0, now, id)
+      const r = this.db.prepare('SELECT meeting_id, anchor, side FROM meeting_tasks WHERE id = ?').get(id) as Row | undefined
+      if (o.written || r?.meeting_id == null || r.anchor == null) return
+      const notes = this.notes(String(r.meeting_id))
+      for (const side of (r.side === 'enhanced' ? ['enhanced', 'mine'] : ['mine', 'enhanced']) as NoteSide[]) {
+        const next = setBoxByAnchor(notes[side] ?? '', String(r.anchor), done)
+        if (next === undefined) continue
+        this.db.prepare(`UPDATE notes SET ${side === 'mine' ? 'mine' : 'enhanced'} = ? WHERE meeting_id = ?`).run(next, String(r.meeting_id))
+        this.db.prepare('UPDATE meeting_tasks SET box_done = ?, side = ? WHERE id = ?').run(done ? 1 : 0, side, id)
+        break
+      }
+    })
+    return this.task(id)
+  }
+  /** Priority, date, words or description changed; words change in its line too. undefined: no such task */
+  updateTask(id: string, patch: TaskPatch): MeetingTask | undefined {
+    const task = this.task(id)
+    if (!task) return undefined
+    const sets: string[] = [], vals: Array<string | number | null> = []
+    if (patch.priority !== undefined) { sets.push('priority = ?'); vals.push(patch.priority) }
+    if (patch.dueAt !== undefined) { sets.push('due_at = ?', 'has_due_time = ?'); vals.push(patch.dueAt, patch.dueAt != null && patch.hasDueTime ? 1 : 0) }
+    if (patch.body !== undefined) { sets.push('body = ?'); vals.push(patch.body?.trim() ? patch.body : null) }
+    if (patch.text !== undefined && patch.text.trim()) { sets.push('text = ?'); vals.push(patch.text.trim()) }
+    if (!sets.length) return task
+    this.writeAtomically(() => {
+      this.db.prepare(`UPDATE meeting_tasks SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...vals, Date.now(), id)
+      if (patch.text?.trim() && task.anchor && task.meetingId) {
+        const notes = this.notes(task.meetingId)
+        for (const side of ['mine', 'enhanced'] as NoteSide[]) {
+          const md = notes[side]
+          if (!md) continue
+          const lines = md.split('\n'), i = lines.findIndex((l) => splitAnchor(l).anchor === task.anchor)
+          const head = i === -1 ? null : /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/.exec(lines[i])
+          if (!head) continue
+          // the words as a line of their own: its owner and date stay readable for the next sync
+          const body = (task.owner ? `**${escapeText(task.owner)}:** ` : '') + escapeText(patch.text.trim()) + (task.dueDate ? `, by ${task.dueDate}` : '')
+          lines[i] = `${head[1]}${body} ^t${task.anchor}`
+          this.db.prepare(`UPDATE notes SET ${side === 'mine' ? 'mine' : 'enhanced'} = ? WHERE meeting_id = ?`).run(lines.join('\n'), task.meetingId)
+          break
+        }
+      }
+    })
+    return this.task(id)
+  }
+  /** Due on that local day; the number moved */
+  moveTasksToDay(ids: string[], dayKey: string): number {
+    const at = noonOf(dayKey)
+    if (at === undefined) return 0
+    const set = this.db.prepare('UPDATE meeting_tasks SET due_at = ?, has_due_time = 0, updated_at = ? WHERE id = ? AND deleted = 0')
+    let moved = 0
+    this.writeAtomically(() => { for (const id of ids) moved += Number(set.run(at, Date.now(), id).changes) })
+    return moved
+  }
+  /** Open tasks due in [from, to), soonest first; never the Trash */
+  dueTasks(from: number, to: number): MeetingTask[] {
+    return (this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
+      WHERE t.deleted = 0 AND t.trashed_at IS NULL AND t.done = 0 AND t.due_at >= ? AND t.due_at < ? AND (t.meeting_id IS NULL OR m.trashed_at IS NULL)
+      ORDER BY t.due_at, t.position, t.created_at`).all(from, to) as Row[]).map(toTask)
+  }
+
+  /** the anchors used in a meeting's tasks, deleted ones too (the index is unique per meeting) */
+  private anchorsOf(meetingId: string): Set<string> {
+    return new Set((this.db.prepare('SELECT anchor FROM meeting_tasks WHERE meeting_id = ? AND anchor IS NOT NULL').all(meetingId) as Row[]).map((r) => String(r.anchor)))
+  }
+  private freshAnchor(taken: Set<string>): string {
+    let a = newAnchor()
+    while (taken.has(a)) a = newAnchor()
+    taken.add(a)
+    return a
+  }
+  /**
+   * The summary's task lines get their tasks' anchors, written straight into the summary (not an edit by anyone, so
+   * not through setNotes). A summary written again gets the anchors its lines had before. true: something was written.
+   */
+  stampSummary(meetingId: string): boolean {
+    const enhanced = this.notes(meetingId).enhanced
+    if (!enhanced) return false
+    const md = enhanced.replace(/\r\n?/g, '\n'), lines = md.split('\n')
+    const { tasks } = extractSummaryItems(md, { lines: true })
+    const taken = this.anchorsOf(meetingId)
+    const rows = this.db.prepare("SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = 'summary' AND deleted = 0 ORDER BY position").all(meetingId) as Row[]
+    let changed = false
+    for (const r of rows) {
+      const task = toTask(r), line = tasks[Number(r.position)]
+      if (!line || line.line == null || taskKey(line) !== taskKey(task)) continue
+      const anchor = task.anchor ?? (line.anchor && !taken.has(line.anchor) ? (taken.add(line.anchor), line.anchor) : this.freshAnchor(taken))
+      if (!task.anchor || task.side !== 'enhanced') this.db.prepare("UPDATE meeting_tasks SET anchor = ?, side = 'enhanced' WHERE id = ?").run(anchor, task.id)
+      if (line.anchor === anchor) continue
+      lines[line.line] = `${splitAnchor(lines[line.line]).text} ^t${anchor}`
+      changed = true
+    }
+    if (changed) this.db.prepare('UPDATE notes SET enhanced = ? WHERE meeting_id = ?').run(lines.join('\n'), meetingId)
+    return changed
+  }
+
+  /** a meeting's typed lines from the last save not yet taken as tasks: anchor (or words) -> their words */
+  private notePending = new Map<string, Map<string, string>>()
+  /**
+   * The "- [ ]" lines someone typed in My notes (of a meeting, a note, a day): tasks of their own (source 'note'), which
+   * the summary's sync never touches. A line is its task by its anchor; one that lost it (the phone, an AI app and an
+   * import get the text without anchors) by its words, as summary lines are.
+   * stable off (a save while typing): a new line becomes a task only once a second save finds it unchanged, or the editor
+   * lets go (settleNoteTasks), so half-typed words never make a task. rewrite: anchors missing from lines are written in.
+   * A line taken out takes its task along; a task deleted by hand stays deleted while its line is there.
+   * A day's lines are due that day.
+   */
+  syncNoteItems(meetingId: string, md: string, o: { stable: boolean; rewrite: boolean }): void {
+    const m = this.db.prepare('SELECT kind, day_key FROM meetings WHERE id = ?').get(meetingId) as Row | undefined
+    if (!m) return
+    const lines = extractNoteTasks(md)
+    const present = new Set([...md.matchAll(/ \^t([0-9a-z]{8})[ \t]*$/gm)].map((a) => a[1]))
+    const dueAt = m.kind === 'day' && m.day_key ? noonOf(String(m.day_key)) ?? null : null
+    const before = this.notePending.get(meetingId) ?? new Map<string, string>(), pending = new Map<string, string>()
+    const stamps = new Map<number, string>()
+    const now = Date.now()
+    let changed = false
+    this.writeAtomically(() => {
+      const free = (this.db.prepare("SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = 'note' ORDER BY deleted, position").all(meetingId) as Row[])
+        .map((r) => ({ task: toTask(r), deleted: Number(r.deleted) === 1, box: r.box_done == null ? null : Number(r.box_done) === 1 }))
+      const taken = this.anchorsOf(meetingId)
+      const matched = new Map<number, (typeof free)[number]>()
+      const claim = (pick: (t: ExtractedTask, candidates: typeof free) => (typeof free)[number] | undefined) => lines.forEach((t, i) => {
+        if (matched.has(i)) return
+        const old = pick(t, free)
+        if (old) { matched.set(i, old); free.splice(free.indexOf(old), 1) }
+      })
+      claim((t, c) => t.anchor ? c.find((x) => x.task.anchor === t.anchor) : undefined)
+      // lines with an anchor no task has are new ones from the editor; only lines without one look for their words
+      const bare = (t: ExtractedTask) => !t.anchor || !taken.has(t.anchor)
+      claim((t, c) => bare(t) ? c.find((x) => !present.has(x.task.anchor ?? '') && taskKey(x.task) === taskKey(t)) : undefined)
+      claim((t, c) => bare(t) ? c.find((x) => !present.has(x.task.anchor ?? '') && looseTaskKey(x.task) === looseTaskKey(t)) : undefined)
+      claim((t, c) => bare(t) ? c.filter((x) => !x.deleted && !present.has(x.task.anchor ?? '') && sameTask(x.task.text, t.text))
+        .sort((a, b) => taskDistance(a.task.text, t.text) - taskDistance(b.task.text, t.text))[0] : undefined)
+      lines.forEach((t, i) => {
+        const old = matched.get(i)
+        const box = t.done ? 1 : 0
+        if (old) {
+          // found by its words: a line with a free anchor of its own gives it to the task when nothing is written back
+          if (!o.rewrite && t.anchor && t.anchor !== old.task.anchor && !taken.has(t.anchor)) {
+            this.db.prepare('UPDATE meeting_tasks SET anchor = ? WHERE id = ?').run(t.anchor, old.task.id)
+            taken.add(t.anchor)
+          } else if (old.task.anchor && t.anchor !== old.task.anchor) stamps.set(t.line!, old.task.anchor)
+          if (old.deleted) return
+          const done = old.box === null || old.box !== t.done ? t.done : old.task.done
+          const r = this.db.prepare(`UPDATE meeting_tasks SET text = ?, owner = ?, due_date = ?, kind = ?, position = ?, done = ?, box_done = ?, side = 'mine', trashed_at = NULL,
+            updated_at = ?, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END
+            WHERE id = ? AND (text IS NOT ? OR owner IS NOT ? OR due_date IS NOT ? OR kind IS NOT ? OR position IS NOT ? OR done IS NOT ? OR box_done IS NOT ? OR side IS NOT 'mine' OR trashed_at IS NOT NULL)`)
+            .run(t.text, t.owner, t.dueDate, t.kind, i, done ? 1 : 0, box, now, done ? 1 : 0, now, old.task.id, t.text, t.owner, t.dueDate, t.kind, i, done ? 1 : 0, box)
+          if (Number(r.changes)) changed = true
+          return
+        }
+        const key = t.anchor ?? `words:${taskKey(t)}`
+        if (!o.stable && before.get(key) !== taskKey(t)) { pending.set(key, taskKey(t)); return }
+        const own = t.anchor && !taken.has(t.anchor)
+        // nothing written back: a line without an anchor of its own waits for one, or its task would have no line
+        if (!own && !o.rewrite) { pending.set(key, taskKey(t)); return }
+        const anchor = own ? (taken.add(t.anchor!), t.anchor!) : this.freshAnchor(taken)
+        if (anchor !== t.anchor) stamps.set(t.line!, anchor)
+        const id = randomUUID()
+        this.db.prepare(`INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, box_done, announced, created_at, updated_at, completed_at, anchor, side, due_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'note', ?, ?, 1, ?, ?, ?, ?, 'mine', ?)`)
+          .run(id, meetingId, t.text, t.owner, t.email, t.dueDate, t.kind, box, i, box, now, now, t.done ? now : null, anchor, dueAt ?? (t.dueDate ? dueAtOf(t.dueDate, now)?.at ?? null : null))
+        changed = true
+        const task = this.task(id)
+        if (task) appEvents.emit('task.created', { task })
+      })
+      // a line taken out takes its task along (one whose anchor is still there, with its words cleared for now, stays);
+      // from the editor (typing, settle) it is only hidden, so a cut and paste or an undo brings the same task back;
+      // hidden ones go on quit (settlePendingNoteTasks) or the next launch
+      for (const gone of free) {
+        if (gone.deleted || present.has(gone.task.anchor ?? '')) continue
+        const r = o.rewrite ? this.db.prepare('DELETE FROM meeting_tasks WHERE id = ?').run(gone.task.id)
+          : this.db.prepare('UPDATE meeting_tasks SET trashed_at = ? WHERE id = ? AND trashed_at IS NULL').run(now, gone.task.id)
+        if (Number(r.changes)) changed = true
+      }
+      if (o.rewrite && stamps.size) {
+        const out = md.replace(/\r\n?/g, '\n').split('\n')
+        for (const [line, anchor] of stamps) out[line] = `${splitAnchor(out[line]).text} ^t${anchor}`
+        this.db.prepare('UPDATE notes SET mine = ? WHERE meeting_id = ?').run(out.join('\n'), meetingId)
+      }
+    })
+    this.notePending.set(meetingId, pending)
+    if (changed) this.onTasksChanged()
+  }
+  /** The editor let go of the notes: their typed lines are taken as they are */
+  settleNoteTasks(meetingId: string) {
+    if (this.meeting(meetingId)) this.syncNoteItems(meetingId, this.notes(meetingId).mine, { stable: true, rewrite: false })
+  }
+  /** Quitting: every note saved while typing this session settles */
+  settlePendingNoteTasks() {
+    for (const id of [...this.notePending.keys()]) this.settleNoteTasks(id)
+    this.purgeHiddenNoteTasks()
+  }
+  private purgeHiddenNoteTasks() { this.db.prepare("DELETE FROM meeting_tasks WHERE source = 'note' AND trashed_at IS NOT NULL").run() }
+  /** The note of a local day ("2026-12-13"), made when create is on and none is there (one in the Trash comes back) */
+  dayNote(dayKey: string, create = true): Meeting | undefined {
+    const at = noonOf(dayKey)
+    if (at === undefined) return undefined
+    const find = () => this.db.prepare("SELECT * FROM meetings WHERE kind = 'day' AND day_key = ?").get(dayKey) as Row | undefined
+    let r = find()
+    if (!r && create) {
+      const d = new Date(at)
+      // prepared, with no event end: never tidied away as an unused agenda note
+      this.db.prepare(`INSERT OR IGNORE INTO meetings (id, title, started_at, ended_at, event_id, app, attendees, state, title_source, keep_attendees, kind, day_key, updated_at)
+        VALUES (?, ?, ?, NULL, NULL, NULL, '[]', 'prepared', 'user', 1, 'day', ?, ?)`).run(randomUUID(), dayKey, new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), dayKey, Date.now())
+      r = find()
+    }
+    if (r && create && r.trashed_at != null) { this.restoreMeeting(String(r.id)); r = find() }
+    return r ? this.readMeeting(r) : undefined
+  }
+  setTaskReminder(id: string, reminderId: string) { this.db.prepare('UPDATE meeting_tasks SET reminder_id = ?, updated_at = ? WHERE id = ?').run(reminderId, Date.now(), id) }
+  /** a summary task stays as a tombstone, so the next sync of its summary leaves it out; a hand-made one goes */
+  deleteTask(id: string): boolean {
+    const gone = Number(this.db.prepare("DELETE FROM meeting_tasks WHERE id = ? AND source = 'manual'").run(id).changes)
+    // a hidden one (its line taken out while typing) is no task to delete
+    return gone + Number(this.db.prepare('UPDATE meeting_tasks SET deleted = 1, updated_at = ? WHERE id = ? AND deleted = 0 AND trashed_at IS NULL').run(Date.now(), id).changes) > 0
+  }
+  /** Timeline entries across meetings, newest meeting first, each meeting's in its summary's order. Never the Trash. */
+  timeline(limit = 200, meetingId?: string): TimelineEntry[] {
+    const rows = this.db.prepare(`SELECT e.*, m.title AS m_title, m.started_at AS m_started_at,
+      (SELECT json_group_array(json_object('id', f.id, 'name', f.name)) FROM folders f JOIN folder_meetings fm ON fm.folder_id = f.id WHERE fm.meeting_id = m.id) AS m_folders
+      FROM meeting_timeline e JOIN meetings m ON m.id = e.meeting_id WHERE m.trashed_at IS NULL AND (? IS NULL OR e.meeting_id = ?)
+      ORDER BY m.started_at DESC, m.id, e.position LIMIT ?`).all(meetingId ?? null, meetingId ?? null, Math.max(1, Math.min(1000, Math.floor(limit)))) as Row[]
+    return rows.map((r) => ({ id: String(r.id), meetingId: String(r.meeting_id), label: String(r.label), detail: r.detail == null ? null : String(r.detail), kind: String(r.kind) as TimelineKind,
+      atText: r.at_text == null ? null : String(r.at_text), createdAt: Number(r.created_at), meetingTitle: String(r.m_title), meetingStartedAt: Number(r.m_started_at),
+      folders: (JSON.parse(String(r.m_folders ?? '[]')) as Row[]).map((f) => ({ id: String(f.id), name: String(f.name) })) }))
+  }
+  /** Meetings that started in [from, to), oldest first; never the Trash */
+  meetingsBetween(from: number, to: number): Meeting[] {
+    return (this.db.prepare("SELECT * FROM meetings WHERE trashed_at IS NULL AND kind = 'meeting' AND started_at >= ? AND started_at < ? ORDER BY started_at, rowid").all(from, to) as Row[]).map((r) => this.readMeeting(r))
+  }
+  /** Earlier meetings that shared someone with this list (by address, else by full name), newest first */
+  meetingsWithPeople(people: Person[], before: number, limit: number): Array<{ meeting: Meeting; sharedWith: string[] }> {
+    const emails = new Map(people.flatMap((p) => p.email ? [[personEmail(p.email), p.name || p.email] as const] : []))
+    const names = new Map(people.filter((p) => !p.email && p.name.trim()).map((p) => [p.name.trim().toLowerCase(), p.name.trim()] as const))
+    if (!emails.size && !names.size) return []
+    const out: Array<{ meeting: Meeting; sharedWith: string[] }> = []
+    for (const r of this.db.prepare("SELECT * FROM meetings WHERE trashed_at IS NULL AND started_at < ? AND state != 'prepared' ORDER BY started_at DESC, rowid DESC LIMIT 2000").iterate(before) as Iterable<Row>) {
+      const shared = new Set<string>()
+      for (const a of JSON.parse(String(r.attendees)) as Person[]) {
+        const viaEmail = a.email ? emails.get(personEmail(a.email)) : undefined
+        if (viaEmail) shared.add(viaEmail)
+        else if (a.name.trim() && names.has(a.name.trim().toLowerCase())) shared.add(names.get(a.name.trim().toLowerCase())!)
+      }
+      if (!shared.size) continue
+      out.push({ meeting: this.readMeeting(r), sharedWith: [...shared] })
+      if (out.length >= limit) break
+    }
+    return out
+  }
+
+  // ---------- attachments ----------
+  attachments(meetingId: string): MeetingAttachment[] {
+    return (this.db.prepare('SELECT * FROM meeting_attachments WHERE meeting_id = ? ORDER BY created_at, rowid').all(meetingId) as Row[]).map(toAttachment)
+  }
+  attachment(id: string): MeetingAttachment | undefined {
+    const r = this.db.prepare('SELECT * FROM meeting_attachments WHERE id = ?').get(id) as Row | undefined
+    return r ? toAttachment(r) : undefined
+  }
+  addAttachment(a: { meetingId: string; name: string; kind: MeetingAttachment['kind']; path?: string | null; textExcerpt: string }): MeetingAttachment {
+    const id = randomUUID()
+    this.db.prepare('INSERT INTO meeting_attachments (id, meeting_id, name, kind, path, text_excerpt, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, a.meetingId, a.name, a.kind, a.path ?? null, a.textExcerpt, Date.now())
+    return this.attachment(id)!
+  }
+  removeAttachment(id: string): boolean { return Number(this.db.prepare('DELETE FROM meeting_attachments WHERE id = ?').run(id).changes) > 0 }
+  /** The attached files' text for a prompt, at most max characters in all; '' with none */
+  attachmentsText(meetingId: string, max = 12_000): string {
+    let left = max
+    const parts: string[] = []
+    for (const a of this.attachments(meetingId)) {
+      const text = a.textExcerpt.trim()
+      if (!text || left <= 0) continue
+      const piece = text.length > left ? text.slice(0, left) + '\n…' : text
+      left -= piece.length
+      parts.push(`<attachment name=${JSON.stringify(a.name)}>\n${piece}\n</attachment>`)
+    }
+    return parts.join('\n')
   }
 
   /** After a crash or quit mid-recording: those meetings are stopped, not still recording. */

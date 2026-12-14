@@ -25,18 +25,17 @@ it('uses the seven folder inks on the note and always-dark preview', async () =>
   const css = readFileSync(new URL('../src/renderer/src/workspace.css', import.meta.url), 'utf8')
   expect(SPEAKER_COLORS).toEqual(['violet', 'blue', 'teal', 'green', 'amber', 'orange', 'rose'])
   const inks = [...css.matchAll(/\[data-folder-color=(\w+)\] \{ --folder-ink:light-dark\((#[\dA-F]{6}),(#[\dA-F]{6})\); \}/g)]
-  expect(css).toContain('[data-folder-color=violet] { --folder-ink:var(--accent); }')
-  expect(['violet', ...inks.map(m => m[1])]).toEqual(SPEAKER_COLORS)
+  // Violet is its own ink: beside a blue accent it would otherwise read as the blue folder.
+  expect(css).toContain('[data-folder-color=violet] { --folder-ink:light-dark(#5B4BFF,#A594FF); }')
+  expect(inks.map(m => m[1])).toEqual(SPEAKER_COLORS)
   expect(css).toContain('.widget [data-folder-color] { color-scheme:dark; }')
   const theme = readFileSync(new URL('../src/renderer/src/styles.css', import.meta.url), 'utf8')
-  const accents = [...theme.matchAll(/--accent: (#[\dA-F]{6});/g)].map(match => match[1])
-  expect(accents).toEqual(['#6F00FF', '#B780FF'])
   expect(theme).toContain('.line-who[data-folder-color=violet] { background:var(--bg)')
   // The charcoal recorder's names sit straight on the pill, never on a white chip.
   expect(theme).not.toMatch(/widget-preview-speaker[^{]*\{[^}]*background/)
   const violetBackgrounds = [...theme.matchAll(/--bg: (#[\dA-F]{6});/g)].map(match => match[1])
-  expect(violetBackgrounds).toEqual(['#FFFFFF', '#18191D', '#FFFFFF', '#1B1B1D'])
-  const palettes = accents.map((accent, i) => [accent, ...inks.map(m => m[i + 2])])
+  expect(violetBackgrounds).toEqual(['#FFFFFF', '#121213', '#FFFFFF', '#1E1E21'])
+  const palettes = [0, 1].map(i => inks.map(m => m[i + 2]))
   const luminance = (hex: string) => {
     const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
     return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722

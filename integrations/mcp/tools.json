@@ -53,6 +53,28 @@
       }
     },
     {
+      "name": "list_notes",
+      "description": "The person's own notes (written in Yogurt, not recorded), newest first: id, title, created (ISO time), the folders it is in, and the first words. get_meeting reads one whole, by its id. Optional folder keeps only that folder's notes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "Only notes in this folder: its id or name, from list_folders"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Most to return (default 20, at most 100)"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_meeting",
       "description": "One meeting: its details, its attendees with their emails, the calendar event it is linked to (calendar_event: title, start, end, calendar; null when none), the folder Yogurt suggests for it (suggested_folder, null when none), the notes the person typed (myNotes) and Yogurt's written summary (Markdown).",
       "inputSchema": {
@@ -103,7 +125,7 @@
     },
     {
       "name": "search",
-      "description": "Finds words across every meeting (titles, transcripts, notes): meeting id, title, start and a snippet with the matched words in **bold**. Optional person keeps only meetings with them.",
+      "description": "Finds words across every meeting (titles, transcripts, notes): meeting id, title, start and a snippet with the matched words in **bold**. A note of the person's own (not a meeting) has kind \"note\". Optional person keeps only meetings with them.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -616,6 +638,32 @@
         "required": [
           "id"
         ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_note",
+      "description": "Writes a new note of the person's own (not a meeting: nothing is recorded), optionally titled, with Markdown, and filed in a folder. Gives its id; list_notes lists them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "At most 200 characters"
+          },
+          "markdown": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder: its id or name, from list_folders"
+          }
+        }
       },
       "annotations": {
         "readOnlyHint": false,

@@ -21,11 +21,11 @@ test('@everywhere the search palette follows appearance and transparency prefere
     const media = (changes: Record<string, string>) => cdp.send('Emulation.setEmulatedMedia', {
       features: Object.entries({ ...defaults, ...changes }).map(([name, value]) => ({ name, value })),
     })
-    for (const [theme, tint] of [['light', .915], ['dark', .95]] as const) {
+    for (const [theme, tint, filter] of [['light', .94, /^blur\(12px\) saturate\((?:1\.6|160%)\)$/], ['dark', .965, /^blur\(16px\) saturate\((?:1\.4|140%)\)$/]] as const) {
       await media({ 'prefers-color-scheme': theme })
-      await expect(palette).toHaveCSS('backdrop-filter', /^blur\(22px\) saturate\((?:1\.065|106\.5%)\)$/)
+      await expect(palette).toHaveCSS('backdrop-filter', filter)
       const [red, , , alpha] = await palette.evaluate(backgroundPixel)
-      expect(Math.abs(red - (theme === 'light' ? 255 : 41))).toBeLessThanOrEqual(1)
+      expect(Math.abs(red - (theme === 'light' ? 255 : 42))).toBeLessThanOrEqual(1)
       expect(Math.abs(alpha - 255 * tint)).toBeLessThanOrEqual(1)
     }
     for (const [name, value] of [['prefers-reduced-transparency', 'reduce'], ['prefers-contrast', 'more'], ['forced-colors', 'active']]) {

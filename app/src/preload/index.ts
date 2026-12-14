@@ -143,9 +143,12 @@ const api: YogurtApi = {
   },
   notes: {
     get: (id) => ipcRenderer.invoke('notes:get', id),
+    create: (o) => ipcRenderer.invoke('notes:create', o ?? {}),
+    list: (o) => ipcRenderer.invoke('notes:list', o),
     setMine: (id, md, revision) => ipcRenderer.invoke('notes:set-mine', id, md, revision),
     setEnhanced: (id, md, revision) => ipcRenderer.invoke('notes:set-enhanced', id, md, revision),
     flushSync: (id, side, md, revision) => ipcRenderer.sendSync('notes:flush-sync', id, side, md, revision),
+    settleTasks: (id) => ipcRenderer.send('notes:settle-tasks', id),
     onFlushRequest: (cb) => {
       const run = (_e: unknown, token: number | null) => {
         void cb(token !== null).then((saved) => { if (token !== null) ipcRenderer.send('notes:flushed', token, saved) }, () => { if (token !== null) ipcRenderer.send('notes:flushed', token, false) })
@@ -280,6 +283,13 @@ const api: YogurtApi = {
     setChanges: (on) => ipcRenderer.invoke('mcp:set-changes', on),
     onClients: (fn) => { const f = (_e: unknown, c: string[]) => fn(c); ipcRenderer.on('mcp:clients', f); return () => { ipcRenderer.off('mcp:clients', f) } },
   },
+  localApi: {
+    status: () => ipcRenderer.invoke('local-api:status'),
+    set: (on) => ipcRenderer.invoke('local-api:set', on),
+    setWrites: (on) => ipcRenderer.invoke('local-api:set-writes', on),
+    setPort: (port) => ipcRenderer.invoke('local-api:set-port', port),
+    regenerateToken: () => ipcRenderer.invoke('local-api:regenerate-token'),
+  },
   companion: {
     openNetworkSettings: () => ipcRenderer.invoke('companion:open-network-settings'),
     status: () => ipcRenderer.invoke('companion:status'),
@@ -359,6 +369,9 @@ const api: YogurtApi = {
     setLiveTranscript: on => ipcRenderer.invoke('settings:live-transcript', on),
     setTranscriptionTiming: value => ipcRenderer.invoke('settings:transcription-timing', value),
     setSummaryTiming: value => ipcRenderer.invoke('settings:summary-timing', value),
+    setNotesProvider: provider => ipcRenderer.invoke('settings:notes-provider', provider),
+    setAgentConfig: (provider, patch) => ipcRenderer.invoke('settings:agent-config', provider, patch),
+    probeAgent: provider => ipcRenderer.invoke('settings:probe-agent', provider),
     setRecordingReminder: (on) => ipcRenderer.invoke('settings:recording-reminder', on),
     setKeepRecordings: (on) => ipcRenderer.invoke('settings:keep-recordings', on),
     setJargon: (terms) => ipcRenderer.invoke('settings:jargon', terms),
@@ -389,6 +402,8 @@ const api: YogurtApi = {
     addMany: (id, ids) => ipcRenderer.invoke('folders:add-many', id, ids),
     add: (id, meetingId) => ipcRenderer.invoke('folders:add', id, meetingId),
     remove: (id, meetingId) => ipcRenderer.invoke('folders:remove', id, meetingId),
+    getWorkspace: (id) => ipcRenderer.invoke('folders:get-workspace', id),
+    setWorkspace: (id, config) => ipcRenderer.invoke('folders:set-workspace', id, config),
     onChange: (cb) => {
       const on = () => cb()
       ipcRenderer.on('folders:changed', on)
@@ -413,6 +428,52 @@ const api: YogurtApi = {
       ipcRenderer.on('nav:go', on)
       return () => { ipcRenderer.removeListener('nav:go', on) }
     },
+  },
+  templates: {
+    list: () => ipcRenderer.invoke('templates:list'),
+    frameworks: () => ipcRenderer.invoke('templates:frameworks'),
+    save: (template) => ipcRenderer.invoke('templates:save', template),
+    delete: (id) => ipcRenderer.invoke('templates:delete', id),
+    forMeeting: (meetingId) => ipcRenderer.invoke('templates:for-meeting', meetingId),
+    setForMeeting: (meetingId, templateId) => ipcRenderer.invoke('templates:set-for-meeting', meetingId, templateId),
+    getDefault: () => ipcRenderer.invoke('templates:get-default'),
+    setDefault: (templateId) => ipcRenderer.invoke('templates:set-default', templateId),
+  },
+  days: {
+    note: (dayKey, create) => ipcRenderer.invoke('days:note', dayKey, create),
+  },
+  tasks: {
+    list: (filter) => ipcRenderer.invoke('tasks:list', filter),
+    timeline: (limit) => ipcRenderer.invoke('tasks:timeline', limit),
+    toggle: (taskId, done, written) => ipcRenderer.invoke('tasks:toggle', taskId, done, written),
+    update: (taskId, patch) => ipcRenderer.invoke('tasks:update', taskId, patch),
+    moveToDay: (taskIds, dayKey) => ipcRenderer.invoke('tasks:move-to-day', taskIds, dayKey),
+    create: (input) => ipcRenderer.invoke('tasks:create', input),
+    delete: (taskId) => ipcRenderer.invoke('tasks:delete', taskId),
+    createReminder: (taskId) => ipcRenderer.invoke('tasks:create-reminder', taskId),
+    draftEmail: (taskId) => ipcRenderer.invoke('tasks:draft-email', taskId),
+    sendToAgent: (taskId) => ipcRenderer.invoke('tasks:send-to-agent', taskId),
+    todayBrief: (dateIso) => ipcRenderer.invoke('tasks:today-brief', dateIso),
+    onChange: (cb) => {
+      const on = () => cb()
+      ipcRenderer.on('tasks:changed', on)
+      return () => { ipcRenderer.removeListener('tasks:changed', on) }
+    },
+  },
+  attachments: {
+    list: (meetingId) => ipcRenderer.invoke('attachments:list', meetingId),
+    addFile: (meetingId) => ipcRenderer.invoke('attachments:add-file', meetingId),
+    addText: (meetingId, name, text) => ipcRenderer.invoke('attachments:add-text', meetingId, name, text),
+    remove: (attachmentId) => ipcRenderer.invoke('attachments:remove', attachmentId),
+  },
+  webhooks: {
+    get: () => ipcRenderer.invoke('webhooks:get'),
+    set: (config) => ipcRenderer.invoke('webhooks:set', config),
+    test: () => ipcRenderer.invoke('webhooks:test'),
+  },
+  otter: {
+    status: () => ipcRenderer.invoke('otter:status'),
+    openDraft: (draft) => ipcRenderer.invoke('otter:open-draft', draft),
   },
 }
 contextBridge.exposeInMainWorld('yogurt', api)

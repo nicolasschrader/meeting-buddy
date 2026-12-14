@@ -2,8 +2,9 @@ import { attendeeMembership as stamp, sameAttendeeMembership } from '../../share
 import type { Meeting, Store } from '../store'
 import type { NotesModel } from './model'
 import type { NoteSaveResult, NoteSide, NoteStatus, NoteView } from '../../shared/types'
-import { cleanTitle, enhance, languageName, titlePrompt, type Llm, type PartSummary } from './enhance'
+import { cleanTitle, enhance, languageName, titlePrompt, type Llm, type PartSummary, type SummaryContext } from './enhance'
 import { meetingWords } from '../vocab'
+import { stripAnchors } from '../../shared/markdown'
 import type { Queue } from './queue'
 
 /** The notes wait for the transcript and the names from the call, but never longer than this for the names */
@@ -50,6 +51,10 @@ export function hookNotes(p: {
   peopleRewriteMs?: number
   /** the person's own name, so the invite's other person is known */
   me?: () => string
+  /** summaries are turned off (notesProvider === 'off'): skip automatic generation */
+  disabled?: () => boolean
+  /** the meeting's template, workspace instructions and attached files, read when writing */
+  context?: (id: string) => SummaryContext
 }) {
   const stopped = new Set<string>()
   const stopping = new Map<string, Promise<void>>()
@@ -102,7 +107,8 @@ export function hookNotes(p: {
       // A draft arriving during generation is retained rather than silently ignored.
       if (md.length > NOTES_MAX) edit.reason = 'too-long'
       else if (side !== 'enhanced' || live.get(id)?.status !== 'writing') {
-        p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true })
+        // from the editor (a revision): typed lines wait until they hold still before becoming tasks
+        p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true }, { typing: revision !== undefined })
         edit.status = 'saved'; delete edit.text
       }
     } catch (e) { console.error('note edit was not saved; kept for retry', id, side, e) }
@@ -129,7 +135,8 @@ export function hookNotes(p: {
     const m = p.store.meeting(id)
     if (!m || m.state === 'recording' || resuming.has(id)) return
     const was = currentNotes(id)
-    const mine = was.mine
+    // the prompt reads the words, never the task lines' anchors
+    const mine = stripAnchors(was.mine)
     const segments = p.store.segments(id)
     // nothing said and nothing typed: there is nothing to write up
     if (!segments.length && !mine.trim()) { if (!quiet) finish(m, 'empty'); return }
@@ -150,7 +157,7 @@ export function hookNotes(p: {
       // a generic title (or one made from earlier notes) gets one from these notes; theirs or the calendar's never
       const retitle = (x: Meeting) => x.titleSource === 'generic' || x.titleSource === 'auto'
       let askTitle: ((llm: Llm) => Promise<string>) | undefined
-      const md = await enhance({ signal, meeting: m, mine, segments, language, note, summaryLanguage: p.summaryLanguage?.(), me: p.me?.(), words: meetingWords(m), ...(retitle(m) ? { titleLater: (ask) => { askTitle = ask } } : {}) }, llm, (t) => {
+      const md = await enhance({ signal, meeting: m, mine, segments, language, note, summaryLanguage: p.summaryLanguage?.(), me: p.me?.(), words: meetingWords(m), context: p.context?.(id), ...(retitle(m) ? { titleLater: (ask) => { askTitle = ask } } : {}) }, llm, (t) => {
         if (quiet || signal.aborted) return
         draft += t
         if (timer) return
@@ -206,7 +213,7 @@ export function hookNotes(p: {
       const me = p.me?.() ?? ''
       const n = currentNotes(id)
       // shortcut: title-only refreshes read the first 6000 characters; expand if long notes need later context.
-      const context = (n.enhanced ?? n.mine).slice(0, 6000)
+      const context = stripAnchors(n.enhanced ?? n.mine).slice(0, 6000)
       const t = cleanTitle(await (ask ? ask(llm) : llm.chat(`${titlePrompt(p.summaryLanguage?.() ? '' : languageName(m.language ?? p.language(id)), me, m.attendees)}\n\nNotes:\n${context}`,
         () => {}, { maxTokens: 40, temperature: 0.3 })), me)
       // renamed or people changed while it was asked for: discard the obsolete answer.
@@ -243,7 +250,7 @@ export function hookNotes(p: {
   const afterStop = new Map<string, Promise<void>>()
   p.onStop((m) => {
     // The saved recording queues its notes when the full transcript is ready.
-    if (m.transcriptionDeferred || m.summaryManual) return
+    if (m.transcriptionDeferred || m.summaryManual || p.disabled?.()) return
     stopped.delete(m.id)
     // "Transcribing…" until the summary is queued (queueWrite), then Summarizing
     set(m.id, 'waiting', '', undefined, 'transcribing')
@@ -347,6 +354,8 @@ export function hookNotes(p: {
       return 'saved'
     },
     setMine: (id: string, md: string, revision?: number) => saveEdit(id, 'mine', md, revision),
+    /** anchors were written into a side's task lines (store.stampSummary): an open editor with no edits since takes them */
+    stamped(id: string, side: NoteSide, from: string) { if (p.store.meeting(id)) p.send({ ...view(id), stamped: { side, from } }) },
     /** My notes from the iPhone: a new revision, and an open editor hears what they replaced so it can take them */
     phoneMine: (id: string, md: string) => saveEdit(id, 'mine', md, undefined, { mineFrom: currentNotes(id).mine }),
     setEnhanced: (id: string, md: string, revision?: number) => saveEdit(id, 'enhanced', md, revision),
@@ -365,6 +374,7 @@ export function hookNotes(p: {
     },
     /** at launch: meetings a quit or crash left without notes get them now, one at a time */
     recover() {
+      if (p.disabled?.()) return
       for (const m of p.store.unenhancedMeetings()) if (!m.summaryManual && !live.has(m.id) && !resuming.has(m.id)) void queueWrite(m.id)
     },
   }

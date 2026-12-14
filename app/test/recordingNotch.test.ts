@@ -53,7 +53,7 @@ it('carries mute on the microphone without repeating it in the row, tooltip or a
   const html = render(model)
   expect(html).toContain('aria-pressed="true"')
   expect(html).toContain('aria-label="Unmute my mic" title="Unmute"')
-  expect(html).not.toContain('Mic off in Yogurt')
+  expect(html).not.toContain('Mic off in Meeting Buddy')
   expect(html).not.toContain('class="notch-status"')
   expect(html).toContain('--open-height:272px')
 })

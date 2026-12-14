@@ -1,3 +1,4 @@
+import { notesWithoutAnchors } from '../shared/markdown'
 import { withoutPreamble } from '../shared/answerPreamble'
 import { micVoice } from '../shared/micVoice'
 import type { Meeting, Notes, Segment, Store } from './store'
@@ -54,7 +55,7 @@ function turnsOf(segments: Segment[]): Array<{ text: string; ids: number[] }> {
 }
 
 /** What follows the transcript: the meeting, and its notes (the enhanced ones, or what the person typed while there are none yet) */
-export function contextTail(meeting: Pick<Meeting, 'title' | 'attendees'>, notes: Notes, spelling = ''): string {
+export function contextTail(meeting: Pick<Meeting, 'title' | 'attendees'>, notes: Notes, spelling = '', attachments = ''): string {
   const people = meeting.attendees.map((a) => a.name).filter(Boolean)
   const written = notes.enhanced?.trim()
   const mine = notes.mine.trim()
@@ -66,6 +67,7 @@ export function contextTail(meeting: Pick<Meeting, 'title' | 'attendees'>, notes
     ...(spelling ? [spelling] : []),
     ...(written ? ['', 'The notes on this meeting:', '<notes>', written, '</notes>']
       : mine ? ['', 'Notes the person typed during the meeting:', '<notes>', mine, '</notes>'] : []),
+    ...(attachments.trim() ? ['', 'Files attached to this meeting:', '<attachments>', attachments.trim(), '</attachments>'] : []),
   ].join('\n')
 }
 
@@ -77,10 +79,10 @@ export function contextTail(meeting: Pick<Meeting, 'title' | 'attendees'>, notes
  */
 export function chatContext(
   meeting: Pick<Meeting, 'title' | 'attendees'>, notes: Notes, segments: Segment[], maxTokens: number,
-  o: { hits?: number[]; count?: Count; spelling?: string } = {},
+  o: { hits?: number[]; count?: Count; spelling?: string; attachments?: string } = {},
 ): string {
   const count = o.count ?? guess
-  const tail = contextTail(meeting, notes, o.spelling)
+  const tail = contextTail(meeting, notes, o.spelling, o.attachments)
   const turns = turnsOf(segments)
   const whole = transcriptHead + turns.map((t) => t.text).join('\n') + '\n' + tail
   const cost = (s: string) => count(s) + 1
@@ -150,21 +152,27 @@ export function chatPrompt(i: { context: string; question: string; history: Hist
   ].join('\n')
 }
 
-type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits'>; queue: Pick<Queue, 'enqueue'>; model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>> }
+type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits'> & Partial<Pick<Store, 'attachmentsText'>>; queue: Pick<Queue, 'enqueue'>; model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>> }
 type Model = Awaited<ReturnType<NotesModel['llm']>>
 
 /** What the model reads about the meeting for this question, sized to the room left by the question and history */
 async function prepare(d: Pick<Deps, 'store'>, llm: Model, m: Meeting, question: string, history: History, recording: boolean): Promise<{ context: string; recent: History }> {
   const total = llm.contextSize - ANSWER_TOKENS - MARGIN_TOKENS
   // the notes take at most a quarter of the room: long ones are cut at a line
-  let notes = d.store.notes(m.id)
+  let notes = notesWithoutAnchors(d.store.notes(m.id))
   const words = meetingWords(m)
   const spelling = spellingLine(words)
-  let [tailTokens] = await llm.count([contextTail(m, notes, spelling)])
+  // attached files share the notes' quarter of the room: cut first, they matter less than the notes
+  let attachments = d.store.attachmentsText?.(m.id) ?? ''
+  if (attachments) {
+    const [n] = await llm.count([attachments])
+    if (n > total / 8) attachments = attachments.slice(0, Math.floor(attachments.length * (total / 8 / n) * 0.9)) + '\n…'
+  }
+  let [tailTokens] = await llm.count([contextTail(m, notes, spelling, attachments)])
   if (tailTokens > total / 4) {
     const cut = (t: string) => { const keep = Math.floor(t.length * (total / 4 / tailTokens) * 0.9); return t.slice(0, keep).replace(/\n[^\n]*$/, '') + '\n…' }
     notes = notes.enhanced?.trim() ? { ...notes, enhanced: cut(notes.enhanced) } : { ...notes, mine: cut(notes.mine) }
-    ;[tailTokens] = await llm.count([contextTail(m, notes, spelling)])
+    ;[tailTokens] = await llm.count([contextTail(m, notes, spelling, attachments)])
   }
   // earlier questions go oldest first until at least half the room is left for the transcript
   let recent = history.slice(-HISTORY_TURNS)
@@ -174,13 +182,13 @@ async function prepare(d: Pick<Deps, 'store'>, llm: Model, m: Meeting, question:
   // the turns, heads and tail counted by the model's own tokenizer, so a transcript that fits is read whole
   // lines saved before the meeting had these people get their spellings too
   const segments = d.store.segments(m.id).map((x) => ({ ...x, text: respell(x.text, words) }))
-  const tail = contextTail(m, notes, spelling)
+  const tail = contextTail(m, notes, spelling, attachments)
   const texts = [...new Set([transcriptHead, excerptHead, tail, ...transcriptText(segments).split('\n')])]
   const counted = await llm.count(texts)
   const known = new Map(texts.map((l, k) => [l, counted[k]]))
   const count: Count = (s) => known.get(s) ?? guess(s)
   const hits = question.trim() ? d.store.segmentHits(m.id, question) : []
-  return { context: chatContext(m, notes, segments, total - overhead, { hits, count, spelling }), recent }
+  return { context: chatContext(m, notes, segments, total - overhead, { hits, count, spelling, attachments }), recent }
 }
 
 /**

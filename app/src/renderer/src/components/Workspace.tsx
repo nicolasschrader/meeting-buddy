@@ -6,9 +6,9 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SIDEBAR_WIDTH, useSidebarWidth } from '../sidebarWidth'
-import { ChevronLeft, ChevronRight, MeetingFile, AskBubble, Search, SidebarToggle } from './Icons'
+import { LineChevronLeft, LineChevronRight, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, Mic, SidebarToggle } from './Icons'
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { command, keys, onMac } from '../keys'
@@ -18,11 +18,18 @@ import { Announcements } from './Announcements'
 import { FinishSetup } from './FinishSetup'
 import { NotesSetup } from './NotesSetup'
 import { CornerMenu } from './CornerMenu'
+import { InboxRail } from './InboxAgentRail'
+import { useBuddyCounts } from '../buddyData'
 
-export function Workspace({ route, meeting, folders, go, back, forward, search, shortcuts, dismissDialogs, collapsed, sidebarMotion, toggleSidebar, settingsSidebar, children }: {
+const RAIL_KEY = 'workspace.railOpen'
+/** below this the window has no room for a third column */
+const RAIL_MIN_WIDTH = 1040
+
+export function Workspace({ route, meeting, folders, go, back, forward, search, shortcuts, dismissDialogs, collapsed, sidebarMotion, toggleSidebar, settings, children }: {
   meeting?: Pick<MeetingView, 'id' | 'title'>
   folders?: Folder[]
-  settingsSidebar?: ReactNode
+  /** the Settings sheet, over the page: everything under it is inert while it is open */
+  settings?: ReactNode
   route: string; go: (route: string) => void; back?: () => void; forward?: () => void; search: () => void; shortcuts: () => void; children: ReactNode
   /** closes Search and Keyboard shortcuts */
   dismissDialogs: () => void
@@ -36,6 +43,39 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     void window.yogurt.widget.state().then((view) => { if (active && !updated) setRecording(view) })
     return () => { active = false; off() }
   }, [])
+  const covered = !!settings || undefined
+  const counts = useBuddyCounts(route)
+  // the Inbox rail: open unless closed by hand, and only where the window has room for it
+  const [railWanted, setRailWanted] = useState(() => { try { return window.localStorage.getItem(RAIL_KEY) !== 'false' } catch { return true } })
+  const [roomy, setRoomy] = useState(() => (globalThis.window?.innerWidth ?? 0) >= RAIL_MIN_WIDTH)
+  useEffect(() => {
+    const wide = window.matchMedia(`(min-width: ${RAIL_MIN_WIDTH}px)`)
+    const read = () => setRoomy(wide.matches)
+    read()
+    wide.addEventListener('change', read)
+    return () => wide.removeEventListener('change', read)
+  }, [])
+  const rail = railWanted && roomy
+  const toggleRail = () => {
+    const next = !railWanted
+    setRailWanted(next)
+    try { window.localStorage.setItem(RAIL_KEY, String(next)) } catch { /* Still works for this visit. */ }
+  }
+  const live = recording?.kind === 'recording'
+  const [starting, setStarting] = useState(false)
+  const quickRecord = async () => {
+    if (live) { go(`/note/${recording.meetingId}`); return }
+    if (starting) return
+    setStarting(true); toasts.close('start-recording-message')
+    const failed = (gone: boolean) => toasts.add({ id: 'start-recording-message', data: { testId: 'start-recording-message' }, title: gone ? t('That meeting is no longer on your calendar.') : t("Yogurt couldn't start the notes. Try again in a moment.") })
+    try {
+      const result = await window.yogurt.meetings.start(null)
+      if ('error' in result) failed(result.error === 'gone')
+    } catch { failed(false) }
+    finally { setStarting(false) }
+  }
+  /** what ⌘J does, for the Ask button in the bar */
+  const askNow = useRef<() => void>(() => {})
   const peek = useSidebarPeek(collapsed, route)
   const sidebarVisible = !collapsed || peek.open
   const sidebarLabel = collapsed ? t('Show sidebar') : t('Hide sidebar')
@@ -44,7 +84,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const sidebarTransition = { duration: sidebarMotion ? 0.2 : 0, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }
   const note = route.startsWith('/note/')
   // a saved chat (/chat/<id>) is still under Chat
-  const section = route.startsWith('/settings/') ? '/settings' : route.startsWith('/chat/') ? '/chat' : route
+  const section = settings ? '/settings' : route.startsWith('/chat/') ? '/chat' : route
   const returnToRecording = recording?.kind === 'recording' && route !== `/note/${recording.meetingId}`
   useEffect(() => {
     const dialogs = () => askOverDialogs([...document.querySelectorAll<HTMLElement>('[aria-modal="true"], [role="alertdialog"]')].map(d => d.dataset.testid))
@@ -73,27 +113,33 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     }
     const fromMenu = () => { void window.yogurt.nav.takeAsk().then(pending => { if (pending) ask() }) }
     const off = window.yogurt.nav.onAsk(fromMenu)
+    askNow.current = () => ask()
     fromMenu()
     window.addEventListener('keydown', key)
     return () => { off(); cancelAnimationFrame(waiting); window.removeEventListener('keydown', key) }
   }, [route, go, dismissDialogs])
-  const links = [
-    { route: '', label: t('Meetings'), Icon: MeetingFile },
-    { route: '/chat', label: t('Ask'), Icon: AskBubble },
+  const links: Array<{ route: string; label: string; Icon: typeof LineNotes; testId: string; count?: number; countLabel?: string }> = [
+    { route: '/today', label: t('Today'), Icon: LineToday, testId: 'nav-today', count: counts.today, countLabel: t('{count} meetings and open tasks today', { count: counts.today ?? 0 }) },
+    { route: '', label: t('Meetings'), Icon: LineEvents, testId: 'nav-home' },
+    { route: '/notes', label: t('Notes'), Icon: LineNotes, testId: 'nav-notes' },
+    { route: '/timeline', label: t('Timeline & Tasks'), Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },
+    { route: '/chat', label: t('Ask Buddy'), Icon: LineSparkle, testId: 'nav-chat' },
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)
-  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route.startsWith('/settings') ? t('Settings') : route === '/trash' ? t('Trash') : route === '/search' ? t('Search meetings') : current?.label ?? t('Meetings')
-  const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.route === '' ? 'nav-home' : 'nav-chat'}
+  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route === '/trash' ? t('Trash') : route === '/search' ? t('Search meetings') : current?.label ?? t('Meetings')
+  const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.testId}
     data-sidebar="menu-button" aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
-    <link.Icon size={16} aria-hidden="true" /><span>{link.label}</span>
+    <link.Icon size={18} aria-hidden="true" /><span>{link.label}</span>
+    {!!link.count && <span className="workspace-nav-count" data-testid={`${link.testId}-count`} title={link.countLabel}>{link.count > 99 ? '99+' : link.count}</span>}
   </button>
+  const askLabel = t('Ask Buddy'), recordLabel = live ? t('Open recording') : t('Quick record'), railLabel = rail ? t('Hide Inbox') : t('Show Inbox')
 
-  return <div className={`workspace ${collapsed ? 'sidebar-collapsed' : ''}`} data-testid="workspace" {...peek.buttonPathHandlers} data-sidebar-motion={sidebarMotion} data-peeking={peek.open} data-peek-motion={peek.pointerMotion}>
+  return <div className={`workspace ${collapsed ? 'sidebar-collapsed' : ''}`} data-testid="workspace" data-shell="card" data-rail={rail} {...peek.buttonPathHandlers} data-sidebar-motion={sidebarMotion} data-peeking={peek.open} data-peek-motion={peek.pointerMotion}>
     <Sidebar.Gap className="workspace-sidebar-gap" transition={sidebarTransition} ref={sidebar.gap} style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}>
-      <div className="workspace-window-bar" onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
+      <div className="workspace-window-bar" inert={covered} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
         <div className="workspace-drag-region drag" data-testid="titlebar" aria-hidden="true" />
-        {!settingsSidebar && <Tooltip.Root>
+        <Tooltip.Root>
           <Tooltip.Trigger ref={peek.toggle} {...peek.buttonHandlers} className="ghost-btn workspace-icon workspace-sidebar-toggle no-drag" data-testid={collapsed ? 'sidebar-expand' : 'sidebar-collapse'}
             onClick={e => { peek.cancel(); toggleSidebar(e.detail > 0) }}
             onKeyDown={e => { if (collapsed && e.key === 'ArrowDown') { e.preventDefault(); peek.keyboard() } }}
@@ -102,21 +148,18 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
             <SidebarToggle className="flex-none sidebar-toggle-glyph rtl:-scale-x-100" size={16} aria-hidden="true" />
           </Tooltip.Trigger>
           <ActionTooltipPopup label={`${sidebarLabel} (${keys('⌃⌘S')})`} />
-        </Tooltip.Root>}
+        </Tooltip.Root>
       </div>
-      <div ref={peek.panel} id="workspace-sidebar" className="workspace-sidebar" role="complementary" aria-label={settingsSidebar ? t('Settings') : t('Main navigation')}
-        inert={!sidebarVisible} aria-hidden={!sidebarVisible} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
+      <div ref={peek.panel} id="workspace-sidebar" className="workspace-sidebar" role="complementary" aria-label={t('Main navigation')}
+        inert={!sidebarVisible || !!settings} aria-hidden={!sidebarVisible} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
         <div className="workspace-sidebar-inner">
-          {settingsSidebar || (
-            <div className="workspace-sidebar-body">
-              <button className="workspace-search no-drag" data-testid="search-open" aria-label={t('Search')} title={`${t('Search')} (${keys('⌘K')})`} onClick={search}><Search className="flex-none" size={16} aria-hidden="true" /><span>{t('Search')}</span><kbd>{keys('⌘K')}</kbd></button>
-              <nav aria-label={t('Workspace')}>{links.map(nav)}</nav>
-              <FoldersNav folders={folders} route={route} go={navigate} />
-            </div>
-          )}
+          <div className="workspace-sidebar-body">
+            <nav aria-label={t('Workspace')}>{links.map(nav)}</nav>
+            <FoldersNav folders={folders} route={route} go={navigate} />
+          </div>
           <div className="workspace-sidebar-footer">
-            {!settingsSidebar && <Announcements covered={setupOpen || recording?.kind === 'recording'} />}
-            {!settingsSidebar && <FinishSetup onOpenChange={setSetupOpen} />}
+            <Announcements covered={setupOpen || recording?.kind === 'recording'} />
+            <FinishSetup onOpenChange={setSetupOpen} />
             <CornerMenu visible={sidebarVisible} section={section} recording={recording?.kind === 'recording'} go={navigate} shortcuts={shortcuts} />
           </div>
         </div>
@@ -125,23 +168,54 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
           {...sidebar.separator} />}
       </div>
     </Sidebar.Gap>
-    <div className="workspace-content" {...peek.edgeHandlers}>
-      <header className="workspace-toolbar" data-note={note} data-recording-return={returnToRecording}>
-        <div className="workspace-breadcrumb drag">
-          <span className="workspace-history">
-            <button data-testid="nav-back" className="ghost-btn workspace-icon no-drag" disabled={!back && !note} onClick={back ?? (() => go(''))} aria-label={t('Back')} title={`${t('Back')} (${keys('⌘[')})`}><ChevronLeft size={14} className="rtl:-scale-x-100" aria-hidden="true" /></button>
-            <button data-testid="nav-forward" className="ghost-btn workspace-icon no-drag" disabled={!forward} onClick={forward} aria-label={t('Forward')} title={`${t('Forward')} (${keys('⌘]')})`}><ChevronRight size={14} className="rtl:-scale-x-100" aria-hidden="true" /></button>
-          </span>
-          <span data-testid="workspace-heading" aria-current="page" title={label}>{label}</span>
-        </div>
-      <NotesSetup go={go} />
-      {returnToRecording && <RecordingReturn view={recording} go={go} />}
-      <div id="workspace-actions" className="workspace-toolbar-actions" />
-      <div id="workspace-agenda-actions" className="workspace-toolbar-actions" />
-      </header>
-      <WorkspaceFolders value={folders}>{children}</WorkspaceFolders>
+    {/* The bar spans the window, so search centres in it and the history buttons sit beside the sidebar's. */}
+    <header className="workspace-toolbar" inert={covered} data-note={note} data-recording-return={returnToRecording}>
+      <div className="workspace-breadcrumb drag">
+        <span className="workspace-history">
+          <button data-testid="nav-back" className="ghost-btn workspace-icon no-drag" disabled={!back && !note} onClick={back ?? (() => go(''))} aria-label={t('Back')} title={`${t('Back')} (${keys('⌘[')})`}><LineChevronLeft size={18} className="rtl:-scale-x-100" aria-hidden="true" /></button>
+          <button data-testid="nav-forward" className="ghost-btn workspace-icon no-drag" disabled={!forward} onClick={forward} aria-label={t('Forward')} title={`${t('Forward')} (${keys('⌘]')})`}><LineChevronRight size={18} className="rtl:-scale-x-100" aria-hidden="true" /></button>
+        </span>
+        <span data-testid="workspace-heading" aria-current="page" title={label}>{label}</span>
+      </div>
+      <button type="button" className="workspace-search-pill no-drag" data-testid="search-open" aria-label={t('Search')} aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} title={`${t('Search')} (${keys('⌘K')})`} onClick={search}>
+        <LineSearch className="flex-none" size={17} aria-hidden="true" /><span>{t('Search, or create anything…')}</span><kbd>{keys('⌘K')}</kbd>
+      </button>
+      <div className="workspace-toolbar-end">
+        <NotesSetup go={go} />
+        {returnToRecording && <RecordingReturn view={recording} go={go} />}
+        <div id="workspace-actions" className="workspace-toolbar-actions" />
+        <div id="workspace-agenda-actions" className="workspace-toolbar-actions" />
+      </div>
+    </header>
+    <div className="workspace-content" inert={covered} {...peek.edgeHandlers}>
+      {/* The page keeps the box it always had; the card shows it from under the bar down, rounded. */}
+      <div className="workspace-card"><div className="workspace-card-page"><WorkspaceFolders value={folders}>{children}</WorkspaceFolders></div></div>
       <AudioUploadHost />
-
     </div>
+    <div className="workspace-rail-gap" data-open={rail} inert={covered}>
+      {rail && <InboxRail go={go} route={route} />}
+    </div>
+    <div className="workspace-chrome-actions" role="toolbar" aria-label={t('Quick actions')} inert={covered}>
+      <Tooltip.Root>
+        <Tooltip.Trigger type="button" className="chrome-circle record no-drag" data-testid="chrome-record" data-live={live} data-paused={live && !!recording.paused} disabled={starting}
+          aria-label={recordLabel} delay={600} onClick={() => void quickRecord()}>
+          {live ? <i className="chrome-live-dot" aria-hidden="true" /> : <Mic size={17} aria-hidden="true" />}
+        </Tooltip.Trigger>
+        <ActionTooltipPopup label={recordLabel} />
+      </Tooltip.Root>
+      <Tooltip.Root>
+        <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-ask" aria-label={askLabel} aria-keyshortcuts={onMac() ? 'Meta+J' : 'Control+J'} delay={600} onClick={() => askNow.current()}>
+          <LineSparkle size={18} aria-hidden="true" />
+        </Tooltip.Trigger>
+        <ActionTooltipPopup label={`${askLabel} (${keys('⌘J')})`} />
+      </Tooltip.Root>
+      {roomy && <Tooltip.Root>
+        <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-rail" aria-label={railLabel} aria-expanded={rail} aria-controls="workspace-rail" delay={600} onClick={toggleRail}>
+          <LineInbox size={18} aria-hidden="true" />
+        </Tooltip.Trigger>
+        <ActionTooltipPopup label={railLabel} />
+      </Tooltip.Root>}
+    </div>
+    {settings && <WorkspaceFolders value={folders}>{settings}</WorkspaceFolders>}
   </div>
 }

@@ -98,8 +98,8 @@ export function onLanguage(l: () => void) {
   return () => { listeners.delete(l) }
 }
 
-/** The text in the current language */
-export const t = (text: string, vars?: Vars) => translate(tables, current, text, vars)
+/** The text in the current language, branded as Meeting Buddy */
+export const t = (text: string, vars?: Vars) => translate(tables, current, text, vars).replace(/\bYogurt\b/g, 'Meeting Buddy')
 /** Marks text to translate where it's shown (lists and constants); returns it unchanged */
 export const msg = (text: string) => text
 

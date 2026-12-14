@@ -48,11 +48,12 @@ function record(store: Store, entity: Entity, id: string): object | undefined {
   switch (entity) {
     case 'meeting': {
       const m = store.meeting(id)
-      return m && { id: m.id, title: m.title, startedAt: m.startedAt, endedAt: m.endedAt, attendees: m.attendees, app: m.app, trashedAt: m.trashedAt ?? null, language: m.language }
+      // a day's note is Today's, on this Mac only (for now): the phone sees it as gone
+      return m && m.kind !== 'day' ? { id: m.id, title: m.title, startedAt: m.startedAt, endedAt: m.endedAt, attendees: m.attendees, app: m.app, trashedAt: m.trashedAt ?? null, language: m.language } : undefined
     }
     case 'notes': {
-      if (!store.meeting(id)) return undefined
-      const n = store.notes(id)
+      if (!store.meeting(id) || store.meeting(id)!.kind === 'day') return undefined
+      const n = store.notesOut(id)
       return { meetingId: id, mine: n.mine, summary: n.enhanced, mineHash: notesHash(n.mine) }
     }
     case 'segments': {
@@ -108,7 +109,8 @@ export function applyOp(store: Store, op: Op, deps: OpDeps): { applied: true; me
   switch (op.kind) {
     case 'setMine': {
       if (typeof op.text !== 'string') throw new Error('bad-op')
-      const desk = store.notes(op.meetingId).mine
+      // the phone has the text without task anchors; the store finds each line's task again by its words
+      const desk = store.notesOut(op.meetingId).mine
       // the same text: nothing to write, and no change to echo back to the phone
       if (notesHash(op.text) === notesHash(desk)) return { applied: true }
       if (op.baseHash === notesHash(desk)) {

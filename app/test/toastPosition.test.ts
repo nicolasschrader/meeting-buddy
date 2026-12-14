@@ -20,3 +20,15 @@ it('clears the footer, docked composer and visible player without reserving spac
   expect(css).toMatch(/\.transcript-player-dock:not\(\[data-hidden=true\]\) > \.transcript-player\s*\{[^}]*anchor-name:--transcript-player;/)
   expect(css).not.toContain('--toast-clearance')
 })
+
+it('moves the stack off the open Inbox rail, below docked Ask in priority', () => {
+  const beside = css.match(/^:where\(body:has\(\.workspace\[data-rail=true\]\)\) \.app-toast-viewport \{([^}]+)\}/m)![1]
+  expect(beside).toContain('inset-inline-end:calc(var(--rail-gap) + 20px)')
+  // the rail's column is that same measure, opened on max-width so a window resize never eases it
+  expect(css).toMatch(/^\.workspace-rail-gap \{[^}]*width:var\(--rail-gap\);max-width:0;/m)
+  expect(css).toMatch(/\.workspace-rail-gap\[data-open=true\] \{ max-width:367px; \}/)
+  // after the window rule, before docked Ask, whose (0,2,0) beats this one's (0,1,0)
+  const at = (rule: string) => css.indexOf(rule)
+  expect(at(':where(body:has(.workspace[data-rail=true]))')).toBeGreaterThan(at('.app-toast-viewport {'))
+  expect(at(':where(body:has(.workspace[data-rail=true]))')).toBeLessThan(at('[data-beside-ask] .app-toast-viewport {'))
+})

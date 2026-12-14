@@ -39,7 +39,7 @@ test('agenda keeps cached days immediate, deduplicates pending reads and shows t
       })
     })
     const tomorrow = () => selectUpcomingAgendaDay(page, 1)
-    const today = page.getByRole('button', { name: 'Today', exact: true })
+    const today = page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true })
     await tomorrow()
     await expect(page.getByTestId('agenda-skeleton')).toHaveCount(2)
     await expect(page.getByTestId('event')).toHaveCount(0)
@@ -139,7 +139,7 @@ test('the compact calendar keeps its original type and geometry with distinct se
     const week = page.locator('.agenda-week')
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      const fill = 'rgb(111, 0, 255)', white = 'rgb(255, 255, 255)'
+      const fill = colorScheme === 'dark' ? 'rgb(1, 123, 255)' : 'rgb(1, 123, 255)', white = 'rgb(255, 255, 255)'
       for (const id of ['new-note', 'recording-choices']) {
         const control = page.getByTestId(id)
         await expect(control).toHaveCSS('background-color', fill)
@@ -159,7 +159,7 @@ test('the compact calendar keeps its original type and geometry with distinct se
       await expect(today.locator('b')).toHaveCSS('height', '26px')
       await expect(today.locator('span')).toHaveCSS('font-size', '10px')
       await expect(page.locator('.agenda-day h3')).toHaveCSS('font-size', '13px')
-      await expect(page.locator('.agenda-day h3')).toHaveCSS('font-weight', '600')
+      await expect(page.locator('.agenda-day h3')).toHaveCSS('font-weight', '590')
       await expect(page.locator('.agenda-day > span')).toHaveCSS('font-size', '11px')
       await expect(page.locator('.agenda-day > span')).toHaveCSS('font-weight', '400')
       const other = week.locator('button:not([aria-current=date])').first()

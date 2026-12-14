@@ -127,7 +127,7 @@ test('approved compact call card shows the Dock icon and fades its paused countd
     await prompt.getByTestId('prompt').hover()
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(theme => window.yogurt.settings.setTheme(theme), theme)
-      await expect(prompt.getByTestId('prompt')).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(41, 41, 43)')
+      await expect(prompt.getByTestId('prompt')).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(42, 42, 46)')
       if (!before) {
         expect(await prompt.evaluate(() => [innerWidth, innerHeight])).toEqual([381, 60])
         await expect(prompt.locator('.call-prompt-icon')).toBeVisible()

@@ -62,10 +62,10 @@ export function trayTitle(active: { elapsedMs: number; paused: boolean } | null,
 /** Keep native and hidden-test menus identical; only the native icon is optional. */
 export function trayItems(active: { id?: string; title: string; paused?: boolean; fallingBehind?: boolean } | null, next?: CalEvent, recent: Recent[] = [], now = Date.now(), os = 'darwin', clock = formatTrayTime): TrayItem[] {
   const sep: TrayItem = { id: 'sep', label: '', enabled: true }
-  const open: TrayItem = { id: 'open', label: t('Open Yogurt'), enabled: true }
-  const ask: TrayItem = { id: 'ask', label: t('Ask Yogurt'), enabled: true }
+  const open: TrayItem = { id: 'open', label: t('Open Meeting Buddy'), enabled: true }
+  const ask: TrayItem = { id: 'ask', label: t('Ask Buddy'), enabled: true }
   const settings: TrayItem = { id: 'settings', label: t('Settings…'), accelerator: os === 'darwin' ? 'Command+,' : 'Ctrl+,', enabled: true }
-  const quit: TrayItem = { id: 'quit', label: t('Quit Yogurt'), enabled: true }
+  const quit: TrayItem = { id: 'quit', label: t('Quit Meeting Buddy'), enabled: true }
   const history: TrayItem = { id: 'recent', label: t('Recent'), enabled: recent.length > 0, submenu: [...recent].sort((a, b) => b.startedAt - a.startedAt).slice(0, 5)
     .map(m => ({ id: `note:${m.id}`, label: `${m.title || t('Untitled meeting')} · ${dayLabel(m.startedAt)}`, enabled: true })) }
   if (!active) {
@@ -93,7 +93,7 @@ export function trayItems(active: { id?: string; title: string; paused?: boolean
 /** macOS shows the timer beside its template icon, except while Yogurt's pill or notch is on screen showing the recording
  * (indicatorShown): one live timer on screen. Other platforms mark the running timer in the tooltip. */
 export function trayLook(os: string, active: { paused: boolean; indicatorShown?: boolean } | null, elapsedMs: number, next?: CalEvent, now = Date.now(), clock = formatTrayTime): { icon: 'tray' | 'tray-titled' | 'tray-color' | 'tray-recording'; template: boolean; title: string | null; tooltip: string } {
-  const tooltip = active?.paused ? t('Recording paused') : active ? t('Yogurt is recording') : 'Yogurt'
+  const tooltip = active?.paused ? t('Recording paused') : active ? t('Meeting Buddy is recording') : 'Meeting Buddy'
   const title = trayTitle(active ? { elapsedMs, paused: active.paused } : null, next, now, clock)
   if (os === 'darwin') {
     const shown = active?.indicatorShown ? '' : title

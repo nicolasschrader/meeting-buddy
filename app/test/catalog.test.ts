@@ -27,7 +27,9 @@ describe('network access', () => {
     // and the person's own calendar link (Windows and Linux), straight from this computer to their calendar provider
     // Granola import reads notes only on request, through the public API or the signed-in MCP connection.
     // proxyFetch carries the downloader's requests through the system proxy when one is set; it adds no destination.
-    const allowed = new Set(['main/downloader.ts', 'main/proxyFetch.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/granola.ts', 'main/granolaMcp.ts', 'main/granolaOAuth.ts'])
+    // webhooks.ts posts only to the webhook URLs the person typed in (Settings, a workspace), never on its own.
+    // api/server.ts only listens on 127.0.0.1 (node:http's server); it sends nothing out.
+    const allowed = new Set(['main/api/server.ts', 'main/webhooks.ts', 'main/downloader.ts', 'main/proxyFetch.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/granola.ts', 'main/granolaMcp.ts', 'main/granolaOAuth.ts'])
     const calls = files(src).filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /(?<![.\w]|async )fetch\(|(\?\?|=) fetch\b|net\.request|from 'node:https?'|require\('https?'\)|new WebSocket|XMLHttpRequest|raw\.githubusercontent/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(src.length + 1).replaceAll('\\', '/'))

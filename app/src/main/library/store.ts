@@ -158,9 +158,10 @@ export class Library {
   }
 
   /** every finished meeting not in the Trash, newest first: what chat across meetings can search */
-  finished(includeUnfinished = false): Array<{ id: string; title: string; startedAt: number; attendees: string[] }> {
-    return (this.db.prepare(`SELECT id, title, started_at, attendees FROM meetings WHERE ${includeUnfinished ? '1' : "state IN ('done', 'stopped')"} AND trashed_at IS NULL ORDER BY started_at DESC, rowid DESC`).all() as Row[])
-      .map((r) => ({ id: String(r.id), title: String(r.title), startedAt: Number(r.started_at), attendees: resolvePeople(this.db, JSON.parse(String(r.attendees))).map((a) => a.name).filter(Boolean) }))
+  finished(includeUnfinished = false): Array<{ id: string; title: string; startedAt: number; attendees: string[]; note?: true }> {
+    // notes of their own are never recorded, so they count as finished: Ask reads what was written in them
+    return (this.db.prepare(`SELECT id, title, started_at, attendees, kind FROM meetings WHERE ${includeUnfinished ? '1' : "(state IN ('done', 'stopped') OR kind = 'note')"} AND trashed_at IS NULL ORDER BY started_at DESC, rowid DESC`).all() as Row[])
+      .map((r) => ({ id: String(r.id), title: String(r.title), startedAt: Number(r.started_at), attendees: resolvePeople(this.db, JSON.parse(String(r.attendees))).map((a) => a.name).filter(Boolean), ...(r.kind === 'note' ? { note: true as const } : {}) }))
 
   }
 

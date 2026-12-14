@@ -128,7 +128,7 @@ it.each(['false','reject'])('keeps a failed restart visible and retryable (%s)',
   else restart.mockRejectedValueOnce(new Error('unavailable'))
   props('update-restart')!.onClick(); props('update-restart')!.onClick(); render()
   expect(props('update-restart')!.disabled).toBe(true); expect(restart).toHaveBeenCalledOnce()
-  await vi.waitFor(() => { render(); expect(JSON.stringify(tree)).toContain("Yogurt couldn't restart. Try again.") })
+  await vi.waitFor(() => { render(); expect(JSON.stringify(tree)).toContain("Meeting Buddy couldn't restart. Try again.") })
   expect(root().open).toBe(true)
   props('update-restart')!.onClick()
   await vi.waitFor(() => { render(); expect(root().open).toBe(false) })

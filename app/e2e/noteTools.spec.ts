@@ -27,7 +27,8 @@ test('meeting tools expose all copy choices, an anchored search, and a multiline
     const tabs = (await page.locator('.note-primary-tabs').boundingBox())!
     const compact = (await trigger.boundingBox())!
     expect(compact.x + compact.width).toBeCloseTo(tabs.x + tabs.width, 1)
-    await expect(page.getByTestId('transcript-copy')).toHaveCount(0)
+    // one-click copy sits in the transcript's own tools, beside the Share menu's choices
+    await expect(page.getByTestId('transcript-copy')).toBeVisible()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await trigger.click()
     await expect(search).toBeFocused()
@@ -86,7 +87,8 @@ test('meeting tools expose all copy choices, an anchored search, and a multiline
       const blocked = await page.locator('.note-meta-row button').evaluateAll(buttons => buttons.flatMap(button => {
         const r = button.getBoundingClientRect()
         if (!r.width || !r.height) return []
-        const points = [[r.x + r.width / 2, r.y + r.height / 2], [r.left + 3, r.top + 3], [r.right - 3, r.bottom - 3]]
+        // the chips are pills: probe their round ends inside the curve, not the square corners
+        const points = [[r.x + r.width / 2, r.y + r.height / 2], [r.left + r.height / 2, r.top + 3], [r.right - r.height / 2, r.bottom - 3]]
         return points.every(([x, y]) => button.contains(document.elementFromPoint(x, y))) ? [] : [button.getAttribute('data-testid') ?? button.textContent]
       }))
       expect(blocked).toEqual([])

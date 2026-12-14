@@ -20,10 +20,14 @@ import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
 import { bootHoldMs } from '../../shared/onboarding'
 import { Folder } from './screens/Folder'
+import { Today } from './screens/Today'
+import { Timeline } from './screens/Timeline'
+import { Notes } from './screens/Notes'
+import { SettingsOverlay } from './components/SettingsOverlay'
 import { AskRecordingWait, watchRecordingWait } from './askAvailability'
 import { useFolderRead } from './folders'
 import { useSearchRecents } from './useSearchRecents'
-import { isSettingsRoute } from '../../shared/routes'
+import { canonicalRoute, isSettingsRoute } from '../../shared/routes'
 import type { LibrarySource, MeetingSearch as SearchRequest, MeetingView, OnboardingPlan, SetupState } from '../../shared/types'
 
 export function App() {
@@ -44,7 +48,8 @@ export function App() {
   const future = useRef<string[]>([])
   const echoes = useRef<string[]>([])
   const routeRef = useRef('')
-  const setRoute = (r: string, agendaDate?: number) => {
+  const setRoute = (to: string, agendaDate?: number) => {
+    const r = canonicalRoute(to)
     // A fresh request lets the same date reset a day changed with the arrows.
     setAgendaJump(agendaDate === undefined ? undefined : { at: agendaDate })
     setResumeRequested(false)
@@ -58,7 +63,7 @@ export function App() {
     setRouteNow(r)
   }
   const rememberRoute = (r: string) => { echoes.current.push(r); window.yogurt.nav.go(r) }
-  const go = (r: string, agendaDate?: number) => { setRoute(r, agendaDate); rememberRoute(r) }
+  const go = (r: string, agendaDate?: number) => { setRoute(r, agendaDate); rememberRoute(canonicalRoute(r)) }
   const back = () => {
     const prev = history.current.pop() ?? (isSettingsRoute(routeRef.current) ? '' : undefined)
     if (prev === undefined) return
@@ -87,7 +92,7 @@ export function App() {
       setRoute(r)
       setResumeRequested(!!resume)
     })
-    void window.yogurt.nav.current().then((r) => { if (!told) { routeRef.current = r; setRouteNow(r) } })
+    void window.yogurt.nav.current().then((r) => { if (!told) { routeRef.current = canonicalRoute(r); setRouteNow(routeRef.current) } })
     return off
   }, [])
   useEffect(() => {
@@ -158,9 +163,10 @@ export function App() {
     // Let fields and dialogs consume Escape before handling it as Settings Back.
     const escapeSettings = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat || !isSettingsRoute(routeRef.current)) return
-      // Native select popups can pass Escape through without marking it handled.
-      if (document.activeElement?.tagName === 'SELECT') return
-      if (document.querySelector('dialog[open], [aria-modal="true"], [role="menu"], [role="dialog"]:not(dialog)')) return
+      // Native select popups can pass Escape through without marking it handled: the first Escape only lets go of the select, the next one closes Settings.
+      const focused = document.activeElement as HTMLElement | null
+      if (focused?.tagName === 'SELECT') { focused.blur?.(); return }
+      if (document.querySelector('dialog[open], [aria-modal="true"]:not(.settings-sheet), [role="menu"], [role="dialog"]:not(dialog, .settings-sheet)')) return
       e.preventDefault()
       back()
     }
@@ -182,14 +188,16 @@ export function App() {
       }
       if (e.code === 'KeyK') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) setSearching((s) => s ? undefined : { from: routeRef.current }); return }
       if (e.code === 'Slash') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) openShortcuts(); return }
-      const destinations: Record<string, string> = { Digit1: '', Digit2: '/chat', Digit3: '/trash', Comma: '/settings' }
-      if (e.code in destinations && !document.querySelector('[aria-modal="true"]:not([data-testid="search"])')) {
+      const destinations: Record<string, string> = { Digit1: '', Digit2: '/chat', Digit3: '/trash', Digit4: '/notes', Comma: '/settings' }
+      if (e.code in destinations && !document.querySelector('[aria-modal="true"]:not([data-testid="search"], .settings-sheet)')) {
         e.preventDefault(); e.stopPropagation()
-        if (!e.repeat) { setSearching(undefined); go(destinations[e.code]) }
+        // ⌘, over the open sheet leaves it as it is, as its item in the corner menu does
+        if (!e.repeat && !(e.code === 'Comma' && isSettingsRoute(routeRef.current))) { setSearching(undefined); go(destinations[e.code]) }
         return
       }
-      if (document.querySelector('[aria-modal="true"]')) return
+      if (document.querySelector('[aria-modal="true"]:not(.settings-sheet)')) return
       if (e.code === 'KeyN') {
+        if (isSettingsRoute(routeRef.current)) return
         const button = document.getElementById('folder-new-note')
         if (button) { e.preventDefault(); if (!e.repeat) button.click() }
         return
@@ -201,7 +209,7 @@ export function App() {
     const onMouse = (e: MouseEvent) => {
       if (e.button !== 3 && e.button !== 4) return
       e.preventDefault()
-      if (document.querySelector('dialog:modal, [aria-modal="true"]')) return
+      if (document.querySelector('dialog:modal, [aria-modal="true"]:not(.settings-sheet)')) return
       if (e.button === 3) back(); else forward()
     }
     window.addEventListener('keydown', onKey, true)
@@ -221,10 +229,12 @@ export function App() {
     open(s.meetingId)
   }
 
-  const noteId = route.startsWith('/note/') ? route.slice(6) : null
-  const trash = route === '/trash'
-  const chatId = route === '/chat' ? null : route.startsWith('/chat/') ? route.slice(6) : undefined
-  const folderId = route.startsWith('/folder/') ? route.slice('/folder/'.length) : null
+  // Settings is a sheet over the page it was opened from, which stays mounted beneath it.
+  const pageRoute = settings ? history.current[history.current.length - 1] ?? '' : route
+  const noteId = pageRoute.startsWith('/note/') ? pageRoute.slice(6) : null
+  const trash = pageRoute === '/trash'
+  const chatId = pageRoute === '/chat' ? null : pageRoute.startsWith('/chat/') ? pageRoute.slice(6) : undefined
+  const folderId = pageRoute.startsWith('/folder/') ? pageRoute.slice('/folder/'.length) : null
   const folder = folderId ? folders?.find((s) => s.id === folderId) : undefined
   const searchRecents = useSearchRecents(folder?.id)
   const searchAll = (state: SearchRequest) => {
@@ -234,12 +244,13 @@ export function App() {
   }
   const suggestedFolder = noteId ? folders?.find((s) => s.id === suggestedFolders[noteId]) : undefined
   // a folder's page waits for the list; a folder that is gone shows Meetings
-  const folderScreen = folderId && (folder ? <Folder key={folder.id} folder={folder} open={open} onUploaded={(id) => setSuggestedFolders((current) => ({ ...current, [id]: folder.id }))} /> : foldersFailed ? <div className="native-library"><ReadError className="library-empty" testId="folder-list-error" retry={retryFolders} /></div> : !folders ? <div className="native-folder"><StartRecording folderId={folderId} /><div className="native-library"><LoadingContent pending testId="meetings-loading" skeleton={<><div className="library-page-heading"><h1><span className="loading-bar" style={{ width: 140 }} /></h1></div><MeetingListLoading showFolders={false} /></>} /></div></div> : null)
-  const screen = settings ? <Settings indexing={indexSettings} shortcuts={openShortcuts} revision={settingsRevision} focus={settingsFocus} /> : noteId ? <Note key={noteId} id={noteId} onSource={openSource} onTitleChange={setMeeting} at={jump?.id === noteId ? jump : undefined}
-    onResumeRequested={resumeRequested ? () => { setResumeRequested(false); rememberRoute(route) } : undefined}
+  const folderScreen = folderId && (folder ? <Folder key={folder.id} folder={folder} open={open} go={go} onUploaded={(id) => setSuggestedFolders((current) => ({ ...current, [id]: folder.id }))} /> : foldersFailed ? <div className="native-library"><ReadError className="library-empty" testId="folder-list-error" retry={retryFolders} /></div> : !folders ? <div className="native-folder"><StartRecording folderId={folderId} /><div className="native-library"><LoadingContent pending testId="meetings-loading" skeleton={<><div className="library-page-heading"><h1><span className="loading-bar" style={{ width: 140 }} /></h1></div><MeetingListLoading showFolders={false} /></>} /></div></div> : null)
+  const screen = noteId ? <Note key={noteId} id={noteId} go={go} onSource={openSource} onTitleChange={setMeeting} at={jump?.id === noteId ? jump : undefined}
+    onResumeRequested={resumeRequested ? () => { setResumeRequested(false); rememberRoute(pageRoute) } : undefined}
     folderSuggestion={suggestedFolder ? { folder: suggestedFolder, dismiss: () => dismissFolderSuggestion(noteId) } : undefined} />
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
-    : route === '/search' ? <MeetingSearch state={meetingSearch} change={setMeetingSearch} position={searchScroll} folders={folders} back={() => go(searchOrigin.current)} open={open} />
+    : pageRoute === '/search' ? <MeetingSearch state={meetingSearch} change={setMeetingSearch} position={searchScroll} folders={folders} back={() => go(searchOrigin.current)} open={open} />
+    : pageRoute === '/today' ? <Today go={go} /> : pageRoute === '/timeline' ? <Timeline go={go} /> : pageRoute === '/notes' ? <Notes open={open} />
     : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={!!searching} />
   const mac = window.yogurt.platform === 'darwin'
   const startupError = !setup && setupFailed
@@ -249,9 +260,11 @@ export function App() {
   const inWorkspace = !starting && ready
   const page = starting
     ? <><TitleBar />{startupError ? <ReadError testId="setup-read-error" retry={() => setSetupAttempt(n => n + 1)} /> : boot}</>
-    : ready ? <Workspace route={route} meeting={meeting} folders={folders} go={go} back={settings || history.current.length ? back : undefined} forward={future.current.length ? forward : undefined} search={openSearch} shortcuts={openShortcuts} dismissDialogs={dismissDialogs}
-        settingsSidebar={settings && <SettingsSidebar onFilter={setIndexSettings} focus={settingsFocus} go={go} back={back} />}
-        collapsed={!settings && sidebarCollapsed} sidebarMotion={!settings && sidebarMotion} toggleSidebar={toggleSidebar}>{screen}</Workspace>
+    : ready ? <Workspace route={pageRoute} meeting={meeting} folders={folders} go={go} back={settings || history.current.length ? back : undefined} forward={future.current.length ? forward : undefined} search={openSearch} shortcuts={openShortcuts} dismissDialogs={dismissDialogs}
+        settings={settings && <SettingsOverlay close={back} sidebar={<SettingsSidebar onFilter={setIndexSettings} focus={settingsFocus} go={go} />}>
+          <Settings indexing={indexSettings} shortcuts={openShortcuts} revision={settingsRevision} focus={settingsFocus} go={go} />
+        </SettingsOverlay>}
+        collapsed={sidebarCollapsed} sidebarMotion={sidebarMotion} toggleSidebar={toggleSidebar}>{screen}</Workspace>
     : <><TitleBar />{setup.phase === 'checking' && firstRunDone ? boot : <Onboarding state={setup} plan={plan} onDone={() => setPlan({ intro: false, steps: [] })} />}</>
   return <AskRecordingWait value={recordingWait}>
     {mac && <MacLaunch active={launching} />}

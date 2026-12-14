@@ -4,11 +4,11 @@ import { language, t } from '../../../shared/i18n'
 import { settingsRoute, settingsSections, type SettingsSection } from '../../../shared/routes'
 import { command, keys, onMac } from '../keys'
 import { sectionFor, sections } from '../settingsSections'
-import { ArrowLeft, Search, X } from './Icons'
+import { Search, X } from './Icons'
 
 type Hit = { section: SettingsSection; label: string; words: string; target: HTMLElement }
 const normalize = (text: string) => text.toLocaleLowerCase(language()).normalize('NFC').trim()
-const overlay = 'dialog[open], [aria-modal="true"], [role="menu"], [role="dialog"]'
+const overlay = 'dialog[open], [aria-modal="true"]:not(.settings-sheet), [role="menu"], [role="dialog"]:not(.settings-sheet)'
 
 function indexSettings(screen: HTMLElement): Hit[] {
   const hits: Hit[] = []
@@ -45,8 +45,8 @@ function reveal(target: HTMLElement) {
   row.scrollIntoView({ block: 'center', behavior: 'instant' })
 }
 
-export function SettingsSidebar({ focus, go, back, onFilter }: {
-  focus?: string; go(route: string): void; back(): void; onFilter(active: boolean): void
+export function SettingsSidebar({ focus, go, onFilter }: {
+  focus?: string; go(route: string): void; onFilter(active: boolean): void
 }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState<Hit[]>([])
@@ -84,7 +84,6 @@ export function SettingsSidebar({ focus, go, back, onFilter }: {
     if (hit.target.isConnected) reveal(hit.target)
   }
   return <nav className="workspace-sidebar-body settings-nav" aria-label={t('Settings')}>
-    <button className="workspace-nav settings-back" data-testid="settings-back" onClick={back}><ArrowLeft size={16} className="rtl:-scale-x-100" aria-hidden="true" />{t('Back to app')}</button>
     <div className="workspace-search settings-filter">
       <Search size={15} aria-hidden="true" />
       <input ref={input} type="text" data-testid="settings-filter" aria-label={t('Search settings')} aria-controls="settings-nav-results" aria-keyshortcuts={onMac() ? 'Meta+F' : 'Control+F'} placeholder={t('Search…')} title={keys('⌘F')}

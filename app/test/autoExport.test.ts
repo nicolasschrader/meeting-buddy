@@ -323,6 +323,14 @@ describe('createAutoExporter', () => {
     expect(seen.at(-1)).toEqual([2, 2])
   })
 
+  it('saves notes of their own, never a prepared agenda note', async () => {
+    add('Garden ideas', { state: 'prepared', kind: 'note', endedAt: null })
+    add('Standup', { state: 'prepared', eventId: 'evt-1', endedAt: null, startedAt: at + 60_000 })
+    const x = make(); x.start()
+    expect(await x.saveEarlier()).toEqual({ saved: 1, failed: false })
+    expect(files()).toEqual(['2026-03-07 0905 Garden ideas.md'])
+  })
+
   it('a file someone put in place of ours is left alone', async () => {
     const x = make(); x.start()
     const m = add('Plan'); await settle(x)

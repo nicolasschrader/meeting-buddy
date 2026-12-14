@@ -132,8 +132,9 @@ test('the live transcript reads like a conversation: your bubbles at the end, th
     expect(colors.live).not.toBe(colors.final)
     // right to left, the sides swap
     await page.evaluate(() => { document.documentElement.dir = 'rtl' })
-    const r = (await mine.boundingBox())!
-    expect(r.x - box.x).toBeLessThan(30)
+    // measured in the list's RTL place: the Inbox & Agents rail swaps sides with it
+    const r = (await mine.boundingBox())!, rtlBox = (await list.boundingBox())!
+    expect(r.x - rtlBox.x).toBeLessThan(30)
   } finally { await app.close() }
 })
 
@@ -161,8 +162,9 @@ test('unfinished words survive tab changes, page navigation and renderer reload 
     await page.getByTestId('note-notes-tab').click()
     await page.getByTestId('note-transcript-toggle').click()
     await expect(live).toHaveText(text)
+    // Settings opens over the recording's note, which keeps listening beneath it
     await openFromCorner(page, 'settings-open')
-    await page.getByTestId('recording-return').click()
+    await page.getByTestId('settings-back').click()
     await expect(live).toHaveText(text)
     await page.reload()
     await page.getByTestId('note-transcript-toggle').click()

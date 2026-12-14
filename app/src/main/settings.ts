@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { betaOn } from '../shared/beta'
 import { isLocale } from '../shared/i18n'
 import { spokenOf, type Spoken } from '../shared/spoken'
-import { isRecordingIndicator, type RecordingIndicator, type TranscriptionTiming, type SummaryTiming } from '../shared/types'
+import { isRecordingIndicator, type AgentProviderConfig, type AgentProviderId, type NotesProvider, type RecordingIndicator, type TranscriptionTiming, type SummaryTiming } from '../shared/types'
 import type { MeetingReminders } from '../shared/preCall'
 
 /** theme: light or dark regardless of the system; follows the system when left out. language: the interface's, the computer's when left out */
@@ -56,6 +56,14 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   aiApps?: boolean
   /** those AI apps may also change meetings, notes and a few settings (never delete for good); off unless turned on */
   aiAppChanges?: boolean
+  /** the local REST API on 127.0.0.1 (api/server.ts); off unless turned on */
+  localApi?: boolean
+  /** it may also write summaries and notes; off unless turned on */
+  localApiWrites?: boolean
+  /** its port; 47821 when left out */
+  localApiPort?: number
+  /** its Bearer token, sealed with the system keychain (safeStorage). Never logged */
+  localApiToken?: string
   /** a recording stops by itself when its call ends; on unless turned off (false: ask first) */
   stopWhenCallEnds?: boolean
   detectMeetingsAutomatically?: boolean
@@ -65,6 +73,10 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   liveTranscript?: boolean
   transcriptionTiming?: TranscriptionTiming
   summaryTiming?: SummaryTiming
+  /** Backend for summaries and Ask: 'local' (llama.cpp), 'claude' (Claude Code SDK), 'codex' (Codex app-server), or 'off'. */
+  notesProvider?: NotesProvider
+  /** Per-agent settings (selected model, optional binary path) for external SDK agents. */
+  agentProviders?: Partial<Record<AgentProviderId, AgentProviderConfig>>
   /** beta (shared/beta.ts): after a meeting the speakers are told apart by voice (voices/); off unless turned on */
   tellSpeakersApart?: boolean
   /** Beta Ask, off unless enabled in Settings. */
@@ -100,7 +112,15 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   /** new versions download by themselves; on unless turned off */
   autoUpdate?: boolean
   /** when the updater last fetched latest*.yml (ms): checks happen about once a day (updates.ts) */
-  lastUpdateCheck?: number }
+  lastUpdateCheck?: number
+  /** the person's own summary templates (shared/templates.ts); built-ins are never stored */
+  summaryTemplates?: import('../shared/templates').SummaryTemplate[]
+  /** the template used when neither the meeting nor its workspace picks one; 'standard' when left out */
+  defaultTemplateId?: string
+  /** the global outgoing webhook (webhooks.ts); off when left out */
+  webhookUrl?: string
+  /** its HMAC secret, sealed with the system keychain (safeStorage). Never logged or sent to the window */
+  webhookSecret?: string }
 
 /** A missing welcome flag is not a fresh install; a profile with either settings or notes is already in use. */
 export function beginReminderOnboarding(file: string): void {
@@ -113,6 +133,16 @@ export const spokenSetting = (s: Settings): Spoken => spokenOf(s.spoken)
 export const transcriptionTimingSetting = (s: Settings): TranscriptionTiming =>
   s.transcriptionTiming === 'manual' || s.transcriptionTiming === 'after-call' || s.transcriptionTiming === 'live' ? s.transcriptionTiming : s.liveTranscript === false ? 'after-call' : 'live'
 export const summaryTimingSetting = (s: Settings): SummaryTiming => s.summaryTiming === 'manual' ? 'manual' : 'after-call'
+export const isNotesProvider = (v: unknown): v is NotesProvider => v === 'local' || v === 'claude' || v === 'codex' || v === 'off'
+export const notesProviderSetting = (s: Settings): NotesProvider => isNotesProvider(s.notesProvider) ? s.notesProvider : 'local'
+export const localLlmEnabled = (s: Settings): boolean => notesProviderSetting(s) === 'local'
+export const agentConfigSetting = (s: Settings, provider: AgentProviderId): AgentProviderConfig => {
+  const raw = s.agentProviders?.[provider]
+  return {
+    ...(typeof raw?.model === 'string' && raw.model.trim() ? { model: raw.model.trim() } : {}),
+    ...(typeof raw?.binaryPath === 'string' && raw.binaryPath.trim() ? { binaryPath: raw.binaryPath.trim() } : {}),
+  }
+}
 
 export const summaryLanguageSetting = (s: Settings): string => isLocale(s.summaryLanguage) ? s.summaryLanguage : ''
 

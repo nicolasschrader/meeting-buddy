@@ -76,7 +76,7 @@ it('never creates a native icon in background tests, even when toggled on', () =
   const tray = createTray({ show: false, ...d })
   tray.setVisible(false); tray.setVisible(true)
   expect(state.trays).toHaveLength(0)
-  expect(tray.items()).toContain('Open Yogurt')
+  expect(tray.items()).toContain('Open Meeting Buddy')
   tray.click('open'); expect(d.open).toHaveBeenCalledOnce()
 })
 
@@ -107,7 +107,7 @@ it('leaves the timer to the pill or notch while it is on screen, and takes it ba
   expect(icon.setTitle).toHaveBeenLastCalledWith('', { fontType: 'monospacedDigit' })
   expect(basename(icon.image.path)).toBe('tray.png')
   expect(icon.setImage).not.toHaveBeenCalled()
-  expect(icon.setToolTip).toHaveBeenLastCalledWith('Yogurt is recording')
+  expect(icon.setToolTip).toHaveBeenLastCalledWith('Meeting Buddy is recording')
   shown = false; tray.indicatorChanged()
   expect(icon.setTitle).toHaveBeenLastCalledWith('12:03', { fontType: 'monospacedDigit' })
   expect(basename(icon.setImage.mock.lastCall[0].path)).toBe('tray-titled.png')
@@ -262,7 +262,7 @@ it.each(['darwin', 'linux', 'win32'])('%s applies the switch immediately and ret
   expect(text()).toBe(idle)
   tray.setShowNextMeeting(true)
   state.meeting = { id: 'recording', title: 'Notes' }; state.change()
-  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Yogurt is recording' : '● 12:03')
+  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Meeting Buddy is recording' : '● 12:03')
   tray.setShowNextMeeting(false)
   state.paused = true; state.recording({ t: 'paused' })
   const writes = state.trays.at(-1)[os === 'darwin' ? 'setTitle' : 'setToolTip']
@@ -271,7 +271,7 @@ it.each(['darwin', 'linux', 'win32'])('%s applies the switch immediately and ret
   await vi.advanceTimersByTimeAsync(3000)
   expect(writes).not.toHaveBeenCalled()
   state.paused = false; state.recording({ t: 'paused' })
-  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Yogurt is recording' : '● 12:03')
+  expect(text()).toBe(os === 'darwin' ? '12:03' : os === 'linux' ? 'Meeting Buddy is recording' : '● 12:03')
   // Linux: the running recording writes nothing more each second, so an open menu isn't sent again and redrawn (#265)
   if (os === 'linux') { writes.mockClear(); await vi.advanceTimersByTimeAsync(3000); expect(writes).not.toHaveBeenCalled() }
   state.meeting = null; state.change()
@@ -344,7 +344,7 @@ it('keeps the recording warning available when the pill is hidden, through pause
   let pill = true
   const tray = createTray({ show: true, showNextMeeting: false, recordingIndicatorVisible: () => pill, ...actions() })
   state.meeting = { id: 'first', title: 'Review' }; state.change()
-  const warning = 'Yogurt is falling behind. Some lines may be missing.'
+  const warning = 'Meeting Buddy is falling behind. Some lines may be missing.'
   state.recording({ t: 'warn', code: 'falling-behind' })
   expect(tray.items()).not.toContain(warning)
   pill = false; tray.refresh()

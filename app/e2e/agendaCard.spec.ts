@@ -48,6 +48,8 @@ test('a bottom event opens above its row, tracks scrolling, flips without chatte
     for (const [width, height, colorScheme] of [[1100, 760, 'light'], [720, 520, 'dark']] as const) {
       await app.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows().find(w => !w.webContents.getURL().includes('#'))!.setSize(width, height), [width, height])
       await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' })
+      // the Inbox & Agents rail folds away below its minimum width; place the row once it has
+      if (width < 1040) await expect.poll(() => page.locator('.workspace-rail-gap').evaluate(el => el.getBoundingClientRect().width)).toBe(0)
       await placeRow('bottom')
       await row.hover({ position: { x: 20, y: 8 } })
       const hover = await row.evaluate(el => {
@@ -63,7 +65,7 @@ test('a bottom event opens above its row, tracks scrolling, flips without chatte
       expect(hover.titleGap).toBe('12px')
       expect(hover.cursor).toBe('pointer')
       expect(hover.transition).toBe('0s')
-      await expect(trigger).toHaveCSS('color', colorScheme === 'light' ? 'rgb(41, 41, 44)' : 'rgb(231, 230, 235)')
+      await expect(trigger).toHaveCSS('color', colorScheme === 'light' ? 'rgb(27, 27, 29)' : 'rgb(243, 243, 244)')
       expect(hover.background).not.toBe('rgba(0, 0, 0, 0)')
       // The time and divider hit area opens the same card as the title.
       await row.click({ position: { x: 20, y: 8 } })

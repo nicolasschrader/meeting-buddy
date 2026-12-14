@@ -13,6 +13,7 @@ import { MEETING_DRAG, addMeetingsToFolder } from '../folders'
 import { draggedMeetings } from '../meetingSelection'
 import { DeleteFolder, FolderName, FolderAppearanceDialog } from './FolderDialogs'
 import { toasts } from './TrashToast'
+import { smartOf, smartSummary } from '../buddyData'
 
 const sectionOpenKey = 'sidebar.foldersOpen'
 
@@ -127,6 +128,7 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
 }) {
   const controls = useDragControls()
   const reduced = useReducedMotion()
+  const smart = smartOf(folder)
   const dragged = useRef(false)
   const [moving, setMoving] = useState(false)
   const [drop, setDrop] = useState(false)
@@ -156,7 +158,7 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
     transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
     onDragStart={() => { dragged.current = true; setMoving(true); setMenu(undefined); onDragStart() }}
     onDragEnd={() => { setMoving(false); onDragEnd() }}>
-    <button className="workspace-nav" data-sidebar="menu-button" aria-label={folder.name} title={folder.name} data-testid="sidebar-folder-open" data-drop={drop} aria-current={current ? 'page' : undefined}
+    <button className="workspace-nav" data-sidebar="menu-button" aria-label={folder.name} aria-description={smart.any ? smartSummary(folder) : undefined} title={folder.name} data-testid="sidebar-folder-open" data-drop={drop} aria-current={current ? 'page' : undefined}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       onPointerDown={e => { dragged.current = false; if (reorderable && e.button === 0) controls.start(e, { distanceThreshold: 4 }) }}
       onClick={e => { if (dragged.current && e.detail) { dragged.current = false; return } go(`/folder/${folder.id}`) }}
@@ -175,6 +177,9 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
       }}>
       <FolderGlyph appearance={folder} />
       <span>{folder.name}</span>
+      {smart.any && <span className="workspace-smart" data-testid="sidebar-folder-smart" title={smartSummary(folder)}>
+        {smart.calendars > 0 && <i data-kind="calendar" />}{!smart.automated && <i data-kind="template" />}
+      </span>}
     </button>
     <button ref={more} data-testid="sidebar-folder-more" className="ghost-btn workspace-icon workspace-folder-more" aria-haspopup="menu" aria-expanded={!!menu}
       aria-label={t('More for “{name}”', { name: folder.name })} title={t('More')} onClick={e => { if (menu) setMenu(undefined); else setMenu(e.detail ? 'pointer' : 'keyboard') }}>

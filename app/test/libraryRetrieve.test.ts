@@ -197,3 +197,14 @@ describe('speed', () => {
   }, 60_000)
 })
 
+
+describe('notes of their own', () => {
+  it('an unscoped question finds a note by its words, labelled as a note, without chunking it', async () => {
+    const t = await rig()
+    const note = t.store.createMeeting({ title: 'Garden ideas', startedAt: daysAgo(3), endedAt: null, eventId: null, app: null, attendees: [], state: 'prepared', kind: 'note' })
+    t.store.setNotes(note.id, { mine: 'Order heirloom tomatoes before March.' })
+    const got = await t.r('When do the heirloom tomatoes need ordering?')
+    expect(got.items.find((i) => i.meetingId === note.id)).toMatchObject({ title: 'Garden ideas', atMs: null, note: true, text: expect.stringContaining('heirloom tomatoes') })
+    expect(t.library.hasChunks(note.id)).toBe(false)
+  })
+})

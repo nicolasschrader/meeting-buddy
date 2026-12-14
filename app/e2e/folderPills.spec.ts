@@ -52,6 +52,8 @@ for (const theme of ['light', 'dark'] as const) test(`folder labels leave the me
     await page.getByTestId('nav-home').click()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => !w.webContents.getURL().includes('#'))!.setContentSize(720, 520))
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720)
+    // the Inbox rail folds away below 1040px; measure once it has
+    await expect.poll(() => page.locator('.workspace-rail-gap').evaluate(el => el.getBoundingClientRect().width)).toBe(0)
     await expect(row.getByTestId('past-note-folders')).toBeVisible()
     await expect(pills).toHaveCount(2)
     await expect(pills.first()).toHaveCSS('width', '22px')

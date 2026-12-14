@@ -129,7 +129,9 @@ test('a folder note can record later in the same folder; Meetings and Chat creat
     const id = await meetingId(page)
     const editor = page.getByRole('textbox', { name: 'My notes', exact: true })
     await editor.fill('Written before recording.')
-    await page.getByTestId('note-start').click()
+    // ⌘N makes a note: it records from the note menu
+    await page.getByTestId('note-menu-button').click()
+    await page.getByTestId('note-menu-record').click()
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
     expect(await meetingId(page)).toBe(id)
     await expect(editor).toHaveText('Written before recording.')

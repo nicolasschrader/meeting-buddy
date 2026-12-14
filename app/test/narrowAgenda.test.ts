@@ -3,8 +3,9 @@ import { expect, it } from 'vitest'
 
 const css = readFileSync(new URL('../src/renderer/src/workspace.css', import.meta.url), 'utf8')
 
-it('reserves the search button height in the Meetings header when the sidebar is pinned', () => {
-  expect(css).toMatch(/\.native-home \.library-page-heading \{[^}]*height:var\(--button-height\);/)
+it('keeps the Meetings header one fixed height, the page title\'s line, whether or not the search button shows', () => {
+  expect(css).toMatch(/\.native-home \.library-page-heading \{[^}]*height:40px;/)
+  expect(css).toMatch(/\.library-page-heading h1 \{[^}]*line-height:40px;/)
   expect(css).toContain('.workspace:not(.sidebar-collapsed) .home-search { display:none; }')
 })
 
@@ -26,7 +27,7 @@ it('fills a normal pane with both sidebars open and caps the rows when the pane 
   const sidebar = Number(css.match(/\.workspace-sidebar,\.workspace-sidebar-gap \{ width:var\(--sidebar-width,(\d+)px\)/)?.[1])
   const collapsed = Number(css.match(/\.sidebar-collapsed \.workspace-sidebar-gap \{ width:(\d+)px/)?.[1])
   const agenda = Number(css.match(/\.native-home \{ --agenda-size:(\d+)px/)?.[1])
-  expect([sidebar, collapsed, agenda, maxWidth]).toEqual([208, 0, 270, 1080])
+  expect([sidebar, collapsed, agenda, maxWidth]).toEqual([231, 0, 270, 1080])
   expect(1440 - sidebar - agenda).toBeLessThan(maxWidth)
   expect(1440 - collapsed).toBeGreaterThan(maxWidth)
   // The row's hover background extends 8px past the heading at each edge.

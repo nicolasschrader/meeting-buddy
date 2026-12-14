@@ -93,10 +93,10 @@ describe('share:copy', () => {
     expect(await call('share:copy', 'm', 'notes', 'enhanced')).toBe('copied')
     // the meeting's title and date come first, so a pasted summary still says which meeting it was
     expect(written.at(-1)!['text/plain']).toMatch(/^Sync\n\n.+\n\n/)
-    expect(written.at(-1)!['text/plain']).toMatch(on ? /\nPlan\n\nRecorded with Yogurt · yogurt\.so$/ : /\nPlan$/)
+    expect(written.at(-1)!['text/plain']).toMatch(on ? /\nPlan\n\nRecorded with Meeting Buddy$/ : /\nPlan$/)
     expect(written.at(-1)!['text/html']).toMatch(/^<h2>Sync<\/h2>/)
     if (on) {
-      expect(written.at(-1)!['text/html']).toMatch(/<h2>Plan<\/h2><p[^>]*><small>Recorded with <a href="https:\/\/yogurt\.so"[^>]*>Yogurt<\/a> · yogurt\.so<\/small><\/p>$/)
+      expect(written.at(-1)!['text/html']).toMatch(/<h2>Plan<\/h2><p[^>]*><small>Recorded with Meeting Buddy<\/small><\/p>$/)
     } else {
       expect(written.at(-1)!['text/html']).toMatch(/<h2>Plan<\/h2>$/)
     }
@@ -164,7 +164,7 @@ describe('share:save', () => {
   it('reads the current credit preference for each Markdown export, including My notes', async () => {
     expect(await call('share:save', 'm', 'mine')).toBe('saved')
     const credited = readFileSync(state.dialog.filePath!, 'utf8')
-    const credit = ' · Recorded with [Yogurt](https://yogurt.so)'
+    const credit = ' · Recorded with Meeting Buddy'
     expect(credited.split('\n')[2]).toContain(credit)
     includeCredit = false
     expect(await call('share:save', 'm', 'mine')).toBe('saved')

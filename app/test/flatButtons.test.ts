@@ -23,18 +23,21 @@ it('keeps a flat face on bordered controls, including selected, paused and proce
   }
 })
 
-it('uses one saturated fill and white ink for controls while standalone accents follow the theme', () => {
+it('fills controls with the theme\'s accent under white ink, as Otter does', () => {
   const values = (token: string) => [...styles.matchAll(new RegExp('(?:^|[;{\\s])' + token + ':\\s*([^;]+);', 'g'))].map(match => match[1])
-  expect(values('--primary')).toEqual(['#6F00FF'])
+  // the recorder keeps Otter's blues; the application's own palette sets the shell's Blue for both themes
+  expect(values('--primary')).toEqual(['#105FD9', '#3A81F6', '#017BFF'])
   expect(values('--primary-ink')).toEqual(['#FFFFFF'])
-  expect(values('--accent')).toEqual(['#6F00FF', '#B780FF'])
-  // The recording pill is dark in both themes, so its accent never follows the light theme's deep purple.
-  expect(values('--pill-accent')).toEqual(['#B780FF'])
+  expect(values('--accent')).toEqual(['#105FD9', '#3A81F6', '#017BFF'])
+  // The recording pill is dark in both themes, so its accent never follows the light theme's deep blue.
+  expect(values('--pill-accent')).toEqual(['#51A2FF'])
 })
 
-it('retains the recording primary gradient, pressed depth and divider', () => {
-  expect(styles).toMatch(/\.workspace-button\.primary \{[^}]*background-image:linear-gradient\(180deg,#FFFFFF14,transparent 55%,#0000000A\);border-color:#00000014;/)
-  expect(styles).toMatch(/\.workspace-button\.primary:active:not\(:disabled\) \{[^}]*box-shadow:inset 0 1px 2px #00000033;/)
+it('keeps the recording primary a flat fill, with its divider', () => {
+  const primary = [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector.includes('.workspace-button.primary'))
+  expect(primary.length).toBeGreaterThan(0)
+  for (const [, selector, declarations] of primary) expect(declarations, selector).not.toMatch(/box-shadow\s*:(?!\s*none\b)|gradient\(/)
+  expect(styles).toMatch(/\.workspace-button\.primary \{[^}]*background-color:var\(--primary\);border-color:transparent;/)
   expect(styles).toMatch(/\.primary\.recording-chevron \{[^}]*border-inline-start:1px solid #FFFFFF26;/)
 })
 

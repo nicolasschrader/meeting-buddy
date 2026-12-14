@@ -35,7 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
       const palette = page.getByTestId('search'), input = palette.getByRole('combobox')
       await input.fill('appearance')
       await expect(palette.getByTestId(`command-theme-${theme}`)).toHaveAttribute('aria-current', 'true')
-      await expect(input).toHaveCSS('color', theme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)')
+      await expect(input).toHaveCSS('color', theme === 'dark' ? 'rgb(243, 243, 244)' : 'rgb(27, 27, 29)')
       await input.fill('')
       const results = palette.getByRole('listbox'), options = results.getByRole('option')
       const emptyInputWidth = await input.evaluate(el => el.clientWidth)
@@ -256,7 +256,7 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('folder-name-input')).toHaveCount(0)
     await page.keyboard.press('Meta+/')
-    for (const label of ['Meetings', 'Ask', 'Trash']) await expect(page.getByTestId('shortcut-row').filter({ has: page.getByText(label, { exact: true }) })).toBeVisible()
+    for (const label of ['Meetings', 'Ask Buddy', 'Trash']) await expect(page.getByTestId('shortcut-row').filter({ has: page.getByText(label, { exact: true }) })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('shortcuts-dialog')).toHaveCount(0)
     const id = await app.evaluate(() => (globalThis as unknown as { __fake__: { bigMeeting(n: number): string } }).__fake__.bigMeeting(0))
@@ -283,9 +283,9 @@ test('the command palette opens pages and folders and changes appearance and set
     await expect(page.getByTestId('settings')).toBeVisible()
     await command('dark', 'theme-dark')
     expect((await page.evaluate(() => window.yogurt.settings.get())).theme).toBe('dark')
-    await expect(page.getByTestId('settings-theme')).toHaveValue('dark')
+    await expect(page.getByTestId('settings-theme')).toHaveAttribute('data-value', 'dark')
     await command('light', 'theme-light')
-    await expect(page.getByTestId('settings-theme')).toHaveValue('light')
+    await expect(page.getByTestId('settings-theme')).toHaveAttribute('data-value', 'light')
     const before = await page.evaluate(() => window.yogurt.settings.get())
     await command('login', 'login')
     expect((await page.evaluate(() => window.yogurt.settings.get())).openAtLogin).toBe(!before.openAtLogin)
@@ -417,7 +417,7 @@ test('Ask is pinned and sends the question into a new conversation, including fo
       await page.getByTestId('search-input').fill(query)
       const ask = page.getByTestId('search-ask')
       await expect(page.getByRole('listbox').getByRole('option').first()).toHaveAttribute('id', 'search-ask')
-      await expect(ask).toContainText('Ask Yogurt')
+      await expect(ask).toContainText('Ask Buddy')
       await expect(ask.locator('.command-label')).toHaveText(query)
       await expect(ask).toHaveAttribute('aria-selected', 'true')
       if (scoped) await ask.click()
@@ -650,7 +650,8 @@ test('typing keeps the settled rows, hints and panel height between keystrokes',
     const panel = page.getByTestId('search'), input = panel.getByRole('combobox'), list = panel.getByRole('listbox')
     for (const [prefix, suffix, marker, label, hint] of [
       ['uncr', 'ates', 'search-none', 'No matches', '↵Search'],
-      ['bud', 'get', 'search-result', 'Budget review', '↵Open note'],
+      // 'budg', not 'bud': 'bud' also starts Ask Buddy
+      ['budg', 'et', 'search-result', 'Budget review', '↵Open note'],
     ]) {
       await input.fill(prefix)
       await expect(list).toHaveAttribute('aria-busy', 'false')

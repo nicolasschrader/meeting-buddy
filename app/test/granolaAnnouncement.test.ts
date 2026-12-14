@@ -39,7 +39,7 @@ it('renders only the eligible real Granola card, with its translated import labe
     expect(table['Granola notes']).toBeUndefined()
     expect(table['Import from Granola']).toBeUndefined()
     expect(cards[0].title).toBe(table['Use Granola?'])
-    expect(cards[0].body).toBe(table['Connect Granola to bring your meetings into Yogurt.'])
+    expect(cards[0].body).toBe(table['Connect Granola to bring your meetings into Yogurt.'].replace(/\bYogurt\b/g, 'Meeting Buddy'))
     expect(cards[0].action).toBe(table['Import now'])
     const html = renderToStaticMarkup(createElement(AnnouncementCard, { item:cards[0], dismiss:cards[0].dismiss }))
     expect(html).toContain(t('Import now'))

@@ -75,7 +75,7 @@ test('the compact start offer follows appearance and stays open after interactio
     const heading = await p.getByTestId('prompt-heading').boundingBox(), action = await p.getByTestId('prompt-take-notes').boundingBox()
     expect(action!.x).toBeGreaterThan(heading!.x + heading!.width)
     await page.evaluate(() => window.yogurt.settings.setTheme('dark'))
-    await expect(p.getByTestId('prompt')).toHaveCSS('background-color', 'rgb(41, 41, 43)')
+    await expect(p.getByTestId('prompt')).toHaveCSS('background-color', 'rgb(42, 42, 46)')
     await p.clock.install(); await p.reload()
     await expect(p.getByTestId('prompt')).toBeVisible()
     await p.getByTestId('prompt').hover()

@@ -42,6 +42,8 @@ export type SetupDeps = {
   speed?: SpeedDeps
   /** Parakeet for the languages it covers (asr/parakeet.ts); left out: whisper only, as before it existed */
   parakeet?: ParakeetDeps
+  /** Whether local LLM (Gemma/Qwen) and embedding models should be downloaded. Defaults to true. */
+  localLlmEnabled?: () => boolean
 }
 
 export type ParakeetDeps = {
@@ -107,6 +109,9 @@ export class SetupController {
   private background: Promise<void> | undefined
   private backgroundItem: Item | undefined
   private firstItem: Item | undefined
+  private embedItem: Item | undefined
+  private notesAbort: AbortController | undefined
+  private notesStarted = false
   private upgradeAbort: AbortController | undefined
   private upgradeDownload: Promise<void> | undefined
   private upgradeChange: Promise<void> | undefined
@@ -297,6 +302,48 @@ export class SetupController {
     try { await this.run() } finally { this.busy = false }
   }
 
+  /** Start downloading the local notes & embedding models if the user switched back to the local AI provider. */
+  enableLocalNotes() {
+    if (this.notesStarted || this._state.phase !== 'ready' || !this.firstItem || !this.embedItem) return
+    const bigger = this.backgroundItem
+    const hasUpgrade = !!bigger && isVerified(bigger.dir, bigger.fileName, this.sha(bigger))
+    if (this.paths && hasUpgrade) {
+      this.paths = {
+        ...this.paths,
+        recommendedLlm: join(bigger!.dir, bigger!.fileName),
+        ...(isVerified(this.firstItem.dir, this.firstItem.fileName, this.sha(this.firstItem)) ? { llm: join(this.firstItem.dir, this.firstItem.fileName) } : {}),
+      }
+    }
+    this.startNotes(this.firstItem, this.embedItem)
+  }
+
+  /** Stop any local notes/embedding downloads and release their paths so they can be removed from disk. */
+  disableLocalNotes() {
+    this.notesAbort?.abort()
+    this.notesAbort = undefined
+    this.upgradeAbort?.abort()
+    this.retryNotes?.()
+    this.retryNotes = undefined
+    this.notesStarted = false
+    if (this.paths) this.paths = { ...this.paths, llm: undefined, recommendedLlm: undefined, embed: undefined }
+    if (this._state.phase === 'ready') {
+      this.set({
+        ...this._state,
+        notesDownloading: undefined,
+        notesFraction: undefined,
+        notesTotalBytes: undefined,
+        notesEtaSec: undefined,
+        notesError: undefined,
+        notesUpgradePending: undefined,
+        notesUpgradeDownloading: undefined,
+        notesUpgradeFraction: undefined,
+        notesUpgradeTotalBytes: undefined,
+        notesUpgradeEtaSec: undefined,
+        notesUpgradeError: undefined,
+      })
+    }
+  }
+
   /** Retry setup, wake the existing first-model wait, or retry the failed bigger model. */
   async retry() {
     if (this._state.phase === 'error') { this.recheck = true; return this.start() }
@@ -308,14 +355,15 @@ export class SetupController {
     this.set({ phase: 'checking', fraction: 0 })
     try {
       const [hw, catalog] = await Promise.all([this.deps.getHardware(), this.deps.getCatalog()])
+      const wantLocal = this.deps.localLlmEnabled?.() ?? true
       const llm = pick(hw, catalog.models)
       const weak = tooWeak(hw, !!llm.recommended)
-      if (!llm.recommended || weak) return this.set({ phase: 'error', fraction: 0, message: weak ?? '' })
+      if (wantLocal && (!llm.recommended || weak)) return this.set({ phase: 'error', fraction: 0, message: weak ?? '' })
 
       // The first notes model is the starter when it downloads faster than the pick; otherwise the pick itself.
-      const starter = llm.starter && llm.starter.build.sizeGB < llm.recommended.build.sizeGB ? llm.starter : llm.recommended
-      const later = starter === llm.recommended ? undefined : llm.recommended
-      console.info('NOTES', `notes models for this computer: ${starter.model.id}${later ? `, then ${later.model.id}` : ''} (graphics ${hw.gpu.kind}${hw.gpu.name ? ` ${hw.gpu.name}` : ''}, ${hw.totalRamGB} GB)`)
+      const starter = llm.recommended ? (llm.starter && llm.starter.build.sizeGB < llm.recommended.build.sizeGB ? llm.starter : llm.recommended) : undefined
+      const later = !starter || starter === llm.recommended ? undefined : llm.recommended
+      if (starter) console.info('NOTES', `notes models for this computer: ${starter.model.id}${later ? `, then ${later.model.id}` : ''} (graphics ${hw.gpu.kind}${hw.gpu.name ? ` ${hw.gpu.name}` : ''}, ${hw.totalRamGB} GB)${wantLocal ? '' : ' [local LLM disabled]'}`)
       const dirs = { asr: join(this.deps.modelsDir, 'asr'), llm: join(this.deps.modelsDir, 'llm'), embed: join(this.deps.modelsDir, 'embed') }
 
       // Speech first: ready (recording works) once it is in. The notes models come after.
@@ -331,14 +379,15 @@ export class SetupController {
       this.whisperLater = undefined
       this.whisperAsked = false
       // whisper-server is built into the app (catalog.whisperServer.bundled), so only the speech model is downloaded for it.
-      const starterItem = llmItem(dirs.llm, starter)
+      const starterItem = starter ? llmItem(dirs.llm, starter) : undefined
       this.firstItem = starterItem
-      this.backgroundItem = later && llmItem(dirs.llm, later)
+      this.backgroundItem = later ? llmItem(dirs.llm, later) : undefined
       const bigger = this.backgroundItem
       const hasUpgrade = !!bigger && isVerified(bigger.dir, bigger.fileName, this.sha(bigger))
       const skipped = this.deps.upgradePreference?.load() ?? false
       const e = catalog.embedding
       const embedItem: Item = { url: e.url, sha256: e.sha256, bytes: e.bytes, dir: dirs.embed, fileName: fileNameFor(e.url) }
+      this.embedItem = embedItem
 
       // Windows and Linux: the speed check's stored pick for this computer, or the models it will time, best first
       const speed = hw.os === 'darwin' ? undefined : this.deps.speed
@@ -362,8 +411,8 @@ export class SetupController {
 
       const waitFor: Item[] = pkFirst ? [pk.item, pk.lid] : [macHas ?? asrItem(speed ? keep ?? candidates[0] : asr.model), ...(keepMulti ? [asrItem(keepMulti)] : [])]
       const total = waitFor.reduce((n, i) => n + i.bytes, 0)
-      // room for the first notes model too, so it never runs out of disk after ready
-      await this.checkDisk([...waitFor, ...(hasUpgrade ? [] : [starterItem]), embedItem])
+      // room for the first notes model too (only when local LLM is enabled), so it never runs out of disk after ready
+      await this.checkDisk([...waitFor, ...(wantLocal && starterItem ? [...(hasUpgrade ? [] : [starterItem]), embedItem] : [])])
 
       let done = 0
       const report = (item: Item, fraction: number) => this.set({ phase: 'downloading', fraction: Math.min(1, (done + item.bytes * fraction) / total) })
@@ -453,12 +502,12 @@ export class SetupController {
       if (pk && existing && !parakeet.parakeet && here(pk.item) && here(pk.lid) && (!pk.deps.measure || (speed ? parakeetKeepsUp(pkRtf) : this.tested(pk.item)))) parakeet = { parakeet: pathOf(pk.item), lid: pathOf(pk.lid) }
       this.paths = { asr: asrPath, ...how, ...multi, ...(smallerAsr.length ? { smallerAsr } : {}), ...parakeet }
       console.info('ASR', parakeet.parakeet ? `Parakeet reads the languages it covers, whisper (${basename(asrPath)}) the rest` : `whisper (${basename(asrPath)}) reads every language`)
-      if (hasUpgrade) {
+      if (wantLocal && hasUpgrade) {
         this.paths.recommendedLlm = join(bigger!.dir, bigger!.fileName)
-        if (isVerified(starterItem.dir, starterItem.fileName, this.sha(starterItem))) this.paths.llm = join(starterItem.dir, starterItem.fileName)
+        if (starterItem && isVerified(starterItem.dir, starterItem.fileName, this.sha(starterItem))) this.paths.llm = join(starterItem.dir, starterItem.fileName)
       }
       this.set({ phase: 'ready', fraction: 1, notesUpgradeBytes: bigger?.bytes, notesUpgradeSkipped: skipped, notesUpgradeInstalled: hasUpgrade })
-      this.startNotes(starterItem, embedItem)
+      if (wantLocal && starterItem) this.startNotes(starterItem, embedItem)
       if (pk) this.startSpeech({ pk, existing, speed, key, pkRtf, whisperTimed, candidates, asrItem, hw, big: asrItem(asr.model) })
     } catch (err) {
       console.error('setup failed', err)
@@ -564,27 +613,34 @@ export class SetupController {
    * meanwhile get their notes then). The bigger one follows.
    */
   private startNotes(first: Item, embed: Item) {
+    this.notesStarted = true
+    const abort = new AbortController()
+    this.notesAbort = abort
+    const { signal } = abort
     this.background = (async () => {
       const waits = this.deps.notesRetryMs ?? NOTES_RETRY_MS
       // Waiting notes show whole percents; every 10% goes in the log.
       let shown = -1, logged = -1
       const progress = (p: { fraction: number; etaSec: number }) => {
+        if (signal.aborted) return
         const pct = Math.floor(p.fraction * 100)
         if (Math.floor(pct / 10) > logged) { logged = Math.floor(pct / 10); console.info('NOTES', `notes model download ${pct}%`) }
         if (pct !== shown) { shown = pct; this.set({ ...this._state, notesFraction: p.fraction, notesEtaSec: p.etaSec > 0 && Number.isFinite(p.etaSec) ? p.etaSec : undefined }) }
       }
       const already = isVerified(first.dir, first.fileName, this.sha(first))
       if (!already && !this.paths?.recommendedLlm) console.info('NOTES', `downloading the notes model ${first.fileName}`)
-      for (let i = 0; !this.paths?.recommendedLlm; i++) {
+      for (let i = 0; !this.paths?.recommendedLlm && !signal.aborted; i++) {
         shown = -1
         this.set({ ...this._state, notesError: undefined, ...(already ? {} : { notesDownloading: true, notesFraction: 0, notesTotalBytes: first.bytes, notesEtaSec: undefined }) })
         try {
-          const path = await this.fetch(first, already ? undefined : progress)
+          const path = await this.fetch(first, already ? undefined : progress, signal)
+          if (signal.aborted) return
           if (this.paths) this.paths = { ...this.paths, llm: path }
           if (!already) console.info('NOTES', 'the notes model is in')
           this.set({ ...this._state, notesFraction: undefined, notesDownloading: undefined, notesTotalBytes: undefined, notesEtaSec: undefined, notesUpgradePending: !!this.backgroundItem && !this._state.notesUpgradeSkipped })
           break
         } catch (err) {
+          if (signal.aborted) return
           console.warn('the notes model did not download yet, trying again', err)
           await new Promise<void>((resolve) => {
             const wake = () => { clearTimeout(timer); this.retryNotes = undefined; resolve() }
@@ -594,27 +650,30 @@ export class SetupController {
           })
         }
       }
+      if (signal.aborted) return
       for (const l of this.notesListeners) { try { l() } catch (e) { console.error('notes model listener failed', e) } }
     })()
-    this.background = this.background.then(() => this.startEmbedding(embed))
-    this.background = this.background.then(() => { if (this.backgroundItem) return this.startBackground(this.backgroundItem) })
+    this.background = this.background.then(() => { if (!signal.aborted) return this.startEmbedding(embed, signal) })
+    this.background = this.background.then(() => { if (!signal.aborted && this.backgroundItem) return this.startBackground(this.backgroundItem) })
   }
 
   /**
    * The embedding model (meaning search across meetings), small, after the first notes model. One try first, so the
    * bigger notes model never waits on it; failing, it keeps being tried meanwhile. Chat works on words until it lands.
    */
-  private async startEmbedding(item: Item) {
+  private async startEmbedding(item: Item, signal?: AbortSignal) {
     const landed = (path: string) => {
+      if (signal?.aborted) return
       if (this.paths) this.paths = { ...this.paths, embed: path }
       for (const l of this.embedListeners) { try { l() } catch (e) { console.error('embedding model listener failed', e) } }
     }
-    try { landed(await this.fetch(item)); return } catch (err) { console.warn('the embedding model did not download yet, trying again', err) }
+    try { landed(await this.fetch(item, undefined, signal)); return } catch (err) { if (signal?.aborted) return; console.warn('the embedding model did not download yet, trying again', err) }
     const waits = this.deps.notesRetryMs ?? NOTES_RETRY_MS
     this.embedding = (async () => {
-      for (let i = 0; ; i++) {
-        await new Promise((r) => setTimeout(r, waits[Math.min(i, waits.length - 1)]))
-        try { landed(await this.fetch(item)); return } catch (err) { console.warn('the embedding model did not download yet, trying again', err) }
+      for (let i = 0; !signal?.aborted; i++) {
+        await delay(waits[Math.min(i, waits.length - 1)], undefined, { signal }).catch(() => {})
+        if (signal?.aborted) return
+        try { landed(await this.fetch(item, undefined, signal)); return } catch (err) { if (signal?.aborted) return; console.warn('the embedding model did not download yet, trying again', err) }
       }
     })()
   }

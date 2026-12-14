@@ -1,3 +1,4 @@
+import { notesWithoutAnchors } from '../shared/markdown'
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, constants, openSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs'
 import { copyFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -222,7 +223,8 @@ export function createAutoExporter(d: {
   /** false: not ready yet (or gone); throws when the folder can't be written */
   async function write(folder: string, id: string): Promise<boolean> {
     const m = d.store.meeting(id)
-    if (!m || m.trashedAt != null || m.state === 'prepared') return false
+    // a note of its own is prepared for good: it is saved as it is written
+    if (!m || m.trashedAt != null || m.state === 'prepared' && m.kind !== 'note') return false
     if (m.state === 'recording' || d.busy(id)) { waiting.add(id); return false }
     waiting.delete(id)
     if (!(await stat(folder)).isDirectory()) throw new Error('not a folder')
@@ -241,7 +243,7 @@ export function createAutoExporter(d: {
     // the file of ours that is about to be replaced, so the properties the person added to it survive
     const before = was && owner(folder, was.name) === id ? readFileSync(join(folder, was.name), 'utf8') : ''
     const folders = d.store.foldersOf(id)
-    const text = exportMarkdown(m, d.store.notes(id), d.store.segments(id), d.credit(), audio, folders.map((f) => f.name))
+    const text = exportMarkdown(m, notesWithoutAnchors(d.store.notes(id)), d.store.segments(id), d.credit(), audio, folders.map((f) => f.name))
     const hash = createHash('sha256').update(text).digest('hex')
     // the person's own properties are left out of the hash, so editing them never writes the file again
     if (was?.name === name && was.hash === hash && owner(folder, name) === id) return true
@@ -317,7 +319,7 @@ export function createAutoExporter(d: {
       const folder = d.folder()
       if (!folder) return { saved: 0, failed: false }
       forFolder(folder)
-      const ids = d.store.db.prepare("SELECT id FROM meetings WHERE trashed_at IS NULL AND state != 'prepared' ORDER BY started_at, rowid").all().map((r) => String(r.id))
+      const ids = d.store.db.prepare("SELECT id FROM meetings WHERE trashed_at IS NULL AND (state != 'prepared' OR kind = 'note') ORDER BY started_at, rowid").all().map((r) => String(r.id))
       return run(folder, ids, progress)
     }),
     status: (): AutoExportStatus => ({ failed }),

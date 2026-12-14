@@ -21,7 +21,7 @@ test('recording controls stay in the header and Ask lives in the footer with sta
     })).toBe(12)
     await reminder.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.locator('.note-footer')).toHaveCSS('margin-block-end', '0px')
-    await expect(page.locator('.note-footer').getByRole('status').filter({ hasText: 'Mic on in Yogurt' })).toHaveText('Mic on in Yogurt')
+    await expect(page.locator('.note-footer').getByRole('status').filter({ hasText: 'Mic on in Meeting Buddy' })).toHaveText('Mic on in Meeting Buddy')
     await expect(page.getByTestId('note-notes-tab')).toHaveAttribute('aria-selected', 'true')
     await page.getByTestId('note-transcript-toggle').click()
     const header = page.locator('.note-header'), controls = header.getByTestId('note-state')
@@ -32,7 +32,7 @@ test('recording controls stay in the header and Ask lives in the footer with sta
     const mic = controls.getByRole('button', { name: 'Mute my mic', exact: true })
     await expect(mic).toHaveAttribute('aria-pressed', 'false')
     await mic.hover()
-    await expect(page.getByRole('tooltip', { name: 'Mute my mic in Yogurt' })).toBeVisible()
+    await expect(page.getByRole('tooltip', { name: 'Mute my mic in Meeting Buddy' })).toBeVisible()
     await expect(controls.getByTestId('note-pause')).toBeVisible()
     await expect(controls.getByTestId('note-stop')).toBeVisible()
     await expect(controls).toHaveCSS('border-top-width', '1px')
@@ -41,20 +41,21 @@ test('recording controls stay in the header and Ask lives in the footer with sta
     await expect(header.getByTestId('chat-open')).toHaveCount(0)
     await expect(page.locator('.note-footer').getByTestId('chat-open')).toContainText('⌘J')
     await expect(header.getByTestId('note-elapsed')).toMatchAriaSnapshot(String.raw`- timer "Recorded time": /^(?:\d+:)?\d+:\d{2}$/`)
-    const corner = (await page.locator('.workspace-corner').boundingBox())!
+    // the footer closes the page card, which floats inside the window rather than meeting the sidebar's corner
     const footer = (await page.locator('.note-footer-bar').boundingBox())!
-    const content = (await page.locator('.workspace-content').boundingBox())!
-    expect(Math.abs(footer.y - corner.y)).toBeLessThan(1)
-    expect(Math.abs(footer.height - corner.height)).toBeLessThan(1)
-    expect(Math.abs(footer.x - content.x)).toBeLessThan(1)
-    expect(Math.abs(footer.width - content.width)).toBeLessThan(1)
+    const card = await page.locator('.workspace-card').first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width, bottom: r.bottom - parseFloat(getComputedStyle(el).borderBottomWidth) } })
+    expect(Math.abs(footer.y + footer.height - card.bottom)).toBeLessThan(1)
+    expect(Math.abs(footer.x - card.x)).toBeLessThan(1)
+    expect(Math.abs(footer.width - card.width)).toBeLessThan(1)
+    expect(Math.abs(footer.height - (await page.locator('.workspace-corner').boundingBox())!.height)).toBeLessThan(1)
     await expect.poll(async () => Number(await page.getByTestId('note-wave').getAttribute('data-level')), { timeout: 15_000 }).toBeGreaterThan(0.05)
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       const edges = await page.locator('.note-footer-bar').evaluate(el => {
-        const bar = el.getBoundingClientRect(), canvas = document.querySelector('.workspace-content')!.getBoundingClientRect()
+        const card = document.querySelector('.workspace-card')!, border = parseFloat(getComputedStyle(card).borderTopWidth)
+        const bar = el.getBoundingClientRect(), canvas = card.getBoundingClientRect()
         const reading = document.querySelector('.note-reading-area')!.getBoundingClientRect()
-        return { left: bar.left - canvas.left, right: canvas.right - bar.right, bottom: innerHeight - bar.bottom,
+        return { left: bar.left - canvas.left, right: canvas.right - bar.right, bottom: canvas.bottom - bar.bottom - border,
           gap: bar.top - reading.bottom, masked: [el, el.parentElement!].some(node => getComputedStyle(node).maskImage !== 'none') }
       })
       expect(edges).toEqual({ left: 0, right: 0, bottom: 0, gap: 0, masked: false })

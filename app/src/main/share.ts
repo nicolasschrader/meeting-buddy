@@ -1,3 +1,4 @@
+import { notesWithoutAnchors } from '../shared/markdown'
 import { app, clipboard, ClipboardItem, dialog, ipcMain, ShareMenu, type BrowserWindow } from 'electron'
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -10,7 +11,7 @@ import { readClean } from '../shared/cleanRead'
 
 /** the notes on the side shown, falling back to the person's own when the enhanced ones are not there */
 function notesOf(store: Pick<Store, 'notes'>, id: string, side: unknown) {
-  const { mine, enhanced } = store.notes(id)
+  const { mine, enhanced } = notesWithoutAnchors(store.notes(id))
   return side === 'enhanced' && enhanced != null ? { md: enhanced, summary: true } : { md: mine, summary: false }
 }
 

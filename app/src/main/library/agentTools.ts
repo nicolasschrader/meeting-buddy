@@ -1,3 +1,4 @@
+import { notesWithoutAnchors } from '../../shared/markdown'
 import type { ChatModelFunctions } from 'node-llama-cpp'
 import type { Store } from '../store'
 import type { Library } from './store'
@@ -29,7 +30,7 @@ export const titleMatch = (question: string, title: string): boolean => {
   return !!words.length && new RegExp(`(?<![\\p{L}\\p{N}])${words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^\\p{L}\\p{N}]+')}(?![\\p{L}\\p{N}])`, 'iu').test(question)
 }
 
-type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits' | 'search' | 'folders' | 'folderMeetingIds'>; library: Library; indexer: Pick<Indexer, 'ensure' | 'vectors'>; embedder: Pick<Embedder, 'ready' | 'query'> }
+type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits' | 'search' | 'folders' | 'folderMeetingIds'> & Partial<Pick<Store, 'attachmentsText'>>; library: Library; indexer: Pick<Indexer, 'ensure' | 'vectors'>; embedder: Pick<Embedder, 'ready' | 'query'> }
 export class ReadArgumentError extends Error {}
 export type ReadSelection = { selection: 'explicit' | 'inherited' | 'scope' | 'library'; effectiveMeetingIds: string[]; effectiveMeetingCount: number; selectionCut: boolean }
 export type ToolResult = { period?: { from: number; to: number; recap: boolean }; target?: AgentMeeting; people?: string[]; clarification?: { title: string; dates: number[] } | { unresolved: true }; unavailable?: boolean; searchIds?: string[]; scoped?: boolean; followed?: boolean; needsTranscript?: boolean; items: Item[]; meetings?: Array<{ id: string; title: string; date: string; people: string[] }>; note?: string; step: AgentStep }
@@ -38,9 +39,10 @@ export function createAskTools(d: Deps, o: { now: number; scope?: string[]; loca
   const available = () => d.library.finished(!!o.scope).filter(m => (!o.scope || o.scope.includes(m.id)) && !d.store.meeting(m.id)?.transcriptionDeferred)
   const people = () => new Map(d.library.people().map(p => [p.meetingId, p.people]))
   const summary = (id: string): Item[] => {
-    const m = d.store.meeting(id)!, notes = d.store.notes(id)
-    const text = (notes.enhanced?.trim() || notes.mine.trim()).replace(/<\/?mine>/g, '')
-    return text ? [{ meetingId: id, title: m.title, startedAt: m.startedAt, atMs: null, text: respell(text, meetingWords(m)) }] : []
+    const m = d.store.meeting(id)!, notes = notesWithoutAnchors(d.store.notes(id))
+    const attached = d.store.attachmentsText?.(id, 6000) ?? ''
+    const text = [(notes.enhanced?.trim() || notes.mine.trim()).replace(/<\/?mine>/g, ''), attached && `Files attached to this meeting:\n${attached}`].filter(Boolean).join('\n\n')
+    return text ? [{ meetingId: id, title: m.title, startedAt: m.startedAt, atMs: null, text: respell(text, meetingWords(m)), ...(m.kind === 'note' ? { note: true as const } : {}) }] : []
   }
   return {
     headStart(question: string, follow?: string[], previousQuestion?: string): ToolResult {

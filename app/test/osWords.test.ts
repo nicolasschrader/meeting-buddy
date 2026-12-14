@@ -32,6 +32,7 @@ describe('Mac text', () => {
     'Its notes, transcript and recording are removed from this Mac for good.',
     'Match my Mac',
     'No calendars found on this Mac.',
+    'On this Mac',
     'Open Yogurt when your Mac starts',
     'Saved on this Mac',
     'This conversation is removed from this Mac for good. Your meetings stay as they are.',
@@ -44,7 +45,7 @@ describe('Mac text', () => {
     expect(keys.filter((k) => /\bMac\b/.test(k))).toEqual(MAC)
   })
   it('keeps the ⌘, menu bar, Finder and System Settings words', () => {
-    for (const k of ['Ask Yogurt (⌘J)', 'Menu bar and Dock', 'Menu bar only', 'Dock only', 'Show in Finder', 'Open System Settings', 'Turn it on in System Settings'])
+    for (const k of ['Ask Buddy (⌘J)', 'Menu bar and Dock', 'Menu bar only', 'Dock only', 'Show in Finder', 'Open System Settings', 'Turn it on in System Settings'])
       expect(keys).toContain(k)
   })
   it('has a Windows and Linux sentence beside each one shown there', () => {

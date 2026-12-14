@@ -1,4 +1,6 @@
 import { PreCallStatus, PreparedRecording, usePreCall } from '../components/PreparedRecording'
+import { TasksCard } from '../components/TasksCard'
+import { useTaskList } from '../buddyData'
 import { InlineError, ReadError } from '../components/InlineError'
 import { TranscriptionControl, transcriptionNotice } from '../components/Transcription'
 import { transcriptionBusy } from '../../../shared/transcription'
@@ -22,6 +24,8 @@ import { Modal, ModalClose } from '../components/Modal'
 import { NotesModelWait } from '../components/NotesModelWait'
 import { SummaryWaiting } from '../components/SummaryWaiting'
 import { Editor } from '../components/Editor'
+import { onNoteTick } from '../openNoteTasks'
+import { setBoxByAnchor } from '../../../shared/markdown'
 import { mergeNoteView } from '../noteMerge'
 import { Transcript } from '../components/Transcript'
 import { Ask } from '../components/Chat'
@@ -47,6 +51,8 @@ import { FolderChip, FolderPicker, type FolderSuggestion } from '../components/F
 import { FolderName } from '../components/FolderDialogs'
 import { Swap } from '../components/Swap'
 import { StopIcon } from '../components/StopIcon'
+import { NoteAttachments } from '../components/NoteAttachments'
+import { SummaryTemplatePicker } from '../components/SummaryTemplatePicker'
 
 const RECORDING_CONTROL_TREATMENT: 'neutral-icons' | 'accent-icons' | 'word' = 'neutral-icons'
 
@@ -58,15 +64,22 @@ function useAutosave(id: string, side: NoteSide, text: string, saved?: NoteSaveR
     (edit) => window.yogurt.notes.flushSync(id, side, edit.text, edit.revision),
   ), [id, side])
   saver.seed(text, saved)
-  useEffect(() => { saver.changed = () => redraw((n) => n + 1); return registerAutosave(saver) }, [saver])
+  useEffect(() => {
+    saver.changed = () => redraw((n) => n + 1)
+    const off = registerAutosave(saver)
+    // leaving the note lets go of it: its typed task lines are taken as they are
+    return () => { off(); if (side === 'mine') window.yogurt.notes.settleTasks(id) }
+  }, [saver, id, side])
   return { change: (md: string) => saver.change(md), flush: () => saver.flush(), status: saver.status, reason: saver.reason }
 }
 
 const readingViews = new Map<string, { primary: 'transcript' | 'notes'; view: 'mine' | 'enhanced' }>()
 
 /** A meeting keeps its reading tab when revisited; an explicit source or recording action can still switch it. */
-export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResumeRequested }: {
+export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResumeRequested, go = route => window.yogurt.nav.go(route) }: {
   onSource: (s: LibrarySource, match?: string) => void
+  /** for the task menu: Settings, when no agent is set up */
+  go?: (route: string) => void
   id: string; onTitleChange: (meeting: Pick<MeetingView, 'id' | 'title'>) => void
   /** A citation target: null ms selects notes; seq identifies each Open action. */
   at?: { ms: number | null; match?: string; seq: number }
@@ -134,8 +147,10 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const picked = useRef(readingViews.has(id))
   const typing = useRef(false)
   const [primaryState, setPrimary] = useState<'transcript' | 'notes'>(() => readingViews.get(id)?.primary ?? 'notes')
+  /** a note of its own: My notes only, no transcript, until it starts recording */
+  const isNote = m?.kind === 'note' || m?.kind === 'day'
   // If recording removes the selected Summary tab, show Transcript in that same render.
-  const primary = instantSummary ? 'notes' : view === 'enhanced' && !hasEnhanced ? 'transcript' : primaryState
+  const primary = instantSummary || isNote ? 'notes' : view === 'enhanced' && !hasEnhanced ? 'transcript' : primaryState
   const readingScroll = useScrollMemory<HTMLElement>(`note/${id}/${view}`, !!m && !!notes && primary === 'notes')
   useEffect(() => { if (m && notes) readingViews.set(id, { primary, view }) }, [id, m, notes, primary, view])
   const [transcriptVisited, setTranscriptVisited] = useState(primary === 'transcript')
@@ -254,6 +269,21 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const mineSave = useAutosave(id, 'mine', notes?.mine ?? '', notes?.saves?.mine)
   changeMine.current = mineSave.change
   const enhancedSave = useAutosave(id, 'enhanced', notes?.enhanced ?? '', notes?.saves?.enhanced)
+  // a task ticked elsewhere whose line is on the side no editor shows: that side's text is ticked here and saved
+  const saves = useRef({ mine: mineSave, enhanced: enhancedSave })
+  saves.current = { mine: mineSave, enhanced: enhancedSave }
+  useEffect(() => onNoteTick(id, (anchor, done) => {
+    const cur = current.current
+    if (!cur) return false
+    for (const side of ['mine', 'enhanced'] as const) {
+      const md = setBoxByAnchor(cur[side] ?? '', anchor, done)
+      if (md === undefined) continue
+      const next = { ...cur, [side]: md }
+      current.current = next; setNotes(next); saves.current[side].change(md)
+      return true
+    }
+    return false
+  }, 'page'), [id])
 
   useLayoutEffect(() => {
     const tabs = primaryTabs.current
@@ -338,7 +368,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const primaryKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
-    const buttons = [transcriptButton.current, notesButton.current, ...(hasEnhanced ? [summaryButton.current] : [])]
+    const buttons = [transcriptButton.current, notesButton.current, ...(hasEnhanced ? [summaryButton.current] : [])].filter((b): b is HTMLButtonElement => !!b)
     const direction = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1
     const step = e.key === 'ArrowRight' ? direction : -direction
     const index = buttons.indexOf(e.currentTarget)
@@ -405,7 +435,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
       </Modal>}
       <div data-testid="note-topbar" className="note-topbar no-drag fixed end-4 top-[10px] z-[60]">
           <NoteMenu key={id} recordingActions={recording && !finishing ? { paused: !!m.paused, busy: pausing, pause: () => { void togglePause() }, stop: stopRecording } : undefined} onResume={resumable && !recent ? () => void resumeRecording() : undefined} resumeDisabled={starting || summaryPending}
-            transcription={{reason:transcriptReason,run:()=>void runTranscript(true)}} generation={generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
+            onRecord={m.kind === 'note' && m.state === 'prepared' && !trashed ? () => void startPrepared() : undefined}
+            transcription={isNote ? undefined : {reason:transcriptReason,run:()=>void runTranscript(true)}} generation={isNote ? undefined : generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             onWriteAgain={(note) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
             folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />} />
       </div>
@@ -417,6 +448,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               <NoteDate m={m} />
               <People m={m} />
               <FolderChip meetingId={id} onNew={() => setNamingFolder(true)} suggestion={folderSuggestion} />
+              <NoteAttachments meetingId={id} />
             </div>
             <div data-testid={recording ? 'rec-bar' : 'note-bar'} className="note-header-actions">
               <div className="note-recorder-controls">
@@ -444,7 +476,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                       {starting && !stopAction ? t('Preparing…') : resumeLabel}
                     </button>}
                   </div>}
-                  {m.state === 'prepared' && !trashed && <PreparedRecording state={preCall} starting={starting} onStart={() => { void startPrepared() }}
+                  {m.state === 'prepared' && !trashed && !isNote && <PreparedRecording state={preCall} starting={starting} onStart={() => { void startPrepared() }}
                     onCancel={() => { void window.yogurt.preCall.cancel(id).catch(() => setStartFailed(true)) }} />}
                 </div>
               </div>
@@ -453,7 +485,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               <ShareMenu id={id} shown={shown} status={notes.status} hasEnhanced={notes.enhanced != null} beforeUse={saveAll} />
             </div>
           </div>
-          {m.state === 'prepared' && !trashed && preCall && <PreCallStatus state={preCall} />}
+          {m.state === 'prepared' && !trashed && !isNote && preCall && <PreCallStatus state={preCall} />}
             {trashed && (
               <div data-testid="note-trashed" role="status" className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-[13px] leading-relaxed">
                 <Trash2 size={16} aria-hidden="true" className="shrink-0 text-muted" />
@@ -464,10 +496,10 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
 
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
             <div role="tablist" aria-label={t('Meeting view')} className="contents">
-            <button ref={transcriptButton} id="note-transcript-tab" data-testid="note-transcript-toggle" role="tab" aria-selected={primary === 'transcript'} aria-controls="note-transcript-panel"
+            {!isNote && <button ref={transcriptButton} id="note-transcript-tab" data-testid="note-transcript-toggle" role="tab" aria-selected={primary === 'transcript'} aria-controls="note-transcript-panel"
               tabIndex={primary === 'transcript' ? 0 : -1} onKeyDown={primaryKey} onClick={(e) => pickTab('transcript', undefined, e.detail > 0)}>
               {t('Transcript')}
-            </button>
+            </button>}
             <button ref={notesButton} id="note-notes-tab" data-testid="note-notes-tab" role="tab" aria-selected={primary === 'notes' && shown === 'mine'} aria-controls="note-notes-panel"
               data-version={shown} tabIndex={primary === 'notes' && shown === 'mine' ? 0 : -1} onKeyDown={primaryKey}
               onClick={(e) => pickTab('notes', 'mine', e.detail > 0)}>
@@ -482,6 +514,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             </div>
             {hasEnhanced && summaryPending && <span id="note-summary-phase" hidden>{finishingTranscript ? t('Transcribing…') : notes.status === 'waiting' ? t('Preparing…') : t('Writing the summary')}</span>}
             {primary === 'transcript' && <div ref={setTranscriptToolbar} className="note-primary-tools" />}
+            {primary === 'notes' && shown === 'enhanced' && hasEnhanced && !trashed && <div className="note-summary-tools"><SummaryTemplatePicker meetingId={id} hasSummary={hasSummary} onRewrite={generation && !generation.reason ? requestRewrite : undefined} /></div>}
             <span data-testid="note-tab-indicator" className="note-tab-indicator" aria-hidden="true" />
           </div>
         </header>
@@ -490,10 +523,11 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           <div ref={panels} className="note-panels">
           <NoteReadingPane active={primary === 'notes'} summary={shown === 'enhanced'} generating={shown === 'enhanced' && ['waiting', 'rewriting', 'handoff', 'reset', 'streaming'].includes(summaryState)} resetting={shown === 'enhanced' && summaryState === 'reset'} writing={shown === 'enhanced' && summaryState === 'streaming'} scroll={readingScroll}>
                 {shown === 'mine' ? <Editor
-                  focus={primary === 'notes' && at?.ms === null ? at : undefined} testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={t('You can add notes here to guide the summary.')}
+                  focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
                   onChange={(md) => { typing.current = true; const next = { ...current.current!, mine: md }; current.current = next; setNotes(next); mineSave.change(md) }}
-                  onBlur={() => { typing.current = false; mineSave.flush() }}
-                /> : manualSummary && notes.status === 'idle' ? <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
+                  onBlur={() => { typing.current = false; void mineSave.flush().then(saved => { if (saved) window.yogurt.notes.settleTasks(id) }) }}
+                /> : manualSummary && notes.status === 'idle' ? <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
+                {shown === 'enhanced' && hasEnhanced && !trashed && !(manualSummary && notes.status === 'idle') && !['waiting', 'rewriting', 'handoff', 'reset', 'streaming', 'empty'].includes(summaryState) && <NoteTasks meetingId={id} go={go} />}
           </NoteReadingPane>
           {(primary === 'transcript' || transcriptVisited) && <section hidden={primary !== 'transcript'} id="note-transcript-panel" role="tabpanel" aria-labelledby="note-transcript-tab" className="note-content note-transcript-pane">
             <Transcript notice={recording && waitingForTranscript ? { kind: m.transcriptionState === 'manual' ? 'manual-call' : 'after-call' } :
@@ -544,17 +578,18 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           {!recording && recorder?.meetingId === id && recorder.micState === 'unconfirmed' && <MicFeedback state="unconfirmed" />}
           {recording && hint && <RecordingHint hint={hint} />}
           <div className="note-footer-bar">
-          <div className="note-status pointer-events-auto flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-            {(recording || m.state === 'prepared') && <><MicMenu recording={recording} paused={recording && m.paused} /><SpokenMenu /><span aria-hidden="true">·</span></>}
+          <div className="note-status pointer-events-auto flex flex-nowrap items-center gap-1.5 text-[11px] text-muted">
+            {(recording || m.state === 'prepared' && !isNote) && <><MicMenu recording={recording} paused={recording && m.paused} /><SpokenMenu /><span aria-hidden="true">·</span></>}
             {saveStatus !== 'failed' && <>
-              <p data-testid="note-save-status" data-state={saveStatus} role="status" className="flex items-center gap-1.5">
+              <p data-testid="note-save-status" data-state={saveStatus} role="status" className="flex items-center gap-1.5 whitespace-nowrap">
                 <Lock size={10} aria-hidden="true" />
                 <span>{saveStatus === 'saving' ? t('Saving…') : osWords({ mac: t('Saved on this Mac'), other: t('Saved on this computer') })}</span>
               </p>
               <span aria-hidden="true">·</span>
             </>}
             {minutes != null && <><span data-testid="note-duration">{t('{count} min', { count: minutes })}</span><span aria-hidden="true">·</span></>}
-            {t('Yogurt can make mistakes.')}
+            {/* beside the Inbox rail the bar is narrow: a disclaimer that doesn't fit wraps behind the empty first item onto a clipped second line, so it shows whole or not at all and the row stays one line */}
+            <span className="flex h-[1lh] min-w-0 flex-1 basis-0 flex-wrap overflow-hidden"><span aria-hidden="true" className="w-0" /><span className="flex-none whitespace-nowrap">{t('Yogurt can make mistakes.')}</span></span>
           </div>
           <Ask id={id} recording={recording} anchor={chatAnchor} onSource={onSource} />
           </div>
@@ -604,7 +639,7 @@ export function ManualSummary({ disabled, onGenerate }: { disabled: boolean; onG
   </div>
 }
 
-function Enhanced({ notes, presentation, disabled, onChange, onBlur, onRetry, focus }: { presentation: ReturnType<typeof useSummaryPresentation>; focus?: { match?: string; seq: number }; notes: NoteView; disabled?: boolean; onChange: (md: string) => void; onBlur: () => void; onRetry: () => void }) {
+function Enhanced({ notes, presentation, disabled, onChange, onBlur, onRetry, focus, taskScope }: { taskScope: string; presentation: ReturnType<typeof useSummaryPresentation>; focus?: { match?: string; seq: number }; notes: NoteView; disabled?: boolean; onChange: (md: string) => void; onBlur: () => void; onRetry: () => void }) {
   const { status } = notes
   const handoff = presentation === 'handoff' || presentation === 'reset'
   const writing = presentation === 'waiting' || presentation === 'streaming' || handoff
@@ -650,11 +685,18 @@ function Enhanced({ notes, presentation, disabled, onChange, onBlur, onRetry, fo
       {rewriting && <SummaryWaiting outline={false} part={status === 'writing' ? notes.part : undefined} />}
       <div ref={surface} className="summary-rewrite" data-rewriting={rewriting} data-handoff={handoff} data-resetting={presentation === 'reset'} style={handoff ? { minHeight: height.current } : undefined}>
         <div className="summary-result">
-          <Editor focus={focus} testId="note-enhanced-editor" label={t('Summary')} className="enhanced" markdown={handoff ? notes.enhanced ?? '' : writing ? draft : notes.enhanced ?? ''} streaming={writing && !handoff} editable={!writing && !rewriting && !disabled} onChange={onChange} onBlur={onBlur} />
+          <Editor focus={focus} taskScope={taskScope} testId="note-enhanced-editor" label={t('Summary')} className="enhanced" markdown={handoff ? notes.enhanced ?? '' : writing ? draft : notes.enhanced ?? ''} streaming={writing && !handoff} editable={!writing && !rewriting && !disabled} onChange={onChange} onBlur={onBlur} />
         </div>
       </div>
       {/* the caret dot and the Summarizing pill show progress; a visible label here would ride the end of the text up and down */}
       {writing && <p className="sr-only" aria-live="polite">{t('Generating notes…')}</p>}
     </div>
   )
+}
+
+/** Under the summary: what came out of this meeting to do, kept in step with Today, the timeline and the rail. */
+function NoteTasks({ meetingId, go }: { meetingId: string; go: (route: string) => void }) {
+  const list = useTaskList({ meetingId })
+  return <TasksCard title={t('Tasks & Actions')} testId="note-tasks" list={list} go={go} meetingId={meetingId} add={t('Add a task for this meeting')} showMeeting={false} foldKey="buddy.noteTasksOpen"
+    empty={t('No tasks from this meeting yet. Next steps in the summary land here, or add your own.')} />
 }

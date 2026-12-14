@@ -66,7 +66,7 @@ it('uses the current app appearance and updates the native background without le
   state.dark = true
   prompts.offer({key:'call',app:'Zoom',title:''} as any)
   const win = state.windows[0]
-  expect(win.options.backgroundColor).toBe('#29292B')
+  expect(win.options.backgroundColor).toBe('#232324')
   state.dark = false; state.theme.forEach(fn=>fn())
   expect(win.setBackgroundColor).toHaveBeenCalledWith('#FFFFFF')
   prompts.hide()

@@ -248,7 +248,9 @@ for (const theme of ['light', 'dark'] as const) test(`a failed export can be ret
     await expect(player).toHaveCount(0)
     await expect.poll(() => toast.evaluate(el => {
       const box = el.getBoundingClientRect(), footer = document.querySelector('.note-footer')!.getBoundingClientRect()
-      return [Math.round(innerWidth - box.right), Math.round(footer.top - box.bottom)]
+      // 20px clear of the window edge, or of the Inbox & Agents rail while it is open
+      const end = document.querySelector('.workspace[data-rail=true] .workspace-rail-gap')?.getBoundingClientRect().left ?? innerWidth
+      return [Math.round(end - box.right), Math.round(footer.top - box.bottom)]
     })).toEqual([20, 12])
     const normal = (await toast.boundingBox())!
     await page.screenshot({ path: info.outputPath(`toast-no-player-${theme}.png`) })

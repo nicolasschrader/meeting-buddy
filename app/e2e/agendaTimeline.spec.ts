@@ -39,13 +39,15 @@ test('a full agenda starts at the next event and gives the list priority while d
     await page.getByTestId('nav-home').click()
     await expect(detail).toHaveCount(0)
     await expect.poll(() => list.evaluate(el => el.scrollTop)).toBe(0)
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true }).click()
     await expect(detail).toHaveCount(0)
     await expect.poll(async () => (await row(12).boundingBox())!.y - (await list.boundingBox())!.y).toBeGreaterThanOrEqual(0)
     expect((await row(12).boundingBox())!.y - (await list.boundingBox())!.y).toBeLessThan(24)
 
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 520))
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(900)
+    // the Inbox & Agents rail folds away below its minimum width; measure once it has
+    await expect.poll(() => page.locator('.workspace-rail-gap').evaluate(el => el.getBoundingClientRect().width)).toBe(0)
     const listHeight = (await list.boundingBox())!.height
     expect(listHeight).toBeGreaterThan(160)
     const trigger = row(12).getByTestId('event-details')

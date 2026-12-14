@@ -36,6 +36,8 @@ export const changeTools: Tool[] = [
   tool('unlink_calendar_event', "Unlinks a meeting from its calendar event. Its title, people and notes stay.", { id }, ['id']),
   tool('trash_meeting', 'Moves a meeting to the Trash, where it can be restored for 30 days (restore_meeting). Never while it records.', { id }, ['id'], true),
   tool('restore_meeting', 'Brings a meeting back from the Trash (ids from list_trash).', { id: { type: 'string', description: 'The meeting id, from list_trash' } }, ['id']),
+  tool('create_note', "Writes a new note of the person's own (not a meeting: nothing is recorded), optionally titled, with Markdown, and filed in a folder. Gives its id; list_notes lists them.",
+    { title: { type: 'string', description: 'At most 200 characters' }, markdown: { type: 'string' }, folder }),
   tool('set_my_notes', "Writes the person's own notes for a meeting (Markdown). mode \"replace\" (default) replaces them, \"append\" adds after them.",
     { id, markdown: { type: 'string' }, mode: { type: 'string', enum: ['replace', 'append'] } }, ['id', 'markdown'], true),
   tool('set_summary', "Replaces Yogurt's written summary of a meeting with this Markdown. It counts as the person's edit, so Yogurt won't rewrite it by itself.",
@@ -160,19 +162,29 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       d.app.restore(m.id)
       return ok(summary(s.meeting(m.id)!))
     },
+    async create_note(a) {
+      const title = str(a, 'title', { max: TITLE_MAX })
+      const md = str(a, 'markdown', { max: NOTES_MAX, keepSpace: true })
+      const f = folderOf(str(a, 'folder', { max: 200 }))
+      const m = d.app.createNote({ ...(f ? { folderId: f.id } : {}), ...(title ? { title } : {}) })
+      if (md?.trim()) saved('note', d.app.setMyNotes(m.id, md))
+      if (f) folders()
+      log(`create_note made ${m.id}`)
+      return ok({ id: m.id, title: s.meeting(m.id)!.title, folders: s.foldersOf(m.id).map((x) => ({ id: x.id, name: x.name })), myNotes: s.notesOut(m.id).mine })
+    },
     async set_my_notes(a) {
       const m = meetingOf(a.id)
       const md = str(a, 'markdown', { max: NOTES_MAX, required: true, keepSpace: true })!
       const mode = oneOf(a, 'mode', ['replace', 'append'] as const) ?? 'replace'
       const was = s.notes(m.id).mine
       saved('notes', d.app.setMyNotes(m.id, mode === 'append' && was.trim() ? `${was.replace(/\s+$/, '')}\n\n${md}` : md))
-      return ok({ id: m.id, myNotes: s.notes(m.id).mine })
+      return ok({ id: m.id, myNotes: s.notesOut(m.id).mine })
     },
     async set_summary(a) {
       const m = meetingOf(a.id)
       if (m.state === 'recording') throw new Refusal('That meeting is recording. Its summary is written once it stops.')
       saved('summary', d.app.setSummary(m.id, str(a, 'markdown', { max: NOTES_MAX, required: true, keepSpace: true })!))
-      return ok({ id: m.id, summary: s.notes(m.id).enhanced })
+      return ok({ id: m.id, summary: s.notesOut(m.id).enhanced })
     },
     async rewrite_summary(a) {
       const m = meetingOf(a.id)

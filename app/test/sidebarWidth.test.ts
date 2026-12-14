@@ -7,7 +7,7 @@ import { SIDEBAR_WIDTH, clampSidebarWidth, readSidebarWidth, saveSidebarWidth, s
 afterEach(() => vi.unstubAllGlobals())
 
 const storage = (stored = new Map<string, string>(), innerWidth = 1200) => {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), innerWidth, addEventListener() {}, removeEventListener() {},
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), innerWidth, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin' },
     localStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) } })
   return stored
 }

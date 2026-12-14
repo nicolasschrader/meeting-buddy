@@ -147,6 +147,22 @@ describe('meeting lifecycle', () => {
     } finally { off(); clock.mockRestore() }
   })
 
+  it('a meeting taken out of its Smart Workspace by hand stays out when recording resumes', () => {
+    const work = store.createFolder('Work')
+    store.setWorkspace(work.id, { calendarIds: ['cal-work'], autoAssign: true })
+    const linked = { ...event, id: 'e-ws', calendar: { id: 'cal-work', name: 'Work', source: 'Google' } }
+    const prepared = prepareMeeting(linked)
+    expect(store.foldersOf(prepared.id)).toEqual([])
+    // the first start files it
+    startPreparedMeeting(prepared.id)
+    expect(store.foldersOf(prepared.id).map(f => f.id)).toEqual([work.id])
+    stopMeeting(prepared.id)
+    store.removeFromFolder(work.id, prepared.id)
+    expect(resumeMeeting(prepared.id, { part: 1, startMs: 1000 })?.state).toBe('recording')
+    expect(store.foldersOf(prepared.id)).toEqual([])
+    stopMeeting(prepared.id)
+  })
+
   it('a failed Resume state save never starts capture or changes the finished note, and can retry', () => {
     const m = startMeeting({ title: 'Retained note', event: null, app: null })
     stopMeeting(m.id)

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEditorState, type Editor } from '@tiptap/react'
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus'
 import { closeHistory } from '@tiptap/pm/history'
-import { Bold, Heading, Italic, List, ListOrdered } from './Icons'
+import { Bold, Code, Heading, Italic, List, ListChecks, ListOrdered, Minus, Quote, SquareCode, Strikethrough } from './Icons'
 import { dirOf, t } from '../../../shared/i18n'
 import { useLanguage } from '../i18n'
 
@@ -16,6 +16,8 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
   const active = useEditorState({ editor, selector: ({ editor }) => ({
     bold: editor.isActive('bold'), italic: editor.isActive('italic'), heading: editor.isActive('heading', { level: 2 }),
     bullets: editor.isActive('bulletList'), numbers: editor.isActive('orderedList'),
+    strike: editor.isActive('strike'), code: editor.isActive('code'), codeBlock: editor.isActive('codeBlock'),
+    quote: editor.isActive('blockquote'), tasks: editor.isActive('taskList'),
   }) })
   const options = useMemo<BubbleMenuProps['options']>(() => ({
     strategy: 'fixed', placement: 'top', offset: 8, scrollTarget,
@@ -62,6 +64,12 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
     { label: t('Heading'), icon: Heading, active: active.heading, run: () => editor.chain().toggleHeading({ level: 2 }).run() },
     { label: t('Bulleted list'), icon: List, active: active.bullets, run: () => editor.chain().toggleBulletList().run() },
     { label: t('Numbered list'), icon: ListOrdered, active: active.numbers, run: () => editor.chain().toggleOrderedList().run() },
+    { label: t('Checklist'), icon: ListChecks, active: active.tasks, run: () => editor.chain().toggleTaskList().run() },
+    { label: t('Strikethrough'), icon: Strikethrough, active: active.strike, shortcut: 'Meta+Shift+S', run: () => editor.chain().toggleStrike().run() },
+    { label: t('Inline code'), icon: Code, active: active.code, shortcut: 'Meta+E', run: () => editor.chain().toggleCode().run() },
+    { label: t('Code block'), icon: SquareCode, active: active.codeBlock, run: () => editor.chain().toggleCodeBlock().run() },
+    { label: t('Quote'), icon: Quote, active: active.quote, run: () => editor.chain().toggleBlockquote().run() },
+    { label: t('Divider'), icon: Minus, active: false, run: () => editor.chain().setHorizontalRule().run() },
   ]
   return scrollTarget && <BubbleMenu ref={menu} editor={editor} pluginKey="editorFormatting" appendTo={host} className="editor-menu"
     updateDelay={0} resizeDelay={16} options={options} shouldShow={shouldShow}>

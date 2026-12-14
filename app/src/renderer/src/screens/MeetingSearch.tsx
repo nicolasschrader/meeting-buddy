@@ -114,7 +114,7 @@ export function MeetingSearch({ state, change, position, folders, back, open }: 
         <ul className="full-list" aria-label={t('Results')}>{data.results.map(hit => <li key={hit.meetingId}>
           <button onClick={() => open(hit.meetingId)}>
             <span className="full-row-main"><span className="full-title"><Marked parts={markWords(hit.title, state.text)} /></span>
-              <time dateTime={new Date(hit.startedAt).toISOString()}>{dayLabel(hit.startedAt)} · {timeOf(hit.startedAt)}</time></span>
+              <time dateTime={new Date(hit.startedAt).toISOString()}>{(hit.kind === 'note' || hit.kind === 'day') && <span data-testid="search-result-kind">{t('Note')} · </span>}{dayLabel(hit.startedAt)} · {timeOf(hit.startedAt)}</time></span>
             <span className="full-snippet">{hit.parts.length && !hit.confident ? <>
               {hit.snippetField && <span>{fieldLabels[hit.snippetField]} · </span>}<Marked parts={hit.parts} /></> :
               <Marked parts={markWords(hit.attendees.map(p => state.text.includes('@') ? p.email || p.name : p.name || p.email).filter(Boolean).join(', '), state.text)} />}</span>

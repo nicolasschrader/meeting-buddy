@@ -65,7 +65,7 @@ test('a prepared calendar note keeps its notes without recording; Start recordin
     await expect(standup.locator('.agenda-people')).toHaveCount(0)
     await selectUpcomingAgendaDay(page, 1)
     await expect(coming.getByTestId('event').filter({ hasText: 'Design review' })).toBeVisible()
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true }).click()
     await expect(standup).toBeVisible()
     await expect(page.getByTestId('past-empty')).toBeVisible()
 
@@ -316,13 +316,16 @@ test('meeting rows fill a laptop pane and stay centred in their own column throu
     const gap = page.locator('.workspace-sidebar-gap')
     for (const direction of ['ltr', 'rtl']) {
       await page.evaluate(dir => { document.documentElement.dir = dir }, direction)
-      for (const [width, sidebar] of [[720, 208], [868, 208], [1440, 208], [1440, 0], [1728, 208], [1728, 0], [1920, 208], [2560, 208]]) {
+      for (const [width, sidebar] of [[720, 231], [868, 231], [1440, 231], [1440, 0], [1728, 231], [1728, 0], [1920, 231], [2560, 231]]) {
         await page.setViewportSize({ width, height: 760 })
         // Let the automatic sidebar collapse on crossing 900px finish before choosing a state.
         await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-        const changeSidebar = page.getByTestId(sidebar === 208 ? 'sidebar-expand' : 'sidebar-collapse')
+        const changeSidebar = page.getByTestId(sidebar === 231 ? 'sidebar-expand' : 'sidebar-collapse')
         if (await changeSidebar.count()) await changeSidebar.press('Enter')
         await expect.poll(() => gap.evaluate(el => el.getBoundingClientRect().width)).toBe(sidebar)
+        // the Inbox rail opens from 1040px, a share of the window between 272 and 340px plus its two gaps; let it settle before measuring
+        const rail = (width >= 1040 ? Math.round(Math.min(340, Math.max(272, width * .236)) + 27) : 0)
+        await expect.poll(() => page.locator('.workspace-rail-gap').evaluate(el => el.getBoundingClientRect().width)).toBe(rail)
         const result = await row.evaluate(async card => {
           const home = card.closest<HTMLElement>('.native-home')!
           const list = card.closest<HTMLElement>('.native-library')!
@@ -359,7 +362,8 @@ test('meeting rows fill a laptop pane and stay centred in their own column throu
         })
         // clientWidth rounds fractional grid widths to whole pixels at intermediate frames.
         expect(result.error, `${direction}, ${width}px window / ${sidebar}px sidebar`).toBeLessThan(1)
-        const pane = width - sidebar
+        // the page is a card beside the sidebar: 18px from the window's edge once the sidebar is hidden, 14px from the far edge when no rail takes that side
+        const pane = width - sidebar - rail - (sidebar ? 0 : 18) - (rail ? 0 : 14)
         const agenda = pane <= 520 ? 0 : pane <= 700 ? 235 : 270
         expect(result.listWidths).toEqual([pane - agenda, pane, pane - agenda])
       }
@@ -384,6 +388,8 @@ test('the Meetings title and first row stay in place when the sidebar peeks', as
     for (const [colorScheme, width] of [['light', 1440], ['dark', 900]] as const) {
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' })
+      // the Inbox rail folds away below 1040px; measure once it has
+      await expect.poll(() => page.locator('.workspace-rail-gap').evaluate(el => el.getBoundingClientRect().width)).toBe((width >= 1040 ? Math.round(Math.min(340, Math.max(272, width * .236)) + 27) : 0))
       await expect(search).toBeHidden()
       const pinned = await boxes()
       await page.getByTestId('sidebar-collapse').press('Enter')
@@ -396,7 +402,7 @@ test('the Meetings title and first row stay in place when the sidebar peeks', as
       await expect(workspace).toHaveAttribute('data-peeking', 'true')
       await expect(search).toBeVisible()
       expect(await boxes()).toEqual(collapsed)
-      await page.getByTestId('search-open').hover()
+      await page.getByTestId('nav-home').hover()
       await page.mouse.move(720, 200)
       await expect(workspace).toHaveAttribute('data-peeking', 'false')
       await expect(search).toBeVisible()
@@ -445,6 +451,9 @@ test('wide Home with both sidebars hidden in light and dark', async ({}, testInf
     await expect(agenda).toBeHidden()
     await expect(search).toBeVisible()
     await expect(page.getByTestId('new-note')).toHaveText('Record')
+    // the Inbox rail is the third side panel; rows reach their full measure once it is folded too
+    await page.getByRole('button', { name: 'Hide Inbox', exact: true }).click()
+    await expect(page.getByTestId('inbox-rail')).toBeHidden()
     for (const width of [1440, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       await expect(page.locator('.native-meeting-row').first()).toHaveCSS('width', '1080px')
@@ -783,7 +792,7 @@ test('workspace navigation stays usable with the sidebar closed; nothing in it i
     await page.getByTestId('nav-back').click()
     await expect(page.getByTestId('home')).toBeVisible()
     await page.getByTestId('sidebar-expand').click()
-    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await page.getByTestId('nav-chat').click()
     await expect(page.getByTestId('chat-page')).toBeVisible()
     await openFromCorner(page, 'nav-trash')
     await expect(page.getByTestId('trash-page')).toContainText('The Trash is empty')
@@ -840,7 +849,7 @@ test('agenda date navigation keeps the column width and the selected date stays 
     const empty = await agenda.boundingBox()
     expect(empty?.x).toBe(before?.x)
     expect(empty?.width).toBe(before?.width)
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true }).click()
     await page.getByTestId('event-details').first().click()
     await expect(page.getByTestId('event-details-content')).toContainText('Ann Lee')
     await expect(page.getByTestId('event-details-content').getByRole('link', { name: 'Join meeting' })).toBeVisible()
@@ -942,7 +951,7 @@ test('each agenda day shows only its own meetings, once, even when a meeting is 
     await expectDay(after)
     await selectUpcomingAgendaDay(page, 1)
     await expectDay(tomorrow)
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true }).click()
     await expectDay(today)
     // a day picked on the week strip (tomorrow is on it unless today is Saturday)
     const strip = page.getByRole('button', { name: day(1, 12).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), exact: true })

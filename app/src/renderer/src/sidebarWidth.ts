@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 
 /** The sidebar's width, dragged at its edge and kept for the next visit. */
-export const SIDEBAR_WIDTH = { min: 180, max: 320, initial: 208, step: 16 } as const
+// 231: the reference shell's 195px rows between two 18px margins
+export const SIDEBAR_WIDTH = { min: 180, max: 320, initial: 231, step: 16 } as const
 
 const sidebarWidthKey = 'workspace.sidebarWidth'
 

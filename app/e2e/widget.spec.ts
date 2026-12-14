@@ -75,8 +75,8 @@ test('the widget is a compact horizontal recorder with one live wave and no exte
     await expect(w.getByTestId('logo').locator('path')).toHaveCSS('fill', 'rgb(255, 255, 255)')
     for (const colorScheme of ['light', 'dark'] as const) {
       await w.emulateMedia({ colorScheme })
-      // The charcoal recorder keeps the light brand purple in both appearances.
-      const accent = 'rgb(183, 128, 255)'
+      // The charcoal recorder keeps the light blue accent in both appearances.
+      const accent = 'rgb(81, 162, 255)'
       await expect(w.getByTestId('widget-wave')).toHaveCSS('color', accent)
     }
     await pill.hover()
@@ -257,7 +257,7 @@ test('the header and expanded card share confirmed mute, across collapse, reload
           await expect(pill.getByTestId('widget-time')).toHaveCSS('width', '0px')
           await expect(pill).toHaveCSS('width', name === 'off-collapsed' ? '128px' : '79px')
         }
-        await expect(pill.getByTestId('widget-wave')).toHaveCSS('color', 'rgb(183, 128, 255)')
+        await expect(pill.getByTestId('widget-wave')).toHaveCSS('color', 'rgb(81, 162, 255)')
         await expect.poll(() => pill.evaluate((el, ids) => {
           const boxes = ids.map(id => el.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect())
           if (!boxes.every((box, i) => box && (i === 0 || box.left > boxes[i - 1]!.right))) return { check: 'header order', boxes }
@@ -391,7 +391,7 @@ test('a failed unmute keeps the mic off and the separate call audio warning visi
     await expect(w.getByText('Mic is still off. Try again.', { exact: true })).toBeVisible()
     await expect(card).toBeEnabled()
     await expect(page.getByTestId('note-mic')).toHaveAttribute('aria-pressed', 'true')
-    await expect(w.getByTestId('widget-note')).toHaveText('Mic off. Yogurt can’t hear call audio.')
+    await expect(w.getByTestId('widget-note')).toHaveText('Mic off. Meeting Buddy can’t hear call audio.')
     await expect(w.getByTestId('logo')).toBeVisible()
   } finally { await app.close() }
 })
@@ -600,9 +600,9 @@ test('hints retain both unavailable recording inputs', async () => {
     const before = (await snap(app)).bounds!
     await fake(app, 'warn', 'no-system-audio')
     const preview = await windowOf(app, '#widget')
-    await expect(preview.getByTestId('widget-note')).toHaveText("Yogurt can't hear the call audio. Allow it in System Settings.")
+    await expect(preview.getByTestId('widget-note')).toHaveText("Meeting Buddy can't hear the call audio. Allow it in System Settings.")
     await fake(app, 'warn', 'no-mic')
-    await expect(preview.getByTestId('widget-note')).toContainText("Yogurt can't hear your microphone or the call.")
+    await expect(preview.getByTestId('widget-note')).toContainText("Meeting Buddy can't hear your microphone or the call.")
     // Warnings expand the recorder without changing its saved pill bounds.
     expect((await snap(app)).bounds).toEqual(before)
     await w.mouse.move(0, 0)
@@ -613,7 +613,7 @@ test('hints retain both unavailable recording inputs', async () => {
     await expect(preview.getByTestId('widget')).toHaveCount(0)
     expect((await snap(app)).visible).toBe(false)
     expect((await snap(app)).bounds).toEqual(before)
-    await expect(page.getByTestId('rec-hint')).toContainText("Yogurt can't hear your microphone or the call.")
+    await expect(page.getByTestId('rec-hint')).toContainText("Meeting Buddy can't hear your microphone or the call.")
   } finally { await app.close() }
 })
 

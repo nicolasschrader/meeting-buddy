@@ -3,18 +3,46 @@
  * headings, bullets and numbered lists (nested), bold, italic, links, tables (when asked for), and <mine>…</mine> (the person's own words in
  * the enhanced notes, shown darker). JSON both ways keeps it pure, so it is tested without a browser.
  */
-export type Mark = { type: 'bold' | 'italic' | 'mine' | 'code' } | { type: 'link'; attrs: { href: string } }
+export type Mark = { type: 'bold' | 'italic' | 'mine' | 'code' | 'strike' } | { type: 'link'; attrs: { href: string } }
 export type PMNode = { type: string; attrs?: Record<string, unknown>; content?: PMNode[]; text?: string; marks?: Mark[] }
 
-type Opts = { streaming?: boolean; inlineCode?: boolean; codeBlocks?: boolean; tables?: boolean }
+/** rich: the editor's richer notes (Meeting Buddy v2): ~~strike~~, `code`, fenced code, > quotes, --- rules and - [ ] task items */
+type Opts = { streaming?: boolean; inlineCode?: boolean; codeBlocks?: boolean; tables?: boolean; rich?: boolean }
 
 const HEADING = /^(#{1,3})\s+(.*)$/
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 
+// ---------- task anchors ----------
+
+/** A list line's hidden id, " ^t" and 8 letters or digits at its end: a task keeps its date, priority and reminder by it (main/store.ts) */
+const ANCHOR_END = / \^t([0-9a-z]{8})$/
+/** the anchor at the end of a line's text, and the text without it */
+export function splitAnchor(text: string): { text: string; anchor: string | null } {
+  const a = ANCHOR_END.exec(text.replace(/\s+$/, ''))
+  return a ? { text: text.replace(/\s+$/, '').slice(0, a.index), anchor: a[1] } : { text, anchor: null }
+}
+/** Markdown leaving the app (exports, prompts, previews, the phone): without anchors */
+export const stripAnchors = (md: string) => md.replace(/[ \t]\^t[0-9a-z]{8}[ \t]*$/gm, '')
+/** a meeting's notes as they leave the app */
+export const notesWithoutAnchors = <T extends { mine: string; enhanced: string | null }>(n: T): T => ({ ...n, mine: stripAnchors(n.mine), enhanced: n.enhanced == null ? null : stripAnchors(n.enhanced) })
+export function newAnchor(): string {
+  const digits = '0123456789abcdefghijklmnopqrstuvwxyz'
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => digits[b % 36]).join('')
+}
+/** The "- [ ]" box of the line with this anchor set to done; undefined when no such line */
+export function setBoxByAnchor(md: string, anchor: string, done: boolean): string | undefined {
+  const lines = md.split('\n')
+  const i = lines.findIndex((l) => ITEM.test(l) && splitAnchor(l).anchor === anchor)
+  const box = i === -1 ? null : /^(\s*(?:[-*+])\s+)\[([ xX])\]/.exec(lines[i])
+  if (!box) return undefined
+  lines[i] = box[1] + (done ? '[x]' : '[ ]') + lines[i].slice(box[0].length)
+  return lines.join('\n')
+}
+
 // ---------- inline ----------
 
 /** characters a backslash makes literal (docToMd escapes what the person typed with these) */
-const ESCAPABLE = '\\*_[]<#-+.)|'
+const ESCAPABLE = '\\*_[]<#-+.)|~>'
 /** where `d` next appears from `from`, skipping escaped copies */
 function findClose(text: string, d: string, from: number): number {
   for (let i = text.indexOf(d, from); i !== -1; i = text.indexOf(d, i + 1)) {
@@ -49,6 +77,7 @@ const sameMark = (a: Mark, b: Mark) => a.type === b.type && (a.type !== 'link' |
 const PARTIAL_TAG = /<\/?(m(i(n(e)?)?)?)?$/
 
 function inline(text: string, o: Opts, marks: Mark[] = []): PMNode[] {
+  if (o.rich) o = { ...o, inlineCode: true }
   if (o.streaming) text = text.replace(PARTIAL_TAG, '')
   const out: PMNode[] = []
   let buf = ''
@@ -87,6 +116,10 @@ function inline(text: string, o: Opts, marks: Mark[] = []): PMNode[] {
       open(text.slice(i + 6), { type: 'mine' }); return out
     }
     if (rest.startsWith('</mine>')) { i += 7; continue }
+    if (o.rich && rest.startsWith('~~')) {
+      const end = findClose(text, '~~', i + 2)
+      if (end > i + 2) { wrap(text.slice(i + 2, end), { type: 'strike' }); i = end + 2; continue }
+    }
     const nextStar = rest.startsWith('***') ? findClose(text, '*', i + 3) : -1
     const italicOutside = nextStar !== -1 && text.slice(nextStar, nextStar + 2) === '**' && text[nextStar + 2] !== '*'
     if (rest.startsWith('**') && !italicOutside || rest.startsWith('__') && !/\w/.test(prevCh)) {
@@ -157,12 +190,23 @@ export function mdToDoc(md: string, o: Opts = {}): PMNode {
   const lines = md.replace(/\r\n?/g, '\n').split('\n')
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const raw = lines[lineIndex]
-    const fence = o.codeBlocks && /^\s*(`{3,}|~{3,})([^\s`]*)\s*$/.exec(raw)
+    const fence = (o.codeBlocks || o.rich) && /^\s*(`{3,}|~{3,})([^\s`]*)\s*$/.exec(raw)
     if (fence) {
       const code: string[] = []
       while (++lineIndex < lines.length && !new RegExp('^\\s*' + fence[1] + '\\s*$').test(lines[lineIndex])) code.push(lines[lineIndex])
-      stack = []; content.push({ type: 'codeBlock', attrs: { language: fence[2] }, text: code.join('\n') }); continue
+      const text = code.join('\n')
+      // the editor's schema keeps a code block's text as a text node; answers (codeBlocks) read it from .text
+      stack = []; content.push(o.rich ? { type: 'codeBlock', attrs: { language: fence[2] || null }, ...(text ? { content: [{ type: 'text', text }] } : {}) }
+        : { type: 'codeBlock', attrs: { language: fence[2] }, text }); continue
     }
+    if (o.rich && /^\s{0,3}>/.test(raw)) {
+      const quoted: string[] = []
+      for (; lineIndex < lines.length && /^\s{0,3}>/.test(lines[lineIndex]); lineIndex++) quoted.push(lines[lineIndex].replace(/^\s{0,3}> ?/, ''))
+      lineIndex--
+      const inner = mdToDoc(quoted.join('\n'), { ...o, streaming: false }).content!
+      stack = []; content.push({ type: 'blockquote', content: inner }); continue
+    }
+    if (o.rich && /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(raw)) { stack = []; content.push({ type: 'horizontalRule' }); continue }
     const line = raw.replace(/\s+$/, '')
     // a header row with its rule under it starts a table; its rows run to the first line without a pipe
     if (o.tables && line.includes('|') && lines[lineIndex + 1]?.includes('|') && TABLE_RULE.test(lines[lineIndex + 1])) {
@@ -177,12 +221,18 @@ export function mdToDoc(md: string, o: Opts = {}): PMNode {
     if (!line.trim()) { stack = []; content.push({ type: 'paragraph' }); continue }
     const item = ITEM.exec(line)
     if (item) {
+      const anchored = splitAnchor(item[3])
+      item[3] = anchored.text
+      const anchor = anchored.anchor ? { anchor: anchored.anchor } : {}
       const indent = item[1].replace(/\t/g, '  ').length
-      const type = /\d/.test(item[2]) ? 'orderedList' : 'bulletList'
+      const task = o.rich && !/\d/.test(item[2]) ? /^\[([ xX])\]\s+(.*)$|^\[([ xX])\]$/.exec(item[3]) : null
+      if (task) item[3] = task[2] ?? ''
+      const type = task ? 'taskList' : /\d/.test(item[2]) ? 'orderedList' : 'bulletList'
       while (stack.length && stack.at(-1)!.indent > indent) stack.pop()
       let top = stack.at(-1)
       if (top && top.indent === indent && top.list.type !== type) { stack.pop(); top = stack.at(-1) }
-      const li: PMNode = { type: 'listItem', content: [para(item[3], o)] }
+      const li: PMNode = task ? { type: 'taskItem', attrs: { checked: (task[1] ?? task[3]) !== ' ', ...anchor }, content: [para(item[3], o)] }
+        : { type: 'listItem', ...(anchored.anchor ? { attrs: anchor } : {}), content: [para(item[3], o)] }
       if (top && top.indent === indent) top.list.content!.push(li)
       else {
         const list: PMNode = type === 'orderedList' ? { type, attrs: { start: Number(item[2].replace(/\D/g, '')) || 1 }, content: [li] } : { type, content: [li] }
@@ -211,20 +261,20 @@ const hasText = (n: PMNode): boolean => !!n.text?.trim() || !!n.content?.some(ha
 function withoutEmptyEnd(nodes: PMNode[]) {
   while (nodes.length && !hasText(nodes.at(-1)!)) nodes.pop()
   const last = nodes.at(-1)
-  if (last?.content && /List$|^listItem$/.test(last.type)) withoutEmptyEnd(last.content)
+  if (last?.content && /List$|^listItem$|^taskItem$/.test(last.type)) withoutEmptyEnd(last.content)
 }
 
 // ---------- back to Markdown ----------
 
-const OPEN: Record<string, (m: Mark) => string> = { link: () => '[', mine: () => '<mine>', bold: () => '**', italic: () => '*' }
-const CLOSE: Record<string, (m: Mark) => string> = { link: (m) => `](${m.type === 'link' ? m.attrs.href : ''})`, mine: () => '</mine>', bold: () => '**', italic: () => '*' }
+const OPEN: Record<string, (m: Mark) => string> = { link: () => '[', mine: () => '<mine>', bold: () => '**', italic: () => '*', strike: () => '~~' }
+const CLOSE: Record<string, (m: Mark) => string> = { link: (m) => `](${m.type === 'link' ? m.attrs.href : ''})`, mine: () => '</mine>', bold: () => '**', italic: () => '*', strike: () => '~~' }
 /** outermost first, so <mine>**bold**</mine> and **bold** inside a link come out nested */
-const ORDER = ['mine', 'link', 'bold', 'italic']
+const ORDER = ['mine', 'link', 'strike', 'bold', 'italic']
 
 /** what the person typed, with anything that reads as Markdown made literal */
-export const escapeText = (t: string) => t.replace(/[\\*_[\]]/g, '\\$&').replace(/<(?=\/?mine>)/g, '\\<')
-/** a paragraph that starts like a heading or a list item stays a paragraph */
-const escapeStart = (line: string) => line.replace(/^(\s*)([#+-])/, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s)/, '$1\\$2')
+export const escapeText = (t: string) => t.replace(/[\\*_[\]]/g, '\\$&').replace(/<(?=\/?mine>)/g, '\\<').replace(/~~/g, '\\~\\~')
+/** a paragraph that starts like a heading, a list item or a quote stays a paragraph */
+const escapeStart = (line: string) => line.replace(/^(\s*)([#+>-])/, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s)/, '$1\\$2')
 
 function inlineMd(nodes: PMNode[] = []): string {
   let out = ''
@@ -262,11 +312,13 @@ function listMd(list: PMNode, indent: string, lines: string[]) {
   let n = Number(list.attrs?.start ?? 1)
   for (const li of list.content ?? []) {
     const bullet = list.type === 'orderedList' ? `${n++}. ` : '- '
+    const box = list.type === 'taskList' ? (li.attrs?.checked ? '[x] ' : '[ ] ') : ''
     const [first, ...rest] = li.content ?? []
-    lines.push(`${indent}${bullet}${first?.type === 'paragraph' ? inlineMd(first.content) : ''}`)
+    const anchor = typeof li.attrs?.anchor === 'string' && /^[0-9a-z]{8}$/.test(li.attrs.anchor) ? ` ^t${li.attrs.anchor}` : ''
+    lines.push(`${indent}${bullet}${box}${first?.type === 'paragraph' ? inlineMd(first.content) : ''}${anchor}`)
     const inner = indent + ' '.repeat(bullet.length)
     for (const c of first?.type === 'paragraph' ? rest : li.content ?? []) {
-      if (c.type === 'bulletList' || c.type === 'orderedList') listMd(c, inner, lines)
+      if (c.type === 'bulletList' || c.type === 'orderedList' || c.type === 'taskList') listMd(c, inner, lines)
       else if (c.type === 'paragraph') lines.push(`${inner}${escapeStart(inlineMd(c.content))}`)
     }
   }
@@ -288,9 +340,16 @@ export function docToMd(doc: PMNode): string {
   const lines: string[] = []
   for (const b of doc.content ?? []) {
     if (b.type === 'heading') lines.push(`${'#'.repeat(Number(b.attrs?.level ?? 2))} ${inlineMd(b.content)}`)
-    else if (b.type === 'bulletList' || b.type === 'orderedList') listMd(b, '', lines)
+    else if (b.type === 'bulletList' || b.type === 'orderedList' || b.type === 'taskList') listMd(b, '', lines)
     else if (b.type === 'paragraph') lines.push(escapeStart(inlineMd(b.content)))
     else if (b.type === 'table') tableMd(b, lines)
+    else if (b.type === 'horizontalRule') lines.push('---')
+    else if (b.type === 'blockquote') lines.push(...docToMd({ type: 'doc', content: b.content }).split('\n').map((l) => (l ? `> ${l}` : '>')))
+    else if (b.type === 'codeBlock') {
+      const code = b.text ?? (b.content ?? []).map((n) => n.text ?? '').join('')
+      const fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map((m) => m[0].length + 1)))
+      lines.push(`${fence}${typeof b.attrs?.language === 'string' ? b.attrs.language : ''}`, ...code.split('\n'), fence)
+    }
   }
   return lines.join('\n')
 }

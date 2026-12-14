@@ -5,7 +5,7 @@ const css = readFileSync(new URL('../src/renderer/src/styles.css', import.meta.u
 
 it('keeps the hover fill for open popups and pressed buttons while an expanded sidebar rests', () => {
   const rule = css.match(/\.ghost-btn:hover:not\(:disabled\)[^{]+\{[^}]+\}/)?.[0]
-  expect(rule).toContain('background:var(--control-hover)')
+  expect(rule).toContain('background:var(--control)')
   expect(rule).toContain('.ghost-btn:is(:where([aria-haspopup])[aria-expanded=true],[aria-pressed=true]):not(:disabled)')
   expect(rule).not.toContain('.ghost-btn:is([aria-expanded=true]')
 })

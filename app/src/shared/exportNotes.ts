@@ -6,7 +6,6 @@ import { tidyCitations } from './citations'
  * what is copied is what is shown. The person's own words keep their text, not their styling.
  */
 import { language, t } from './i18n'
-import { projectWebsite } from './project'
 import { docToMd, escapeText, mdToDoc, type PMNode } from './markdown'
 import { clock, joinSaid, turns } from './transcript'
 import type { Meeting, NoteStatus, Segment } from './types'
@@ -90,18 +89,17 @@ function docHtml(doc: PMNode): string {
   }).join('')
 }
 
-const recordedWith = (app: string) => t('Recorded with {app}', { app })
-const siteName = new URL(projectWebsite).hostname
+/** plain text, no link: the credit names the app and nothing else */
+const recordedWith = () => t('Recorded with {app}', { app: 'Meeting Buddy' })
 
 /** What goes on the clipboard for these notes: both formats, so the place pasted into takes the one it likes */
 export function toClipboard(md: string, includeCredit = false): { text: string; html: string } {
   const doc = mdToDoc(md)
   const text = docText(doc), html = docHtml(doc)
   if (!includeCredit || !text.trim()) return { text, html }
-  const link = `<a href="${projectWebsite}" style="color:inherit">Yogurt</a>`
   return {
-    text: `${text}\n\n${recordedWith('Yogurt')} · ${siteName}`,
-    html: `${html}<p style="margin:1em 0 0;color:#767676"><small>${recordedWith(link)} · ${siteName}</small></p>`,
+    text: `${text}\n\n${recordedWith()}`,
+    html: `${html}<p style="margin:1em 0 0;color:#767676"><small>${esc(recordedWith())}</small></p>`,
   }
 }
 
@@ -144,7 +142,7 @@ export function transcriptDoc(lines: Segment[], o: { gap?: boolean } = {}): PMNo
 function headLines(meeting: Pick<Meeting, 'title' | 'startedAt' | 'attendees'>, includeCredit: boolean): string[] {
   const when = new Date(meeting.startedAt).toLocaleString(language(), { dateStyle: 'long', timeStyle: 'short' })
   const title = meeting.title.replace(/\s+/g, ' ').trim()
-  const dateLine = includeCredit ? `${when} · ${recordedWith(`[Yogurt](${projectWebsite})`)}` : when
+  const dateLine = includeCredit ? `${when} · ${escapeText(recordedWith())}` : when
   const head = [`# ${escapeText(title)}`, '', dateLine]
   const people = meeting.attendees.map((a) => a.name.trim()).filter(Boolean)
   if (people.length) head.push('', t('With: {names}', { names: people.join(', ') }))

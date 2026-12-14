@@ -37,6 +37,8 @@ export type McpApp = {
   unlinkEvent(id: string): boolean
   trash(id: string): 'trashed' | 'recording' | 'missing' | 'failed' | 'save-pending'
   restore(id: string): boolean
+  /** a note of its own, as the Notes page's New note makes it */
+  createNote(o: { folderId?: string; title?: string }): Meeting
   setMyNotes(id: string, md: string): SaveOutcome
   setSummary(id: string, md: string): SaveOutcome
   /** "Write again", with the person's instruction if any */
@@ -85,11 +87,13 @@ const readTools = (platform: string): Tool[] => [
     inputSchema: { type: 'object', properties: {} } },
   { name: 'list_meetings', description: 'Meetings recorded in Yogurt, newest first: id, title, start and end (ISO times), people invited (attendees: name and email from the calendar), call app, and the folders it is in. Optional query finds meetings by words in their title, transcript or notes; optional folder keeps only that folder\'s meetings; optional person keeps only meetings with them.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, person, limit: { type: 'number', description: 'Most to return (default 20, at most 100)' }, before: { type: 'string', description: 'Only meetings that started before this ISO time, to page back' } } } },
+  { name: 'list_notes', description: "The person's own notes (written in Yogurt, not recorded), newest first: id, title, created (ISO time), the folders it is in, and the first words. get_meeting reads one whole, by its id. Optional folder keeps only that folder's notes.",
+    inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Only notes in this folder: its id or name, from list_folders' }, limit: { type: 'number', description: 'Most to return (default 20, at most 100)' } } } },
   { name: 'get_meeting', description: "One meeting: its details, its attendees with their emails, the calendar event it is linked to (calendar_event: title, start, end, calendar; null when none), the folder Yogurt suggests for it (suggested_folder, null when none), the notes the person typed (myNotes) and Yogurt's written summary (Markdown).",
     inputSchema: { type: 'object', properties: { id: idArg }, required: ['id'] } },
   { name: 'get_transcript', description: 'What was said in a meeting, line by line with who said it. format "text" (default): "[mm:ss] Name: words" lines. format "lines": JSON with start_ms, end_ms, speaker, is_me and text. "Them" is the other side of the call when the call app gave no name.',
     inputSchema: { type: 'object', properties: { id: idArg, format: { type: 'string', enum: ['text', 'lines'] } }, required: ['id'] } },
-  { name: 'search', description: 'Finds words across every meeting (titles, transcripts, notes): meeting id, title, start and a snippet with the matched words in **bold**. Optional person keeps only meetings with them.',
+  { name: 'search', description: 'Finds words across every meeting (titles, transcripts, notes): meeting id, title, start and a snippet with the matched words in **bold**. A note of the person\'s own (not a meeting) has kind "note". Optional person keeps only meetings with them.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, person, limit: { type: 'number', description: 'Most meetings to return (default 20, at most 100)' } }, required: ['query'] } },
   { name: 'ask', description: "Yogurt answers a question from the person's meetings itself, on this computer, with numbered sources ([1], [2]) naming the meeting and the moment. Optional folder or meeting_ids limit what it reads. Slower than search (it writes an answer); use it for questions that need meetings read and put together.",
     inputSchema: { type: 'object', properties: { question: { type: 'string' }, folder: { type: 'string', description: 'Only meetings in this folder' }, meeting_ids: { type: 'array', items: { type: 'string' }, description: 'Only these meetings (at most 40)' } }, required: ['question'] } },
@@ -116,11 +120,15 @@ export const MCP_TOOLS = mcpTools('darwin')
 const CHANGES = new Set([...changeTools, ...importTools].map((t) => t.name))
 
 export const iso = (ms: number | null | undefined) => (ms == null ? null : new Date(ms).toISOString())
-const clock = (ms: number) => { const s = Math.floor(ms / 1000); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60; const p = (n: number) => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}` }
+export const clock = (ms: number) => { const s = Math.floor(ms / 1000); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60; const p = (n: number) => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}` }
 const limitOf = (v: unknown, def = 20, max = 100) => (typeof v === 'number' && v >= 1 ? Math.min(max, Math.floor(v)) : def)
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 /** only ids go in the log: a meeting's or folder's id is a UUID, a name is not */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** a transcript line's speaker, by name: the person using Yogurt for their own mic, "Them" when nobody was named */
+export const speakerName = (speaker: string | null, track: Track, me: string) =>
+  (speaker === AUDIO_SPEAKER ? 'Audio' : speaker === 'me' || (track === 'me' && !micVoice({ track, speaker })) ? me || 'You' : speaker || 'Them')
 
 /** what the change and import tools share with the reading ones */
 export type Ctx = {
@@ -176,7 +184,7 @@ export function createMcp(d: McpDeps): Mcp {
     const f = s.state === 'pending' && s.folderId ? d.store.folder(s.folderId) : undefined
     return f ? { id: f.id, name: f.name } : null
   }
-  const who = (speaker: string | null, track: Track) => (speaker === AUDIO_SPEAKER ? 'Audio' : speaker === 'me' || (track === 'me' && !micVoice({ track, speaker })) ? d.me() || 'You' : speaker || 'Them')
+  const who = (speaker: string | null, track: Track) => speakerName(speaker, track, d.me())
   const events = (r: { status: CalendarStatus; events: CalEvent[] }) => {
     if (!r.events.length && r.status !== 'granted') {
       return r.status === 'unsupported' ? 'Yogurt has no calendar on this computer. The person can add a calendar link in Yogurt: Settings, Calendars.'
@@ -201,7 +209,8 @@ export function createMcp(d: McpDeps): Mcp {
       const f = folderOf(a.folder)
       const p = personOf(a.person)
       const before = text(a.before) ? Date.parse(String(a.before)) : undefined
-      const earlier = (m: Meeting | undefined): m is Meeting => !!m && (before == null || Number.isNaN(before) || m.startedAt < before)
+      // notes of their own are list_notes'
+      const earlier = (m: Meeting | undefined): m is Meeting => !!m && (m.kind ?? 'meeting') === 'meeting' && (before == null || Number.isNaN(before) || m.startedAt < before)
       const found = q || p
         ? searchIn(q ?? '', limit, f?.id, p).map((h) => d.store.meeting(h.meetingId)).filter(earlier).slice(0, limit)
         : f
@@ -209,9 +218,15 @@ export function createMcp(d: McpDeps): Mcp {
           : d.store.meetings({ before: Number.isNaN(before) ? undefined : before, limit })
       return JSON.stringify(found.map(summary), null, 2)
     },
+    async list_notes(a) {
+      const limit = limitOf(a.limit)
+      const f = folderOf(a.folder)
+      const notes = d.store.meetingCards({ limit, kind: 'note', ...(f ? { folder: f.id } : {}) })
+      return JSON.stringify(notes.map((m) => ({ id: m.id, title: m.title, created: iso(m.startedAt), folders: (m.folders ?? []).map((x) => ({ id: x.id, name: x.name })), preview: m.preview })), null, 2)
+    },
     async get_meeting(a) {
       const m = meetingOf(a.id)
-      const n = d.store.notes(m.id)
+      const n = d.store.notesOut(m.id)
       return JSON.stringify({ ...summary(m), calendar_event: calendarEvent(m), suggested_folder: suggestedFolder(m), myNotes: n.mine, summary: n.enhanced }, null, 2)
     },
     async get_transcript(a) {
@@ -226,7 +241,7 @@ export function createMcp(d: McpDeps): Mcp {
       const limit = limitOf(a.limit)
       return JSON.stringify(searchIn(q, limit, folderOf(a.folder)?.id, personOf(a.person)).slice(0, limit).flatMap((h) => {
         const m = d.store.meeting(h.meetingId)
-        return m ? [{ meeting_id: m.id, title: m.title, start: iso(m.startedAt), snippet: h.parts.map((p) => (p.hit ? `**${p.text}**` : p.text)).join('') || h.snippet }] : []
+        return m && m.kind !== 'day' ? [{ meeting_id: m.id, title: m.title, start: iso(m.startedAt), snippet: h.parts.map((p) => (p.hit ? `**${p.text}**` : p.text)).join('') || h.snippet, ...(m.kind ? { kind: m.kind } : {}) }] : []
       }), null, 2)
     },
     async ask(a) {
@@ -262,7 +277,7 @@ export function createMcp(d: McpDeps): Mcp {
     },
     async export_meeting(a) {
       const m = meetingOf(a.id)
-      const n = d.store.notes(m.id)
+      const n = d.store.notesOut(m.id)
       const side = oneOf(a, 'side', ['summary', 'my_notes'] as const) ?? 'summary'
       return toMarkdownFile(m, side === 'summary' && n.enhanced != null ? n.enhanced : n.mine, d.store.segments(m.id))
     },

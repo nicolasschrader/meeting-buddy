@@ -1,3 +1,4 @@
+import { stripAnchors } from '../shared/markdown'
 import { watchDisplayNotch } from './displayNotch'
 import type { DisplayNotch } from '../shared/widgetMorph'
 import { createPreCall, preCallIneligible } from './preCall'
@@ -36,7 +37,7 @@ import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { logToFile } from './log'
-import { beginReminderOnboarding, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
+import { agentConfigSetting, beginReminderOnboarding, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -68,7 +69,7 @@ import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
 import { Watcher } from './watch'
 import { createPrompts } from './prompts'
-import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, publishMeetingChange, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
+import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, createNote, publishMeetingChange, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
 import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
 import { isId, text, rewriteNote } from './ipcArgs'
@@ -87,6 +88,7 @@ import { setGenericTitles } from './titles'
 import { installAppMenu } from './appMenu'
 import { backendOrder, engineShim, SHIM, UtilityEngine } from './engine'
 import { createNotesModel } from './notes/model'
+import { createRoutedNotesModel, probeAgent } from './agents'
 import { FakeEngine } from './notes/fake'
 import { hookNotes } from './notes'
 import { hookVoices } from './voices'
@@ -112,6 +114,10 @@ import { hookGranola } from './granolaIpc'
 import { garbledPeople, meetingImporter } from './mcp/importMeeting'
 import type { McpApp } from './mcp/server'
 import { hookMcp } from './mcp'
+import { hookLocalApi } from './api'
+import { agentMdFor, hookBuddy, templateForMeeting } from './buddyIpc'
+import { appEvents } from './events'
+import { createWebhooks } from './webhooks'
 import { createQuietStart } from './quietStart'
 import { startArgs, startReason, type StartReason } from './startReason'
 import { quitCalledOff, quitting, recordingQuitGuard, started as startedAfterQuit } from './quitByUser'
@@ -130,7 +136,7 @@ import type { RecordingIndicator, NoteSaveResult, StartResult } from '../shared/
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
 protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
 
-app.setName('Yogurt')
+app.setName('Meeting Buddy')
 // Windows shows notifications only for an app with this id (the installer's shortcut carries the same one, electron-builder appId)
 if (process.platform === 'win32') app.setAppUserModelId('so.yogurt.app')
 app.setPath('userData', userDataDir())
@@ -205,7 +211,7 @@ function createWindow() {
   const place = placeWindow(remember ? loadWindowState(stateFile) : null, screen.getAllDisplays().map((d) => d.workArea), { width: 1100, height: 760, minWidth: 720, minHeight: 520 })
   win = new BrowserWindow({
     x: place.x, y: place.y, width: place.width, height: place.height, minWidth: 720, minHeight: 520,
-    title: 'Yogurt',
+    title: 'Meeting Buddy',
     // Linux takes the dock and Alt+Tab icon from the window itself when no installed .desktop file claims it
     // (an AppImage, or pnpm dev); without one the desktop shows a generic gear
     ...(process.platform === 'linux' ? { icon: linuxWindowIcon() } : {}),
@@ -271,6 +277,7 @@ function createSetup(): SetupController {
   console.info(`MODELS dir=${modelsDir}`)
   return new SetupController({
     modelsDir,
+    localLlmEnabled: () => localLlmEnabled(loadSettings(join(userDataDir(), 'settings.json'))),
     upgradePreference: {
       load: () => loadSettings(join(userDataDir(), 'settings.json')).notesUpgradeSkipped === true,
       save: (skipped) => { updateSettings(join(userDataDir(), 'settings.json'), { notesUpgradeSkipped: skipped }) },
@@ -608,6 +615,11 @@ function startDetection(refreshCalendarLinks: () => void) {
     if (!isId(folderId)) throw new Error('Invalid folder')
     return createFolderNote(folderId).id
   })
+  ipcMain.handle('notes:create', (_e, o: unknown) => {
+    const folderId = o && typeof o === 'object' ? (o as { folderId?: unknown }).folderId : undefined
+    if (folderId !== undefined && !isId(folderId)) throw new Error('Invalid folder')
+    return createNote({ folderId }).id
+  })
   ipcMain.handle('meetings:prepare', async (_e, eventId: unknown, at: unknown): Promise<StartResult> => {
     if (typeof eventId !== 'string' || typeof at !== 'number' || !Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) return { error: 'gone' }
     try {
@@ -778,11 +790,14 @@ app.whenReady().then(() => {
   }) : null
   if (calendarLinks) setCalendarLinkSource(calendarLinks, { alongside: !caps.calendarLink })
   const usedGranola = isFake() ? process.env.YOGURT_FAKE_GRANOLA === '1' : granolaUsed()
-  // set once the voice model's download exists, further down
+  // set once the voice model and notes provider handler exist, further down
   let speakersApartChanged: (() => void) | undefined
+  let notesProviderChanged: ((provider: import('../shared/types').NotesProvider) => Promise<void>) | undefined
   const preferences = hookPreferences({
     betaChanged: (key) => { if (key === 'tellSpeakersApart') speakersApartChanged?.(); },
     detectionChanged: on => detectionChanged(on),
+    onNotesProvider: (provider) => notesProviderChanged?.(provider),
+    probeAgent: (provider, config) => probeAgent(provider, config),
     usedGranola,
     recordingIndicatorChanged: value => recordingIndicatorChanged(value),
     notchAvailable: () => !!displayNotch,
@@ -824,6 +839,8 @@ app.whenReady().then(() => {
   ipcMain.handle('setup:download-upgrade', () => setup.downloadUpgrade())
   const store = openStore(join(userDataDir(), 'yogurt.db'))
   storeRef = store
+  // typed task lines became tasks, or went: the Inbox, Today and the timeline read again
+  store.onTasksChanged = () => win?.webContents.send('tasks:changed')
   store.markInterrupted()
   const settingsFile = join(userDataDir(), 'settings.json')
   initMeetings(store, () => loadSettings(settingsFile))
@@ -952,23 +969,49 @@ app.whenReady().then(() => {
   // fake mode: the fixed Mac (a bigger one) unless a test asks for a 16 GB one
   const smallMac = isFake() ? process.env.YOGURT_FAKE_SMALL_MAC === '1' : isSmallMac(os.totalmem())
   const memory = notesMemory(smallMac)
-  const model = createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
+  const currentNotesProvider = () => notesProviderSetting(loadSettings(settingsFile))
+  const notesReady = () => {
+    const p = currentNotesProvider()
+    if (p === 'off') return false
+    if (p === 'claude' || p === 'codex') return true
+    return !!setup.notesPath()
+  }
+  const localModel = createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
+  const model = createRoutedNotesModel({
+    local: localModel,
+    provider: currentNotesProvider,
+    config: (id) => agentConfigSetting(loadSettings(settingsFile), id),
+  })
   // first run: the notes model lands after recording already works; jobs wait in the queue for it
   // the embedding model (meaning search across meetings) runs in the same worker and is let go with the notes model
   const embedder = createEmbedder({ engine, modelPath: () => setup.installed()?.embed, id: bundledCatalog.embedding.id, dims: bundledCatalog.embedding.dims })
-  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: memory.idleMs, backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), embedder.unload()]) }, modelReady: () => !!setup.notesPath(), dictating: () => dictating })
+  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: memory.idleMs, backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), embedder.unload()]) }, modelReady: notesReady, dictating: () => dictating })
   onDictation = () => queue.dictationChanged()
   // set once the voice model exists, further down
   let voiceActivity: (() => { file: string; inUse: boolean; fraction?: number } | undefined) | undefined
   const modelStorage = createModelStorage({ dir: modelsFolder(), catalog: loadCatalog({ bundled: bundledCatalog, licenses }),
     activity: () => {
       const activity = setup.modelActivity(), voice = voiceActivity?.()
+      const useLocal = currentNotesProvider() === 'local'
       // the voice model counts as in use while Tell speakers apart is on, and as downloading while it is fetched
       return { ...activity, downloads: voice?.fraction === undefined ? activity.downloads : new Map([...activity.downloads, [voice.file, voice.fraction]]),
-        inUse: [...modelsInUse(setup.installed(), model.loaded()), ...(voice?.inUse ? [voice.file] : [])], installed: setup.installed(), parakeetOff: !!parakeetOff() }
+        inUse: [...modelsInUse(setup.installed(), model.loaded(), useLocal), ...(voice?.inUse ? [voice.file] : [])], installed: setup.installed(), parakeetOff: !!parakeetOff() }
     },
     ...(isFake() ? { sha256Override: 'FAKE' } : {}),
   })
+  notesProviderChanged = async (provider) => {
+    if (provider === 'local') {
+      setup.enableLocalNotes()
+    } else {
+      setup.disableLocalNotes()
+      await Promise.all([
+        localModel.unload().catch(e => console.error('unloading local notes model failed', e)),
+        embedder.unload().catch(() => {}),
+      ])
+    }
+    queue.modelArrived()
+    conversations.refresh()
+  }
   ipcMain.handle('models:list', () => modelStorage.list())
   ipcMain.handle('models:remove', (event, id: unknown) => event.sender === win?.webContents ? modelStorage.remove(id) : 'failed')
   ipcMain.handle('setup:remove-upgrade', () => setup.removeUpgrade(remove => queue.enqueue(async () => {
@@ -1041,12 +1084,39 @@ app.whenReady().then(() => {
     if (m.transcriptionDeferred) return
     void recordingFinished(m.id).then(() => transcriptFinished(m.id)).then(() => callNames.finished(m.id)).then(() => voices.run(m.id)).then(() => voices.catchUp()).catch((e) => console.error('voices: could not start after the meeting', e))
   })
+  /** task.created for a finished summary's tasks, whose lines get their anchors: an open note with no edits since takes them */
+  const announce = (id: string) => {
+    const was = store.notes(id).enhanced
+    store.announceTasks(id)
+    if (was != null && store.notes(id).enhanced !== was) notes.stamped(id, 'enhanced', was)
+  }
+  // Meeting Buddy v2: outgoing webhooks, fed by the app's live events (the Local API streams the same events)
+  const webhooks = createWebhooks({ file: settingsFile, seal: sealSecret, open: openSecret })
+  const summaryReady = (id: string) => {
+    const m = store.meeting(id)
+    if (!m) return
+    store.touchMeeting(id)
+    announce(id)
+    const workspaces = store.workspacesOf(id)
+    const summary = store.notes(id).enhanced
+    const payload = { meeting: { id: m.id, title: m.title, startedAt: new Date(m.startedAt).toISOString(), endedAt: m.endedAt == null ? null : new Date(m.endedAt).toISOString(), attendees: m.attendees },
+      workspaceId: workspaces[0]?.folderId ?? null, agentMd: agentMdFor(store, id) || null, summary: summary == null ? null : stripAnchors(summary), tasks: store.tasks({ meetingId: id }), timeline: store.timeline(1000, id) }
+    appEvents.emit('summary.ready', payload)
+    void webhooks.dispatch('summary.ready', payload, workspaces.map((w) => w.config.webhookUrl)).catch(() => {})
+    win?.webContents.send('tasks:changed')
+  }
+  onMeetingStopSaved((m) => {
+    appEvents.emit('meeting.stopped', { meetingId: m.id, title: m.title })
+    void recordingFinished(m.id).then(() => transcriptFinished(m.id)).then(() => appEvents.emit('transcript.ready', { meetingId: m.id, title: m.title })).catch(() => {})
+  })
   const notes = hookNotes({
     voiced: (id) => voices.forSummary(id),
-    summarized: id => { folderSuggestions.schedule(id); void removeRecording(id, true) },
+    summarized: id => { folderSuggestions.schedule(id); void removeRecording(id, true); summaryReady(id) },
+    context: (id) => ({ structured: true, template: templateForMeeting(store, settingsFile, id), agentMd: agentMdFor(store, id), attachments: store.attachmentsText(id) }),
     // Windows and Linux: a note waiting while the model loads says so (a Mac shows what it always did)
     showLoading: platform !== 'darwin',
     summaryLanguage: () => summaryLanguageSetting(loadSettings(settingsFile)),
+    disabled: () => currentNotesProvider() === 'off',
     store, queue, model, language: meetingLanguage, onStop: onMeetingStopSaved, named: (id) => callNames.finished(id), earlier: (id) => readAhead.parts(id), me,
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) },
     send: (v) => win?.webContents.send('notes:changed', v),
@@ -1166,13 +1236,13 @@ app.whenReady().then(() => {
     betaEnabled: () => true,
     locale: () => localeTag(app.getSystemLocale()),
     // test mode's stand-in model makes no tool calls: it answers the one-shot way
-    agentEnabled: () => !isFake() && agentEnabled(true, bundledCatalog.models.find(m => m.builds.some(b => basename(setup.notesPath() ?? '') === b.url.split('/').pop()))?.id),
-    store, library, indexer, embedder, queue, model, onProcessor: () => 'onProcessor' in engine && engine.onProcessor(),
+    agentEnabled: () => !isFake() && agentEnabled(true, bundledCatalog.models.find(m => m.builds.some(b => basename(setup.notesPath() ?? '') === b.url.split('/').pop()))?.id) && currentNotesProvider() === 'local',
+    store, library, indexer, embedder, queue, model, onProcessor: () => currentNotesProvider() === 'local' && 'onProcessor' in engine && engine.onProcessor(),
     send: (v) => {
       win?.webContents.send('conversations:changed', v)
       if (v.chips.length === 1 && v.chips[0].kind === 'meeting') win?.webContents.send('chat:changed', { ...v, meetingId: v.chips[0].id })
     }, sendList: (l) => win?.webContents.send('conversations:list', l),
-    waitsForMeeting, waitsForModel: () => !setup.notesPath(),
+    waitsForMeeting, waitsForModel: () => !notesReady(),
     // a meeting read in ahead during a recording only where reading ahead is allowed (32 GB and up; the fake Mac is big)
     warmAllowed: () => !activeMeeting() || (isFake() ? !smallMac : readAheadAllowed(os.totalmem())),
   })
@@ -1242,6 +1312,8 @@ app.whenReady().then(() => {
   hookShare({ store, window: () => win, includeRecordingCredit: () => includesRecordingCredit(loadSettings(settingsFile)), clean: () => readsClean(loadSettings(settingsFile)) })
   const foldersChanged = () => { win?.webContents.send('folders:changed'); folderSuggestions.refresh() }
   hookFolders({ store, changed: foldersChanged })
+  hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => win?.webContents.send('meetings:changed'), me,
+    ...(isFake() ? { reminders: async () => 'fake-reminder' } : {}) })
   // every meeting to one file and back; what an import adds shows up on home
   /** a finished meeting's recordings as they were made, one per side: what AI apps are given and what the export folder gets */
   const recordingFiles = async (id: string) => {
@@ -1256,7 +1328,10 @@ app.whenReady().then(() => {
   hookAutoExport({ settingsFile, indexFile: join(userDataDir(), 'auto-export.json'), store, window: () => win, audio: recordingFiles,
     credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
   // AI apps change things only through the functions behind the app's own buttons
-  const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => { if (r === 'saved') win?.webContents.send('meetings:changed'); return r }
+  const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => {
+    if (r === 'saved') { store.touchMeeting(id); announce(id); win?.webContents.send('meetings:changed'); win?.webContents.send('tasks:changed') }
+    return r
+  }
   const meetingActions: McpApp = {
     ask: (question, chips) => conversations.askOnce(question, chips),
     comingUp: () => calendarComingUp(),
@@ -1271,10 +1346,11 @@ app.whenReady().then(() => {
     unlinkEvent: (id) => !!unlinkEvent(id),
     trash: (id) => trashMeeting(id),
     restore: (id) => restoreMeeting(id),
+    createNote: (o) => createNote(o),
     setMyNotes: (id, md) => noteSaved(id, notes.replace(id, 'mine', md)),
     setSummary: (id, md) => noteSaved(id, notes.replace(id, 'enhanced', md)),
     rewriteSummary: (id, instruction) => (['waiting', 'writing'].includes(notes.view(id).status) || !writeAgain(id, instruction) ? 'busy' : 'queued'),
-    notesReady: () => !!setup.notesPath(),
+    notesReady,
     startRecording: (o) => recordingControls?.start(o) ?? Promise.resolve({ error: 'failed' as const }),
     pauseRecording: (id, paused) => recordingControls?.pause(id, paused) ?? false,
     stopRecording: (id) => { if (activeMeeting()?.id !== id) return false; stopMeeting(id, 'ai-app'); return true },
@@ -1302,16 +1378,29 @@ app.whenReady().then(() => {
     audio: recordingFiles,
     send: (clients) => { quietStart?.clients(clients.length); win?.webContents.send('mcp:clients', clients) },
   })
+  // agents on this computer polling for meetings over HTTP (Settings → Connections → Local API): writes go through the same functions
+  hookLocalApi({ file: settingsFile, store, version: app.getVersion(), me, seal: sealSecret, open: openSecret,
+    setSummary: meetingActions.setSummary, setMyNotes: meetingActions.setMyNotes })
   // notes only for a meeting that exists: saving one for an unknown id would throw (its row must exist)
   const known = (id: unknown): id is string => isId(id) && !!store.meeting(id)
   ipcMain.handle('notes:get', (_e, id: unknown) => (isId(id) ? notes.view(id) : undefined))
   const saveEdit = (id: unknown, side: unknown, md: unknown, revision: unknown): NoteSaveResult => {
     if (!isId(id) || typeof md !== 'string' || !Number.isSafeInteger(revision) || Number(revision) < 1 || (side !== 'mine' && side !== 'enhanced')) return { revision: Number(revision) || 0, status: 'failed', retained: false }
-    return side === 'mine' ? notes.setMine(id, md, Number(revision)) : notes.setEnhanced(id, md, Number(revision))
+    if (side === 'mine') return notes.setMine(id, md, Number(revision))
+    const r = notes.setEnhanced(id, md, Number(revision))
+    // its tasks and timeline were read again (store.setNotes): Today and Timeline follow
+    if (r.status === 'saved') win?.webContents.send('tasks:changed')
+    return r
   }
   ipcMain.handle('notes:set-mine', (_e, id: unknown, md: unknown, revision: unknown) => saveEdit(id, 'mine', md, revision))
   ipcMain.handle('notes:set-enhanced', (_e, id: unknown, md: unknown, revision: unknown) => saveEdit(id, 'enhanced', md, revision))
-  ipcMain.on('notes:flush-sync', (e, id: unknown, side: unknown, md: unknown, revision: unknown) => { e.returnValue = saveEdit(id, side, md, revision) })
+  // the editor is going away (unmount, a closing window): its typed task lines are taken as they are
+  ipcMain.on('notes:flush-sync', (e, id: unknown, side: unknown, md: unknown, revision: unknown) => {
+    const r = saveEdit(id, side, md, revision)
+    if (side === 'mine' && r.status === 'saved' && known(id)) store.settleNoteTasks(id)
+    e.returnValue = r
+  })
+  ipcMain.on('notes:settle-tasks', (_e, id: unknown) => { if (known(id)) store.settleNoteTasks(id) })
   ipcMain.on('notes:kept-edits', (_e, id: unknown) => { if (known(id)) notes.keptEdits(id) })
   ipcMain.handle('notes:dismiss-people-change', (_e, id: unknown, membership: unknown) => {
     if (known(id) && typeof membership === 'string') notes.dismissPeopleChange(id, membership)
@@ -1414,6 +1503,7 @@ app.whenReady().then(() => {
         }
         discardUnsaved = true
       }
+      try { store.settlePendingNoteTasks() } catch (err) { console.error('could not settle typed tasks on quit', err) }
       // If final unload is vetoed, the resumed UI must describe the same stopped capture.
       const recording = activeMeeting()
       if (recording) stopMeeting(recording.id, 'quit')
@@ -1579,6 +1669,7 @@ app.whenReady().then(() => {
     return store.meetingCards({ limit, before: b && typeof b.at === 'number' && typeof b.id === 'string' ? b : undefined, ...(isId(o?.folder) ? { folder: o.folder } : {}) })
       .map((m) => ({ ...withStopState(m), ...(recordingPaused(m.id) ? { paused: true } : {}) }))
   })
+  ipcMain.handle('notes:list', (_e, o: { limit?: number } | undefined) => store.meetingCards({ limit: Math.max(1, Math.min(1000, Number(o?.limit) || 200)), kind: 'note' }))
   const calendarList = async () => {
     const list = await calendars(), settings = loadSettings(settingsFile), hidden = settings.hiddenCalendarIds ?? []
     const linkIds = new Set(calendarLinks?.list().map((l) => l.id) ?? [])

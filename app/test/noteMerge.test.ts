@@ -23,6 +23,12 @@ describe('mergeNoteView: a note open on screen when it is written again for new 
     const cur = view({ enhanced: 'mine now' })
     expect(mergeNoteView(cur, view({ peopleChanged: true })).view).toMatchObject({ enhanced: 'mine now', peopleChanged: true })
   })
+  it('task anchors alone are not an edit: a copy without them still takes the rewrite and the stamped text', () => {
+    const plain = '## Next steps\n- **You:** Ship it.', stamped = '## Next steps\n- **You:** Ship it. ^tabcd1234'
+    expect(mergeNoteView(view({ enhanced: plain }), view({ enhanced: stamped })).view.enhanced).toBe(stamped)
+    const next = mergeNoteView(view({ enhanced: plain }), view({ enhanced: '## Next steps\n- **Bo:** Ship it.', rewrittenFrom: stamped }))
+    expect(next).toEqual({ view: expect.objectContaining({ enhanced: '## Next steps\n- **Bo:** Ship it.' }) })
+  })
   it('the first view is taken as it is', () => {
     expect(mergeNoteView(undefined, view({})).view.enhanced).toBe('## A\n- Someone ships')
   })

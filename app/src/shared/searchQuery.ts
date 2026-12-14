@@ -24,7 +24,7 @@ export const SEARCH_FILTER_LIMIT = 20
 export type SearchOptions = { now?: Date; locale?: string; language?: string; people?: Person[]; since?: boolean }
 const stopWords = new Set(['with', 'about', 'from', 'on', 'the', 'a', 'and', 'meeting'])
 export const searchWords = (text: string) => text.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !stopWords.has(w))
-const parsers: Record<string, Chrono> = { en, de, fr, ja, pt, nl, ru, es, uk, it, sv, fi, vi, id, ar, 'zh-cn': hans, 'zh-tw': hant }
+export const dateParsers: Record<string, Chrono> = { en, de, fr, ja, pt, nl, ru, es, uk, it, sv, fi, vi, id, ar, 'zh-cn': hans, 'zh-tw': hant }
 // English in a day-first region (en-GB, nl-BE). Chrono's GB reads 10/11 as 10 November, but also takes the two digits after
 // a month name for a year, so "nov 10" had no day. Only its numeric parsers are used; month names are read as in US English.
 const dayFirstEn = en.clone()
@@ -67,7 +67,7 @@ export function parseSearchQuery(query: string, { now = new Date(), locale = new
     const fields = new Intl.DateTimeFormat(locale).formatToParts(new Date(2001, 10, 22)).map(p => p.type)
     const dayFirst = fields.indexOf('day') < fields.indexOf('month')
     const lang = language.toLowerCase()
-    let parser = parsers[lang] ?? parsers[lang.split('-')[0]] ?? en
+    let parser = dateParsers[lang] ?? dateParsers[lang.split('-')[0]] ?? en
     if (parser === en && dayFirst) parser = dayFirstEn
     const midnight = (c: ParsedComponents) => new Date(c.get('year')!, c.get('month')! - 1, c.get('day')!)
     for (const result of parser.parse(query, now)) {

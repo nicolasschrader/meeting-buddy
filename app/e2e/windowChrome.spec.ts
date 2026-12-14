@@ -27,7 +27,10 @@ test('native glass stays in the window chrome, with solid reading surfaces and a
         expect(await page.locator(selector).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
       }
       await page.screenshot({ path: info.outputPath(`glass-${colorScheme}.png`) })
-      expect(await page.locator('.workspace-content').evaluate(el => getComputedStyle(el).backgroundImage)).toContain('52px')
+      // the reading surface is the solid page card below the 52px glass title bar
+      const card = await page.locator('.workspace-card').first().evaluate(el => ({ background: getComputedStyle(el).backgroundColor, top: el.getBoundingClientRect().top - el.closest('.workspace-content')!.getBoundingClientRect().top }))
+      expect(card.background).toMatch(/^rgb\(/)
+      expect(card.top).toBe(70)
       await page.getByTestId('nav-chat').click()
       // The live composer, not its fading loading copy, which can leave the page mid-read.
       await expect(page.getByTestId('chat-page-box')).toHaveCSS('background-color', /^rgb\(/)

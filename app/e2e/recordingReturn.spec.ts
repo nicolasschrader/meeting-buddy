@@ -40,6 +40,15 @@ test('the header recorder returns from every other page and follows pause, renam
     }
     for (const route of ['/chat', '/trash', '/settings', '', `/note/${other}`]) {
       await go(route)
+      if (route === '/settings') {
+        // Settings opens over the recording's own note: closing the sheet is the way back, so no second link
+        await expect(page.getByTestId('settings-sheet')).toBeVisible()
+        await expect(link).toHaveCount(0)
+        await page.getByTestId('settings-back').click()
+        await expect(page.getByTestId('note-title')).toHaveText('Launch planning and customer feedback')
+        await expect.poll(() => page.evaluate(() => window.yogurt.nav.current())).toBe(`/note/${id}`)
+        continue
+      }
       await expect(link).toBeVisible()
       await expect(link.locator('time')).toHaveText(/\d+:\d{2}/)
       await expect(link).toHaveAccessibleName('Open Launch planning and customer feedback')
@@ -71,7 +80,7 @@ test('the header recorder returns from every other page and follows pause, renam
     })
     const styles = new Map<string, Awaited<ReturnType<typeof pillStyle>>>()
     for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme })
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' }) // the pill eases between theme fills
       styles.set(colorScheme, await pillStyle())
     }
     await link.click()
@@ -84,7 +93,7 @@ test('the header recorder returns from every other page and follows pause, renam
     await expect(pauseIcon).toHaveCSS('opacity', '1')
     const frozen = await link.locator('time').textContent()
     for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme })
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       expect(await pillStyle()).toEqual(styles.get(colorScheme))
     }
     await page.waitForTimeout(1100)
@@ -106,7 +115,7 @@ test('the header recorder returns from every other page and follows pause, renam
     await expect(page.getByTestId('note-pause')).toBeVisible()
     await page.getByTestId('note-pause').click()
     await expect(page.getByTestId('note-pause')).toHaveAccessibleName('Pause recording')
-    await go('/settings')
+    await go('/trash')
     await expect(link).not.toHaveAttribute('data-paused', 'true')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const still = await meterHeights(link.getByTestId('recording-return-wave'))

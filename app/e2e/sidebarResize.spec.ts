@@ -37,13 +37,13 @@ test('drags the sidebar edge wider and narrower, and keeps the width', async () 
       await expect(page.locator('.workspace-sidebar-gap')).toHaveAttribute('data-resizing', '')
       await page.mouse.up()
     }
-    expect(await widths()).toEqual({ sidebar: 208, page: 208 })
+    expect(await widths()).toEqual({ sidebar: 231, page: 231 })
     await expect(edge).toHaveCSS('cursor', 'col-resize')
 
     // the sidebar and the page follow the pointer
-    await drag(100)
-    await expect.poll(widths).toEqual({ sidebar: 308, page: 308 })
-    await expect(edge).toHaveAttribute('aria-valuenow', '308')
+    await drag(60)
+    await expect.poll(widths).toEqual({ sidebar: 291, page: 291 })
+    await expect(edge).toHaveAttribute('aria-valuenow', '291')
     // and stop at the widest and narrowest
     await drag(400)
     await expect.poll(widths).toEqual({ sidebar: 320, page: 320 })

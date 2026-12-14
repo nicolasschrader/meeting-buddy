@@ -76,7 +76,9 @@ test('Ask opens one contained panel, keeps the note usable, and restores focus w
     const composer = (await panel.locator('.chat-composer').boundingBox())!
     expect(await page.getByTestId('note-title').boundingBox()).toEqual(closed)
     expect(reading.y + reading.height - panelBox.y - panelBox.height).toBeCloseTo(12, 1)
-    expect(await page.evaluate(() => innerWidth) - panelBox.x - panelBox.width).toBeCloseTo(24, 1)
+    // measured from the page's card: the Inbox & Agents rail may sit beyond it
+    const pageCard = (await page.locator('.workspace-content').boundingBox())!
+    expect(pageCard.x + pageCard.width - panelBox.x - panelBox.width).toBeCloseTo(24, 1)
     expect(panelBox.y + panelBox.height - composer.y - composer.height).toBeCloseTo(1, 1)
     await expect(page.locator('.note-footer').getByTestId('chat-open')).toContainText('⌘J')
     await expect(panel.locator('[data-testid=chat-suggestion]:visible')).toHaveCount(3)
@@ -159,7 +161,7 @@ test('asking about a finished meeting streams the answer in, word by word, and i
     await expect(page.getByTestId('chat-stop')).toBeVisible()
     await expect(page.getByTestId('chat-stop')).toHaveAccessibleName('Stop')
     // a quiet grey stop with an ink square, so typing ahead never looks ready to send
-    await expect(page.getByTestId('chat-stop')).toHaveCSS('color', 'rgb(41, 41, 44)')
+    await expect(page.getByTestId('chat-stop')).toHaveCSS('color', 'rgb(27, 27, 29)')
     await expect(page.getByTestId('chat-answer').locator('.fw, .answer-word').first()).toBeVisible()
     await expect(turn).toHaveAttribute('data-status', 'done', { timeout: 15_000 })
     const answer = page.getByTestId('chat-answer')

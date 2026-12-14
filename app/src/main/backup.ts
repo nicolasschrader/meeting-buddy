@@ -46,12 +46,14 @@ export function meetingTables(db: DatabaseSync): Array<{ table: string; column: 
 
 /**
  * Tables not tied to a meeting that a backup still carries, each with the column that says whose rows they are: the
- * chats across meetings (a conversation and its turns, library/store.ts) and folders (a meeting's place in one is in
- * folder_meetings, a meeting table). A conversation or folder is added whole when it isn't here.
+ * chats across meetings (a conversation and its turns, library/store.ts), folders (a meeting's place in one is in
+ * folder_meetings, a meeting table) and tasks of no meeting (where: the Inbox's own; a meeting's tasks come with it).
+ * A conversation, folder or task is added whole when it isn't here.
  */
-export function carriedTables(db: DatabaseSync): Array<{ table: string; column: string }> {
+export function carriedTables(db: DatabaseSync): Array<{ table: string; column: string; where?: string }> {
   const have = tables(db)
-  return [{ table: 'conversations', column: 'id' }, { table: 'conversation_turns', column: 'conversation_id' }, { table: 'folders', column: 'id' }].filter((t) => have.has(t.table))
+  return [{ table: 'conversations', column: 'id' }, { table: 'conversation_turns', column: 'conversation_id' }, { table: 'folders', column: 'id' },
+    { table: 'meeting_tasks', column: 'id', where: 'meeting_id IS NULL' }].filter((t) => have.has(t.table))
 }
 
 /** ids in the backup's table that are not here (and are safe as folder names) */
@@ -95,12 +97,18 @@ export function mergeBackup(into: DatabaseSync, from: DatabaseSync): { added: st
   const { add, skipped } = newIds(into, from)
   const chats = newIds(into, from, 'conversations').add
   const folders = tables(from).has('folder_meetings') ? newIds(into, from, 'folders').add : []
-  if (!add.length && !chats.length && !folders.length && !tables(from).has('people') && !tables(from).has('own_emails')) return { added: [], skipped }
+  const orphanIds = tables(from).has('meeting_tasks') && columns(from, 'meeting_tasks').some((c) => c.name === 'meeting_id')
+    ? new Set((from.prepare('SELECT id FROM meeting_tasks WHERE meeting_id IS NULL').all() as Row[]).map((r) => r.id)) : new Set()
+  const orphans = newIds(into, from, 'meeting_tasks').add.filter((id) => orphanIds.has(id))
+  if (!add.length && !chats.length && !folders.length && !orphans.length && !tables(from).has('people') && !tables(from).has('own_emails')) return { added: [], skipped }
   // a backup from when voices had letters (Speaker A, B): those lines come in as Them, as this database's own did
   const lettered = tables(from).has('speakers')
   const plan = plans(into, from, [{ table: 'meetings', column: 'id' }, ...meetingTables(into)])
   const carried = plans(into, from, carriedTables(into))
-  const chatTables = carried.filter((p) => p.table !== 'folders'), folderTable = carried.filter((p) => p.table === 'folders')
+  const chatTables = carried.filter((p) => p.table.startsWith('conversation')), folderTable = carried.filter((p) => p.table === 'folders')
+  const taskTable = carried.filter((p) => p.table === 'meeting_tasks')
+  // a day already here has its own note: the backup's for that day comes in as a note of its own, so nothing of either is lost
+  const dayHere = tables(into).has('meetings') && columns(into, 'meetings').some((c) => c.name === 'day_key') ? into.prepare("SELECT 1 FROM meetings WHERE day_key = ?") : undefined
   into.exec('BEGIN')
   try {
     // folders first, so the new meetings' places in them have somewhere to go
@@ -110,6 +118,7 @@ export function mergeBackup(into: DatabaseSync, from: DatabaseSync): { added: st
         for (const row of p.read.all(id) as Row[]) {
           // a meeting that was recording when the backup was made stopped there, as after a crash
           if (p.table === 'meetings' && row.state === 'recording') row.state = 'stopped'
+          if (p.table === 'meetings' && row.day_key != null && dayHere?.get(row.day_key)) { row.kind = 'note'; row.day_key = null }
           if (p.table === 'segments') row.speaker = lettered && row.track === 'them' ? null : segmentSpeaker(row.speaker)
           if (p.table === 'transcription_drafts') row.payload = JSON.stringify(readDraftLines(row.payload))
           const r = p.write.run(...p.cols.map((c) => row[c]))
@@ -122,10 +131,17 @@ export function mergeBackup(into: DatabaseSync, from: DatabaseSync): { added: st
       }
     }
     for (const id of chats) for (const p of chatTables) for (const row of p.read.all(id) as Row[]) p.write.run(...p.cols.map((c) => row[c]))
+    for (const id of orphans) for (const p of taskTable) for (const row of p.read.all(id) as Row[]) p.write.run(...p.cols.map((c) => row[c]))
     // a folder new here holds every meeting it held in the backup, meetings already here too (nothing of theirs changes)
     const link = into.prepare('INSERT OR IGNORE INTO folder_meetings (folder_id, meeting_id, added_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ?)')
     for (const fid of folders) {
       for (const r of from.prepare('SELECT meeting_id, added_at FROM folder_meetings WHERE folder_id = ?').all(fid) as Row[]) link.run(fid, r.meeting_id, r.added_at, r.meeting_id)
+    }
+    // a backup from before notes had a kind: its hand-written notes (no event, never recorded) come in as notes, as the store's own once-only backfill does
+    if (!columns(from, 'meetings').some((c) => c.name === 'kind')) {
+      const asNote = into.prepare(`UPDATE meetings SET kind = 'note' WHERE id = ? AND state = 'prepared' AND event_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id = meetings.id)`)
+      for (const id of add) asNote.run(id)
     }
     migrateMeetingChats(into)
     if (tables(from).has('own_emails')) {

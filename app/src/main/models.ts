@@ -45,10 +45,13 @@ export function modelFiles(catalog: Catalog, installed?: Installed, parakeetOff 
 }
 
 /** Selected models stay protected while idle too: a recording or queued job can load them at any time. */
-export function modelsInUse(installed?: Installed, loadedNotes?: string): string[] {
+export function modelsInUse(installed?: Installed, loadedNotes?: string, includeLocalLlm = true): string[] {
   if (!installed) return loadedNotes ? [loadedNotes] : []
-  return [installed.asr, installed.asrMulti, installed.parakeet, installed.lid, ...(installed.smallerAsr ?? []),
-    installed.llm, installed.recommendedLlm, installed.embed, loadedNotes].filter((p): p is string => !!p)
+  return [
+    installed.asr, installed.asrMulti, installed.parakeet, installed.lid, ...(installed.smallerAsr ?? []),
+    ...(includeLocalLlm ? [installed.llm, installed.recommendedLlm, installed.embed] : []),
+    loadedNotes,
+  ].filter((p): p is string => !!p)
 }
 
 type File = { path: string; bytes: number; regular: boolean }

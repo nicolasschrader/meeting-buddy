@@ -38,8 +38,8 @@ test('@everywhere on win32: the agenda sends you to Settings, a calendar link co
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       const selected = form.getByRole('tab', { selected: true })
-      await expect(selected).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(59, 59, 62)' : 'rgb(228, 228, 231)')
-      await expect(selected).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(231, 230, 235)' : 'rgb(41, 41, 44)')
+      await expect(selected).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgba(255, 255, 255, 0.09)' : 'rgb(235, 235, 237)')
+      await expect(selected).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(243, 243, 244)' : 'rgb(27, 27, 29)')
     }
     await expect(form.getByTestId('calendar-link-open')).toHaveAttribute('href', /outlook\.office\.com/)
     // a page that isn't a calendar says so, and nothing is connected
@@ -59,7 +59,7 @@ test('@everywhere on win32: the agenda sends you to Settings, a calendar link co
     await expect(enabled).toBeChecked()
     // the address is kept, but never as written in the settings file
     expect(readFileSync(join(profile, 'settings.json'), 'utf8')).not.toContain('/cal.ics')
-    await page.getByTestId('nav-back').click()
+    await page.getByTestId('settings-back').click()
     await expect(page.getByTestId('event').filter({ hasText: 'Launch planning' })).toBeVisible()
     // removed: no calendar, and the form is back
     await openFromCorner(page, 'settings-open', 'connections')

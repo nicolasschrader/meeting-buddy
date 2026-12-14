@@ -2,6 +2,25 @@ import type { MeetingReminders, PreCallState } from './preCall'
 import type { ModelInventory, RemoveModelResult } from './models'
 export type TranscriptionTiming = 'live' | 'after-call' | 'manual'
 export type SummaryTiming = 'after-call' | 'manual'
+/** Which backend writes summaries and answers Ask: local llama.cpp, Claude Code SDK, Codex app-server, or off (no LLM). */
+export type NotesProvider = 'local' | 'claude' | 'codex' | 'off'
+export type AgentProviderId = 'claude' | 'codex'
+export type AgentProviderConfig = {
+  /** Model ID chosen for this agent; empty string uses the agent's own default. */
+  model?: string
+  /** Optional override for the CLI executable path (defaults to `claude` / `codex`). */
+  binaryPath?: string
+}
+export type AgentModelOption = { id: string; label: string; isDefault?: boolean }
+export type AgentProbeResult = {
+  provider: AgentProviderId
+  installed: boolean
+  version?: string
+  auth?: string
+  email?: string
+  models: AgentModelOption[]
+  error?: string
+}
 import type { CompanionStatus } from './companion'
 import type { MeterPacket } from './speechWave'
 import type { AudioUploadFile, AudioUploadStatus } from './audioUpload'
@@ -9,6 +28,7 @@ import type { RendererError } from './rendererError'
 import type { WidgetLayout, WidgetSurface } from './widgetMorph'
 import type { ContextChip, ContextTarget } from './askContext'
 import type { FolderAppearance } from './folderAppearance'
+import type { CommunicationFramework, SummaryTemplate } from './templates'
 import type { LiveWord } from './liveWords'
 import type { Meeting, MeetingCard as StoredMeetingCard, Person, Segment, SnippetPart, Folder } from '../main/store'
 import type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
@@ -156,6 +176,10 @@ export type YogurtApi = {
   /** the person's own notes and the enhanced notes written after the meeting (Markdown) */
   notes: {
     get(meetingId: string): Promise<NoteView>
+    /** a note of its own, in a folder or in none: its id */
+    create(o?: { folderId?: string }): Promise<string>
+    /** notes of their own, newest first, as cards */
+    list(o?: { limit?: number }): Promise<MeetingCard[]>
     /** saves what the person typed (sent without waiting, so a closing window still gets it out) */
     setMine(meetingId: string, md: string, revision: number): Promise<NoteSaveResult>
     /** saves the person's changes to the enhanced notes */
@@ -170,8 +194,15 @@ export type YogurtApi = {
     /** writes the enhanced notes again */
     writeAgain(meetingId: string, note?: string): Promise<void>
     stop(meetingId: string): Promise<void>
+    /** the editor lost focus: its "- [ ]" lines are taken as typed (half-typed lines wait for this or a second save) */
+    settleTasks(meetingId: string): void
     /** status, the draft as it is written, and the saved notes; returns the way to stop listening */
     onChange(cb: (v: NoteView) => void): () => void
+  }
+  /** Today as a note: one per local day ("2026-12-13") */
+  days: {
+    /** the day's note, made when create is on (the first keystroke); null when there is none yet */
+    note(dayKey: string, create?: boolean): Promise<{ id: string } | null>
   }
   share: {
     /** opens the Mac share menu for the public Yogurt website, anchored in renderer CSS pixels */
@@ -211,6 +242,15 @@ export type YogurtApi = {
     set(on: boolean): Promise<McpStatus>
     setChanges(on: boolean): Promise<McpStatus>
     onClients(fn: (clients: string[]) => void): () => void
+  }
+  /** Settings → Connections → Local API: a REST API on 127.0.0.1 for agents that poll for meetings */
+  localApi: {
+    status(): Promise<LocalApiStatus>
+    set(on: boolean): Promise<LocalApiStatus>
+    setWrites(on: boolean): Promise<LocalApiStatus>
+    setPort(port: number): Promise<LocalApiStatus>
+    /** a new token; the old one stops working */
+    regenerateToken(): Promise<LocalApiStatus>
   }
   /** Settings → iPhone: pairing the iPhone app with this computer over the local network; null when it isn't running */
   companion: {
@@ -373,7 +413,7 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -387,6 +427,9 @@ export type YogurtApi = {
     setLiveTranscript(on: boolean): Promise<void>
     setTranscriptionTiming(value: TranscriptionTiming): Promise<void>
     setSummaryTiming(value: SummaryTiming): Promise<void>
+    setNotesProvider(provider: NotesProvider): Promise<void>
+    setAgentConfig(provider: AgentProviderId, patch: AgentProviderConfig): Promise<AgentProviderConfig>
+    probeAgent(provider: AgentProviderId): Promise<AgentProbeResult>
     setRecordingReminder(on: boolean): Promise<void>
     setIncludeRecordingCredit(on: boolean): Promise<void>
     /** Clean or Verbatim, for the transcript on screen, its copy and the Markdown file */
@@ -431,6 +474,10 @@ export type YogurtApi = {
     addMany(id: string, meetingIds: string[]): Promise<boolean>
     add(id: string, meetingId: string): Promise<void>
     remove(id: string, meetingId: string): Promise<void>
+    /** Smart Workspace settings for a folder; null when it has none */
+    getWorkspace(id: string): Promise<WorkspaceConfig | null>
+    /** false for an unknown folder or an invalid config */
+    setWorkspace(id: string, config: WorkspaceConfig): Promise<WorkspaceConfig | null>
     onChange(cb: () => void): () => void
   }
   sidebar: {
@@ -446,6 +493,60 @@ export type YogurtApi = {
     /** the page the app was last told to show, e.g. /note/<id>; empty for home */
     current(): Promise<string>
     onGo(cb: (route: string, resumeRequested?: boolean) => void): () => void
+  }
+  /** Summary templates (built-in + custom from settings) and pre-meeting communication frameworks */
+  templates: {
+    list(): Promise<SummaryTemplate[]>
+    frameworks(): Promise<CommunicationFramework[]>
+    /** a custom template; built-in ids are refused (null) */
+    save(template: SummaryTemplate): Promise<SummaryTemplate | null>
+    delete(id: string): Promise<boolean>
+    /** the template a meeting's summary will use: its own choice, else its workspace's default, else the global default */
+    forMeeting(meetingId: string): Promise<SummaryTemplate>
+    /** null clears the meeting's own choice */
+    setForMeeting(meetingId: string, templateId: string | null): Promise<boolean>
+    getDefault(): Promise<string>
+    setDefault(templateId: string): Promise<boolean>
+  }
+  /** Structured tasks and timeline extracted from summaries, plus manual tasks */
+  tasks: {
+    list(filter?: { meetingId?: string; done?: boolean }): Promise<MeetingTask[]>
+    timeline(limit?: number): Promise<TimelineEntry[]>
+    /** written: the open note already ticked its line (an editor transaction); else its line is ticked here */
+    toggle(taskId: string, done: boolean, written?: boolean): Promise<MeetingTask | null>
+    update(taskId: string, patch: TaskPatch): Promise<MeetingTask | null>
+    /** due on that local day ("2026-12-13") */
+    moveToDay(taskIds: string[], dayKey: string): Promise<number>
+    create(input: { meetingId?: string; text: string; owner?: string; dueDate?: string; kind?: TaskKind }): Promise<MeetingTask | null>
+    delete(taskId: string): Promise<boolean>
+    /** macOS: a real reminder in Reminders.app */
+    createReminder(taskId: string): Promise<ReminderResult>
+    draftEmail(taskId: string): Promise<EmailDraft | null>
+    /** POSTs { event: 'task.dispatched', task, meeting, workspaceAgentMd } to the URL given, else the workspace's, else the global webhook */
+    sendToAgent(taskId: string): Promise<WebhookDelivery>
+    /** dateIso: any time on the day wanted (local day); today when left out */
+    todayBrief(dateIso?: string): Promise<TodayBrief>
+    onChange(cb: () => void): () => void
+  }
+  /** Files and text attached to a meeting, read by summaries and Ask */
+  attachments: {
+    list(meetingId: string): Promise<MeetingAttachment[]>
+    /** opens the system file dialog (.md, .txt, .pdf, .json, .csv); [] when cancelled */
+    addFile(meetingId: string): Promise<MeetingAttachment[]>
+    addText(meetingId: string, name: string, text: string): Promise<MeetingAttachment | null>
+    remove(attachmentId: string): Promise<boolean>
+  }
+  /** The global outgoing webhook (summary.ready, task.dispatched); workspaces may add their own URL */
+  webhooks: {
+    get(): Promise<WebhookSettings>
+    /** url '' turns it off; secret undefined keeps the current one, '' removes it */
+    set(config: { url: string; secret?: string }): Promise<WebhookSettings>
+    test(): Promise<WebhookDelivery>
+  }
+  /** Otter (the mail app) when installed: drafts open there, else in the default mail app */
+  otter: {
+    status(): Promise<OtterStatus>
+    openDraft(draft: { to?: string; subject: string; body: string }): Promise<{ ok: boolean; via: 'otter' | 'mailto'; error?: string }>
   }
 }
 
@@ -500,6 +601,8 @@ export type MeetingSearchPage = { results: SearchResult[]; total: number }
 export type SearchResult = {
   meetingId: string; title: string; startedAt: number; attendees: Person[]; folder?: Pick<Folder, 'id' | 'name' | 'color'> & Partial<Pick<Folder, 'icon'>>
   preview: string; parts: SnippetPart[]; confident?: boolean; snippetField?: Exclude<SearchField, 'title'>
+  /** a note of its own rather than a meeting: labelled so in results */
+  kind?: 'note'
 }
 
 /**
@@ -526,6 +629,8 @@ export type NoteView = {
   rewrittenFrom?: string
   /** My notes were just changed from the iPhone: what they replaced, so an open editor with no edits since takes them */
   mineFrom?: string
+  /** anchors were just written into a side's task lines: what they replaced, so an open editor with no edits since takes them */
+  stamped?: { side: NoteSide; from: string }
   /** latest acknowledged edit revision on each side; failed text is retained in main and overlaid above */
   saves?: Partial<Record<NoteSide, NoteSaveResult>>
 }
@@ -607,5 +712,56 @@ export type ConversationSummary = { id: string; title: string; updatedAt: number
 /** enabled: in Settings. clients: apps connected now. command: the program to give an AI app */
 /** changes: AI apps may also change meetings, notes and a few settings (off unless turned on) */
 export type McpStatus = { enabled: boolean; changes: boolean; clients: string[]; command: string }
+/** Settings → Connections → Local API (main/api): error says why it isn't running while turned on */
+/** A folder's Smart Workspace: calendars whose meetings land in it, its summary template, agent instructions and webhook */
+export type WorkspaceConfig = { calendarIds: string[]; defaultTemplateId?: string; agentMd?: string; webhookUrl?: string; autoAssign: boolean }
+export type TaskKind = 'action' | 'follow-up' | 'decision'
+/** A task from a summary's "Next steps" / "- [ ]" lines (source 'summary') or made by hand ('manual'); meetingId null for a standalone task */
+export type MeetingTask = { id: string; meetingId: string | null; text: string; owner: string | null; email: string | null; dueDate: string | null; kind: TaskKind
+  /** note: a "- [ ]" line someone typed (My notes, a note, a day) */
+  done: boolean; reminderId: string | null; source: 'summary' | 'manual' | 'note'; createdAt: number; updatedAt: number
+  /** when it was ticked; null while open */
+  completedAt: number | null
+  meetingTitle?: string; meetingStartedAt?: number
+  /** the note it came from is a day's (Today), not a meeting */
+  meetingKind?: 'meeting' | 'note' | 'day'
+  /** the hidden id of its line, and which side of the note the line is on */
+  anchor?: string; side?: NoteSide
+  /** when it is due: a day alone is that day's local noon (hasDueTime off) */
+  dueAt?: number; hasDueTime?: true
+  priority?: TaskPriority
+  body?: string }
+/** 1 high, 2 medium, 3 low; none is 0 (left out) */
+export type TaskPriority = 1 | 2 | 3
+/** What a task can be changed to (tasks:update); null clears */
+export type TaskPatch = { priority?: TaskPriority | 0; dueAt?: number | null; hasDueTime?: boolean; text?: string; body?: string | null }
+export type TimelineKind = 'milestone' | 'decision' | 'follow-up' | 'event'
+/** A line of a summary's "## Timeline", with its meeting */
+export type TimelineEntry = { id: string; meetingId: string; label: string; detail: string | null; kind: TimelineKind; atText: string | null; createdAt: number
+  meetingTitle: string; meetingStartedAt: number; folders: Array<{ id: string; name: string }> }
+export type ReminderResult = { ok: boolean; reminderId?: string; listName: string; error?: string }
+export type EmailDraft = { to: string | null; subject: string; body: string; mailtoUrl: string }
+export type WebhookDelivery = { ok: boolean; at: number; url?: string; status?: number; error?: string; event?: string }
+export type WebhookSettings = { url: string; hasSecret: boolean; lastDelivery: WebhookDelivery | null }
+export type MeetingAttachment = { id: string; meetingId: string; name: string; kind: 'md' | 'txt' | 'pdf' | 'json' | 'csv' | 'text'; path: string | null; textExcerpt: string; createdAt: number }
+export type OtterStatus = { installed: boolean; appPath: string | null; devRepo: string | null }
+/** Today: calendar events, meetings recorded that day, open tasks, and past meetings with the same people (pre-meeting briefs) */
+export type TodayBrief = {
+  date: string
+  events: Array<{ id: string; title: string; start: number; end: number; url: string | null; attendees: Person[]; noteId: string | null }>
+  meetings: Array<Pick<Meeting, 'id' | 'title' | 'startedAt' | 'endedAt' | 'state' | 'attendees'>>
+  openTasks: MeetingTask[]
+  /** open tasks due on the day */
+  dueTasks: MeetingTask[]
+  /** open tasks due on days before today, oldest day first (only for today) */
+  overdueByDay: Array<{ day: string; tasks: MeetingTask[] }>
+  /** by event id: earlier meetings that shared an attendee (email, else name), newest first */
+  pastByAttendee: Record<string, Array<{ meetingId: string; title: string; startedAt: number; preview: string; sharedWith: string[] }>>
+}
+export type LocalApiStatus = { enabled: boolean; allowWrites: boolean; port: number; baseUrl: string; token: string; running: boolean; error?: 'port-in-use' | 'failed' }
 /** Settings → Updates. available: this build updates itself (not in development or a preview); next: the version found */
-export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'; next?: string; dismissed?: boolean }
+export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'; next?: string; dismissed?: boolean
+  /** while downloading: 0–100 */
+  downloadPercent?: number
+  /** after an error: what went wrong, in words for the person (updates.ts describeError) */
+  errorMessage?: string }

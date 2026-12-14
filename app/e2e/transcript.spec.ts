@@ -160,9 +160,9 @@ test('transcription trouble shows in the widget in plain words', async () => {
     await fake(app, 'warn', 'falling-behind')
     // the recorder shows a warning sign; the words are inside the expanded recorder
     const w = await windowOf(app, '#widget')
-    await expect(w.getByTestId('widget-note')).toHaveText('Yogurt is falling behind. Some lines may be missing.')
+    await expect(w.getByTestId('widget-note')).toHaveText('Meeting Buddy is falling behind. Some lines may be missing.')
     await fake(app, 'warn', 'transcribe-failed')
-    await expect(w.getByTestId('widget-note')).toHaveText('Some lines are missing for now. Yogurt will fill them in from the recording after the meeting.')
+    await expect(w.getByTestId('widget-note')).toHaveText('Some lines are missing for now. Meeting Buddy will fill them in from the recording after the meeting.')
   } finally { await app.close() }
 })
 
@@ -318,7 +318,7 @@ test('the transcript scrolls behind its pill and the final line can clear the co
     const bottom = (await list.boundingBox())!
     const controls = (await player.boundingBox())!
     expect(controls.width).toBeLessThanOrEqual(412)
-    await expect(player).toHaveCSS('border-radius', '22px')
+    await expect(player).toHaveCSS('border-radius', '9999px')
     expect(bottom.y + bottom.height).toBeGreaterThan(controls.y + controls.height)
     const footer = (await page.locator('.note-footer').boundingBox())!
     expect(footer.y - controls.y - controls.height).toBeLessThanOrEqual(12)

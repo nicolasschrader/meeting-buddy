@@ -1,3 +1,4 @@
+import { notesWithoutAnchors } from '../../shared/markdown'
 import type { Store } from '../store'
 import { meetingWords, respell } from '../vocab'
 import type { Library } from './store'
@@ -13,13 +14,17 @@ export const FIND_CHUNKS = 12
 export const ACROSS_MEETINGS = 12
 const UNDATED_MEETINGS = 8
 /** meetings given for an "overview" question (how one went), best first, each with its notes and best chunks */
-export const OVERVIEW_MEETINGS = 3
+export /** notes of their own given for a find question, at most */
+const NOTE_HITS = 2
+const OVERVIEW_MEETINGS = 3
 const OVERVIEW_CHUNKS = 4
 /** each search's list before fusing */
 const EACH = 50
 
 /** a piece the answer can use and cite: a chunk of transcript (atMs: where it starts) or a meeting's notes (atMs null) */
-export type Item = { meetingId: string; title: string; startedAt: number; atMs: number | null; text: string; transcriptRange?: { startMs: number; endMs: number } }
+export type Item = { meetingId: string; title: string; startedAt: number; atMs: number | null; text: string; transcriptRange?: { startMs: number; endMs: number }
+  /** from a note of its own, not a meeting: labelled so for the model */
+  note?: true }
 export type Retrieved = { kind: Kind; filters: Filters; items: Item[] }
 
 /** words that say nothing about what to find */
@@ -77,7 +82,8 @@ export async function retrieve(d: Deps, question: string, o: { now: number; scop
   // how "it" went needs to know which meeting: with nothing narrowing them, search like any question
   if (kind === 'overview' && !narrowed) kind = 'find'
   if (!meetings.length) return { kind, filters, items: [] }
-  d.indexer.ensure(ids)
+  // notes of their own have no transcript to chunk
+  d.indexer.ensure(ids.filter((id) => !byId.get(id)!.note))
 
   const lineAt = new Map<number, number>()
   const words = d.library.wordHits(wordsOf(filters.rest), narrowed ? ids : undefined, 300, lineAt).slice(0, EACH)
@@ -89,13 +95,14 @@ export async function retrieve(d: Deps, question: string, o: { now: number; scop
   // narrowed to a few meetings and nothing matched the words: what was said in them
   if (!ranked.length && narrowed) ranked = ids.slice(0, FIND_CHUNKS).flatMap((id) => d.library.chunksOf(id)).slice(0, FIND_CHUNKS)
 
+  const labelled = (items: Item[]) => items.map((i) => byId.get(i.meetingId)?.note ? { ...i, note: true as const } : i)
   const spelled = (meetingId: string, text: string) => { const m = d.store.meeting(meetingId); return m ? respell(text, meetingWords(m)) : text }
   const chunkItem = (c: typeof ranked[number]): Item => {
     const m = byId.get(c.meetingId)!
     // the line its words were found on, else where it starts
     return { meetingId: c.meetingId, title: m.title, startedAt: m.startedAt, atMs: lineAt.get(c.id) ?? c.startMs, text: spelled(c.meetingId, c.text), transcriptRange: { startMs: c.startMs, endMs: c.endMs } }
   }
-  const notesOf = (id: string) => { const n = d.store.notes(id); return (n.enhanced?.trim() || n.mine.trim()).replace(/<\/?mine>/g, '') }
+  const notesOf = (id: string) => { const n = notesWithoutAnchors(d.store.notes(id)); return (n.enhanced?.trim() || n.mine.trim()).replace(/<\/?mine>/g, '') }
   if (kind === 'overview') {
     // a judgement of the whole meeting: its notes say what it came to, its best chunks how it was said
     const order = [...new Set([...ranked.map((c) => c.meetingId), ...ids])].slice(0, OVERVIEW_MEETINGS)
@@ -105,18 +112,27 @@ export async function retrieve(d: Deps, question: string, o: { now: number; scop
       const chunks = [...best, ...d.library.chunksOf(id).filter((c) => !best.some((b) => b.id === c.id))].slice(0, OVERVIEW_CHUNKS)
       return [...(notes ? [{ meetingId: id, title: m.title, startedAt: m.startedAt, atMs: null, text: spelled(id, notes) }] : []), ...chunks.map(chunkItem)]
     })
-    return { kind, filters, items }
+    return { kind, filters, items: labelled(items) }
   }
   if (kind === 'find') {
     const items = ranked.slice(0, FIND_CHUNKS).map(chunkItem)
     // A prepared note can have typed context before it has any transcript to index.
     if (o.scope) for (const m of meetings) {
       if (items.some(i => i.meetingId === m.id)) continue
-      const notes = d.store.notes(m.id)
+      const notes = notesWithoutAnchors(d.store.notes(m.id))
       const text = notes.enhanced?.trim() || notes.mine.trim()
       if (text) items.push({ meetingId: m.id, title: m.title, startedAt: m.startedAt, atMs: null, text: spelled(m.id, text) })
     }
-    return { kind, filters, items: items.slice(0, FIND_CHUNKS) }
+    // Notes of their own have no chunks: one holding the question's words comes first, since a word match is all it has.
+    else {
+      const asked = wordsOf(filters.rest)
+      const found = asked.length ? meetings.filter((m) => m.note).flatMap((m) => {
+        const text = notesOf(m.id), lower = text.toLowerCase()
+        return text && asked.some((w) => lower.includes(w)) ? [{ meetingId: m.id, title: m.title, startedAt: m.startedAt, atMs: null, text: spelled(m.id, text) }] : []
+      }).slice(0, NOTE_HITS) : []
+      items.unshift(...found)
+    }
+    return { kind, filters, items: labelled(items.slice(0, FIND_CHUNKS)) }
   }
 
   // across: dated or narrowed, every matching meeting newest first; otherwise the best matches, or the latest
@@ -131,5 +147,5 @@ export async function retrieve(d: Deps, question: string, o: { now: number; scop
     const c = ranked.find((x) => x.meetingId === id) ?? d.library.chunksOf(id)[0]
     return c ? chunkItem(c) : { meetingId: id, title: m.title, startedAt: m.startedAt, atMs: null, text: '' }
   }).filter((i) => i.text)
-  return { kind, filters, items }
+  return { kind, filters, items: labelled(items) }
 }

@@ -147,7 +147,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     query?: string; synonyms?: string[]; shortcut?: string; folder?: Folder
   }[] = [
     { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: keys('⌘1') },
-    { id: 'chat', synonyms: ['chat'], label: t('Ask'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keys('⌘2') },
+    { id: 'chat', synonyms: ['chat'], label: t('Ask Buddy'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keys('⌘2') },
     { id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keys('⌘3') },
     { id: 'settings', synonyms: ['preferences', 'prefs'], label: t('Settings'), group: t('Go to'), Icon: Settings, run: () => navigate('/settings'), shortcut: keys('⌘,') },
     ...sectionCommands,
@@ -284,7 +284,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
       <li id="search-ask" data-testid="search-ask" role="option" aria-selected={activeIndex === i} aria-disabled={running}
         onMouseMove={(e) => hover(e, i)} onClick={() => void ask(row.query)} className="search-row command-row search-ask">
         <MessageCircle size={16} aria-hidden="true" />
-        <span className="shrink-0">{t('Ask Yogurt')}</span><span aria-hidden="true">·</span><span className="command-label">{row.query}</span>
+        <span className="shrink-0">{t('Ask Buddy')}</span><span aria-hidden="true">·</span><span className="command-label">{row.query}</span>
         {returnKey}
       </li>
     </Fragment>
@@ -309,6 +309,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
           <span className="search-meeting-dot" aria-hidden="true" data-folder-color={r.folder?.color} title={r.folder?.name} />
           <span className="min-w-0 flex-1">
             <span data-testid="search-result-title" className="search-meeting-title"><Marked parts={markWords(r.title, typed)} /></span>
+            {(r.kind === 'note' || r.kind === 'day') && <span data-testid="search-result-kind" className="search-attendees">{t('Note')}</span>}
             {r.attendees.length > 0 && <span className="search-attendees">{r.attendees.map(p => p.name || p.email).filter(Boolean).join(', ')}</span>}
             {typed && !r.confident && r.parts.length > 0 && <span className="search-snippet"><Marked parts={r.parts} /></span>}
           </span>

@@ -1,7 +1,7 @@
-import { isRecordingIndicator, type RecordingIndicator } from '../shared/types'
+import { isRecordingIndicator, type AgentProbeResult, type AgentProviderConfig, type AgentProviderId, type NotesProvider, type RecordingIndicator } from '../shared/types'
 import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import { BETA_FEATURES, betaOn, isBetaKey, type BetaKey } from '../shared/beta'
-import { meetingRemindersSetting, detectsMeetings, includesRecordingCredit, readsClean, loadSettings, localeOf, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting, transcriptionTimingSetting, summaryTimingSetting } from './settings'
+import { agentConfigSetting, isNotesProvider, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, loadSettings, localeOf, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting, transcriptionTimingSetting, summaryTimingSetting } from './settings'
 import { systemLocale } from './locale'
 import { PERMISSION_KINDS, type PermissionKind, type Permissions } from './permissions'
 import { firstRunPlan, missing, nudge } from '../shared/onboarding'
@@ -33,6 +33,10 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
   betaChanged?(key: BetaKey, on: boolean): void
   /** the spoken language changed: the meeting being recorded follows it where it can */
   onSpoken?: (v: Spoken) => void
+  /** the notes AI provider changed (local / claude / codex / off) */
+  onNotesProvider?: (provider: NotesProvider) => void | Promise<void>
+  /** probe an external agent CLI/SDK (claude or codex) for install status, auth and models */
+  probeAgent?: (provider: AgentProviderId, config: AgentProviderConfig) => Promise<AgentProbeResult>
   /** the permissions this computer has (supportedKinds in platform.ts); a Mac has them all */
   kinds?: readonly PermissionKind[]; os?: string
   /** Windows and Linux: whether a calendar link is connected (the first run asks for one while none is) */
@@ -93,7 +97,7 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
     // what the Mac says, so a change in System Settings shows here
     // locale: every window (main, card, widget) shows the interface language
     // language: the one picked ('' is the Mac's); locale: the one in use; systemLocale: the Mac's, for the picker
-    return { meetingReminders: meetingRemindersSetting(s), detectMeetingsAutomatically: detectsMeetings(s), theme: s.theme ?? 'system', openAtLogin: d.loginOn(s.openAtLogin), showInMenuBar: visible.showInMenuBar, showNextMeeting: s.showNextMeeting !== false, recordingIndicator: visible.recordingIndicator, notchAvailable: os === 'darwin' && !!d.notchAvailable?.(), appVisibility: !visible.showInMenuBar ? 'dock' : visible.showInDock ? 'both' : 'menu-bar', language: isLocale(s.language) ? s.language : '', locale: localeOf(s, systemLocale()), systemLocale: systemLocale(), myName: s.myName?.trim() || d.macName(), macName: d.macName(), stopWhenCallEnds: stopsWhenCallEnds(s), recordingReminder: recordingReminderOn(s), liveTranscript: transcriptionTimingSetting(s) === 'live', transcriptionTiming: transcriptionTimingSetting(s), summaryTiming: summaryTimingSetting(s), includeRecordingCredit: includesRecordingCredit(s), cleanTranscript: readsClean(s), beta: Object.fromEntries(BETA_FEATURES.map((f) => [f.key, betaOn(s, f.key)])) as Record<BetaKey, boolean>, keepRecordings: s.keepRecordings !== false, jargon: cleanJargon(s.jargon), spoken: spokenSetting(s), summaryLanguage: summaryLanguageSetting(s) }
+    return { meetingReminders: meetingRemindersSetting(s), detectMeetingsAutomatically: detectsMeetings(s), theme: s.theme ?? 'system', openAtLogin: d.loginOn(s.openAtLogin), showInMenuBar: visible.showInMenuBar, showNextMeeting: s.showNextMeeting !== false, recordingIndicator: visible.recordingIndicator, notchAvailable: os === 'darwin' && !!d.notchAvailable?.(), appVisibility: !visible.showInMenuBar ? 'dock' : visible.showInDock ? 'both' : 'menu-bar', language: isLocale(s.language) ? s.language : '', locale: localeOf(s, systemLocale()), systemLocale: systemLocale(), myName: s.myName?.trim() || d.macName(), macName: d.macName(), stopWhenCallEnds: stopsWhenCallEnds(s), recordingReminder: recordingReminderOn(s), liveTranscript: transcriptionTimingSetting(s) === 'live', transcriptionTiming: transcriptionTimingSetting(s), summaryTiming: summaryTimingSetting(s), notesProvider: notesProviderSetting(s), agentProviders: { claude: agentConfigSetting(s, 'claude'), codex: agentConfigSetting(s, 'codex') }, includeRecordingCredit: includesRecordingCredit(s), cleanTranscript: readsClean(s), beta: Object.fromEntries(BETA_FEATURES.map((f) => [f.key, betaOn(s, f.key)])) as Record<BetaKey, boolean>, keepRecordings: s.keepRecordings !== false, jargon: cleanJargon(s.jargon), spoken: spokenSetting(s), summaryLanguage: summaryLanguageSetting(s) }
   }
   ipcMain.handle('settings:get', read)
   let reminderChange = 0
@@ -160,6 +164,36 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
   }
   ipcMain.handle('settings:transcription-timing', (_e, value: unknown) => { setTranscriptionTiming(value) })
   ipcMain.handle('settings:summary-timing', (_e, value: unknown) => { setSummaryTiming(value) })
+  ipcMain.handle('settings:notes-provider', async (_e, value: unknown) => {
+    if (!isNotesProvider(value)) return
+    const prev = notesProviderSetting(loadSettings(d.file))
+    updateSettings(d.file, { notesProvider: value === 'local' ? undefined : value })
+    if (value !== prev) await d.onNotesProvider?.(value)
+  })
+  const isAgentId = (v: unknown): v is AgentProviderId => v === 'claude' || v === 'codex'
+  ipcMain.handle('settings:agent-config', (_e, provider: unknown, patch: unknown): AgentProviderConfig => {
+    if (!isAgentId(provider)) return {}
+    const s = loadSettings(d.file)
+    const cur = agentConfigSetting(s, provider)
+    const p = patch && typeof patch === 'object' ? patch as Record<string, unknown> : {}
+    const next: AgentProviderConfig = {
+      ...cur,
+      ...('model' in p ? { model: typeof p.model === 'string' && p.model.trim() ? p.model.trim().slice(0, 120) : undefined } : {}),
+      ...('binaryPath' in p ? { binaryPath: typeof p.binaryPath === 'string' && p.binaryPath.trim() ? p.binaryPath.trim().slice(0, 500) : undefined } : {}),
+    }
+    if (!next.model) delete next.model
+    if (!next.binaryPath) delete next.binaryPath
+    const all = { ...(s.agentProviders ?? {}), [provider]: Object.keys(next).length ? next : undefined }
+    if (!all.claude) delete all.claude
+    if (!all.codex) delete all.codex
+    updateSettings(d.file, { agentProviders: Object.keys(all).length ? all : undefined })
+    return next
+  })
+  ipcMain.handle('settings:probe-agent', async (_e, provider: unknown): Promise<AgentProbeResult> => {
+    if (!isAgentId(provider)) return { provider: 'claude', installed: false, models: [], error: 'Unknown provider' }
+    if (!d.probeAgent) return { provider, installed: false, models: [], error: 'Agent probing is unavailable' }
+    return d.probeAgent(provider, agentConfigSetting(loadSettings(d.file), provider))
+  })
   ipcMain.handle('settings:live-transcript', (_e, on: unknown) => {
     if (typeof on === 'boolean') setTranscriptionTiming(on ? 'live' : 'after-call')
   })

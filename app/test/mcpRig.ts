@@ -52,6 +52,7 @@ export function setup(o: { enabled?: boolean; changes?: boolean; platform?: stri
     unlinkEvent: rec('unlinkEvent', (id: string) => { store.updateMeeting(id, { eventId: null }); return true }),
     trash: rec('trash', (id: string) => { store.trashMeeting(id); return 'trashed' as const }),
     restore: rec('restore', (id: string) => { store.restoreMeeting(id); return true }),
+    createNote: rec('createNote', (n: { folderId?: string; title?: string }) => store.createMeeting({ ...base, app: null, state: 'prepared', kind: 'note', title: n.title ?? 'New note', startedAt: Date.now(), attendees: [], folderId: n.folderId })),
     setMyNotes: rec('setMyNotes', (id: string, md: string) => { store.setNotes(id, { mine: md }); return 'saved' as const }),
     setSummary: rec('setSummary', (id: string, md: string) => { store.setNotes(id, { enhanced: md, edited: true }); return 'saved' as const }),
     rewriteSummary: rec('rewriteSummary', () => 'queued' as const),

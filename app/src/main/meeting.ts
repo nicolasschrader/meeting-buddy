@@ -4,7 +4,7 @@ import type { Meeting, Person, Store } from './store'
 import type { MeetingView } from '../shared/types'
 import { t } from '../shared/i18n'
 import { sourceOf } from './titles'
-import { transcriptionTimingSetting, summaryTimingSetting, type Settings } from './settings'
+import { notesProviderSetting, transcriptionTimingSetting, summaryTimingSetting, type Settings } from './settings'
 
 /**
  * A meeting's life: optionally prepare a note, start recording, then stop (state stopped, end time).
@@ -47,7 +47,7 @@ function recordingMode(previous?: Meeting) {
   const pending = previous?.transcriptionDeferred && previous.transcriptionPending
   // Appending live lines beyond an unfinished batch would skip the earlier audio on its next pass.
   return {
-    summaryManual: summaryTimingSetting(settings) === 'manual',
+    summaryManual: summaryTimingSetting(settings) === 'manual' || notesProviderSetting(settings) === 'off',
     transcriptionDeferred: transcribe !== 'live' || !!pending,
     ...(transcribe !== 'live' || pending ? { transcriptionPending: true } : {}),
     transcriptionState: transcribe === 'manual' || (pending && previous.transcriptionState === 'manual') ? 'manual' as const : null,
@@ -83,7 +83,7 @@ export function startMeeting(p: { title: string; event: CalEvent | null; app: st
   const m = store.createMeeting({
     title, titleSource: sourceOf(title, p.event?.id ?? null), startedAt: Date.now(), endedAt: null, eventId: p.event?.id ?? null,
     ...(p.event ? { eventStartedAt: p.event.start, eventEndedAt: p.event.end, eventTitle: p.event.title, ownEmail: p.event.ownEmail ?? null,
-      ...(p.event.calendar ? { eventCalendarName: p.event.calendar.name, eventCalendarSource: p.event.calendar.source } : {}) } : {}),
+      ...(p.event.calendar ? { eventCalendarName: p.event.calendar.name, eventCalendarSource: p.event.calendar.source, eventCalendarId: p.event.calendar.id } : {}) } : {}),
     app: p.app, attendees: p.event?.attendees ?? [], state: 'recording', ...recordingMode(), folderId: p.folderId,
   })
   active = m
@@ -100,14 +100,15 @@ export function bindMeetingApp(id: string, app: string): Meeting | undefined {
   return m
 }
 
-/** A hand-written note can start recording later in the same meeting. */
-export function createFolderNote(folderId: string): Meeting {
+/** A hand-written note, in a folder or in none; it becomes a meeting if it starts recording. */
+export function createNote(o: { folderId?: string; title?: string } = {}): Meeting {
   if (!store) throw new Error('Meetings are not ready yet')
-  const m = store.createMeeting({ title: t('Meeting'), startedAt: Date.now(), endedAt: null, eventId: null,
-    app: null, attendees: [], state: 'prepared', folderId })
+  const m = store.createMeeting({ title: o.title || t('New note'), titleSource: o.title ? 'user' : 'generic', startedAt: Date.now(), endedAt: null, eventId: null,
+    app: null, attendees: [], state: 'prepared', kind: 'note', folderId: o.folderId })
   run(changes, m)
   return m
 }
+export const createFolderNote = (folderId: string): Meeting => createNote({ folderId })
 
 /** Prepare an agenda without opening the microphone or joining the post-recording recovery queue. */
 export function prepareMeeting(event: CalEvent): Meeting {
@@ -117,7 +118,7 @@ export function prepareMeeting(event: CalEvent): Meeting {
   const m = store.createMeeting({
     title: event.title || t('Meeting'), titleSource: 'calendar', startedAt: event.start, endedAt: null,
     eventId: event.id, eventStartedAt: event.start, eventEndedAt: event.end, eventTitle: event.title, ownEmail: event.ownEmail ?? null,
-    ...(event.calendar ? { eventCalendarName: event.calendar.name, eventCalendarSource: event.calendar.source } : {}), app: null, attendees: event.attendees, state: 'prepared',
+    ...(event.calendar ? { eventCalendarName: event.calendar.name, eventCalendarSource: event.calendar.source, eventCalendarId: event.calendar.id } : {}), app: null, attendees: event.attendees, state: 'prepared',
   })
   store.markPrepared(m.id, event.end)
   run(changes, m)
@@ -131,7 +132,7 @@ export function startPreparedMeeting(id: string, app: string | null = null): Mee
   const prepared = store.meeting(id)
   // a note in the Trash records nothing until it is restored
   if (prepared?.state !== 'prepared' || prepared.trashedAt != null) return undefined
-  const patch = { state: 'recording' as const, startedAt: Date.now(), endedAt: null, app, ...recordingMode() }
+  const patch = { state: 'recording' as const, kind: 'meeting' as const, startedAt: Date.now(), endedAt: null, app, ...recordingMode() }
   const m = { ...prepared, ...patch }
   store.updateMeeting(id, patch)
   active = m
@@ -261,7 +262,7 @@ export function linkEvent(id: string, event: CalEvent): Meeting | undefined {
   if (meeting.state === 'prepared') store.markPrepared(id, event.end)
   return update(id, {
     eventId: event.id, eventStartedAt: event.start, eventEndedAt: event.end, eventTitle: event.title,
-    ownEmail: event.ownEmail ?? null, eventCalendarName: event.calendar?.name ?? null, eventCalendarSource: event.calendar?.source ?? null,
+    ownEmail: event.ownEmail ?? null, eventCalendarName: event.calendar?.name ?? null, eventCalendarSource: event.calendar?.source ?? null, eventCalendarId: event.calendar?.id ?? null,
     ...(event.title && meeting.titleSource !== 'user' ? { title: event.title, titleSource: 'calendar' } : {}),
     ...(meeting.keepAttendees ? {} : { attendees: event.attendees }),
   })
@@ -283,7 +284,7 @@ export function refreshEventSnapshots(events: CalEvent[]) {
 /** Remove only the calendar association; the title, people and notes belong to the person now. */
 export function unlinkEvent(id: string): Meeting | undefined {
   if (!store || !store.meeting(id)) return undefined
-  return update(id, { eventId: null, eventStartedAt: null, eventEndedAt: null, eventTitle: null, eventCalendarName: null, eventCalendarSource: null, ownEmail: null })
+  return update(id, { eventId: null, eventStartedAt: null, eventEndedAt: null, eventTitle: null, eventCalendarName: null, eventCalendarSource: null, eventCalendarId: null, ownEmail: null })
 }
 
 function update(id: string, patch: Partial<Omit<Meeting, 'id'>>): Meeting {
