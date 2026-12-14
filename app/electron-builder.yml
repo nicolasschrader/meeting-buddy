@@ -1,14 +1,14 @@
-appId: so.yogurt.app
-productName: Yogurt
+appId: com.meetingbuddy.app
+productName: Meeting Buddy
 copyright: Copyright © 2026 Frigade
 # GitHub Releases: every v* tag builds Mac, Windows and Linux (.github/workflows/release.yml).
-# Fixed file names, so releases/latest/download/Yogurt-mac-arm64.dmg (and the Windows and Linux ones) point at the newest.
+# Fixed file names, so releases/latest/download/Meeting-Buddy-mac-arm64.dmg (and the Windows and Linux ones) point at the newest.
 # Installed copies update from the same release (latest-mac.yml, latest.yml, latest-linux.yml; src/main/updates.ts).
 # The website links the .dmg and, on Windows and Linux, the -setup copies release.yml adds; latest*.yml keep these names.
 publish:
   provider: github
-  owner: FrigadeHQ
-  repo: yogurt
+  owner: nicolasschrader
+  repo: meeting-buddy
   releaseType: release
 extraMetadata:
   name: yogurt
@@ -58,6 +58,7 @@ asarUnpack:
   # from disk too. On a Mac they are signed with the app (every binary in the bundle is); on Windows as .node and .dll (signExts)
   - "**/node_modules/sherpa-onnx-node/**"
   - "**/node_modules/sherpa-onnx-*/**"
+  - "**/node_modules/@anthropic-ai/claude-agent-sdk/**"
 mac:
   # a platform's files list replaces the one above, so it repeats it
   files:
@@ -68,7 +69,9 @@ mac:
     - "!**/node_modules/node-llama-cpp/bins/{linux,win,mac-x64}*/**"
     # and only the Apple Silicon build of sherpa-onnx (telling speakers apart)
     - "!**/node_modules/sherpa-onnx-{linux,win,darwin-x64}*/**"
-  artifactName: Yogurt-mac-${arch}.${ext}
+    # Claude Agent SDK uses the user's installed `claude` CLI; omit large platform binaries
+    - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+  artifactName: Meeting-Buddy-mac-${arch}.${ext}
   target:
     - target: dmg
       arch: [arm64]
@@ -87,19 +90,19 @@ mac:
   extendInfo:
     # a Dock app, with its menu bar icon too
     LSUIElement: false
-    NSMicrophoneUsageDescription: Yogurt records your voice in meetings so it can write the transcript and your notes. Nothing leaves your Mac.
-    NSAudioCaptureUsageDescription: Yogurt records the sound of your calls so it can write down what others say. Nothing leaves your Mac.
-    NSCalendarsFullAccessUsageDescription: Yogurt reads your calendar to name your notes after the meeting and to know who is in it. Nothing leaves your Mac.
-    NSCalendarsUsageDescription: Yogurt reads your calendar to name your notes after the meeting and to know who is in it. Nothing leaves your Mac.
-    NSAppleEventsUsageDescription: Yogurt checks the browser tab's name to tell when you're in a call, and pauses your music while it records.
+    NSMicrophoneUsageDescription: Meeting Buddy records your voice in meetings so it can write the transcript and your notes. Nothing leaves your Mac.
+    NSAudioCaptureUsageDescription: Meeting Buddy records the sound of your calls so it can write down what others say. Nothing leaves your Mac.
+    NSCalendarsFullAccessUsageDescription: Meeting Buddy reads your calendar to name your notes after the meeting and to know who is in it. Nothing leaves your Mac.
+    NSCalendarsUsageDescription: Meeting Buddy reads your calendar to name your notes after the meeting and to know who is in it. Nothing leaves your Mac.
+    NSAppleEventsUsageDescription: Meeting Buddy checks the browser tab's name to tell when you're in a call, and pauses your music while it records.
     # macOS 15 and later ask before an app can be found on the local network (Bonjour), which the iPhone app needs
-    NSLocalNetworkUsageDescription: Yogurt lets your iPhone find this computer on your Wi-Fi so your notes can sync. Nothing goes through the internet.
+    NSLocalNetworkUsageDescription: Meeting Buddy lets your iPhone find this computer on your Wi-Fi so your notes can sync. Nothing goes through the internet.
     NSBonjourServices:
       - _yogurt._tcp
-    # Electron's own defaults ("This app needs access to..."): Yogurt never asks for these, so plain words instead
-    NSCameraUsageDescription: Yogurt doesn't use the camera.
-    NSBluetoothAlwaysUsageDescription: Yogurt doesn't use Bluetooth.
-    NSBluetoothPeripheralUsageDescription: Yogurt doesn't use Bluetooth.
+    # Electron's own defaults ("This app needs access to..."): Meeting Buddy never asks for these, so plain words instead
+    NSCameraUsageDescription: Meeting Buddy doesn't use the camera.
+    NSBluetoothAlwaysUsageDescription: Meeting Buddy doesn't use Bluetooth.
+    NSBluetoothPeripheralUsageDescription: Meeting Buddy doesn't use Bluetooth.
   # signs with the Developer ID certificate in the keychain (or CSC_LINK on CI); notarized by scripts/release-mac.sh or CI
 # Windows and Linux: built by .github/workflows/preview.yml (by hand, or for a release from release.yml); a release's
 # Windows build is signed with Azure Artifact Signing when the repository's Azure settings are present.
@@ -117,7 +120,7 @@ win:
     - { from: resources/dict, to: dict }
     # the tray's colour icons (tray.ts; @2x next to them), a Mac uses its template tray.png
     - { from: resources, to: ., filter: ["tray-color*.png", "tray-recording*.png"] }
-  artifactName: Yogurt-windows-${arch}.${ext}
+  artifactName: Meeting-Buddy-windows-${arch}.${ext}
   # a release signs the DLLs and native modules too, not just the programs: with Windows Code Integrity on, an unsigned
   # whisper.dll or ggml.dll is blocked from loading and speech setup fails (#99)
   signExts: [".dll", ".node"]
@@ -153,7 +156,7 @@ linux:
     - { from: resources, to: ., filter: ["tray-color*.png", "tray-recording*.png"] }
     # the window's own icon (index.ts linuxWindowIcon): the dock shows it when no installed .desktop file names one
     - { from: build/icons/256x256.png, to: icon.png }
-  artifactName: Yogurt-linux-${arch}.${ext}
+  artifactName: Meeting-Buddy-linux-${arch}.${ext}
   target:
     - target: AppImage
       arch: [x64]
@@ -164,7 +167,7 @@ linux:
   icon: build/icons
   category: Office
 dmg:
-  title: Yogurt
+  title: Meeting Buddy
   # build/background.png (+ @2x), from build/dmg-background.svg
   background: build/background.png
   iconSize: 128

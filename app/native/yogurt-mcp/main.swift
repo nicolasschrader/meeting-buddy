@@ -54,7 +54,7 @@ func waitForYogurt(tries: Int) -> Int32? {
 var fd = connectOnce()
 if fd == nil && env["YOGURT_MCP_NO_LAUNCH"] == nil {
   // the person quit Yogurt: an AI app doesn't bring it back until they open it themselves (#147)
-  if quitByPerson() { fail("Yogurt is closed. Open Yogurt to use your meetings.") }
+  if quitByPerson() { fail("Meeting Buddy is closed. Open Meeting Buddy to use your meetings.") }
   // -g: in the background, so starting a chat never pulls Yogurt in front; --hidden: and Yogurt opens no window (#54)
   // --started-by=ai-app: and it watches for no calls until the person opens it (#147)
   let open = Process()

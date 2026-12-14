@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>so.yogurt.audio-helper</string>
-  <key>CFBundleName</key><string>Yogurt</string>
-  <key>NSMicrophoneUsageDescription</key><string>Yogurt records your voice in meetings so it can write the transcript and your notes. Nothing leaves your Mac.</string>
-  <key>NSAudioCaptureUsageDescription</key><string>Yogurt records the sound of your calls so it can write down what others say. Nothing leaves your Mac.</string>
+  <key>CFBundleName</key><string>Meeting Buddy</string>
+  <key>NSMicrophoneUsageDescription</key><string>Meeting Buddy records your voice in meetings so it can write the transcript and your notes. Nothing leaves your Mac.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Meeting Buddy records the sound of your calls so it can write down what others say. Nothing leaves your Mac.</string>
 </dict></plist>

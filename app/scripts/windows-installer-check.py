@@ -1,5 +1,5 @@
 # CI (Windows): click through the real installer like a person would, then update over it silently like the app does.
-#   python scripts/windows-installer-check.py dist/Yogurt-windows-x64.exe <screenshots folder>
+#   python scripts/windows-installer-check.py dist/Meeting-Buddy-windows-x64.exe <screenshots folder>
 # 1. custom install folder and models folder, chosen on the pages; 2. a silent update over it (no pages, nothing moved);
 # 3. the installed app (fake mode, nothing downloaded) looks for its models in the chosen folder;
 # 4. a fresh install with the defaults; 5. models already there: the models page is skipped.

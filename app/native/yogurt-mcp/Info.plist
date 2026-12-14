@@ -2,5 +2,5 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>so.yogurt.mcp</string>
-  <key>CFBundleName</key><string>Yogurt</string>
+  <key>CFBundleName</key><string>Meeting Buddy</string>
 </dict></plist>

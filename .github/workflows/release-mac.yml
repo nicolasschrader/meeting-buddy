@@ -1,0 +1,122 @@
+# Meeting Buddy for Mac (Apple Silicon): built, signed with the Developer ID certificate, notarized, and published to
+# GitHub Releases as Meeting-Buddy-mac-arm64.dmg, Meeting-Buddy-mac-arm64.zip and latest-mac.yml.
+# Installed copies update from latest-mac.yml → the .zip (app/src/main/updates.ts; publish in app/electron-builder.yml).
+# A pushed v* tag publishes; Actions → Release (Mac) → Run workflow only builds, unless "publish" is ticked.
+# The secrets it needs are listed in docs/mac-signing-updates.md.
+# runs-on is macos-26 (not macos-latest): the native helpers use macOS 26's speech APIs and need Xcode 26, as in release.yml.
+name: Release (Mac)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release for the app's current version (v<version>) after building
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-mac-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    runs-on: macos-26
+    env:
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      PUBLISH: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || inputs.publish == true }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app && xcodebuild -version
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Version
+        id: version
+        run: |
+          v="v$(node -p "require('./app/package.json').version")"
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$v" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match the app's version $v"; exit 1
+          fi
+      # never publish an unsigned build: installed copies could not install it (macOS checks the code signature)
+      - name: A published release is signed and notarized
+        if: env.PUBLISH == 'true'
+        run: |
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "$(printenv $v)" ] || { echo "::error::$v is missing: a release must be signed and notarized (docs/mac-signing-updates.md)"; exit 1; }
+          done
+      # the full unit suite runs in ci.yml; a release checks types and the update and local API code it ships
+      - name: Typecheck
+        run: pnpm -C app typecheck
+      - name: Test
+        run: pnpm -C app exec vitest run test/updatesSwitch.test.ts test/localApi.test.ts
+      - name: Build
+        run: |
+          pnpm -C app run native
+          pnpm -C app exec electron-vite build
+      # electron-builder signs with CSC_LINK and notarizes the app with APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID
+      - name: Package, sign and notarize the app
+        run: |
+          extra=""
+          if [ -n "$CSC_LINK" ]; then
+            [ -n "$APPLE_ID" ] && extra="-c.mac.notarize=true"
+          else
+            echo "::warning::No CSC_LINK: building unsigned (not publishable)"
+            export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD; extra="-c.dmg.sign=false"
+          fi
+          cd app && pnpm exec electron-builder --mac --publish never $extra
+      - name: Check the signature
+        if: env.CSC_LINK != ''
+        run: |
+          codesign --verify --deep --strict --verbose=2 "app/dist/mac-arm64/Meeting Buddy.app"
+          spctl -a -t exec -vv "app/dist/mac-arm64/Meeting Buddy.app"
+      # the disk image is checked when downloaded too; stapling changes it, so its checksum in latest-mac.yml is written again
+      - name: Notarize the disk image
+        if: env.APPLE_ID != '' && env.CSC_LINK != ''
+        run: |
+          dmg=app/dist/Meeting-Buddy-mac-arm64.dmg
+          xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+          xcrun stapler staple "$dmg"
+          spctl -a -t open --context context:primary-signature -v "$dmg"
+          node app/scripts/refresh-latest.mjs app/dist/latest-mac.yml
+      - name: The update feed names the zip
+        run: |
+          for f in Meeting-Buddy-mac-arm64.dmg Meeting-Buddy-mac-arm64.zip latest-mac.yml; do
+            [ -f "app/dist/$f" ] || { echo "::error::app/dist/$f is missing"; exit 1; }
+          done
+          grep -q 'Meeting-Buddy-mac-arm64\.zip' app/dist/latest-mac.yml || { echo "::error::latest-mac.yml doesn't name the zip"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: meeting-buddy-mac
+          path: |
+            app/dist/Meeting-Buddy-mac-arm64.dmg
+            app/dist/Meeting-Buddy-mac-arm64.zip
+            app/dist/*.blockmap
+            app/dist/latest-mac.yml
+          if-no-files-found: error
+      - name: Publish to GitHub Releases
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          cd app/dist
+          files="Meeting-Buddy-mac-arm64.dmg Meeting-Buddy-mac-arm64.zip latest-mac.yml $(ls *.blockmap 2>/dev/null | tr '\n' ' ')"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Meeting Buddy ${TAG#v}" --generate-notes --latest
+          fi

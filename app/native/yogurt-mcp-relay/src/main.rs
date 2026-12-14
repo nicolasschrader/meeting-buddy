@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 const NOT_RUNNING: &str = "Yogurt isn't running, and it couldn't be opened. Open Yogurt, then try again.";
-const CLOSED: &str = "Yogurt is closed. Open Yogurt to use your meetings.";
+const CLOSED: &str = "Meeting Buddy is closed. Open Meeting Buddy to use your meetings.";
 /// Yogurt leaves this in the profile when the person quits it, and removes it when they open it again
 const QUIT_MARKER: &str = "quit-by-user";
 #[cfg_attr(windows, allow(dead_code))]
@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(may_start(&dir, true), Ok(false));
         std::fs::write(dir.join(QUIT_MARKER), "").unwrap();
         assert_eq!(may_start(&dir, false), Err(CLOSED));
-        assert_eq!(CLOSED, "Yogurt is closed. Open Yogurt to use your meetings.");
+        assert_eq!(CLOSED, "Meeting Buddy is closed. Open Meeting Buddy to use your meetings.");
         assert_eq!(may_start(&dir, true), Ok(false));
         std::fs::remove_dir_all(&dir).unwrap();
     }

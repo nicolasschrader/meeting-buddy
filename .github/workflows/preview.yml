@@ -39,11 +39,11 @@ jobs:
           - os: windows-latest
             platform: --win
             unpacked: win-unpacked
-            files: app/dist/Yogurt-windows-*.exe
+            files: app/dist/Meeting-Buddy-windows-*.exe
           - os: ubuntu-22.04
             platform: --linux
             unpacked: linux-unpacked
-            files: app/dist/Yogurt-linux-*.AppImage
+            files: app/dist/Meeting-Buddy-linux-*.AppImage
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     # Azure trusts sign-in tokens from this repository's signing environment only (managed identity yogurt-github-signing)
@@ -145,7 +145,7 @@ jobs:
         if: runner.os == 'Windows' && env.SIGNED == 'true'
         shell: pwsh
         run: |
-          foreach ($f in @('app/dist/Yogurt-windows-x64.exe', 'app/dist/win-unpacked/Yogurt.exe')) {
+          foreach ($f in @('app/dist/Meeting-Buddy-windows-x64.exe', 'app/dist/win-unpacked/Meeting Buddy.exe')) {
             $s = Get-AuthenticodeSignature $f
             Write-Host "$f : $($s.Status) $($s.SignerCertificate.Subject)"
             if ($s.Status -ne 'Valid') { throw "$f is not signed: $($s.Status)" }
@@ -163,8 +163,8 @@ jobs:
       - name: Website copy (release)
         if: inputs.release
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then from=Yogurt-windows-x64.exe; to=Yogurt-windows-x64-setup.exe
-          else from=Yogurt-linux-x86_64.AppImage; to=Yogurt-linux-x86_64-setup.AppImage; fi
+          if [ "$RUNNER_OS" = Windows ]; then from=Meeting-Buddy-windows-x64.exe; to=Meeting-Buddy-windows-x64-setup.exe
+          else from=Meeting-Buddy-linux-x86_64.AppImage; to=Meeting-Buddy-linux-x86_64-setup.AppImage; fi
           cp "app/dist/$from" "app/dist/$to"
           cmp "app/dist/$from" "app/dist/$to"
           if grep -q -- "$to" app/dist/latest*.yml; then echo "::error::latest*.yml must name $from, not $to"; exit 1; fi
@@ -197,12 +197,12 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             # one-click, per user: %LOCALAPPDATA%\Programs\Yogurt, as on a person's PC
-            ./app/dist/Yogurt-windows-x64.exe //S
+            ./app/dist/Meeting-Buddy-windows-x64.exe //S
             dir="$LOCALAPPDATA/Programs/Yogurt/resources"
             for i in $(seq 1 60); do [ -f "$dir/bin/yogurt-audio.exe" ] && break; sleep 2; done
           else
             mkdir -p "$RUNNER_TEMP/appimage" && cd "$RUNNER_TEMP/appimage"
-            "$GITHUB_WORKSPACE"/app/dist/Yogurt-linux-x86_64.AppImage --appimage-extract >/dev/null
+            "$GITHUB_WORKSPACE"/app/dist/Meeting-Buddy-linux-x86_64.AppImage --appimage-extract >/dev/null
             dir="$RUNNER_TEMP/appimage/squashfs-root/resources"
           fi
           ls -la "$dir/bin"
