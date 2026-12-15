@@ -253,11 +253,6 @@
   "Meeting controls": "Controlli della riunione",
   "Meeting view": "Vista della riunione",
   "Meetings": "Riunioni",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Le riunioni nel Cestino vengono eliminate per sempre dopo {count} giorno, con le registrazioni.",
-    "many": "Le riunioni nel Cestino vengono eliminate per sempre dopo {count} giorni, con le registrazioni.",
-    "other": "Le riunioni nel Cestino vengono eliminate per sempre dopo {count} giorni, con le registrazioni."
-  },
   "Megaphone": "Megafono",
   "Microphone": "Microfono",
   "Microphone is on. Your next recording uses it.": "Il microfono è attivo. La prossima registrazione lo userà.",
@@ -1255,7 +1250,6 @@
   "Summary template": "Modello di riepilogo",
   "Summary template: {name}": "Modello di riepilogo: {name}",
   "Task actions": "Azioni dell’attività",
-  "Task deleted": "Attività eliminata",
   "Tasks": "Attività",
   "Tasks & Actions": "Attività e azioni",
   "Tasks, decisions and milestones from your meetings.": "Attività, decisioni e traguardi dalle tue riunioni.",
@@ -1330,7 +1324,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” può raccogliere le riunioni da solo e dire al tuo agente cosa farne.",
   "“{name}” will shape this meeting’s summary.": "“{name}” darà forma al riepilogo di questa riunione.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” darà forma a questo riepilogo la prossima volta che verrà scritto.",
-  "“{task}” is removed for good.": "“{task}” viene rimossa definitivamente.",
   "Notes": "Note",
   "No notes yet": "Ancora nessuna nota",
   "Start writing…": "Inizia a scrivere…",
@@ -1481,5 +1474,82 @@
     "one": "{count} attività in scadenza oggi",
     "many": "{count} attività in scadenza oggi",
     "other": "{count} attività in scadenza oggi"
-  }
+  },
+  "AI": "IA",
+  "About": "Informazioni",
+  "Add to Favorites": "Aggiungi ai preferiti",
+  "Analytics": "Statistiche",
+  "Choose files…": "Scegli file…",
+  "Couldn't read those files.": "Impossibile leggere questi file.",
+  "Couldn't save the file. Try again, or pick another place.": "Impossibile salvare il file. Riprova o scegli un’altra posizione.",
+  "Deleted tasks": "Attività eliminate",
+  "Done by their due date": "Completate entro la scadenza",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Ogni file diventa una nota. Le sue righe “- [ ]” diventano attività.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Tutte le attività, aperte e completate, in un unico file che un foglio di calcolo apre.",
+  "Export": "Esporta",
+  "Export tasks as CSV": "Esporta attività come CSV",
+  "Favorites": "Preferiti",
+  "Import & export": "Importa ed esporta",
+  "Import Markdown": "Importa Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Riunioni a settimana",
+  "Meetings without notes": "Riunioni senza note",
+  "Nothing starred yet": "Ancora nessun elemento con la stella",
+  "Remove from Favorites": "Rimuovi dai preferiti",
+  "Shortcuts": "Abbreviazioni",
+  "Star a meeting, note, task or person to keep it here.": "Aggiungi la stella a una riunione, nota, attività o persona per tenerla qui.",
+  "Tasks created": "Attività create",
+  "Tasks done": "Attività completate",
+  "Theme": "Tema",
+  "Time in meetings": "Tempo in riunione",
+  "Too big to import": "Troppo grande da importare",
+  "You spoke": "Il tuo tempo di parola",
+  "“{task}” moves to the Trash.": "“{task}” viene spostata nel Cestino.",
+  "Added {count} notes.": {
+    "one": "1 nota aggiunta.",
+    "many": "{count} note aggiunte.",
+    "other": "{count} note aggiunte."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Le attività eliminate restano nel Cestino per 1 giorno, poi vengono eliminate definitivamente.",
+    "many": "Le attività eliminate restano nel Cestino per {count} giorni, poi vengono eliminate definitivamente.",
+    "other": "Le attività eliminate restano nel Cestino per {count} giorni, poi vengono eliminate definitivamente."
+  },
+  "Import {count} notes": {
+    "one": "Importa 1 nota",
+    "many": "Importa {count} note",
+    "other": "Importa {count} note"
+  },
+  "Saved {count} tasks.": {
+    "one": "1 attività salvata.",
+    "many": "{count} attività salvate.",
+    "other": "{count} attività salvate."
+  },
+  "The last {count} weeks.": {
+    "one": "L’ultima settimana.",
+    "many": "Le ultime {count} settimane.",
+    "other": "Le ultime {count} settimane."
+  },
+  "{count} tasks": {
+    "one": "1 attività",
+    "many": "{count} attività",
+    "other": "{count} attività"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 attività viene eliminata definitivamente.",
+    "many": "{count} attività vengono eliminate definitivamente.",
+    "other": "{count} attività vengono eliminate definitivamente."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Le loro righe “- [ ]” sono diventate 1 attività.",
+    "many": "Le loro righe “- [ ]” sono diventate {count} attività.",
+    "other": "Le loro righe “- [ ]” sono diventate {count} attività."
+  },
+  "Imported before": "Già importato",
+  "Not readable as text": "Non leggibile come testo",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Riunioni, note e attività nel Cestino vengono eliminate definitivamente dopo {count} giorno.",
+    "other": "Riunioni, note e attività nel Cestino vengono eliminate definitivamente dopo {count} giorni."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Sono elencati solo i primi {max} file. Esclusi: {left}."
 }

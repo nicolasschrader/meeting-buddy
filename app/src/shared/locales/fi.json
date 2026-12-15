@@ -251,10 +251,6 @@
   "Meeting controls": "Kokouksen säätimet",
   "Meeting view": "Kokousnäkymä",
   "Meetings": "Kokoukset",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Roskakorissa olevat kokoukset poistetaan pysyvästi tallenteineen {count} päivän kuluttua.",
-    "other": "Roskakorissa olevat kokoukset poistetaan pysyvästi tallenteineen {count} päivän kuluttua."
-  },
   "Megaphone": "Megafoni",
   "Microphone": "Mikrofoni",
   "Microphone is on. Your next recording uses it.": "Mikrofoni on päällä. Seuraava tallennus käyttää sitä.",
@@ -1240,7 +1236,6 @@
   "Summary template": "Yhteenvetopohja",
   "Summary template: {name}": "Yhteenvetopohja: {name}",
   "Task actions": "Tehtävän toiminnot",
-  "Task deleted": "Tehtävä poistettu",
   "Tasks": "Tehtävät",
   "Tasks & Actions": "Tehtävät ja toiminnot",
   "Tasks, decisions and milestones from your meetings.": "Kokoustesi tehtävät, päätökset ja virstanpylväät.",
@@ -1307,7 +1302,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "”{folder}” voi koota kokouksia itsenäisesti ja kertoa agentillesi, mitä niille tehdään.",
   "“{name}” will shape this meeting’s summary.": "”{name}” muokkaa tämän kokouksen yhteenvetoa.",
   "“{name}” will shape this summary the next time it is written.": "”{name}” muokkaa tätä yhteenvetoa, kun se seuraavan kerran kirjoitetaan.",
-  "“{task}” is removed for good.": "”{task}” poistetaan pysyvästi.",
   "Notes": "Muistiinpanot",
   "No notes yet": "Ei vielä muistiinpanoja",
   "Start writing…": "Aloita kirjoittaminen…",
@@ -1453,5 +1447,74 @@
   "{count} tasks due today": {
     "one": "{count} tehtävä erääntyy tänään",
     "other": "{count} tehtävää erääntyy tänään"
-  }
+  },
+  "AI": "Tekoäly",
+  "About": "Tietoja",
+  "Add to Favorites": "Lisää suosikkeihin",
+  "Analytics": "Tilastot",
+  "Choose files…": "Valitse tiedostot…",
+  "Couldn't read those files.": "Tiedostoja ei voitu lukea.",
+  "Couldn't save the file. Try again, or pick another place.": "Tiedostoa ei voitu tallentaa. Yritä uudelleen tai valitse toinen paikka.",
+  "Deleted tasks": "Poistetut tehtävät",
+  "Done by their due date": "Valmiina eräpäivään mennessä",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Jokaisesta tiedostosta tulee muistiinpano. Sen ”- [ ]”-riveistä tulee tehtäviä.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Kaikki tehtävät, avoimet ja valmiit, yhdessä taulukko-ohjelmalla avattavassa tiedostossa.",
+  "Export": "Vie",
+  "Export tasks as CSV": "Vie tehtävät CSV-tiedostona",
+  "Favorites": "Suosikit",
+  "Import & export": "Tuonti ja vienti",
+  "Import Markdown": "Tuo Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Kokoukset viikoittain",
+  "Meetings without notes": "Kokoukset ilman muistiinpanoja",
+  "Nothing starred yet": "Mitään ei ole vielä merkitty tähdellä",
+  "Remove from Favorites": "Poista suosikeista",
+  "Shortcuts": "Pikanäppäimet",
+  "Star a meeting, note, task or person to keep it here.": "Merkitse kokous, muistiinpano, tehtävä tai henkilö tähdellä, niin se pysyy tässä.",
+  "Tasks created": "Luodut tehtävät",
+  "Tasks done": "Valmiit tehtävät",
+  "Theme": "Teema",
+  "Time in meetings": "Aika kokouksissa",
+  "Too big to import": "Liian suuri tuotavaksi",
+  "You spoke": "Puheosuutesi",
+  "“{task}” moves to the Trash.": "”{task}” siirretään roskakoriin.",
+  "Added {count} notes.": {
+    "one": "Lisättiin 1 muistiinpano.",
+    "other": "Lisättiin {count} muistiinpanoa."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Poistetut tehtävät pysyvät roskakorissa 1 päivän, minkä jälkeen ne poistetaan pysyvästi.",
+    "other": "Poistetut tehtävät pysyvät roskakorissa {count} päivää, minkä jälkeen ne poistetaan pysyvästi."
+  },
+  "Import {count} notes": {
+    "one": "Tuo 1 muistiinpano",
+    "other": "Tuo {count} muistiinpanoa"
+  },
+  "Saved {count} tasks.": {
+    "one": "Tallennettiin 1 tehtävä.",
+    "other": "Tallennettiin {count} tehtävää."
+  },
+  "The last {count} weeks.": {
+    "one": "Viimeisin viikko.",
+    "other": "Viimeiset {count} viikkoa."
+  },
+  "{count} tasks": {
+    "one": "1 tehtävä",
+    "other": "{count} tehtävää"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 tehtävä poistetaan pysyvästi.",
+    "other": "{count} tehtävää poistetaan pysyvästi."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Niiden ”- [ ]”-riveistä tuli 1 tehtävä.",
+    "other": "Niiden ”- [ ]”-riveistä tuli {count} tehtävää."
+  },
+  "Imported before": "Tuotu aiemmin",
+  "Not readable as text": "Ei luettavissa tekstinä",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Roskakorin kokoukset, muistiinpanot ja tehtävät poistetaan lopullisesti {count} päivän kuluttua.",
+    "other": "Roskakorin kokoukset, muistiinpanot ja tehtävät poistetaan lopullisesti {count} päivän kuluttua."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Vain {max} ensimmäistä tiedostoa näytetään. Pois jätetty: {left}."
 }

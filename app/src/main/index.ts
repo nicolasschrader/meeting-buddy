@@ -80,6 +80,7 @@ import { createPrompts } from './prompts'
 import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, createNote, publishMeetingChange, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
 import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
+import { hookImportExport } from './importExport'
 import { isId, text, rewriteNote } from './ipcArgs'
 import { hookMics } from './mics'
 import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, tell, type WarnCode } from './capture'
@@ -1467,6 +1468,10 @@ app.whenReady().then(() => {
     if (r === 'saved') { store.touchMeeting(id); announce(id); win?.webContents.send('meetings:changed'); tasksTouched() }
     return r
   }
+  hookImportExport({
+    window: () => win, tasks: () => store.tasks(), tasksOf: (id) => store.tasks({ meetingId: id }).length, imported: (title, mine) => store.hasNote(title, mine),
+    createNote: (title, mine) => { const m = createNote({ title }); return noteSaved(m.id, notes.replace(m.id, 'mine', mine)) === 'saved' ? m.id : undefined },
+  })
   const meetingActions: McpApp = {
     ask: (question, chips) => conversations.askOnce(question, chips),
     comingUp: () => calendarComingUp(),
@@ -1871,7 +1876,7 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('calendar:connect', async () => {
     // a calendar link is pasted in Settings' calendars: the same form as the first run's
-    if (calendarLinks && caps.calendarLink) { goTo('/settings/calendar'); return refreshCalendarStatus() }
+    if (calendarLinks && caps.calendarLink) { goTo('/settings/calendar-link'); return refreshCalendarStatus() }
     const was = await refreshCalendarStatus()
     if (was === 'notDetermined') return requestCalendarAccess()
     if (was === 'denied') {

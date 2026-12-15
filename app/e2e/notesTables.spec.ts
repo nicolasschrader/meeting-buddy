@@ -44,7 +44,7 @@ test('a Markdown table in My notes shows as a table: written over MCP, pasted, a
     await (await app.browserWindow(page)).evaluate(w => w.setContentSize(1200, 850))
     await fake(app, 'manyMeetings', { n: 2, clean: true })
     await ai!.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Test client', version: '1' } })
-    await openFromCorner(page, 'settings-open', 'connections')
+    await openFromCorner(page, 'settings-open', 'ai')
     await page.getByTestId('ai-apps-toggle').click()
     await page.getByTestId('ai-apps-changes-toggle').click()
     await expect(page.getByTestId('ai-apps-changes-toggle')).toHaveAttribute('aria-checked', 'true')

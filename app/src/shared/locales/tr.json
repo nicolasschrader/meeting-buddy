@@ -251,10 +251,6 @@
   "Meeting controls": "Toplantı denetimleri",
   "Meeting view": "Toplantı görünümü",
   "Meetings": "Toplantılar",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Çöp Sepeti’ndeki toplantılar {count} gün sonra kayıtlarıyla birlikte kalıcı olarak silinir.",
-    "other": "Çöp Sepeti’ndeki toplantılar {count} gün sonra kayıtlarıyla birlikte kalıcı olarak silinir."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "Mikrofon açık. Bir sonraki kayıt bunu kullanacak.",
@@ -1210,7 +1206,6 @@
   "Summary template": "Özet şablonu",
   "Summary template: {name}": "Özet şablonu: {name}",
   "Task actions": "Görev eylemleri",
-  "Task deleted": "Görev silindi",
   "Tasks": "Görevler",
   "Tasks & Actions": "Görevler ve Eylemler",
   "Tasks, decisions and milestones from your meetings.": "Toplantılarınızdan görevler, kararlar ve kilometre taşları.",
@@ -1277,7 +1272,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” toplantıları kendiliğinden toplayabilir ve ajanınıza onlarla ne yapacağını söyleyebilir.",
   "“{name}” will shape this meeting’s summary.": "“{name}” bu toplantının özetini şekillendirecek.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” bu özeti bir sonraki yazılışında şekillendirecek.",
-  "“{task}” is removed for good.": "“{task}” kalıcı olarak silinecek.",
   "Notes": "Notlar",
   "No notes yet": "Henüz not yok",
   "Start writing…": "Yazmaya başlayın…",
@@ -1423,5 +1417,74 @@
   "{count} tasks due today": {
     "one": "Bugün süresi dolan {count} görev",
     "other": "Bugün süresi dolan {count} görev"
-  }
+  },
+  "AI": "Yapay zekâ",
+  "About": "Hakkında",
+  "Add to Favorites": "Favorilere ekle",
+  "Analytics": "İstatistikler",
+  "Choose files…": "Dosya seç…",
+  "Couldn't read those files.": "Bu dosyalar okunamadı.",
+  "Couldn't save the file. Try again, or pick another place.": "Dosya kaydedilemedi. Yeniden deneyin veya başka bir yer seçin.",
+  "Deleted tasks": "Silinen görevler",
+  "Done by their due date": "Son tarihine kadar tamamlanan",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Her dosya bir not olur. “- [ ]” satırları görev olur.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Açık ve tamamlanmış tüm görevler, bir hesap tablosunun açabileceği tek dosyada.",
+  "Export": "Dışa aktar",
+  "Export tasks as CSV": "Görevleri CSV olarak dışa aktar",
+  "Favorites": "Favoriler",
+  "Import & export": "İçe ve dışa aktarma",
+  "Import Markdown": "Markdown içe aktar",
+  "Markdown": "Markdown",
+  "Meetings per week": "Haftalık toplantılar",
+  "Meetings without notes": "Notsuz toplantılar",
+  "Nothing starred yet": "Henüz yıldızlı bir şey yok",
+  "Remove from Favorites": "Favorilerden kaldır",
+  "Shortcuts": "Kestirmeler",
+  "Star a meeting, note, task or person to keep it here.": "Burada tutmak için bir toplantıyı, notu, görevi veya kişiyi yıldızlayın.",
+  "Tasks created": "Oluşturulan görevler",
+  "Tasks done": "Tamamlanan görevler",
+  "Theme": "Tema",
+  "Time in meetings": "Toplantılarda geçen süre",
+  "Too big to import": "İçe aktarmak için çok büyük",
+  "You spoke": "Konuşma payınız",
+  "“{task}” moves to the Trash.": "“{task}” Çöp Sepeti’ne taşınır.",
+  "Added {count} notes.": {
+    "one": "1 not eklendi.",
+    "other": "{count} not eklendi."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Silinen görevler Çöp Sepeti’nde 1 gün kalır, sonra kalıcı olarak silinir.",
+    "other": "Silinen görevler Çöp Sepeti’nde {count} gün kalır, sonra kalıcı olarak silinir."
+  },
+  "Import {count} notes": {
+    "one": "1 notu içe aktar",
+    "other": "{count} notu içe aktar"
+  },
+  "Saved {count} tasks.": {
+    "one": "1 görev kaydedildi.",
+    "other": "{count} görev kaydedildi."
+  },
+  "The last {count} weeks.": {
+    "one": "Son hafta.",
+    "other": "Son {count} hafta."
+  },
+  "{count} tasks": {
+    "one": "1 görev",
+    "other": "{count} görev"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 görev kalıcı olarak silinir.",
+    "other": "{count} görev kalıcı olarak silinir."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "“- [ ]” satırlarından 1 görev oluştu.",
+    "other": "“- [ ]” satırlarından {count} görev oluştu."
+  },
+  "Imported before": "Daha önce içe aktarıldı",
+  "Not readable as text": "Metin olarak okunamıyor",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Çöp Kutusu’ndaki toplantılar, notlar ve görevler {count} gün sonra kalıcı olarak silinir.",
+    "other": "Çöp Kutusu’ndaki toplantılar, notlar ve görevler {count} gün sonra kalıcı olarak silinir."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Yalnızca ilk {max} dosya listelenir. Dışarıda kalan: {left}."
 }

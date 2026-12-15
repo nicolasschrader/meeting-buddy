@@ -30,7 +30,7 @@ async function shoot(page: Page, name: string, ready: () => Promise<void>) {
 const mine = (page: Page, id: string) => page.evaluate(id => window.yogurt.notes.get(id).then(n => n?.mine ?? ''), id)
 const noteId = async (page: Page) => (await page.evaluate(() => window.yogurt.nav.current())).replace('/note/', '')
 
-test('⌘1 … ⌘9 open the pages by the table; ⌘7 waits for Analytics and ⌥⌘1 is no page; no hint on a fresh profile', async () => {
+test('⌘1 … ⌘9 open the pages by the table; ⌘7 is Analytics and ⌥⌘1 is no page; no hint on a fresh profile', async () => {
   const { app, page } = await launch()
   try {
     await expect(page.getByTestId('shortcuts-changed')).toHaveCount(0)
@@ -40,6 +40,7 @@ test('⌘1 … ⌘9 open the pages by the table; ⌘7 waits for Analytics and �
       await expect(page.getByTestId(screen)).toBeVisible()
     }
     await page.keyboard.press('Meta+7')
+    await expect(page.getByTestId('analytics-page')).toBeVisible()
     await page.keyboard.press('Meta+Alt+1')
     await expect(page.getByTestId('people-page')).toBeVisible()
     // ⌘N makes the page's item: a task on the task pages, a note elsewhere

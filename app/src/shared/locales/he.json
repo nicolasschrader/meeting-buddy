@@ -253,11 +253,6 @@
   "Meeting controls": "פקדי פגישה",
   "Meeting view": "תצוגת פגישה",
   "Meetings": "פגישות",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "פגישות בפח נמחקות לצמיתות אחרי יום אחד, יחד עם ההקלטות שלהן.",
-    "two": "פגישות בפח נמחקות לצמיתות אחרי יומיים, יחד עם ההקלטות שלהן.",
-    "other": "פגישות בפח נמחקות לצמיתות אחרי {count} ימים, יחד עם ההקלטות שלהן."
-  },
   "Megaphone": "מגפון",
   "Microphone": "מיקרופון",
   "Microphone is on. Your next recording uses it.": "המיקרופון מופעל. ההקלטה הבאה תשתמש בו.",
@@ -1246,7 +1241,6 @@
   "Summary template": "תבנית סיכום",
   "Summary template: {name}": "תבנית סיכום: {name}",
   "Task actions": "פעולות משימה",
-  "Task deleted": "המשימה נמחקה",
   "Tasks": "משימות",
   "Tasks & Actions": "משימות ופעולות",
   "Tasks, decisions and milestones from your meetings.": "משימות, החלטות ואבני דרך מהפגישות שלכם.",
@@ -1321,7 +1315,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” יכולה לאסוף פגישות בעצמה ולומר לסוכן מה לעשות איתן.",
   "“{name}” will shape this meeting’s summary.": "“{name}” תעצב את הסיכום של הפגישה הזו.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” תעצב את הסיכום הזה בפעם הבאה שהוא ייכתב.",
-  "“{task}” is removed for good.": "“{task}” תוסר לצמיתות.",
   "Notes": "הערות",
   "No notes yet": "עדיין אין הערות",
   "Start writing…": "אפשר להתחיל לכתוב…",
@@ -1472,5 +1465,83 @@
     "one": "משימה אחת להיום",
     "two": "{count} משימות להיום",
     "other": "{count} משימות להיום"
-  }
+  },
+  "AI": "בינה מלאכותית",
+  "About": "אודות",
+  "Add to Favorites": "הוספה למועדפים",
+  "Analytics": "סטטיסטיקה",
+  "Choose files…": "בחירת קבצים…",
+  "Couldn't read those files.": "לא ניתן היה לקרוא את הקבצים האלה.",
+  "Couldn't save the file. Try again, or pick another place.": "לא ניתן היה לשמור את הקובץ. כדאי לנסות שוב או לבחור מקום אחר.",
+  "Deleted tasks": "משימות שנמחקו",
+  "Done by their due date": "הושלמו עד מועד היעד",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "כל קובץ הופך להערה. השורות „- [ ]” שבו הופכות למשימות.",
+  "Every task, open and done, in one file a spreadsheet opens.": "כל המשימות, פתוחות ושהושלמו, בקובץ אחד שגיליון אלקטרוני פותח.",
+  "Export": "ייצוא",
+  "Export tasks as CSV": "ייצוא משימות כ־CSV",
+  "Favorites": "מועדפים",
+  "Import & export": "ייבוא וייצוא",
+  "Import Markdown": "ייבוא Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "פגישות בשבוע",
+  "Meetings without notes": "פגישות בלי הערות",
+  "Nothing starred yet": "עדיין לא סומן דבר בכוכב",
+  "Remove from Favorites": "הסרה מהמועדפים",
+  "Shortcuts": "קיצורים",
+  "Star a meeting, note, task or person to keep it here.": "אפשר לסמן בכוכב פגישה, הערה, משימה או אדם כדי לשמור אותם כאן.",
+  "Tasks created": "משימות שנוצרו",
+  "Tasks done": "משימות שהושלמו",
+  "Theme": "ערכת נושא",
+  "Time in meetings": "זמן בפגישות",
+  "Too big to import": "גדול מדי לייבוא",
+  "You spoke": "זמן הדיבור שלך",
+  "“{task}” moves to the Trash.": "„{task}” עוברת לפח.",
+  "Added {count} notes.": {
+    "one": "נוספה הערה אחת.",
+    "two": "נוספו {count} הערות.",
+    "other": "נוספו {count} הערות."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "משימות שנמחקו נשארות בפח יום אחד ואז נמחקות לצמיתות.",
+    "two": "משימות שנמחקו נשארות בפח {count} ימים ואז נמחקות לצמיתות.",
+    "other": "משימות שנמחקו נשארות בפח {count} ימים ואז נמחקות לצמיתות."
+  },
+  "Import {count} notes": {
+    "one": "ייבוא הערה אחת",
+    "two": "ייבוא {count} הערות",
+    "other": "ייבוא {count} הערות"
+  },
+  "Saved {count} tasks.": {
+    "one": "נשמרה משימה אחת.",
+    "two": "נשמרו {count} משימות.",
+    "other": "נשמרו {count} משימות."
+  },
+  "The last {count} weeks.": {
+    "one": "השבוע האחרון.",
+    "two": "{count} השבועות האחרונים.",
+    "other": "{count} השבועות האחרונים."
+  },
+  "{count} tasks": {
+    "one": "משימה אחת",
+    "two": "{count} משימות",
+    "other": "{count} משימות"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "משימה אחת נמחקת לצמיתות.",
+    "two": "{count} משימות נמחקות לצמיתות.",
+    "other": "{count} משימות נמחקות לצמיתות."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "מהשורות „- [ ]” נוצרה משימה אחת.",
+    "two": "מהשורות „- [ ]” נוצרו {count} משימות.",
+    "other": "מהשורות „- [ ]” נוצרו {count} משימות."
+  },
+  "Imported before": "יובא כבר",
+  "Not readable as text": "לא ניתן לקריאה כטקסט",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "פגישות, הערות ומשימות בפח נמחקות לצמיתות אחרי יום אחד.",
+    "two": "פגישות, הערות ומשימות בפח נמחקות לצמיתות אחרי יומיים.",
+    "other": "פגישות, הערות ומשימות בפח נמחקות לצמיתות אחרי {count} ימים."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "מוצגים רק {max} הקבצים הראשונים. הושמטו: {left}."
 }

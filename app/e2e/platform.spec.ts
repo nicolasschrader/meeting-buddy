@@ -56,7 +56,7 @@ for (const platform of ['win32', 'linux']) {
       await page.getByTestId('settings-nav-notifications').click()
       await expect(page.getByTestId('permission-row')).toHaveCount(1)
       await expect(page.getByTestId('permission-open')).toHaveCount(platform === 'win32' ? 1 : 0)
-      await page.getByTestId('settings-nav-connections').click()
+      await page.getByTestId('settings-nav-calendar').click()
       await expect(page.getByTestId('calendar-settings')).toBeVisible()
       await expect(page.getByTestId('calendar-link-form')).toBeVisible()
       await expect(page.locator('[data-testid="permission-row"][data-kind="calendar"]')).toHaveCount(0)
@@ -88,7 +88,7 @@ test('@everywhere a Mac keeps the agenda and every permission', async () => {
     await expect(page.getByTestId('permission-row')).toHaveCount(3)
     await page.getByTestId('settings-nav-notifications').click()
     await expect(page.getByTestId('permission-row')).toHaveCount(1)
-    await page.getByTestId('settings-nav-connections').click()
+    await page.getByTestId('settings-nav-calendar').click()
     await expect(page.getByTestId('permission-row')).toHaveCount(1)
     await expect(page.getByTestId('calendar-settings')).toBeVisible()
   } finally { await app.close() }

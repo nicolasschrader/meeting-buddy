@@ -696,6 +696,15 @@ export const LineCalendar = icon('LineCalendar', [
   ['path', { d: 'M3.5 9.5h17M8 3v4M16 3v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01', key: '1' }],
 ], LINE_STROKE_WIDTH)
 
+// assets/rebuilt/icons/analytics.svg and favorites.svg
+export const LineAnalytics = icon('LineAnalytics', [
+  ['path', { d: 'M4.5 19.5h15M7.5 16v-4M12 16V7.5M16.5 16v-6.5', key: '0' }],
+], LINE_STROKE_WIDTH)
+
+export const LineFavorites = icon('LineFavorites', [
+  ['path', { d: 'M12 3.6l2.29 5.84 6.27.38-4.85 3.99 1.58 6.07L12 16.5l-5.29 3.38 1.58-6.07-4.85-3.99 6.27-.38z', key: '0' }],
+], LINE_STROKE_WIDTH)
+
 export const LineFilter = icon('LineFilter', [
   ['path', { d: 'M4.5 6.5h15M7.5 12h9M10.5 17.5h3', key: '0' }],
 ], LINE_STROKE_WIDTH)

@@ -251,10 +251,6 @@
   "Meeting controls": "মিটিং কন্ট্রোল",
   "Meeting view": "মিটিং ভিউ",
   "Meetings": "মিটিং",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "ট্র্যাশের মিটিং {count} দিন পর রেকর্ডিংসহ চিরতরে মুছে যায়।",
-    "other": "ট্র্যাশের মিটিং {count} দিন পর রেকর্ডিংসহ চিরতরে মুছে যায়।"
-  },
   "Megaphone": "মেগাফোন",
   "Microphone": "মাইক্রোফোন",
   "Microphone is on. Your next recording uses it.": "মাইক্রোফোন চালু আছে। আপনার পরের রেকর্ডিং এটি ব্যবহার করবে।",
@@ -1210,7 +1206,6 @@
   "Summary template": "সারাংশ টেমপ্লেট",
   "Summary template: {name}": "সারাংশ টেমপ্লেট: {name}",
   "Task actions": "কাজের অ্যাকশন",
-  "Task deleted": "কাজ মুছে ফেলা হয়েছে",
   "Tasks": "কাজ",
   "Tasks & Actions": "কাজ ও অ্যাকশন",
   "Tasks, decisions and milestones from your meetings.": "আপনার মিটিংয়ের কাজ, সিদ্ধান্ত ও মাইলফলক।",
@@ -1277,7 +1272,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” নিজে থেকে মিটিং জড়ো করতে পারে এবং আপনার এজেন্টকে বলতে পারে সেগুলো নিয়ে কী করতে হবে।",
   "“{name}” will shape this meeting’s summary.": "“{name}” এই মিটিংয়ের সারাংশের রূপ ঠিক করবে।",
   "“{name}” will shape this summary the next time it is written.": "“{name}” পরের বার লেখার সময় এই সারাংশের রূপ ঠিক করবে।",
-  "“{task}” is removed for good.": "“{task}” চিরতরে সরিয়ে ফেলা হয়।",
   "Notes": "নোট",
   "No notes yet": "এখনও কোনো নোট নেই",
   "Start writing…": "লেখা শুরু করুন…",
@@ -1423,5 +1417,74 @@
   "{count} tasks due today": {
     "one": "আজ {count}টি টাস্ক বাকি",
     "other": "আজ {count}টি টাস্ক বাকি"
-  }
+  },
+  "AI": "এআই",
+  "About": "পরিচিতি",
+  "Add to Favorites": "প্রিয়তে যোগ করুন",
+  "Analytics": "পরিসংখ্যান",
+  "Choose files…": "ফাইল বেছে নিন…",
+  "Couldn't read those files.": "এই ফাইলগুলো পড়া যায়নি।",
+  "Couldn't save the file. Try again, or pick another place.": "ফাইলটি সেভ করা যায়নি। আবার চেষ্টা করুন বা অন্য জায়গা বেছে নিন।",
+  "Deleted tasks": "মুছে ফেলা কাজ",
+  "Done by their due date": "নির্ধারিত তারিখের মধ্যে সম্পন্ন",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "প্রতিটি ফাইল একটি নোট হয়। এর “- [ ]” লাইনগুলো কাজ হয়।",
+  "Every task, open and done, in one file a spreadsheet opens.": "সব কাজ, খোলা ও সম্পন্ন, একটি ফাইলে যা স্প্রেডশিট খুলতে পারে।",
+  "Export": "এক্সপোর্ট করুন",
+  "Export tasks as CSV": "কাজ CSV হিসেবে এক্সপোর্ট করুন",
+  "Favorites": "প্রিয়",
+  "Import & export": "ইমপোর্ট ও এক্সপোর্ট",
+  "Import Markdown": "Markdown ইমপোর্ট করুন",
+  "Markdown": "Markdown",
+  "Meetings per week": "সপ্তাহে মিটিং",
+  "Meetings without notes": "নোট ছাড়া মিটিং",
+  "Nothing starred yet": "এখনও কিছুতে তারা দেওয়া হয়নি",
+  "Remove from Favorites": "প্রিয় থেকে সরান",
+  "Shortcuts": "শর্টকাট",
+  "Star a meeting, note, task or person to keep it here.": "কোনো মিটিং, নোট, কাজ বা ব্যক্তিকে এখানে রাখতে তারা দিন।",
+  "Tasks created": "তৈরি করা কাজ",
+  "Tasks done": "সম্পন্ন কাজ",
+  "Theme": "থিম",
+  "Time in meetings": "মিটিংয়ে সময়",
+  "Too big to import": "ইমপোর্ট করার জন্য খুব বড়",
+  "You spoke": "আপনার কথা বলার ভাগ",
+  "“{task}” moves to the Trash.": "“{task}” ট্র্যাশে চলে যায়।",
+  "Added {count} notes.": {
+    "one": "{count}টি নোট যোগ হয়েছে।",
+    "other": "{count}টি নোট যোগ হয়েছে।"
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "মুছে ফেলা কাজ {count} দিন ট্র্যাশে থাকে, তারপর চিরতরে মুছে যায়।",
+    "other": "মুছে ফেলা কাজ {count} দিন ট্র্যাশে থাকে, তারপর চিরতরে মুছে যায়।"
+  },
+  "Import {count} notes": {
+    "one": "{count}টি নোট ইমপোর্ট করুন",
+    "other": "{count}টি নোট ইমপোর্ট করুন"
+  },
+  "Saved {count} tasks.": {
+    "one": "{count}টি কাজ সেভ হয়েছে।",
+    "other": "{count}টি কাজ সেভ হয়েছে।"
+  },
+  "The last {count} weeks.": {
+    "one": "গত {count} সপ্তাহ।",
+    "other": "গত {count} সপ্তাহ।"
+  },
+  "{count} tasks": {
+    "one": "{count}টি কাজ",
+    "other": "{count}টি কাজ"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count}টি কাজ চিরতরে মুছে যায়।",
+    "other": "{count}টি কাজ চিরতরে মুছে যায়।"
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "এদের “- [ ]” লাইন থেকে {count}টি কাজ হয়েছে।",
+    "other": "এদের “- [ ]” লাইন থেকে {count}টি কাজ হয়েছে।"
+  },
+  "Imported before": "আগে ইমপোর্ট করা হয়েছে",
+  "Not readable as text": "টেক্সট হিসেবে পড়া যায় না",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "ট্র্যাশে থাকা মিটিং, নোট ও কাজ {count} দিন পরে চিরতরে মুছে যায়।",
+    "other": "ট্র্যাশে থাকা মিটিং, নোট ও কাজ {count} দিন পরে চিরতরে মুছে যায়।"
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "শুধু প্রথম {max}টি ফাইল দেখানো হয়েছে। বাদ পড়েছে: {left}।"
 }

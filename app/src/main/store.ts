@@ -17,7 +17,7 @@ import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
 import { escapeText, mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, splitAnchor, stripAnchors, type PMNode } from '../shared/markdown'
-import type { Backlink, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
+import type { Backlink, Favorite, FavoriteKind, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
 import { dueAtOf, extractNoteTasks, extractSummaryItems, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask } from './tasks'
 import { appEvents } from './events'
 import { linksIn, plainMentions } from '../shared/links'
@@ -62,6 +62,8 @@ export type Meeting = {
   transcriptionAgain?: boolean
   /** when it was moved to the Trash; there it is out of every list, search and chat until restored */
   trashedAt?: number
+  /** when it was starred: on the Favorites page */
+  favoritedAt?: number
   /** 'note': a note of its own, out of the meeting lists until it records; a meeting otherwise */
   kind?: MeetingKind
 }
@@ -100,6 +102,7 @@ const toMeeting = (r: Row): Meeting => ({
   ...(r.template_id == null ? {} : { templateId: String(r.template_id) }),
   ...(r.duration_ms == null ? {} : { durationMs: Number(r.duration_ms) }),
   ...(r.trashed_at == null ? {} : { trashedAt: Number(r.trashed_at) }),
+  ...(r.favorited_at == null ? {} : { favoritedAt: Number(r.favorited_at) }),
   ...(r.kind === 'note' || r.kind === 'day' ? { kind: r.kind } : {}),
 })
 const draftLine = (s: Omit<Segment, 'id'>) => ({ ...s, speaker: segmentSpeaker(s.speaker) })
@@ -143,7 +146,8 @@ const toTask = (r: Row): MeetingTask => ({ id: String(r.id), meetingId: r.meetin
   ...(r.anchor == null ? {} : { anchor: String(r.anchor) }), ...(r.side === 'mine' || r.side === 'enhanced' ? { side: r.side } : {}),
   ...(r.due_at == null ? {} : { dueAt: Number(r.due_at) }), ...(Number(r.has_due_time ?? 0) === 1 ? { hasDueTime: true as const } : {}),
   ...([1, 2, 3].includes(Number(r.priority)) ? { priority: Number(r.priority) as 1 | 2 | 3 } : {}), ...(r.body == null ? {} : { body: String(r.body) }),
-  ...(r.waiting_since == null ? {} : { waitingSince: Number(r.waiting_since) }) })
+  ...(r.waiting_since == null ? {} : { waitingSince: Number(r.waiting_since) }),
+  ...(r.favorited_at == null ? {} : { favoritedAt: Number(r.favorited_at) }), ...(r.binned_at == null ? {} : { trashedAt: Number(r.binned_at) }) })
 /** the task columns and its meeting's title, start and kind */
 const TASK_COLS = 't.*, m.title AS m_title, m.started_at AS m_started_at, m.kind AS m_kind'
 const toAttachment = (r: Row): MeetingAttachment => ({ id: String(r.id), meetingId: String(r.meeting_id), name: String(r.name), kind: String(r.kind) as MeetingAttachment['kind'],
@@ -480,9 +484,11 @@ ${NOTES_INDEX}
     if (dayIndex && !String(dayIndex.sql).includes("kind = 'day'")) this.db.exec("DROP INDEX meetings_day; UPDATE meetings SET day_key = NULL WHERE kind != 'day'")
     this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS meetings_day ON meetings(day_key) WHERE kind = 'day'")
     for (const [name, type] of [['anchor', 'TEXT'], ['side', 'TEXT'], ['due_at', 'INTEGER'], ['has_due_time', 'INTEGER NOT NULL DEFAULT 0'], ['priority', 'INTEGER NOT NULL DEFAULT 0'],
-      ['body', 'TEXT'], ['waiting_since', 'INTEGER'], ['favorited_at', 'INTEGER'], ['trashed_at', 'INTEGER']]) {
+      ['body', 'TEXT'], ['waiting_since', 'INTEGER'], ['favorited_at', 'INTEGER'], ['trashed_at', 'INTEGER'], ['binned_at', 'INTEGER']]) {
       if (!taskCols.includes(name)) this.db.exec(`ALTER TABLE meeting_tasks ADD COLUMN ${name} ${type}`)
     }
+    // trashed_at marks a line taken out while typing (hidden, purged on settle); binned_at is the Trash: a tombstone
+    // (deleted = 1) with the time it went there, so every build, older ones too, already leaves it out and never purges it
     this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS meeting_tasks_anchor ON meeting_tasks(meeting_id, anchor) WHERE anchor IS NOT NULL;
       CREATE INDEX IF NOT EXISTS meeting_tasks_due ON meeting_tasks(due_at) WHERE done = 0`)
     // tasks hidden while typing that a quit never purged (a crash)
@@ -880,6 +886,12 @@ ${NOTES_INDEX}
     const r = this.db.prepare('SELECT mine, enhanced, edited FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
     return r ? { mine: String(r.mine), enhanced: r.enhanced == null ? null : String(r.enhanced), edited: Number(r.edited) === 1 } : { mine: '', enhanced: null, edited: false }
   }
+  /** a note (not in the Trash) with this title and these notes, anchors aside: a file imported before */
+  hasNote(title: string, mine: string): boolean {
+    const want = stripAnchors(mine.replace(/\r\n?/g, '\n')).trim()
+    return (this.db.prepare("SELECT n.mine FROM meetings m JOIN notes n ON n.meeting_id = m.id WHERE m.kind = 'note' AND m.trashed_at IS NULL AND m.title = ?").all(title) as Row[])
+      .some((r) => stripAnchors(String(r.mine)).trim() === want)
+  }
   /** typing: a save from the editor as someone types, so a "- [ ]" line becomes a task only once it holds still (syncNoteItems) */
   /** The notes as they leave the app (exports, share, prompts, AI apps, the API, the phone): without task anchors; mentions as words unless links (the phone) */
   notesOut(meetingId: string, o: { links?: boolean } = {}): Notes {
@@ -969,6 +981,7 @@ ${NOTES_INDEX}
     const tasks = this.tasks({ done: false }).filter((t) => (t.email && personEmail(t.email) === key) || (t.meetingId && together.has(t.meetingId)))
     const text = (v: unknown) => v == null ? null : String(v)
     return { email: key, name, company: text(row?.company), role: text(row?.role), phone: text(row?.phone), notes: text(row?.notes_md) ?? '', domain: companyDomain({ name, email: key }) || null,
+      ...(row?.favorited_at == null ? {} : { favoritedAt: Number(row.favorited_at) }),
       meetings: met.map((m) => ({ id: m.id, title: m.title, startedAt: m.startedAt, kind: m.kind ?? 'meeting' })), tasks }
   }
   /** A person's own fields; a person known only from a task gets their row */
@@ -1634,11 +1647,91 @@ ${NOTES_INDEX}
     return r ? this.readMeeting(r) : undefined
   }
   setTaskReminder(id: string, reminderId: string) { this.db.prepare('UPDATE meeting_tasks SET reminder_id = ?, updated_at = ? WHERE id = ?').run(reminderId, Date.now(), id) }
-  /** a summary task stays as a tombstone, so the next sync of its summary leaves it out; a hand-made one goes */
-  deleteTask(id: string): boolean {
-    const gone = Number(this.db.prepare("DELETE FROM meeting_tasks WHERE id = ? AND source = 'manual'").run(id).changes)
-    // a hidden one (its line taken out while typing) is no task to delete
-    return gone + Number(this.db.prepare('UPDATE meeting_tasks SET deleted = 1, updated_at = ? WHERE id = ? AND deleted = 0 AND trashed_at IS NULL').run(Date.now(), id).changes) > 0
+  /**
+   * To the Trash: a tombstone (so the next sync of its summary or notes leaves it out) with the time it went there.
+   * A hidden one (its line taken out while typing) is no task to delete.
+   */
+  deleteTask(id: string, now = Date.now()): boolean {
+    return Number(this.db.prepare('UPDATE meeting_tasks SET deleted = 1, binned_at = ?, updated_at = ? WHERE id = ? AND deleted = 0 AND trashed_at IS NULL').run(now, now, id).changes) > 0
+  }
+  /** Tasks in the Trash, the last deleted first; a trashed meeting's wait with it (restored there, they would show nowhere) */
+  trashedTasks(): MeetingTask[] {
+    return (this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
+      WHERE t.deleted = 1 AND t.binned_at IS NOT NULL AND m.trashed_at IS NULL ORDER BY t.binned_at DESC, t.id`).all() as Row[]).map(toTask)
+  }
+  /**
+   * Out of the Trash. Its line is found as the sync finds it (anchor, then words, then words without punctuation): there,
+   * it stays the summary's or the notes' and the line gets its anchor again; gone (or another task holds it), it becomes
+   * a task of its own, or the next sync would take it or add a second one
+   */
+  restoreTask(id: string): boolean {
+    let ok = false, resync: string | undefined
+    this.writeAtomically(() => {
+      const r = this.db.prepare('SELECT * FROM meeting_tasks WHERE id = ? AND deleted = 1 AND binned_at IS NOT NULL').get(id) as Row | undefined
+      if (!r) return
+      if (r.source !== 'manual') {
+        const task = toTask(r), meetingId = String(r.meeting_id)
+        const n = this.notes(meetingId)
+        const lines = r.source === 'note' ? extractNoteTasks(n.mine) : extractSummaryItems(n.enhanced ?? '').tasks
+        const line = (task.anchor ? lines.find((l) => l.anchor === task.anchor) : undefined)
+          ?? lines.find((l) => taskKey(l) === taskKey(task)) ?? lines.find((l) => looseTaskKey(l) === looseTaskKey(task))
+        const others = (this.db.prepare('SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = ? AND deleted = 0 AND id != ?').all(meetingId, String(r.source), id) as Row[]).map(toTask)
+        const held = !!line && others.some((o) => (!!line.anchor && o.anchor === line.anchor) || taskKey(o) === taskKey(line) || looseTaskKey(o) === looseTaskKey(line))
+        if (line && !held && r.source === 'note' && task.anchor && line.anchor !== task.anchor && line.line != null) {
+          // only its own line gets its anchor back: a sync here would delete lines hidden while typing
+          const out = n.mine.replace(/\r\n?/g, '\n').split('\n')
+          out[line.line] = `${splitAnchor(out[line.line]).text} ^t${task.anchor}`
+          this.db.prepare('UPDATE notes SET mine = ? WHERE meeting_id = ?').run(out.join('\n'), meetingId)
+          indexNoteWords(this.db, meetingId)
+        }
+        if (line && !held) { if (r.source === 'summary') resync = meetingId }
+        else this.db.prepare("UPDATE meeting_tasks SET source = 'manual', anchor = NULL, side = NULL, box_done = NULL WHERE id = ?").run(id)
+      }
+      ok = Number(this.db.prepare('UPDATE meeting_tasks SET deleted = 0, binned_at = NULL, updated_at = ? WHERE id = ?').run(Date.now(), id).changes) > 0
+    })
+    if (ok && resync) { this.syncSummaryItems(resync, this.notes(resync).enhanced ?? ''); this.stampSummary(resync) }
+    return ok
+  }
+  /**
+   * Out of the Trash for good: a hand-made task goes; one from a summary or notes stays a tombstone, so its line never
+   * brings it back. ids: those, else every task in the Trash moved there before `before` (all with none). The number gone.
+   */
+  eraseTrashedTasks(o: { ids?: string[]; before?: number } = {}): number {
+    const ids = o.ids ?? (this.db.prepare('SELECT id FROM meeting_tasks WHERE binned_at IS NOT NULL AND binned_at < ?').all(o.before ?? Number.MAX_SAFE_INTEGER) as Row[]).map((r) => String(r.id))
+    let n = 0
+    this.writeAtomically(() => {
+      for (const id of ids) {
+        n += Number(this.db.prepare("DELETE FROM meeting_tasks WHERE id = ? AND source = 'manual' AND deleted = 1 AND binned_at IS NOT NULL").run(id).changes)
+          + Number(this.db.prepare('UPDATE meeting_tasks SET binned_at = NULL WHERE id = ? AND deleted = 1 AND binned_at IS NOT NULL').run(id).changes)
+      }
+    })
+    return n
+  }
+
+  // ---------- favorites ----------
+  /** Starred or not: a meeting or note, a task, a person (by address). false: no such thing */
+  setFavorite(kind: FavoriteKind, id: string, on: boolean, now = Date.now()): boolean {
+    if (kind === 'person') {
+      // a person known only from a meeting or a task gets their row, as their own fields do
+      if (!this.person(id)) return false
+      id = personEmail(id)
+      this.db.prepare("INSERT OR IGNORE INTO people (email, display_name, seen_names, first_seen, last_seen) VALUES (?, NULL, '[]', ?, ?)").run(id, now, now)
+    }
+    const [table, key] = kind === 'person' ? ['people', 'email = ?'] : kind === 'task' ? ['meeting_tasks', 'id = ? AND deleted = 0 AND trashed_at IS NULL'] : ['meetings', 'id = ?']
+    return Number(this.db.prepare(`UPDATE ${table} SET favorited_at = CASE WHEN ? THEN COALESCE(favorited_at, ?) ELSE NULL END WHERE ${key}`).run(on ? 1 : 0, now, id).changes) > 0
+  }
+  /** What is starred, the last starred first; nothing in the Trash, deleted or hidden */
+  favorites(): Favorite[] {
+    const rows = this.db.prepare(`
+      SELECT CASE WHEN kind = 'meeting' THEN 'meeting' ELSE 'note' END AS kind, id, title, started_at AS at, favorited_at, title_source, day_key FROM meetings
+        WHERE favorited_at IS NOT NULL AND trashed_at IS NULL
+      UNION ALL SELECT 'task', t.id, t.text, COALESCE(t.due_at, t.created_at), t.favorited_at, NULL, NULL FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
+        WHERE t.favorited_at IS NOT NULL AND t.deleted = 0 AND t.trashed_at IS NULL AND (t.meeting_id IS NULL OR m.trashed_at IS NULL)
+      UNION ALL SELECT 'person', email, COALESCE(display_name, email), last_seen, favorited_at, NULL, NULL FROM people WHERE favorited_at IS NOT NULL
+      ORDER BY favorited_at DESC, id`).all() as Row[]
+    return rows.map((r) => ({ kind: String(r.kind) as Favorite['kind'], id: String(r.id), favoritedAt: Number(r.favorited_at), at: Number(r.at),
+      title: r.kind === 'person' ? resolvePeople(this.db, [{ name: '', email: String(r.id) }])[0].name || String(r.id) : String(r.title),
+      ...(r.title_source === 'generic' ? { titleSource: 'generic' as const } : {}), ...(r.day_key == null ? {} : { dayKey: String(r.day_key) }) }))
   }
   /** Timeline entries across meetings, newest meeting first, each meeting's in its summary's order. Never the Trash. */
   timeline(limit = 200, meetingId?: string): TimelineEntry[] {

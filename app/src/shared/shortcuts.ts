@@ -25,7 +25,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'meetings', keys: '⌘4', group: 'go', route: '', label: () => t('Meetings') },
   { id: 'tasks', keys: '⌘5', group: 'go', route: '/timeline', label: () => t('Tasks') },
   { id: 'notes', keys: '⌘6', group: 'go', route: '/notes', label: () => t('Notes') },
-  // ⌘7 waits for an Analytics page
+  { id: 'analytics', keys: '⌘7', group: 'go', route: '/settings/analytics', label: () => t('Analytics') },
   { id: 'trash', keys: '⌘8', group: 'go', route: '/trash', label: () => t('Trash') },
   { id: 'people', keys: '⌘9', group: 'go', route: '/people', label: () => t('People') },
   { id: 'settings', keys: '⌘,', group: 'go', route: '/settings', label: () => t('Settings') },

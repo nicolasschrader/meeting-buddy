@@ -31,8 +31,9 @@ export async function emptyTrash(d: { store: { trashed: () => Array<{ id: string
   return { deleted, failed }
 }
 
-/** Meetings in the Trash longer than TRASH_DAYS go for good. Anything that can't go now is tried again next time. */
-export async function purgeTrash(d: { store: Pick<Store, 'trashedBefore'>; remove: Remove }, now = Date.now()): Promise<void> {
+/** Meetings and tasks in the Trash longer than TRASH_DAYS go for good. Anything that can't go now is tried again next time. */
+export async function purgeTrash(d: { store: Pick<Store, 'trashedBefore' | 'eraseTrashedTasks'>; remove: Remove }, now = Date.now()): Promise<void> {
+  try { d.store.eraseTrashedTasks({ before: trashCutoff(now) }) } catch (e) { console.warn('emptying the Trash of tasks by itself failed', e) }
   for (const id of d.store.trashedBefore(trashCutoff(now))) {
     try { await d.remove(id) } catch (e) { console.warn('emptying the Trash by itself failed', id, e) }
   }

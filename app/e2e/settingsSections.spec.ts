@@ -17,7 +17,6 @@ for (const theme of ['light', 'dark'] as const) {
       const page = await app.firstWindow()
       await page.emulateMedia({ colorScheme: null })
       await expect(page.getByTestId('home')).toBeVisible()
-      await openFromCorner(page, 'nav-trash')
       // Settings is a sheet over the page it was opened from, with its own list of sections
       const sidebar = page.getByTestId('settings-sheet')
       const collapsed = theme === 'dark'
@@ -31,8 +30,8 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(panel).toBeVisible()
         await expect(back).toBeInViewport()
         await expect(sidebar).toHaveAttribute('aria-modal', 'true')
-        // Trash stays mounted beneath the sheet, out of reach until it closes
-        await expect(page.getByTestId('trash-page')).toBeVisible()
+        // the page stays mounted beneath the sheet, out of reach until it closes
+        await expect(page.getByTestId('home')).toBeVisible()
         await expect(page.locator('.workspace-content')).toHaveAttribute('inert', '')
         await expect(page.locator('#workspace-sidebar')).toHaveAttribute('inert', '')
         await expect(sidebar.locator('button[aria-current="page"]')).toHaveCount(1)
@@ -87,7 +86,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(filter).toHaveValue('language')
       await expect(page.getByTestId('settings-page-recording')).toBeVisible()
       expect(await scroll.evaluate(el => el.scrollTop)).toBe(pos)
-      await filter.fill('Trash')
+      await filter.fill('qqqzzz')
       await expect(sidebar.getByRole('status')).toHaveText('No settings match')
       await filter.press('Escape')
       await expect(filter).toHaveValue('')
@@ -125,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
         else if (exit === 'Backdrop') await page.getByTestId('settings-backdrop').click({ position: { x: 6, y: 6 } })
         else await page.keyboard.press(exit)
         await expect(sidebar).toHaveCount(0)
-        await expect(page.getByTestId('trash-page')).toBeVisible()
+        await expect(page.getByTestId('home')).toBeVisible()
         await expect(page.locator('.workspace-content')).not.toHaveAttribute('inert')
         await expect(toggle).toBeVisible()
         await page.keyboard.press('ControlOrMeta+]')

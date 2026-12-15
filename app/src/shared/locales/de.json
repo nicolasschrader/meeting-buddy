@@ -251,10 +251,6 @@
   "Meeting controls": "Meeting-Steuerung",
   "Meeting view": "Meeting-Ansicht",
   "Meetings": "Meetings",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Meetings im Papierkorb werden nach 1 Tag samt Aufnahmen endgültig gelöscht.",
-    "other": "Meetings im Papierkorb werden nach {count} Tagen samt Aufnahmen endgültig gelöscht."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "Das Mikrofon ist an. Deine nächste Aufnahme nutzt es.",
@@ -1234,7 +1230,6 @@
   "Summary template": "Vorlage für Zusammenfassungen",
   "Summary template: {name}": "Vorlage für Zusammenfassungen: {name}",
   "Task actions": "Aufgabenaktionen",
-  "Task deleted": "Aufgabe gelöscht",
   "Tasks": "Aufgaben",
   "Tasks & Actions": "Aufgaben & Aktionen",
   "Tasks, decisions and milestones from your meetings.": "Aufgaben, Entscheidungen und Meilensteine aus deinen Meetings.",
@@ -1301,7 +1296,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "„{folder}“ kann Meetings selbst sammeln und deinem Agenten sagen, was damit zu tun ist.",
   "“{name}” will shape this meeting’s summary.": "„{name}“ prägt die Zusammenfassung dieses Meetings.",
   "“{name}” will shape this summary the next time it is written.": "„{name}“ prägt diese Zusammenfassung, wenn sie das nächste Mal geschrieben wird.",
-  "“{task}” is removed for good.": "„{task}“ wird endgültig entfernt.",
   "Notes": "Notizen",
   "No notes yet": "Noch keine Notizen",
   "Start writing…": "Einfach losschreiben…",
@@ -1447,5 +1441,74 @@
   "{count} tasks due today": {
     "one": "{count} Aufgabe heute fällig",
     "other": "{count} Aufgaben heute fällig"
-  }
+  },
+  "AI": "KI",
+  "About": "Über",
+  "Add to Favorites": "Zu Favoriten hinzufügen",
+  "Analytics": "Statistik",
+  "Choose files…": "Dateien auswählen …",
+  "Couldn't read those files.": "Diese Dateien konnten nicht gelesen werden.",
+  "Couldn't save the file. Try again, or pick another place.": "Die Datei konnte nicht gespeichert werden. Versuch es noch einmal oder wähle einen anderen Ort.",
+  "Deleted tasks": "Gelöschte Aufgaben",
+  "Done by their due date": "Bis zum Fälligkeitsdatum erledigt",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Jede Datei wird zu einer Notiz. Ihre „- [ ]“-Zeilen werden zu Aufgaben.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Alle Aufgaben, offen und erledigt, in einer Datei für Tabellenprogramme.",
+  "Export": "Exportieren",
+  "Export tasks as CSV": "Aufgaben als CSV exportieren",
+  "Favorites": "Favoriten",
+  "Import & export": "Import & Export",
+  "Import Markdown": "Markdown importieren",
+  "Markdown": "Markdown",
+  "Meetings per week": "Meetings pro Woche",
+  "Meetings without notes": "Meetings ohne Notizen",
+  "Nothing starred yet": "Noch nichts mit Stern markiert",
+  "Remove from Favorites": "Aus Favoriten entfernen",
+  "Shortcuts": "Kurzbefehle",
+  "Star a meeting, note, task or person to keep it here.": "Markiere ein Meeting, eine Notiz, eine Aufgabe oder eine Person mit einem Stern, um sie hier zu behalten.",
+  "Tasks created": "Erstellte Aufgaben",
+  "Tasks done": "Erledigte Aufgaben",
+  "Theme": "Design",
+  "Time in meetings": "Zeit in Meetings",
+  "Too big to import": "Zu groß zum Importieren",
+  "You spoke": "Dein Redeanteil",
+  "“{task}” moves to the Trash.": "„{task}“ wird in den Papierkorb verschoben.",
+  "Added {count} notes.": {
+    "one": "1 Notiz hinzugefügt.",
+    "other": "{count} Notizen hinzugefügt."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Gelöschte Aufgaben bleiben 1 Tag im Papierkorb und werden dann endgültig gelöscht.",
+    "other": "Gelöschte Aufgaben bleiben {count} Tage im Papierkorb und werden dann endgültig gelöscht."
+  },
+  "Import {count} notes": {
+    "one": "1 Notiz importieren",
+    "other": "{count} Notizen importieren"
+  },
+  "Saved {count} tasks.": {
+    "one": "1 Aufgabe gespeichert.",
+    "other": "{count} Aufgaben gespeichert."
+  },
+  "The last {count} weeks.": {
+    "one": "Die letzte Woche.",
+    "other": "Die letzten {count} Wochen."
+  },
+  "{count} tasks": {
+    "one": "1 Aufgabe",
+    "other": "{count} Aufgaben"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 Aufgabe wird endgültig gelöscht.",
+    "other": "{count} Aufgaben werden endgültig gelöscht."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Ihre „- [ ]“-Zeilen ergaben 1 Aufgabe.",
+    "other": "Ihre „- [ ]“-Zeilen ergaben {count} Aufgaben."
+  },
+  "Imported before": "Schon importiert",
+  "Not readable as text": "Nicht als Text lesbar",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Meetings, Notizen und Aufgaben im Papierkorb werden nach {count} Tag endgültig gelöscht.",
+    "other": "Meetings, Notizen und Aufgaben im Papierkorb werden nach {count} Tagen endgültig gelöscht."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Nur die ersten {max} Dateien werden gezeigt. Ausgelassen: {left}."
 }

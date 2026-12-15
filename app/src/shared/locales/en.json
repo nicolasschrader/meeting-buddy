@@ -87,10 +87,6 @@
     "one": "Meetings you remove stay in the Trash for {count} day, then they're deleted for good.",
     "other": "Meetings you remove stay in the Trash for {count} days, then they're deleted for good."
   },
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Meetings in the Trash are deleted for good after 1 day, with their recordings.",
-    "other": "Meetings in the Trash are deleted for good after {count} days, with their recordings."
-  },
   "{count} meetings, with their notes, transcripts and recordings, are removed from this Mac for good.": {
     "one": "1 meeting, with its notes, transcript and recordings, is removed from this Mac for good.",
     "other": "{count} meetings, with their notes, transcripts and recordings, are removed from this Mac for good."
@@ -560,5 +556,41 @@
   "{count} tasks due today": {
     "one": "{count} task due today",
     "other": "{count} tasks due today"
+  },
+  "Added {count} notes.": {
+    "one": "Added 1 note.",
+    "other": "Added {count} notes."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Deleted tasks stay in the Trash for 1 day, then they’re deleted for good.",
+    "other": "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good."
+  },
+  "Import {count} notes": {
+    "one": "Import 1 note",
+    "other": "Import {count} notes"
+  },
+  "Saved {count} tasks.": {
+    "one": "Saved 1 task.",
+    "other": "Saved {count} tasks."
+  },
+  "The last {count} weeks.": {
+    "one": "The last week.",
+    "other": "The last {count} weeks."
+  },
+  "{count} tasks": {
+    "one": "1 task",
+    "other": "{count} tasks"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 task is deleted for good.",
+    "other": "{count} tasks are deleted for good."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Their “- [ ]” lines made 1 task.",
+    "other": "Their “- [ ]” lines made {count} tasks."
+  },
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Meetings, notes and tasks in the Trash are deleted for good after {count} day.",
+    "other": "Meetings, notes and tasks in the Trash are deleted for good after {count} days."
   }
 }

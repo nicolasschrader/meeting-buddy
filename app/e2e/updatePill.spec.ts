@@ -178,9 +178,9 @@ test('keeps update and AI download controls visible available in their respectiv
       const [card] = await window.yogurt.meetings.cards({ limit: 1 })
       await window.yogurt.meetings.trash(card.id)
       await window.yogurt.meetings.start(null)
-      await window.yogurt.nav.go('/trash')
+      await window.yogurt.nav.go('/chat')
     })
-    await expect(page.getByTestId('trash-empty')).toBeVisible()
+    // the Trash is a Settings section now, so its Empty Trash no longer shares the page header
     await expect(page.getByTestId('recording-return')).toBeVisible()
     for (const locale of ['en', 'de', 'ar']) {
       await page.evaluate(locale => window.yogurt.settings.setLanguage(locale), locale)
@@ -192,8 +192,8 @@ test('keeps update and AI download controls visible available in their respectiv
         if (collapsed) await expect(corner).not.toBeInViewport()
         else await expect(corner).toBeInViewport()
         await expect.poll(() => page.evaluate((collapsed) => {
-          const controls = [...document.querySelectorAll<HTMLElement>('#workspace-sidebar:not([inert]) [data-testid="corner-menu-button"], [data-testid="notes-setup-open"], [data-testid="recording-return"], [data-testid="trash-empty"], .workspace-sidebar-toggle')]
-          return controls.length === (collapsed ? 4 : 5) && controls.every((control, index) => {
+          const controls = [...document.querySelectorAll<HTMLElement>('#workspace-sidebar:not([inert]) [data-testid="corner-menu-button"], [data-testid="notes-setup-open"], [data-testid="recording-return"], .workspace-sidebar-toggle')]
+          return controls.length === (collapsed ? 3 : 4) && controls.every((control, index) => {
             const box = control.getBoundingClientRect()
             return box.width >= (control.matches('.workspace-sidebar-toggle, .corner-trigger') ? 28 : 44)
               && box.x >= 0 && box.right <= innerWidth
@@ -223,7 +223,7 @@ test('Later survives a renderer reload but Settings still offers Restart', async
     expect(await restarts(app)).toBe(0)
     await page.reload(); await expect(page.getByTestId('home')).toBeVisible()
     await expect(page.getByTestId('corner-notice-dot')).toBeVisible()
-    await page.evaluate(() => window.yogurt.nav.go('/settings'))
+    await page.evaluate(() => window.yogurt.nav.go('/settings/about'))
     await expect(page.getByTestId('updates-restart')).toBeVisible()
     await expect(page.getByTestId('updates-state')).toHaveAttribute('data-state', 'ready')
     await expect(page.getByTestId('updates-toggle')).toHaveAttribute('aria-checked', 'true')

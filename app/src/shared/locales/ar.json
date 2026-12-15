@@ -259,14 +259,6 @@
   "Meeting controls": "عناصر التحكم في الاجتماع",
   "Meeting view": "عرض الاجتماع",
   "Meetings": "الاجتماعات",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "zero": "تُحذف الاجتماعات في سلة المهملات نهائيًا مع تسجيلاتها.",
-    "one": "تُحذف الاجتماعات في سلة المهملات نهائيًا بعد يوم واحد، مع تسجيلاتها.",
-    "two": "تُحذف الاجتماعات في سلة المهملات نهائيًا بعد يومين، مع تسجيلاتها.",
-    "few": "تُحذف الاجتماعات في سلة المهملات نهائيًا بعد {count} أيام، مع تسجيلاتها.",
-    "many": "تُحذف الاجتماعات في سلة المهملات نهائيًا بعد {count} يومًا، مع تسجيلاتها.",
-    "other": "تُحذف الاجتماعات في سلة المهملات نهائيًا بعد {count} يوم، مع تسجيلاتها."
-  },
   "Megaphone": "مكبر صوت",
   "Microphone": "الميكروفون",
   "Microphone is on. Your next recording uses it.": "الميكروفون مفعّل. سيستخدمه تسجيلك التالي.",
@@ -1289,7 +1281,6 @@
   "Summary template": "قالب الملخص",
   "Summary template: {name}": "قالب الملخص: {name}",
   "Task actions": "إجراءات المهمة",
-  "Task deleted": "تم حذف المهمة",
   "Tasks": "المهام",
   "Tasks & Actions": "المهام والإجراءات",
   "Tasks, decisions and milestones from your meetings.": "المهام والقرارات والمراحل الرئيسية من اجتماعاتك.",
@@ -1388,7 +1379,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "يمكن لـ «{folder}» جمع الاجتماعات بنفسه وإخبار وكيلك بما يفعله بها.",
   "“{name}” will shape this meeting’s summary.": "سيُشكّل «{name}» ملخص هذا الاجتماع.",
   "“{name}” will shape this summary the next time it is written.": "سيُشكّل «{name}» هذا الملخص في المرة القادمة التي يُكتب فيها.",
-  "“{task}” is removed for good.": "ستُزال «{task}» نهائيًا.",
   "Notes": "الملاحظات",
   "No notes yet": "لا توجد ملاحظات بعد",
   "Start writing…": "ابدأ الكتابة…",
@@ -1554,5 +1544,110 @@
     "few": "{count} مهام مستحقة اليوم",
     "many": "{count} مهمة مستحقة اليوم",
     "other": "{count} مهمة مستحقة اليوم"
-  }
+  },
+  "AI": "الذكاء الاصطناعي",
+  "About": "حول",
+  "Add to Favorites": "إضافة إلى المفضلة",
+  "Analytics": "الإحصاءات",
+  "Choose files…": "اختيار ملفات…",
+  "Couldn't read those files.": "تعذّرت قراءة هذه الملفات.",
+  "Couldn't save the file. Try again, or pick another place.": "تعذّر حفظ الملف. حاول مرة أخرى أو اختر مكانًا آخر.",
+  "Deleted tasks": "المهام المحذوفة",
+  "Done by their due date": "أُنجزت قبل موعدها",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "يصبح كل ملف ملاحظة، وتصبح أسطر „- [ ]” فيه مهام.",
+  "Every task, open and done, in one file a spreadsheet opens.": "كل المهام، المفتوحة والمنجزة، في ملف واحد يفتحه برنامج جداول البيانات.",
+  "Export": "تصدير",
+  "Export tasks as CSV": "تصدير المهام بتنسيق CSV",
+  "Favorites": "المفضلة",
+  "Import & export": "الاستيراد والتصدير",
+  "Import Markdown": "استيراد Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "الاجتماعات أسبوعيًا",
+  "Meetings without notes": "اجتماعات بلا ملاحظات",
+  "Nothing starred yet": "لا شيء مميز بنجمة بعد",
+  "Remove from Favorites": "إزالة من المفضلة",
+  "Shortcuts": "الاختصارات",
+  "Star a meeting, note, task or person to keep it here.": "ميّز اجتماعًا أو ملاحظة أو مهمة أو شخصًا بنجمة لتجده هنا.",
+  "Tasks created": "المهام المنشأة",
+  "Tasks done": "المهام المنجزة",
+  "Theme": "السمة",
+  "Time in meetings": "الوقت في الاجتماعات",
+  "Too big to import": "أكبر من أن يُستورد",
+  "You spoke": "نسبة حديثك",
+  "“{task}” moves to the Trash.": "تنتقل „{task}” إلى سلة المهملات.",
+  "Added {count} notes.": {
+    "zero": "لم تتم إضافة أي ملاحظة.",
+    "one": "تمت إضافة ملاحظة واحدة.",
+    "two": "تمت إضافة ملاحظتين.",
+    "few": "تمت إضافة {count} ملاحظات.",
+    "many": "تمت إضافة {count} ملاحظة.",
+    "other": "تمت إضافة {count} ملاحظة."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "zero": "تُحذف المهام المحذوفة نهائيًا على الفور.",
+    "one": "تبقى المهام المحذوفة في سلة المهملات يومًا واحدًا ثم تُحذف نهائيًا.",
+    "two": "تبقى المهام المحذوفة في سلة المهملات يومين ثم تُحذف نهائيًا.",
+    "few": "تبقى المهام المحذوفة في سلة المهملات {count} أيام ثم تُحذف نهائيًا.",
+    "many": "تبقى المهام المحذوفة في سلة المهملات {count} يومًا ثم تُحذف نهائيًا.",
+    "other": "تبقى المهام المحذوفة في سلة المهملات {count} يوم ثم تُحذف نهائيًا."
+  },
+  "Import {count} notes": {
+    "zero": "لا ملاحظات للاستيراد",
+    "one": "استيراد ملاحظة واحدة",
+    "two": "استيراد ملاحظتين",
+    "few": "استيراد {count} ملاحظات",
+    "many": "استيراد {count} ملاحظة",
+    "other": "استيراد {count} ملاحظة"
+  },
+  "Saved {count} tasks.": {
+    "zero": "لم تُحفظ أي مهمة.",
+    "one": "تم حفظ مهمة واحدة.",
+    "two": "تم حفظ مهمتين.",
+    "few": "تم حفظ {count} مهام.",
+    "many": "تم حفظ {count} مهمة.",
+    "other": "تم حفظ {count} مهمة."
+  },
+  "The last {count} weeks.": {
+    "zero": "لا أسابيع.",
+    "one": "الأسبوع الأخير.",
+    "two": "الأسبوعان الأخيران.",
+    "few": "آخر {count} أسابيع.",
+    "many": "آخر {count} أسبوعًا.",
+    "other": "آخر {count} أسبوع."
+  },
+  "{count} tasks": {
+    "zero": "لا مهام",
+    "one": "مهمة واحدة",
+    "two": "مهمتان",
+    "few": "{count} مهام",
+    "many": "{count} مهمة",
+    "other": "{count} مهمة"
+  },
+  "{count} tasks are deleted for good.": {
+    "zero": "لا تُحذف أي مهمة.",
+    "one": "تُحذف مهمة واحدة نهائيًا.",
+    "two": "تُحذف مهمتان نهائيًا.",
+    "few": "تُحذف {count} مهام نهائيًا.",
+    "many": "تُحذف {count} مهمة نهائيًا.",
+    "other": "تُحذف {count} مهمة نهائيًا."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "zero": "لم تنتج أسطر „- [ ]” أي مهمة.",
+    "one": "أنتجت أسطر „- [ ]” مهمة واحدة.",
+    "two": "أنتجت أسطر „- [ ]” مهمتين.",
+    "few": "أنتجت أسطر „- [ ]” {count} مهام.",
+    "many": "أنتجت أسطر „- [ ]” {count} مهمة.",
+    "other": "أنتجت أسطر „- [ ]” {count} مهمة."
+  },
+  "Imported before": "مستورد من قبل",
+  "Not readable as text": "لا يمكن قراءته كنص",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "zero": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا.",
+    "one": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد يوم واحد.",
+    "two": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد يومين.",
+    "few": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد {count} أيام.",
+    "many": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد {count} يومًا.",
+    "other": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد {count} يوم."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "تظهر أول {max} ملفًا فقط. المستبعد: {left}."
 }

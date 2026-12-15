@@ -255,12 +255,6 @@
   "Meeting controls": "Sterowanie spotkaniem",
   "Meeting view": "Widok spotkania",
   "Meetings": "Spotkania",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Spotkania w Koszu są usuwane na zawsze po {count} dniu, razem z nagraniami.",
-    "few": "Spotkania w Koszu są usuwane na zawsze po {count} dniach, razem z nagraniami.",
-    "many": "Spotkania w Koszu są usuwane na zawsze po {count} dniach, razem z nagraniami.",
-    "other": "Spotkania w Koszu są usuwane na zawsze po {count} dnia, razem z nagraniami."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "Mikrofon jest włączony. Użyje go następne nagranie.",
@@ -1280,7 +1274,6 @@
   "Summary template": "Szablon podsumowania",
   "Summary template: {name}": "Szablon podsumowania: {name}",
   "Task actions": "Działania zadania",
-  "Task deleted": "Usunięto zadanie",
   "Tasks": "Zadania",
   "Tasks & Actions": "Zadania i działania",
   "Tasks, decisions and milestones from your meetings.": "Zadania, decyzje i kamienie milowe z Twoich spotkań.",
@@ -1363,7 +1356,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "„{folder}” może samodzielnie zbierać spotkania i mówić agentowi, co z nimi zrobić.",
   "“{name}” will shape this meeting’s summary.": "„{name}” nada kształt podsumowaniu tego spotkania.",
   "“{name}” will shape this summary the next time it is written.": "„{name}” nada kształt temu podsumowaniu przy następnym pisaniu.",
-  "“{task}” is removed for good.": "„{task}” zostanie usunięte na zawsze.",
   "Notes": "Notatki",
   "No notes yet": "Nie ma jeszcze notatek",
   "Start writing…": "Zacznij pisać…",
@@ -1519,5 +1511,92 @@
     "few": "{count} zadania na dziś",
     "many": "{count} zadań na dziś",
     "other": "{count} zadania na dziś"
-  }
+  },
+  "AI": "AI",
+  "About": "Informacje",
+  "Add to Favorites": "Dodaj do ulubionych",
+  "Analytics": "Statystyki",
+  "Choose files…": "Wybierz pliki…",
+  "Couldn't read those files.": "Nie udało się odczytać tych plików.",
+  "Couldn't save the file. Try again, or pick another place.": "Nie udało się zapisać pliku. Spróbuj ponownie lub wybierz inne miejsce.",
+  "Deleted tasks": "Usunięte zadania",
+  "Done by their due date": "Wykonane w terminie",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Każdy plik staje się notatką. Jego wiersze „- [ ]” stają się zadaniami.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Wszystkie zadania, otwarte i wykonane, w jednym pliku, który otworzy arkusz kalkulacyjny.",
+  "Export": "Eksportuj",
+  "Export tasks as CSV": "Eksportuj zadania jako CSV",
+  "Favorites": "Ulubione",
+  "Import & export": "Import i eksport",
+  "Import Markdown": "Importuj Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Spotkania w tygodniu",
+  "Meetings without notes": "Spotkania bez notatek",
+  "Nothing starred yet": "Nic jeszcze nie ma gwiazdki",
+  "Remove from Favorites": "Usuń z ulubionych",
+  "Shortcuts": "Skróty",
+  "Star a meeting, note, task or person to keep it here.": "Oznacz gwiazdką spotkanie, notatkę, zadanie lub osobę, aby mieć je tutaj.",
+  "Tasks created": "Utworzone zadania",
+  "Tasks done": "Wykonane zadania",
+  "Theme": "Motyw",
+  "Time in meetings": "Czas na spotkaniach",
+  "Too big to import": "Za duży do importu",
+  "You spoke": "Twój udział w rozmowie",
+  "“{task}” moves to the Trash.": "„{task}” trafia do kosza.",
+  "Added {count} notes.": {
+    "one": "Dodano {count} notatkę.",
+    "few": "Dodano {count} notatki.",
+    "many": "Dodano {count} notatek.",
+    "other": "Dodano {count} notatki."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Usunięte zadania zostają w koszu przez {count} dzień, a potem są usuwane na zawsze.",
+    "few": "Usunięte zadania zostają w koszu przez {count} dni, a potem są usuwane na zawsze.",
+    "many": "Usunięte zadania zostają w koszu przez {count} dni, a potem są usuwane na zawsze.",
+    "other": "Usunięte zadania zostają w koszu przez {count} dni, a potem są usuwane na zawsze."
+  },
+  "Import {count} notes": {
+    "one": "Importuj {count} notatkę",
+    "few": "Importuj {count} notatki",
+    "many": "Importuj {count} notatek",
+    "other": "Importuj {count} notatki"
+  },
+  "Saved {count} tasks.": {
+    "one": "Zapisano {count} zadanie.",
+    "few": "Zapisano {count} zadania.",
+    "many": "Zapisano {count} zadań.",
+    "other": "Zapisano {count} zadania."
+  },
+  "The last {count} weeks.": {
+    "one": "Ostatni {count} tydzień.",
+    "few": "Ostatnie {count} tygodnie.",
+    "many": "Ostatnie {count} tygodni.",
+    "other": "Ostatnie {count} tygodnie."
+  },
+  "{count} tasks": {
+    "one": "{count} zadanie",
+    "few": "{count} zadania",
+    "many": "{count} zadań",
+    "other": "{count} zadania"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} zadanie zostanie usunięte na zawsze.",
+    "few": "{count} zadania zostaną usunięte na zawsze.",
+    "many": "{count} zadań zostanie usuniętych na zawsze.",
+    "other": "{count} zadania zostaną usunięte na zawsze."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Z wierszy „- [ ]” powstało {count} zadanie.",
+    "few": "Z wierszy „- [ ]” powstały {count} zadania.",
+    "many": "Z wierszy „- [ ]” powstało {count} zadań.",
+    "other": "Z wierszy „- [ ]” powstały {count} zadania."
+  },
+  "Imported before": "Już zaimportowano",
+  "Not readable as text": "Nie da się odczytać jako tekstu",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Spotkania, notatki i zadania z kosza są usuwane na zawsze po {count} dniu.",
+    "few": "Spotkania, notatki i zadania z kosza są usuwane na zawsze po {count} dniach.",
+    "many": "Spotkania, notatki i zadania z kosza są usuwane na zawsze po {count} dniach.",
+    "other": "Spotkania, notatki i zadania z kosza są usuwane na zawsze po {count} dnia."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Widać tylko pierwsze {max} plików. Pominięto: {left}."
 }

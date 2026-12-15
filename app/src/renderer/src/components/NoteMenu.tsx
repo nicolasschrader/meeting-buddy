@@ -1,7 +1,7 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { usePopoverPresence } from '../motion'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { AudioLines, ChevronRight, Ellipsis, Folder as FolderIcon, Mic, Pencil, RotateCcw, Trash2 } from './Icons'
+import { AudioLines, ChevronRight, Ellipsis, Folder as FolderIcon, Mic, Pencil, RotateCcw, Star, Trash2 } from './Icons'
 import { RegenerateForm } from './RegenerateForm'
 import { t } from '../../../shared/i18n'
 import { RecordingMenuItems, type RecordingMenuActions } from './RecordingMenuItems'
@@ -18,7 +18,7 @@ export function summaryAction({ hasSummary, hasContent, recording, busy, downloa
 }
 
 /** The note's actions share one menu and one anchor for folders and generation. */
-export function NoteMenu({ recordingActions, onResume, onRecord, resumeDisabled, transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain }: {
+export function NoteMenu({ recordingActions, onResume, onRecord, resumeDisabled, transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain, favorite }: {
   recordingActions?: RecordingMenuActions
   onResume?: () => void; resumeDisabled?: boolean
   /** a note of its own records only when asked, from here */
@@ -29,6 +29,8 @@ export function NoteMenu({ recordingActions, onResume, onRecord, resumeDisabled,
   trashed?: boolean
   generation: ReturnType<typeof summaryAction>; hasSummary: boolean; edited: boolean
   rewriteOpen: boolean; setRewriteOpen: (open: boolean) => void; onWriteAgain: (note: string) => void
+  /** starred or not (Favorites) */
+  favorite?: { on: boolean; toggle(): void }
 }) {
   const [open, setOpen] = useState<false | 'pointer' | 'keyboard'>(false)
   const presence = usePopoverPresence(rewriteOpen && generation ? 'rewrite' : open)
@@ -76,6 +78,9 @@ export function NoteMenu({ recordingActions, onResume, onRecord, resumeDisabled,
           <button role="menuitem" data-testid="note-rename" onClick={() => run(onRename)} className={row}>
             <Pencil size={15} aria-hidden="true" className="text-muted" />{t('Rename')}
           </button>
+          {favorite && <button role="menuitem" data-testid="note-favorite" aria-pressed={favorite.on} onClick={() => run(favorite.toggle)} className={row}>
+            <Star size={15} aria-hidden="true" className="text-muted" fill={favorite.on ? 'currentColor' : 'none'} />{favorite.on ? t('Remove from Favorites') : t('Add to Favorites')}
+          </button>}
           {folders && <button role="menuitem" data-testid="note-add-to-folder" aria-haspopup="menu" onClick={() => {
             setInFolders(true)
             // the list takes the menu's place: keyboard focus moves to its first folder

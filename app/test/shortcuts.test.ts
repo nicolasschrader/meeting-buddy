@@ -22,10 +22,9 @@ describe.each(['darwin', 'win32', 'linux'])('on %s', (os) => {
   it('names every shortcut once', () => expect(dupes(mine.map((s) => s.id))).toEqual([]))
 })
 
-it('opens the pages by the table: ⌘1 Today … ⌘6 Notes, ⌘8 Trash, ⌘9 People, ⌘0 left to zoom', () => {
+it('opens the pages by the table: ⌘1 Today … ⌘6 Notes, ⌘7 Analytics, ⌘8 Trash, ⌘9 People, ⌘0 left to zoom', () => {
   const page = (n: number) => SHORTCUTS.find((s) => s.keys === `⌘${n}`)
-  expect([1, 2, 3, 4, 5, 6, 8, 9].map((n) => page(n)?.route)).toEqual(['/today', '/upcoming', '/calendar', '', '/timeline', '/notes', '/trash', '/people'])
-  expect(page(7)).toBeUndefined()
+  expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => page(n)?.route)).toEqual(['/today', '/upcoming', '/calendar', '', '/timeline', '/notes', '/settings/analytics', '/trash', '/people'])
   expect(page(0)?.id).toBe('zoom-reset')
   expect(['⇧⌘A', '⌘J', '⌘N', '⌃⌘T', '⌥⌘N', '⌃⌘R', '⌘/'].map((k) => SHORTCUTS.filter((s) => s.keys === k).map((s) => s.id)))
     .toEqual([['ask'], ['ask-toggle'], ['new-item'], ['new-task'], ['new-note'], ['record'], ['shortcuts', 'more-blocks']])

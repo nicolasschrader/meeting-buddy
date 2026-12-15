@@ -76,7 +76,7 @@ it.each([false, true])('AI app toggles save independently without overwriting si
     set: vi.fn(async () => { await read.promise; return { ...initial, enabled: false } }),
     setChanges: vi.fn(async () => { await changes.promise; return { ...initial, changes: true } }),
   } } })
-  const settings = host(() => Settings({ focus: 'connections' }), [{}, 'notDetermined', {}])
+  const settings = host(() => Settings({ focus: 'ai' }), [{}, 'notDetermined', {}])
   const component = elements(settings()).find(e => typeof e.type === 'function' && e.type.name === 'AiApps')!
   const appState = [initial]
   const apps = host(() => (component.type as Function)(component.props), appState)

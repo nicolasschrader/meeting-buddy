@@ -108,10 +108,10 @@ test('@everywhere search returns focus with the same ring the opener had', async
     }
     await opener.click()
     await page.keyboard.press('ControlOrMeta+k')
-    await page.getByTestId('search-input').fill('trash')
-    await expect(page.getByTestId('command-trash')).toHaveAttribute('aria-selected', 'true')
+    await page.getByTestId('search-input').fill('favorites')
+    await expect(page.getByTestId('command-favorites')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
-    await expect(page.getByTestId('trash-page')).toBeVisible()
+    await expect(page.getByTestId('favorites-page')).toBeVisible()
     await expect(search).toHaveCount(0)
     await expect(opener).toBeFocused()
     await expect(opener).toHaveCSS('outline-style', 'none')
@@ -125,7 +125,7 @@ test('@everywhere search returns focus with the same ring the opener had', async
     await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true)
 
     if (await page.evaluate(() => window.yogurt.capabilities.calendarLink)) {
-      await openFromCorner(page, 'settings-open', 'connections')
+      await openFromCorner(page, 'settings-open', 'calendar')
       await expect(page.getByTestId('calendar-link-add')).toHaveAttribute('aria-expanded', 'true')
       const input = page.getByTestId('calendar-link-input')
       await expect(input).toBeVisible()
@@ -170,7 +170,8 @@ test('a future date command opens Meetings on that agenda day and its week', asy
     await expect(agenda.getByRole('button', { name: 'Sunday, November 12', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await jump()
     await expect(agenda.getByRole('button', { name: 'Saturday, November 11', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await openFromCorner(page, 'nav-trash')
+    // Trash is a sheet over Meetings now; another page leaves Meetings for real
+    await page.getByTestId('nav-chat').click()
     await page.getByTestId('nav-home').click()
     await expect(page.getByRole('button', { name: 'Show Agenda' })).toBeVisible()
   } finally { await app.close() }
@@ -235,7 +236,8 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
   const { app, page } = await launch()
   try {
     for (const [id, shortcut, key, screen] of [
-      ['trash', '⌘8', 'Meta+8', 'trash-page'], ['settings', '⌘,', 'Meta+,', 'settings'], ['meetings', '⌘4', 'Meta+4', 'home'],
+      // ⌘, over the open sheet leaves it as it is, so Settings goes first: the Trash is one of its sections
+      ['settings', '⌘,', 'Meta+,', 'settings'], ['meetings', '⌘4', 'Meta+4', 'home'], ['trash', '⌘8', 'Meta+8', 'trash-page'],
     ]) {
       await page.keyboard.press('Meta+k')
       await page.getByTestId('search-input').fill(id)
@@ -247,6 +249,7 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
       await expect(page.getByTestId('search')).toHaveCount(0)
       await expect(page.getByTestId(screen)).toBeVisible()
     }
+    await page.keyboard.press('Escape')
     // Ask Buddy is taught as ⇧⌘A, which asks as ⌘J does
     await page.keyboard.press('Meta+k')
     await page.getByTestId('search-input').fill('chat')
@@ -291,6 +294,7 @@ test('the command palette opens pages and folders and changes appearance and set
     }
     await command('settings', 'settings')
     await expect(page.getByTestId('settings')).toBeVisible()
+    await page.getByTestId('settings-nav-appearance').click()
     await command('dark', 'theme-dark')
     expect((await page.evaluate(() => window.yogurt.settings.get())).theme).toBe('dark')
     await expect(page.getByTestId('settings-theme')).toHaveAttribute('data-value', 'dark')
@@ -735,10 +739,10 @@ test('back and forward restore Settings and a paged meeting list to the same scr
     await expect.poll(() => page.getByTestId('past-note').count()).toBeGreaterThan(40)
     await library.evaluate(el => el.scrollTop = 2700)
     const homeTop = await library.evaluate(el => el.scrollTop)
-    await page.keyboard.press('Meta+,')
+    await page.evaluate(() => window.yogurt.nav.go('/settings/recording'))
     const settings = page.locator('.settings-scroll')
     await expect(page.getByTestId('settings')).toBeVisible()
-    await page.getByRole('link', { name: 'View on GitHub' }).scrollIntoViewIfNeeded()
+    await settings.evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }))
     const settingsTop = await settings.evaluate(el => el.scrollTop)
     expect(settingsTop).toBeGreaterThan(0)
     await page.keyboard.press('Meta+[')

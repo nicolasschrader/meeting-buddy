@@ -255,12 +255,6 @@
   "Meeting controls": "Управление встречей",
   "Meeting view": "Вид встречи",
   "Meetings": "Встречи",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Встречи в Корзине удаляются навсегда через {count} день, вместе с записями.",
-    "few": "Встречи в Корзине удаляются навсегда через {count} дня, вместе с записями.",
-    "many": "Встречи в Корзине удаляются навсегда через {count} дней, вместе с записями.",
-    "other": "Встречи в Корзине удаляются навсегда через {count} дня, вместе с записями."
-  },
   "Megaphone": "Мегафон",
   "Microphone": "Микрофон",
   "Microphone is on. Your next recording uses it.": "Микрофон включён. Следующая запись будет его использовать.",
@@ -1272,7 +1266,6 @@
   "Summary template": "Шаблон сводки",
   "Summary template: {name}": "Шаблон сводки: {name}",
   "Task actions": "Действия с задачей",
-  "Task deleted": "Задача удалена",
   "Tasks": "Задачи",
   "Tasks & Actions": "Задачи и действия",
   "Tasks, decisions and milestones from your meetings.": "Задачи, решения и вехи из ваших встреч.",
@@ -1355,7 +1348,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "«{folder}» может сама собирать встречи и сообщать агенту, что с ними делать.",
   "“{name}” will shape this meeting’s summary.": "«{name}» определит вид сводки этой встречи.",
   "“{name}” will shape this summary the next time it is written.": "«{name}» определит вид этой сводки, когда она будет написана в следующий раз.",
-  "“{task}” is removed for good.": "«{task}» будет удалена навсегда.",
   "Notes": "Заметки",
   "No notes yet": "Заметок пока нет",
   "Start writing…": "Начните писать…",
@@ -1511,5 +1503,92 @@
     "few": "{count} задачи на сегодня",
     "many": "{count} задач на сегодня",
     "other": "{count} задачи на сегодня"
-  }
+  },
+  "AI": "ИИ",
+  "About": "О программе",
+  "Add to Favorites": "Добавить в избранное",
+  "Analytics": "Статистика",
+  "Choose files…": "Выбрать файлы…",
+  "Couldn't read those files.": "Не удалось прочитать эти файлы.",
+  "Couldn't save the file. Try again, or pick another place.": "Не удалось сохранить файл. Попробуйте ещё раз или выберите другое место.",
+  "Deleted tasks": "Удалённые задачи",
+  "Done by their due date": "Выполнено к сроку",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Каждый файл станет заметкой. Её строки «- [ ]» станут задачами.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Все задачи, открытые и выполненные, в одном файле, который откроет таблица.",
+  "Export": "Экспортировать",
+  "Export tasks as CSV": "Экспортировать задачи в CSV",
+  "Favorites": "Избранное",
+  "Import & export": "Импорт и экспорт",
+  "Import Markdown": "Импортировать Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Встречи по неделям",
+  "Meetings without notes": "Встречи без заметок",
+  "Nothing starred yet": "Пока ничего не отмечено звездой",
+  "Remove from Favorites": "Убрать из избранного",
+  "Shortcuts": "Сочетания клавиш",
+  "Star a meeting, note, task or person to keep it here.": "Отметьте звездой встречу, заметку, задачу или человека, чтобы они были здесь.",
+  "Tasks created": "Создано задач",
+  "Tasks done": "Выполнено задач",
+  "Theme": "Тема",
+  "Time in meetings": "Время на встречах",
+  "Too big to import": "Слишком большой для импорта",
+  "You spoke": "Ваша доля разговора",
+  "“{task}” moves to the Trash.": "«{task}» перемещается в корзину.",
+  "Added {count} notes.": {
+    "one": "Добавлена {count} заметка.",
+    "few": "Добавлены {count} заметки.",
+    "many": "Добавлено {count} заметок.",
+    "other": "Добавлены {count} заметки."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Удалённые задачи хранятся в корзине {count} день, а затем удаляются навсегда.",
+    "few": "Удалённые задачи хранятся в корзине {count} дня, а затем удаляются навсегда.",
+    "many": "Удалённые задачи хранятся в корзине {count} дней, а затем удаляются навсегда.",
+    "other": "Удалённые задачи хранятся в корзине {count} дня, а затем удаляются навсегда."
+  },
+  "Import {count} notes": {
+    "one": "Импортировать {count} заметку",
+    "few": "Импортировать {count} заметки",
+    "many": "Импортировать {count} заметок",
+    "other": "Импортировать {count} заметки"
+  },
+  "Saved {count} tasks.": {
+    "one": "Сохранена {count} задача.",
+    "few": "Сохранены {count} задачи.",
+    "many": "Сохранено {count} задач.",
+    "other": "Сохранены {count} задачи."
+  },
+  "The last {count} weeks.": {
+    "one": "Последняя {count} неделя.",
+    "few": "Последние {count} недели.",
+    "many": "Последние {count} недель.",
+    "other": "Последние {count} недели."
+  },
+  "{count} tasks": {
+    "one": "{count} задача",
+    "few": "{count} задачи",
+    "many": "{count} задач",
+    "other": "{count} задачи"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} задача будет удалена навсегда.",
+    "few": "{count} задачи будут удалены навсегда.",
+    "many": "{count} задач будут удалены навсегда.",
+    "other": "{count} задачи будут удалены навсегда."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Из строк «- [ ]» получилась {count} задача.",
+    "few": "Из строк «- [ ]» получились {count} задачи.",
+    "many": "Из строк «- [ ]» получилось {count} задач.",
+    "other": "Из строк «- [ ]» получились {count} задачи."
+  },
+  "Imported before": "Уже импортировано",
+  "Not readable as text": "Не читается как текст",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Встречи, заметки и задачи в корзине удаляются навсегда через {count} день.",
+    "few": "Встречи, заметки и задачи в корзине удаляются навсегда через {count} дня.",
+    "many": "Встречи, заметки и задачи в корзине удаляются навсегда через {count} дней.",
+    "other": "Встречи, заметки и задачи в корзине удаляются навсегда через {count} дня."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Показаны только первые {max} файлов. Пропущено: {left}."
 }

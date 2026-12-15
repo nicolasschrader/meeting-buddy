@@ -255,12 +255,6 @@
   "Meeting controls": "Керування зустріччю",
   "Meeting view": "Вигляд зустрічі",
   "Meetings": "Зустрічі",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Зустрічі в Кошику видаляються назавжди через {count} день, разом із записами.",
-    "few": "Зустрічі в Кошику видаляються назавжди через {count} дні, разом із записами.",
-    "many": "Зустрічі в Кошику видаляються назавжди через {count} днів, разом із записами.",
-    "other": "Зустрічі в Кошику видаляються назавжди через {count} дня, разом із записами."
-  },
   "Megaphone": "Мегафон",
   "Microphone": "Мікрофон",
   "Microphone is on. Your next recording uses it.": "Мікрофон увімкнено. Наступний запис його використає.",
@@ -1272,7 +1266,6 @@
   "Summary template": "Шаблон підсумку",
   "Summary template: {name}": "Шаблон підсумку: {name}",
   "Task actions": "Дії із завданням",
-  "Task deleted": "Завдання видалено",
   "Tasks": "Завдання",
   "Tasks & Actions": "Завдання та дії",
   "Tasks, decisions and milestones from your meetings.": "Завдання, рішення й віхи з ваших зустрічей.",
@@ -1355,7 +1348,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "«{folder}» може сама збирати зустрічі й повідомляти агенту, що з ними робити.",
   "“{name}” will shape this meeting’s summary.": "«{name}» визначить вигляд підсумку цієї зустрічі.",
   "“{name}” will shape this summary the next time it is written.": "«{name}» визначить вигляд цього підсумку, коли його буде написано наступного разу.",
-  "“{task}” is removed for good.": "«{task}» буде видалено назавжди.",
   "Notes": "Нотатки",
   "No notes yet": "Нотаток поки немає",
   "Start writing…": "Почніть писати…",
@@ -1511,5 +1503,92 @@
     "few": "{count} завдання на сьогодні",
     "many": "{count} завдань на сьогодні",
     "other": "{count} завдання на сьогодні"
-  }
+  },
+  "AI": "ШІ",
+  "About": "Про програму",
+  "Add to Favorites": "Додати до вибраного",
+  "Analytics": "Статистика",
+  "Choose files…": "Вибрати файли…",
+  "Couldn't read those files.": "Не вдалося прочитати ці файли.",
+  "Couldn't save the file. Try again, or pick another place.": "Не вдалося зберегти файл. Спробуйте ще раз або виберіть інше місце.",
+  "Deleted tasks": "Видалені завдання",
+  "Done by their due date": "Виконано до терміну",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Кожен файл стане нотаткою. Її рядки «- [ ]» стануть завданнями.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Усі завдання, відкриті й виконані, в одному файлі, який відкриє таблиця.",
+  "Export": "Експортувати",
+  "Export tasks as CSV": "Експортувати завдання в CSV",
+  "Favorites": "Вибране",
+  "Import & export": "Імпорт і експорт",
+  "Import Markdown": "Імпортувати Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Зустрічі за тиждень",
+  "Meetings without notes": "Зустрічі без нотаток",
+  "Nothing starred yet": "Поки нічого не позначено зіркою",
+  "Remove from Favorites": "Прибрати з вибраного",
+  "Shortcuts": "Скорочення",
+  "Star a meeting, note, task or person to keep it here.": "Позначте зіркою зустріч, нотатку, завдання або людину, щоб вони були тут.",
+  "Tasks created": "Створено завдань",
+  "Tasks done": "Виконано завдань",
+  "Theme": "Тема",
+  "Time in meetings": "Час на зустрічах",
+  "Too big to import": "Завеликий для імпорту",
+  "You spoke": "Ваша частка розмови",
+  "“{task}” moves to the Trash.": "«{task}» переміщується до кошика.",
+  "Added {count} notes.": {
+    "one": "Додано {count} нотатку.",
+    "few": "Додано {count} нотатки.",
+    "many": "Додано {count} нотаток.",
+    "other": "Додано {count} нотатки."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Видалені завдання зберігаються в кошику {count} день, а потім видаляються назавжди.",
+    "few": "Видалені завдання зберігаються в кошику {count} дні, а потім видаляються назавжди.",
+    "many": "Видалені завдання зберігаються в кошику {count} днів, а потім видаляються назавжди.",
+    "other": "Видалені завдання зберігаються в кошику {count} дні, а потім видаляються назавжди."
+  },
+  "Import {count} notes": {
+    "one": "Імпортувати {count} нотатку",
+    "few": "Імпортувати {count} нотатки",
+    "many": "Імпортувати {count} нотаток",
+    "other": "Імпортувати {count} нотатки"
+  },
+  "Saved {count} tasks.": {
+    "one": "Збережено {count} завдання.",
+    "few": "Збережено {count} завдання.",
+    "many": "Збережено {count} завдань.",
+    "other": "Збережено {count} завдання."
+  },
+  "The last {count} weeks.": {
+    "one": "Останній {count} тиждень.",
+    "few": "Останні {count} тижні.",
+    "many": "Останні {count} тижнів.",
+    "other": "Останні {count} тижні."
+  },
+  "{count} tasks": {
+    "one": "{count} завдання",
+    "few": "{count} завдання",
+    "many": "{count} завдань",
+    "other": "{count} завдання"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} завдання буде видалено назавжди.",
+    "few": "{count} завдання буде видалено назавжди.",
+    "many": "{count} завдань буде видалено назавжди.",
+    "other": "{count} завдання буде видалено назавжди."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "З рядків «- [ ]» вийшло {count} завдання.",
+    "few": "З рядків «- [ ]» вийшло {count} завдання.",
+    "many": "З рядків «- [ ]» вийшло {count} завдань.",
+    "other": "З рядків «- [ ]» вийшло {count} завдання."
+  },
+  "Imported before": "Уже імпортовано",
+  "Not readable as text": "Не читається як текст",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Зустрічі, нотатки й завдання в кошику видаляються назавжди через {count} день.",
+    "few": "Зустрічі, нотатки й завдання в кошику видаляються назавжди через {count} дні.",
+    "many": "Зустрічі, нотатки й завдання в кошику видаляються назавжди через {count} днів.",
+    "other": "Зустрічі, нотатки й завдання в кошику видаляються назавжди через {count} дні."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Показано лише перші {max} файлів. Пропущено: {left}."
 }

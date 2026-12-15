@@ -1,5 +1,5 @@
-import { settingsRoute, settingsSections } from '../../../shared/routes'
-import { sections } from '../settingsSections'
+import { settingsRoute } from '../../../shared/routes'
+import { sections, shownSections } from '../settingsSections'
 import { useDialogFocus } from '../useDialogFocus'
 import { InlineError } from './InlineError'
 import { Dialog } from '@animate-ui/react/primitives/base-ui/dialog'
@@ -7,7 +7,7 @@ import { MotionPopup } from './MotionPopup'
 import { motion } from '../motion'
 import { FolderGlyph } from './FolderAppearance'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Search as SearchIcon, AudioLines, CalendarDays, FileText, LineTasks, Folder as FolderIcon, Keyboard, LogIn, MessageCircle, Monitor, Moon, PanelLeft, Settings, Sun, Trash2, UserRound, X } from './Icons'
+import { Search as SearchIcon, AudioLines, CalendarDays, FileText, LineTasks, Folder as FolderIcon, Keyboard, LogIn, MessageCircle, Monitor, Moon, PanelLeft, Settings, Star, Sun, Trash2, UserRound, X } from './Icons'
 import type { MeetingSearch, SearchPerson, SearchResult, SnippetPart, Folder, Person } from '../../../shared/types'
 import { t, language } from '../../../shared/i18n'
 import { command, keys, keysOf, onMac, osWords } from '../keys'
@@ -167,7 +167,7 @@ export function Search({ task = false, onSearchAll, initial, recent, inSettings 
   const filtered = !!shown.date || shown.people.length > 0
   const navigate = (route: string) => { onNavigate(route) }
   const settingsAction = async (run: () => Promise<void>) => { await run(); onSettingsChange() }
-  const sectionCommands = inSettings ? settingsSections.map(id => ({
+  const sectionCommands = inSettings ? shownSections().map(id => ({
     id: 'settings-' + id, label: sections[id].label(),
     group: t('Go to'), Icon: sections[id].icon, run: () => navigate(settingsRoute(id)),
   })) : []
@@ -177,7 +177,9 @@ export function Search({ task = false, onSearchAll, initial, recent, inSettings 
   }[] = [
     { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: keysOf('meetings') },
     { id: 'chat', synonyms: ['chat'], label: t('Ask Buddy'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keysOf(onMac() ? 'ask' : 'ask-toggle') },
-    { id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keysOf('trash') },
+    { id: 'favorites', label: t('Favorites'), group: t('Go to'), Icon: Star, run: () => navigate('/favorites') },
+    // in Settings its own section's command takes the word
+    ...(inSettings ? [] : [{ id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keysOf('trash') }]),
     { id: 'settings', synonyms: ['preferences', 'prefs'], label: t('Settings'), group: t('Go to'), Icon: Settings, run: () => navigate('/settings'), shortcut: keysOf('settings') },
     ...sectionCommands,
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Go to'), Icon: Keyboard, run: onShortcuts, shortcut: keysOf('shortcuts') },

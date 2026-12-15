@@ -25,7 +25,7 @@ describe('the Trash empties itself', () => {
     const asked: number[] = []
     const removed: string[] = []
     await purgeTrash({
-      store: { trashedBefore: (at) => { asked.push(at); return ['old'] } },
+      store: { trashedBefore: (at) => { asked.push(at); return ['old'] }, eraseTrashedTasks: () => 0 },
       remove: async (id) => { removed.push(id); return 'deleted' },
     }, now)
     expect(asked).toEqual([trashCutoff(now)])
@@ -33,7 +33,7 @@ describe('the Trash empties itself', () => {
     expect(removed).toEqual(['old'])
   })
   it('a failure is left for next time, never thrown', async () => {
-    await expect(purgeTrash({ store: { trashedBefore: () => ['x'] }, remove: async () => { throw new Error('busy') } }, 0)).resolves.toBeUndefined()
+    await expect(purgeTrash({ store: { trashedBefore: () => ['x'], eraseTrashedTasks: () => 0 }, remove: async () => { throw new Error('busy') } }, 0)).resolves.toBeUndefined()
   })
 })
 

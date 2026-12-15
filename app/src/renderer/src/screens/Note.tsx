@@ -168,6 +168,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const [rewriteOpen, setRewriteOpen] = useState(false)
   const [editedHere, setEditedHere] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  // starred here since the note opened; its meeting's favoritedAt until then
+  const [favorite, setFavorite] = useState<boolean>()
   const [deleting, setDeleting] = useState(false)
   const [namingFolder, setNamingFolder] = useState(false)
   /** the bounded reading area holds the chat beside the current view */
@@ -439,7 +441,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             onRecord={m.kind === 'note' && m.state === 'prepared' && !trashed ? () => void startPrepared() : undefined}
             transcription={isNote ? undefined : {reason:transcriptReason,run:()=>void runTranscript(true)}} generation={isNote ? undefined : generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             onWriteAgain={(note) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
-            folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />} />
+            folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />}
+            favorite={trashed ? undefined : { on: favorite ?? m.favoritedAt != null, toggle: () => { const on = !(favorite ?? m.favoritedAt != null); void window.yogurt.favorites.set('meeting', id, on).then(ok => { if (ok) setFavorite(on) }) } }} />
       </div>
       <div className="note-layout relative flex min-w-0 flex-1 flex-col" data-tab-pointer={tabPointer}>
         <header className="note-header note-page-width">

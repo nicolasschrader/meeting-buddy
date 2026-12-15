@@ -570,6 +570,26 @@ export type YogurtApi = {
     views(): Promise<SavedTaskView[]>
     saveView(view: SavedTaskView): Promise<SavedTaskView[]>
     deleteView(id: string): Promise<SavedTaskView[]>
+    /** the Trash's tasks, the last deleted first (trashedAt set on each) */
+    trashed(): Promise<MeetingTask[]>
+    restore(taskId: string): Promise<boolean>
+    /** for good: those, else every task in the Trash; the number gone */
+    erase(taskIds?: string[]): Promise<number>
+    /** asks where to save, then writes every task as CSV */
+    exportCsv(): Promise<{ ok: true; tasks: number } | { ok: false; error: 'cancelled' | 'failed' }>
+  }
+  /** starred meetings, notes, tasks and people */
+  favorites: {
+    list(): Promise<Favorite[]>
+    set(kind: FavoriteKind, id: string, on: boolean): Promise<boolean>
+    onChange(cb: () => void): () => void
+  }
+  analytics: { get(weeks?: number): Promise<Analytics> }
+  /** Markdown files in as notes: pick reads them for a preview, run makes notes of the ones kept */
+  markdownImport: {
+    /** dropped: files picked past the most read at a time */
+    pick(): Promise<{ ok: true; files: MarkdownImportFile[]; dropped: number } | { ok: false; error: 'cancelled' | 'failed' }>
+    run(ids: string[]): Promise<{ notes: number; tasks: number }>
   }
   /** Files and text attached to a meeting, read by summaries and Ask */
   attachments: {
@@ -775,7 +795,26 @@ export type MeetingTask = { id: string; meetingId: string | null; text: string; 
   priority?: TaskPriority
   body?: string
   /** marked as waiting on someone else, since then */
-  waitingSince?: number }
+  waitingSince?: number
+  /** starred: on the Favorites page */
+  favoritedAt?: number
+  /** in the Trash since then (only tasks:trashed lists these) */
+  trashedAt?: number }
+/** What can be starred; a note is a meeting row of its own kind */
+/** Settings › Analytics (main/analytics.ts); ms: recorded time. talk: who spoke, by the transcript's lines */
+export type Analytics = { from: number; to: number; meetings: number; ms: number; withoutNotes: number
+  weeks: Array<{ start: number; meetings: number; ms: number }>
+  folders: Array<{ id: string; name: string; meetings: number; ms: number }>
+  people: Array<{ name: string; email: string | null; meetings: number; ms: number }>
+  talk: { meMs: number; themMs: number }
+  /** created and done in the weeks shown; dueDone: done ones that had a due date, onTime: of those, done by then */
+  tasks: { created: number; done: number; dueDone: number; onTime: number } }
+/** a Markdown file read for the import's preview; id: what import:markdown takes back. too-big files are listed, never imported */
+/** duplicate: a note with this title and these notes is there already. error: too big for a note, or no UTF-8 text */
+export type MarkdownImportFile = { id: string; name: string; title: string; preview: string; tasks: number; duplicate?: true; error?: 'too-big' | 'not-text' }
+export type FavoriteKind = 'meeting' | 'task' | 'person'
+/** A starred thing on the Favorites page. at: a meeting's start, a task's due date (else when made), when a person was last met */
+export type Favorite = { kind: 'meeting' | 'note' | 'task' | 'person'; id: string; title: string; at: number; favoritedAt: number; titleSource?: 'generic'; dayKey?: string }
 /** 1 high, 2 medium, 3 low; none is 0 (left out) */
 /** a meeting, note or day whose notes mention something */
 export type Backlink = { id: string; title: string; kind: 'meeting' | 'note' | 'day'; startedAt: number; dayKey?: string; titleSource?: 'generic'; preview?: string }
@@ -783,7 +822,7 @@ export type Backlink = { id: string; title: string; kind: 'meeting' | 'note' | '
 export type LinkSuggestion = { kind: 'meeting' | 'note' | 'person'; id: string; title: string; detail?: string; at?: number; titleSource?: 'generic'; preview?: string }
 /** someone met: an attendee (by the search's identity) or a task's owner with an address; no email, no page of their own */
 export type PersonCard = { email: string | null; name: string; company: string | null; role: string | null; domain: string | null; meetings: number; openTasks: number }
-export type PersonView = { email: string; name: string; company: string | null; role: string | null; phone: string | null; notes: string; domain: string | null
+export type PersonView = { email: string; name: string; company: string | null; role: string | null; phone: string | null; notes: string; domain: string | null; favoritedAt?: number
   meetings: Array<{ id: string; title: string; startedAt: number; kind: 'meeting' | 'note' | 'day' }>; tasks: MeetingTask[] }
 /** a person's own fields (people:update); blank clears */
 export type PersonPatch = { company?: string | null; role?: string | null; phone?: string | null; notes?: string | null }

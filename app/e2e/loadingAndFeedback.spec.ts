@@ -43,6 +43,7 @@ test('first reads have skeletons; a loaded transcript stays mounted across tabs'
     await expect(page.getByTestId('meetings-loading')).toBeVisible()
     await expect(page.getByTestId('trash-none')).toHaveCount(0)
     await expect(page.getByTestId('trash-none')).toBeVisible()
+    await page.keyboard.press('Escape')
     await page.getByTestId('nav-chat').click()
     await expect(page.getByTestId('chat-loading')).toBeVisible()
     await expect(page.getByTestId('chat-loading')).toHaveCount(0)
@@ -120,7 +121,8 @@ test('the same Undo toast clears docked controls across pages and stays reachabl
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.evaluate(() => window.yogurt.nav.go('/trash'))
     await expect(page.getByTestId('trash-page')).toBeVisible()
-    await expectPosition()
+    // the Trash is a Settings section too: a sheet over the thread
+    await expectPosition(threadComposer)
     await page.evaluate(id => window.yogurt.nav.go(`/note/${id}`), ids[0])
     await expect(page.getByTestId('chat-open')).toBeVisible()
     await expectPosition('.note-footer')

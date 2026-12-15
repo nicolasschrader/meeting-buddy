@@ -2,7 +2,8 @@ import { dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import { COMMUNICATION_FRAMEWORKS, DEFAULT_TEMPLATE_ID, allTemplates, cleanTemplate, findTemplate, type SummaryTemplate } from '../shared/templates'
 import { stripAnchors } from '../shared/markdown'
 import { plainMentions } from '../shared/links'
-import type { TaskFilter, TaskKind, TaskPatch } from '../shared/types'
+import type { FavoriteKind, TaskFilter, TaskKind, TaskPatch } from '../shared/types'
+import { analytics } from './analytics'
 import { MAX_VIEWS, savedViewOf } from '../shared/taskViews'
 import { ATTACHMENT_EXTS, readAttachment, textAttachment } from './attachments'
 import type { CalEvent } from './calendar'
@@ -151,11 +152,35 @@ export function hookBuddy(d: {
     tasksChanged()
     return t
   })
+  // to the Trash: restored there, or deleted for good (by hand, or after TRASH_DAYS)
   ipcMain.handle('tasks:delete', (_e, id: unknown) => {
     const ok = isId(id) && store.deleteTask(id)
     if (ok) tasksChanged()
     return ok
   })
+  ipcMain.handle('tasks:trashed', () => store.trashedTasks())
+  ipcMain.handle('tasks:restore', (_e, id: unknown) => {
+    const ok = isId(id) && store.restoreTask(id)
+    if (ok) tasksChanged()
+    return ok
+  })
+  // ids: those for good; none: every task in the Trash
+  ipcMain.handle('tasks:erase', (_e, ids?: unknown) => {
+    if (ids !== undefined && !Array.isArray(ids)) return 0
+    const n = store.eraseTrashedTasks(ids === undefined ? {} : { ids: ids.filter(isId).slice(0, 5000) })
+    if (n) tasksChanged()
+    return n
+  })
+
+  // ---------- favorites ----------
+  ipcMain.handle('favorites:list', () => store.favorites())
+  ipcMain.handle('favorites:set', (_e, kind: unknown, id: unknown, on: unknown) => {
+    const ok = (kind === 'meeting' || kind === 'task' ? isId(id) : kind === 'person' && typeof id === 'string' && id.includes('@') && id.length <= 320) && typeof on === 'boolean'
+      && store.setFavorite(kind as FavoriteKind, id as string, on as boolean)
+    if (ok) { d.window()?.webContents.send('favorites:changed'); if (kind === 'task') tasksChanged() }
+    return !!ok
+  })
+  ipcMain.handle('analytics:get', (_e, weeks?: unknown) => analytics(store.db, { now: Date.now(), weeks: typeof weeks === 'number' && Number.isFinite(weeks) ? weeks : 8 }))
   ipcMain.handle('tasks:create-reminder', async (_e, id: unknown) => {
     const t = taskOf(id)
     if (!t) return { ok: false, listName: 'Meeting Buddy', error: 'No such task.' }

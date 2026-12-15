@@ -253,11 +253,6 @@
   "Meeting controls": "Controles da reunião",
   "Meeting view": "Visualização da reunião",
   "Meetings": "Reuniões",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Reuniões na Lixeira são apagadas para sempre após {count} dia, com as gravações.",
-    "many": "Reuniões na Lixeira são apagadas para sempre após {count} dias, com as gravações.",
-    "other": "Reuniões na Lixeira são apagadas para sempre após {count} dias, com as gravações."
-  },
   "Megaphone": "Megafone",
   "Microphone": "Microfone",
   "Microphone is on. Your next recording uses it.": "O microfone está ativado. Sua próxima gravação vai usá-lo.",
@@ -1252,7 +1247,6 @@
   "Summary template": "Modelo de resumo",
   "Summary template: {name}": "Modelo de resumo: {name}",
   "Task actions": "Ações da tarefa",
-  "Task deleted": "Tarefa excluída",
   "Tasks": "Tarefas",
   "Tasks & Actions": "Tarefas e ações",
   "Tasks, decisions and milestones from your meetings.": "Tarefas, decisões e marcos das suas reuniões.",
@@ -1327,7 +1321,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” pode reunir reuniões sozinho e dizer ao seu agente o que fazer com elas.",
   "“{name}” will shape this meeting’s summary.": "“{name}” vai moldar o resumo desta reunião.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” vai moldar este resumo na próxima vez que ele for escrito.",
-  "“{task}” is removed for good.": "“{task}” será excluída para sempre.",
   "Notes": "Notas",
   "No notes yet": "Nenhuma nota ainda",
   "Start writing…": "Comece a escrever…",
@@ -1478,5 +1471,82 @@
     "one": "{count} tarefa vence hoje",
     "many": "{count} tarefas vencem hoje",
     "other": "{count} tarefas vencem hoje"
-  }
+  },
+  "AI": "IA",
+  "About": "Sobre",
+  "Add to Favorites": "Adicionar aos favoritos",
+  "Analytics": "Estatísticas",
+  "Choose files…": "Escolher arquivos…",
+  "Couldn't read those files.": "Não foi possível ler esses arquivos.",
+  "Couldn't save the file. Try again, or pick another place.": "Não foi possível salvar o arquivo. Tente de novo ou escolha outro lugar.",
+  "Deleted tasks": "Tarefas apagadas",
+  "Done by their due date": "Concluídas até o prazo",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Cada arquivo vira uma nota. As linhas “- [ ]” viram tarefas.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Todas as tarefas, abertas e concluídas, em um arquivo que uma planilha abre.",
+  "Export": "Exportar",
+  "Export tasks as CSV": "Exportar tarefas como CSV",
+  "Favorites": "Favoritos",
+  "Import & export": "Importar e exportar",
+  "Import Markdown": "Importar Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Reuniões por semana",
+  "Meetings without notes": "Reuniões sem notas",
+  "Nothing starred yet": "Nada marcado com estrela ainda",
+  "Remove from Favorites": "Remover dos favoritos",
+  "Shortcuts": "Atalhos",
+  "Star a meeting, note, task or person to keep it here.": "Marque com estrela uma reunião, nota, tarefa ou pessoa para mantê-la aqui.",
+  "Tasks created": "Tarefas criadas",
+  "Tasks done": "Tarefas concluídas",
+  "Theme": "Tema",
+  "Time in meetings": "Tempo em reuniões",
+  "Too big to import": "Grande demais para importar",
+  "You spoke": "Seu tempo de fala",
+  "“{task}” moves to the Trash.": "“{task}” vai para a Lixeira.",
+  "Added {count} notes.": {
+    "one": "1 nota adicionada.",
+    "many": "{count} notas adicionadas.",
+    "other": "{count} notas adicionadas."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Tarefas apagadas ficam na Lixeira por 1 dia e depois são apagadas para sempre.",
+    "many": "Tarefas apagadas ficam na Lixeira por {count} dias e depois são apagadas para sempre.",
+    "other": "Tarefas apagadas ficam na Lixeira por {count} dias e depois são apagadas para sempre."
+  },
+  "Import {count} notes": {
+    "one": "Importar 1 nota",
+    "many": "Importar {count} notas",
+    "other": "Importar {count} notas"
+  },
+  "Saved {count} tasks.": {
+    "one": "1 tarefa salva.",
+    "many": "{count} tarefas salvas.",
+    "other": "{count} tarefas salvas."
+  },
+  "The last {count} weeks.": {
+    "one": "A última semana.",
+    "many": "As últimas {count} semanas.",
+    "other": "As últimas {count} semanas."
+  },
+  "{count} tasks": {
+    "one": "1 tarefa",
+    "many": "{count} tarefas",
+    "other": "{count} tarefas"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 tarefa é apagada para sempre.",
+    "many": "{count} tarefas são apagadas para sempre.",
+    "other": "{count} tarefas são apagadas para sempre."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "As linhas “- [ ]” viraram 1 tarefa.",
+    "many": "As linhas “- [ ]” viraram {count} tarefas.",
+    "other": "As linhas “- [ ]” viraram {count} tarefas."
+  },
+  "Imported before": "Já importado",
+  "Not readable as text": "Não pode ser lido como texto",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Reuniões, notas e tarefas na Lixeira são apagadas de vez após {count} dia.",
+    "other": "Reuniões, notas e tarefas na Lixeira são apagadas de vez após {count} dias."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Só os primeiros {max} arquivos aparecem. Deixados de fora: {left}."
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FavoriteToggle } from './Favorites'
 import { LineContacts } from '../components/Icons'
 import { ReadError } from '../components/InlineError'
 import { PersonDetails, useRead } from '../components/Peek'
@@ -73,6 +74,7 @@ export function Person({ email, go }: { email: string; go: (route: string) => vo
       <header className="buddy-head person-head">
         <span className="person-avatar large" aria-hidden="true">{initials(person.name)}</span>
         <span><h1 data-testid="person-name">{person.name}</h1><span className="person-card-sub">{person.email}</span></span>
+        <FavoriteToggle kind="person" id={person.email} on={person.favoritedAt != null} onChange={read.retry} testId="person-favorite" />
       </header>
       <div className="person-fields">
         {FIELDS.map((field) => <PersonField key={field} email={person.email} field={field} label={labels[field]} value={person[field] ?? ''} placeholder={field === 'company' ? person.domain ?? '' : ''} />)}

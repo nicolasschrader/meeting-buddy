@@ -10,16 +10,21 @@ const GROUPS: Record<ShortcutGroup, () => string> = {
   edit: () => t('Edit'), window: () => t('Window'), view: () => t('View'),
 }
 
-export function Shortcuts({ onClose }: { onClose(): void }) {
-  const [query, setQuery] = useState('')
+/** every shortcut this computer has, by group, as the list and Settings › Shortcuts show them */
+export function shortcutGroups(): (readonly [string, readonly (readonly [string, string])[]])[] {
   const listed = shortcutsFor(onMac() ? 'darwin' : 'other').filter(s => !s.global && (s.id !== 'agenda' || window.yogurt.capabilities.calendar))
   const rows = (group: ShortcutGroup) => listed.filter(s => s.group === group).map(s => [s.label(), keys(s.keys)] as const)
-  const groups: (readonly [string, readonly (readonly [string, string])[]])[] = [
+  return [
     [GROUPS.go(), rows('go')], [GROUPS.create(), rows('create')], [GROUPS.general(), rows('general')], [GROUPS.blocks(), rows('blocks')],
     [t('Search and commands'), [[t('Navigate'), '↑ ↓'], [t('Select'), '↵'], [t('Close'), 'esc']]],
     [t('Transcript'), [[t('Navigate'), '↑ ↓ ↖ ↘'], [t('Play'), '↵ / ␣']]],
     [GROUPS.edit(), rows('edit')], [GROUPS.window(), rows('window')], [GROUPS.view(), rows('view')],
   ]
+}
+
+export function Shortcuts({ onClose }: { onClose(): void }) {
+  const [query, setQuery] = useState('')
+  const groups = shortcutGroups()
   const words = query.trim().toLocaleLowerCase().split(/\s+/)
   const matching = groups.map(([group, rows]) => ({ group, rows: rows.filter(([label]) => words.every(word => `${group} ${label}`.toLocaleLowerCase().includes(word))) }))
   return <Modal testId="shortcuts-dialog" title={t('Keyboard shortcuts')} onCancel={onClose}>

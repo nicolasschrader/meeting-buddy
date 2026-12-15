@@ -255,12 +255,6 @@
   "Meeting controls": "Ovládání schůzky",
   "Meeting view": "Zobrazení schůzky",
   "Meetings": "Schůzky",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Schůzky v koši se po {count} dni natrvalo smažou i s nahrávkami.",
-    "few": "Schůzky v koši se po {count} dnech natrvalo smažou i s nahrávkami.",
-    "many": "Schůzky v koši se po {count} dne natrvalo smažou i s nahrávkami.",
-    "other": "Schůzky v koši se po {count} dnech natrvalo smažou i s nahrávkami."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "Mikrofon je zapnutý. Další nahrávání ho použije.",
@@ -1275,7 +1269,6 @@
   "Summary template": "Šablona souhrnu",
   "Summary template: {name}": "Šablona souhrnu: {name}",
   "Task actions": "Akce úkolu",
-  "Task deleted": "Úkol smazán",
   "Tasks": "Úkoly",
   "Tasks & Actions": "Úkoly a akce",
   "Tasks, decisions and milestones from your meetings.": "Úkoly, rozhodnutí a milníky z vašich schůzek.",
@@ -1358,7 +1351,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "„{folder}“ může sama shromažďovat schůzky a říct vašemu agentovi, co s nimi dělat.",
   "“{name}” will shape this meeting’s summary.": "„{name}“ určí podobu souhrnu této schůzky.",
   "“{name}” will shape this summary the next time it is written.": "„{name}“ určí podobu tohoto souhrnu, až se bude příště psát.",
-  "“{task}” is removed for good.": "„{task}“ se natrvalo odstraní.",
   "Notes": "Poznámky",
   "No notes yet": "Zatím žádné poznámky",
   "Start writing…": "Začněte psát…",
@@ -1514,5 +1506,92 @@
     "few": "{count} úkoly na dnes",
     "many": "{count} úkolu na dnes",
     "other": "{count} úkolů na dnes"
-  }
+  },
+  "AI": "AI",
+  "About": "O aplikaci",
+  "Add to Favorites": "Přidat do oblíbených",
+  "Analytics": "Statistiky",
+  "Choose files…": "Vybrat soubory…",
+  "Couldn't read those files.": "Ty soubory se nepodařilo přečíst.",
+  "Couldn't save the file. Try again, or pick another place.": "Soubor se nepodařilo uložit. Zkuste to znovu nebo vyberte jiné místo.",
+  "Deleted tasks": "Smazané úkoly",
+  "Done by their due date": "Hotovo do termínu",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Z každého souboru bude poznámka. Jeho řádky „- [ ]“ budou úkoly.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Všechny úkoly, otevřené i hotové, v jednom souboru, který otevře tabulkový procesor.",
+  "Export": "Exportovat",
+  "Export tasks as CSV": "Exportovat úkoly jako CSV",
+  "Favorites": "Oblíbené",
+  "Import & export": "Import a export",
+  "Import Markdown": "Importovat Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Schůzky za týden",
+  "Meetings without notes": "Schůzky bez poznámek",
+  "Nothing starred yet": "Zatím nic není označeno hvězdičkou",
+  "Remove from Favorites": "Odebrat z oblíbených",
+  "Shortcuts": "Zkratky",
+  "Star a meeting, note, task or person to keep it here.": "Označte hvězdičkou schůzku, poznámku, úkol nebo osobu, abyste je měli tady.",
+  "Tasks created": "Vytvořené úkoly",
+  "Tasks done": "Hotové úkoly",
+  "Theme": "Motiv",
+  "Time in meetings": "Čas na schůzkách",
+  "Too big to import": "Příliš velký k importu",
+  "You spoke": "Váš podíl na hovoru",
+  "“{task}” moves to the Trash.": "„{task}“ se přesune do koše.",
+  "Added {count} notes.": {
+    "one": "Přidána {count} poznámka.",
+    "few": "Přidány {count} poznámky.",
+    "many": "Přidáno {count} poznámky.",
+    "other": "Přidáno {count} poznámek."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Smazané úkoly zůstanou v koši {count} den a pak se trvale smažou.",
+    "few": "Smazané úkoly zůstanou v koši {count} dny a pak se trvale smažou.",
+    "many": "Smazané úkoly zůstanou v koši {count} dne a pak se trvale smažou.",
+    "other": "Smazané úkoly zůstanou v koši {count} dní a pak se trvale smažou."
+  },
+  "Import {count} notes": {
+    "one": "Importovat {count} poznámku",
+    "few": "Importovat {count} poznámky",
+    "many": "Importovat {count} poznámky",
+    "other": "Importovat {count} poznámek"
+  },
+  "Saved {count} tasks.": {
+    "one": "Uložen {count} úkol.",
+    "few": "Uloženy {count} úkoly.",
+    "many": "Uloženo {count} úkolu.",
+    "other": "Uloženo {count} úkolů."
+  },
+  "The last {count} weeks.": {
+    "one": "Poslední {count} týden.",
+    "few": "Poslední {count} týdny.",
+    "many": "Posledních {count} týdne.",
+    "other": "Posledních {count} týdnů."
+  },
+  "{count} tasks": {
+    "one": "{count} úkol",
+    "few": "{count} úkoly",
+    "many": "{count} úkolu",
+    "other": "{count} úkolů"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} úkol se trvale smaže.",
+    "few": "{count} úkoly se trvale smažou.",
+    "many": "{count} úkolu se trvale smaže.",
+    "other": "{count} úkolů se trvale smaže."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Z řádků „- [ ]“ vznikl {count} úkol.",
+    "few": "Z řádků „- [ ]“ vznikly {count} úkoly.",
+    "many": "Z řádků „- [ ]“ vzniklo {count} úkolu.",
+    "other": "Z řádků „- [ ]“ vzniklo {count} úkolů."
+  },
+  "Imported before": "Už importováno",
+  "Not readable as text": "Nelze přečíst jako text",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Schůzky, poznámky a úkoly v koši se trvale smažou po {count} dni.",
+    "few": "Schůzky, poznámky a úkoly v koši se trvale smažou po {count} dnech.",
+    "many": "Schůzky, poznámky a úkoly v koši se trvale smažou po {count} dne.",
+    "other": "Schůzky, poznámky a úkoly v koši se trvale smažou po {count} dnech."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Zobrazuje se jen prvních {max} souborů. Vynecháno: {left}."
 }

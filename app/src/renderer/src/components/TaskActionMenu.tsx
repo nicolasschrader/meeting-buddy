@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Bell, Check, Clock, Copy, Ellipsis, MeetingFile, Pencil, Trash2 } from './Icons'
+import { Bell, Check, Clock, Copy, Ellipsis, MeetingFile, Pencil, Star, Trash2 } from './Icons'
 import { Modal, ModalClose } from './Modal'
 import { toasts } from './TrashToast'
 import { t } from '../../../shared/i18n'
@@ -57,10 +57,11 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
   })
   const wait = () => run(async () => { if (!await window.yogurt.tasks.update(task.id, { waiting: task.waitingSince == null })) throw new Error('not saved') })
   const copyEmail = () => run(async () => { const d = await draft(); if (d) await copy(d) })
-  // for good: a task can't be put back with its reminder and email, so it asks first
+  const favorite = () => run(async () => { if (!await window.yogurt.favorites.set('task', task.id, task.favoritedAt == null)) throw new Error('not saved') })
+  // to the Trash, where it can be restored for a while; it asks first
   const remove = () => run(async () => {
     if (!await window.yogurt.tasks.delete(task.id)) throw new Error('not deleted')
-    say(t('Task deleted'), 'task-deleted')
+    say(t('Moved to the Trash'), 'task-deleted')
   })
 
   return <>
@@ -77,6 +78,7 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
             </Menu.Item>}
             <Menu.Item data-testid="task-draft-email" onClick={openDraft}><Pencil size={14} aria-hidden="true" />{t('Draft follow-up email')}</Menu.Item>
             <Menu.Item data-testid="task-copy-email" onClick={copyEmail}><Copy size={14} aria-hidden="true" />{t('Copy email')}</Menu.Item>
+            <Menu.Item data-testid="task-favorite" onClick={favorite}><Star size={14} fill={task.favoritedAt == null ? 'none' : 'currentColor'} aria-hidden="true" />{task.favoritedAt == null ? t('Add to Favorites') : t('Remove from Favorites')}</Menu.Item>
             {task.meetingId && <Menu.Item data-testid="task-open-meeting" onClick={() => go(`/note/${task.meetingId}`)}><MeetingFile size={14} aria-hidden="true" />{t('Open meeting')}</Menu.Item>}
             <Menu.Separator />
             <Menu.Item data-testid="task-delete" className="text-danger" onClick={() => setDeleting(true)}><Trash2 size={14} aria-hidden="true" />{t('Delete')}</Menu.Item>
@@ -84,7 +86,7 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-    {deleting && <Modal testId="task-delete-confirm" role="alertdialog" title={t('Delete this task?')} description={t('“{task}” is removed for good.', { task: task.text })}
+    {deleting && <Modal testId="task-delete-confirm" role="alertdialog" title={t('Delete this task?')} description={t('“{task}” moves to the Trash.', { task: task.text })}
       busy={busy} onCancel={() => { setDeleting(false); button.current?.focus({ preventScroll: true }) }}>
       <div className="modal-actions">
         <button type="button" data-testid="task-delete-yes" className="modal-button danger" disabled={busy} onClick={remove}>{t('Delete')}</button>

@@ -46,7 +46,7 @@ test('an AI app on this Mac reads meetings through yogurt-mcp only once Settings
     expect(off.isError).toBe(true)
     expect(off.text).toContain('Settings')
 
-    await openFromCorner(page, 'settings-open', 'connections')
+    await openFromCorner(page, 'settings-open', 'ai')
     const toggle = page.getByTestId('ai-apps-toggle')
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await toggle.click()
@@ -87,7 +87,7 @@ test('an AI app on this Mac reads meetings through yogurt-mcp only once Settings
     } finally { rmdirSync(tempSettings) }
     await page.getByTestId('settings-back').click()
     await expect(page.getByTestId('home')).toBeVisible()
-    await openFromCorner(page, 'settings-open', 'connections')
+    await openFromCorner(page, 'settings-open', 'ai')
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await page.getByTestId('ai-apps-retry').click()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')

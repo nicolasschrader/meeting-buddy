@@ -253,11 +253,6 @@
   "Meeting controls": "Controles de la reunión",
   "Meeting view": "Vista de la reunión",
   "Meetings": "Reuniones",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Las reuniones de la Papelera se eliminan para siempre tras {count} día, con sus grabaciones.",
-    "many": "Las reuniones de la Papelera se eliminan para siempre tras {count} días, con sus grabaciones.",
-    "other": "Las reuniones de la Papelera se eliminan para siempre tras {count} días, con sus grabaciones."
-  },
   "Megaphone": "Megáfono",
   "Microphone": "Micrófono",
   "Microphone is on. Your next recording uses it.": "El micrófono está activado. Tu próxima grabación lo usará.",
@@ -1249,7 +1244,6 @@
   "Summary template": "Plantilla de resumen",
   "Summary template: {name}": "Plantilla de resumen: {name}",
   "Task actions": "Acciones de la tarea",
-  "Task deleted": "Tarea eliminada",
   "Tasks": "Tareas",
   "Tasks & Actions": "Tareas y acciones",
   "Tasks, decisions and milestones from your meetings.": "Tareas, decisiones e hitos de tus reuniones.",
@@ -1324,7 +1318,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” puede reunir reuniones por sí sola y decirle a tu agente qué hacer con ellas.",
   "“{name}” will shape this meeting’s summary.": "“{name}” dará forma al resumen de esta reunión.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” dará forma a este resumen la próxima vez que se redacte.",
-  "“{task}” is removed for good.": "“{task}” se elimina definitivamente.",
   "Notes": "Notas",
   "No notes yet": "Aún no hay notas",
   "Start writing…": "Empieza a escribir…",
@@ -1475,5 +1468,82 @@
     "one": "{count} tarea vence hoy",
     "many": "{count} tareas vencen hoy",
     "other": "{count} tareas vencen hoy"
-  }
+  },
+  "AI": "IA",
+  "About": "Acerca de",
+  "Add to Favorites": "Añadir a favoritos",
+  "Analytics": "Estadísticas",
+  "Choose files…": "Elegir archivos…",
+  "Couldn't read those files.": "No se pudieron leer esos archivos.",
+  "Couldn't save the file. Try again, or pick another place.": "No se pudo guardar el archivo. Inténtalo de nuevo o elige otro lugar.",
+  "Deleted tasks": "Tareas eliminadas",
+  "Done by their due date": "Hechas antes de su fecha límite",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Cada archivo se convierte en una nota. Sus líneas “- [ ]” se convierten en tareas.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Todas las tareas, abiertas y hechas, en un archivo que abre una hoja de cálculo.",
+  "Export": "Exportar",
+  "Export tasks as CSV": "Exportar tareas como CSV",
+  "Favorites": "Favoritos",
+  "Import & export": "Importar y exportar",
+  "Import Markdown": "Importar Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Reuniones por semana",
+  "Meetings without notes": "Reuniones sin notas",
+  "Nothing starred yet": "Aún no hay nada con estrella",
+  "Remove from Favorites": "Quitar de favoritos",
+  "Shortcuts": "Atajos",
+  "Star a meeting, note, task or person to keep it here.": "Marca con una estrella una reunión, nota, tarea o persona para tenerla aquí.",
+  "Tasks created": "Tareas creadas",
+  "Tasks done": "Tareas hechas",
+  "Theme": "Tema",
+  "Time in meetings": "Tiempo en reuniones",
+  "Too big to import": "Demasiado grande para importar",
+  "You spoke": "Tu tiempo de palabra",
+  "“{task}” moves to the Trash.": "“{task}” se mueve a la Papelera.",
+  "Added {count} notes.": {
+    "one": "Se añadió 1 nota.",
+    "many": "Se añadieron {count} notas.",
+    "other": "Se añadieron {count} notas."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Las tareas eliminadas se quedan 1 día en la Papelera y después se eliminan para siempre.",
+    "many": "Las tareas eliminadas se quedan {count} días en la Papelera y después se eliminan para siempre.",
+    "other": "Las tareas eliminadas se quedan {count} días en la Papelera y después se eliminan para siempre."
+  },
+  "Import {count} notes": {
+    "one": "Importar 1 nota",
+    "many": "Importar {count} notas",
+    "other": "Importar {count} notas"
+  },
+  "Saved {count} tasks.": {
+    "one": "Se guardó 1 tarea.",
+    "many": "Se guardaron {count} tareas.",
+    "other": "Se guardaron {count} tareas."
+  },
+  "The last {count} weeks.": {
+    "one": "La última semana.",
+    "many": "Las últimas {count} semanas.",
+    "other": "Las últimas {count} semanas."
+  },
+  "{count} tasks": {
+    "one": "1 tarea",
+    "many": "{count} tareas",
+    "other": "{count} tareas"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 tarea se elimina para siempre.",
+    "many": "{count} tareas se eliminan para siempre.",
+    "other": "{count} tareas se eliminan para siempre."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Sus líneas “- [ ]” crearon 1 tarea.",
+    "many": "Sus líneas “- [ ]” crearon {count} tareas.",
+    "other": "Sus líneas “- [ ]” crearon {count} tareas."
+  },
+  "Imported before": "Ya importado",
+  "Not readable as text": "No se puede leer como texto",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Las reuniones, notas y tareas de la papelera se eliminan para siempre después de {count} día.",
+    "other": "Las reuniones, notas y tareas de la papelera se eliminan para siempre después de {count} días."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Solo se muestran los primeros {max} archivos. Omitidos: {left}."
 }

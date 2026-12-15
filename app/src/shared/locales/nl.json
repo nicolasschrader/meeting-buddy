@@ -251,10 +251,6 @@
   "Meeting controls": "Meetingbediening",
   "Meeting view": "Meetingweergave",
   "Meetings": "Meetings",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Meetings in de prullenmand worden na {count} dag definitief verwijderd, met hun opnames.",
-    "other": "Meetings in de prullenmand worden na {count} dagen definitief verwijderd, met hun opnames."
-  },
   "Megaphone": "Megafoon",
   "Microphone": "Microfoon",
   "Microphone is on. Your next recording uses it.": "De microfoon staat aan. Je volgende opname gebruikt hem.",
@@ -1234,7 +1230,6 @@
   "Summary template": "Sjabloon voor samenvatting",
   "Summary template: {name}": "Sjabloon voor samenvatting: {name}",
   "Task actions": "Taakacties",
-  "Task deleted": "Taak verwijderd",
   "Tasks": "Taken",
   "Tasks & Actions": "Taken en acties",
   "Tasks, decisions and milestones from your meetings.": "Taken, besluiten en mijlpalen uit je meetings.",
@@ -1301,7 +1296,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "‘{folder}’ kan zelf meetings verzamelen en je agent vertellen wat hij ermee moet doen.",
   "“{name}” will shape this meeting’s summary.": "‘{name}’ bepaalt de vorm van de samenvatting van deze meeting.",
   "“{name}” will shape this summary the next time it is written.": "‘{name}’ bepaalt de vorm van deze samenvatting de volgende keer dat hij wordt geschreven.",
-  "“{task}” is removed for good.": "‘{task}’ wordt definitief verwijderd.",
   "Notes": "Notities",
   "No notes yet": "Nog geen notities",
   "Start writing…": "Begin met schrijven…",
@@ -1447,5 +1441,74 @@
   "{count} tasks due today": {
     "one": "{count} taak vervalt vandaag",
     "other": "{count} taken vervallen vandaag"
-  }
+  },
+  "AI": "AI",
+  "About": "Over",
+  "Add to Favorites": "Aan favorieten toevoegen",
+  "Analytics": "Statistieken",
+  "Choose files…": "Kies bestanden…",
+  "Couldn't read those files.": "Kan die bestanden niet lezen.",
+  "Couldn't save the file. Try again, or pick another place.": "Kan het bestand niet bewaren. Probeer het opnieuw of kies een andere plek.",
+  "Deleted tasks": "Verwijderde taken",
+  "Done by their due date": "Op tijd afgerond",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Elk bestand wordt een notitie. De ‘- [ ]’-regels worden taken.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Alle taken, open en afgerond, in één bestand dat een spreadsheet opent.",
+  "Export": "Exporteer",
+  "Export tasks as CSV": "Taken exporteren als CSV",
+  "Favorites": "Favorieten",
+  "Import & export": "Importeren en exporteren",
+  "Import Markdown": "Markdown importeren",
+  "Markdown": "Markdown",
+  "Meetings per week": "Meetings per week",
+  "Meetings without notes": "Meetings zonder notities",
+  "Nothing starred yet": "Nog niets met een ster",
+  "Remove from Favorites": "Uit favorieten verwijderen",
+  "Shortcuts": "Sneltoetsen",
+  "Star a meeting, note, task or person to keep it here.": "Geef een meeting, notitie, taak of persoon een ster om die hier te bewaren.",
+  "Tasks created": "Taken gemaakt",
+  "Tasks done": "Taken afgerond",
+  "Theme": "Thema",
+  "Time in meetings": "Tijd in meetings",
+  "Too big to import": "Te groot om te importeren",
+  "You spoke": "Jouw spreektijd",
+  "“{task}” moves to the Trash.": "‘{task}’ gaat naar de prullenmand.",
+  "Added {count} notes.": {
+    "one": "1 notitie toegevoegd.",
+    "other": "{count} notities toegevoegd."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Verwijderde taken blijven 1 dag in de prullenmand en worden daarna definitief verwijderd.",
+    "other": "Verwijderde taken blijven {count} dagen in de prullenmand en worden daarna definitief verwijderd."
+  },
+  "Import {count} notes": {
+    "one": "1 notitie importeren",
+    "other": "{count} notities importeren"
+  },
+  "Saved {count} tasks.": {
+    "one": "1 taak bewaard.",
+    "other": "{count} taken bewaard."
+  },
+  "The last {count} weeks.": {
+    "one": "De afgelopen week.",
+    "other": "De afgelopen {count} weken."
+  },
+  "{count} tasks": {
+    "one": "1 taak",
+    "other": "{count} taken"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 taak wordt definitief verwijderd.",
+    "other": "{count} taken worden definitief verwijderd."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Hun ‘- [ ]’-regels werden 1 taak.",
+    "other": "Hun ‘- [ ]’-regels werden {count} taken."
+  },
+  "Imported before": "Al eerder geïmporteerd",
+  "Not readable as text": "Niet leesbaar als tekst",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Vergaderingen, notities en taken in de prullenmand worden na {count} dag definitief verwijderd.",
+    "other": "Vergaderingen, notities en taken in de prullenmand worden na {count} dagen definitief verwijderd."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Alleen de eerste {max} bestanden staan erbij. Weggelaten: {left}."
 }

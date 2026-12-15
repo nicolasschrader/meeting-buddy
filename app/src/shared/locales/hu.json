@@ -251,10 +251,6 @@
   "Meeting controls": "Megbeszélés vezérlői",
   "Meeting view": "Megbeszélés nézet",
   "Meetings": "Megbeszélések",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "A Kukában lévő megbeszélések {count} nap után végleg törlődnek a felvételeikkel együtt.",
-    "other": "A Kukában lévő megbeszélések {count} nap után végleg törlődnek a felvételeikkel együtt."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "A mikrofon be van kapcsolva. A következő felvétel ezt használja.",
@@ -1210,7 +1206,6 @@
   "Summary template": "Összefoglaló-sablon",
   "Summary template: {name}": "Összefoglaló-sablon: {name}",
   "Task actions": "Feladatműveletek",
-  "Task deleted": "Feladat törölve",
   "Tasks": "Feladatok",
   "Tasks & Actions": "Feladatok és műveletek",
   "Tasks, decisions and milestones from your meetings.": "Feladatok, döntések és mérföldkövek a megbeszéléseidből.",
@@ -1277,7 +1272,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "A(z) „{folder}” magától is gyűjthet megbeszéléseket, és megmondhatja az ágensednek, mit kezdjen velük.",
   "“{name}” will shape this meeting’s summary.": "A(z) „{name}” alakítja a megbeszélés összefoglalóját.",
   "“{name}” will shape this summary the next time it is written.": "A(z) „{name}” alakítja ezt az összefoglalót, amikor legközelebb elkészül.",
-  "“{task}” is removed for good.": "A(z) „{task}” véglegesen törlődik.",
   "Notes": "Jegyzetek",
   "No notes yet": "Még nincsenek jegyzetek",
   "Start writing…": "Kezdj el írni…",
@@ -1423,5 +1417,74 @@
   "{count} tasks due today": {
     "one": "{count} feladat ma esedékes",
     "other": "{count} feladat ma esedékes"
-  }
+  },
+  "AI": "MI",
+  "About": "Névjegy",
+  "Add to Favorites": "Hozzáadás a kedvencekhez",
+  "Analytics": "Statisztika",
+  "Choose files…": "Fájlok kiválasztása…",
+  "Couldn't read those files.": "Nem sikerült beolvasni a fájlokat.",
+  "Couldn't save the file. Try again, or pick another place.": "Nem sikerült menteni a fájlt. Próbáld újra, vagy válassz másik helyet.",
+  "Deleted tasks": "Törölt feladatok",
+  "Done by their due date": "Határidőre elvégezve",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Minden fájlból jegyzet lesz. A „- [ ]” sorokból feladatok lesznek.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Minden feladat, nyitott és kész, egy táblázatkezelővel megnyitható fájlban.",
+  "Export": "Exportálás",
+  "Export tasks as CSV": "Feladatok exportálása CSV-be",
+  "Favorites": "Kedvencek",
+  "Import & export": "Importálás és exportálás",
+  "Import Markdown": "Markdown importálása",
+  "Markdown": "Markdown",
+  "Meetings per week": "Megbeszélések hetente",
+  "Meetings without notes": "Megbeszélések jegyzet nélkül",
+  "Nothing starred yet": "Még semmi sincs csillaggal megjelölve",
+  "Remove from Favorites": "Eltávolítás a kedvencek közül",
+  "Shortcuts": "Billentyűparancsok",
+  "Star a meeting, note, task or person to keep it here.": "Jelölj meg csillaggal egy megbeszélést, jegyzetet, feladatot vagy személyt, hogy itt legyen.",
+  "Tasks created": "Létrehozott feladatok",
+  "Tasks done": "Elvégzett feladatok",
+  "Theme": "Téma",
+  "Time in meetings": "Megbeszéléseken töltött idő",
+  "Too big to import": "Túl nagy az importáláshoz",
+  "You spoke": "A beszédidőd",
+  "“{task}” moves to the Trash.": "„{task}” a kukába kerül.",
+  "Added {count} notes.": {
+    "one": "1 jegyzet hozzáadva.",
+    "other": "{count} jegyzet hozzáadva."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "A törölt feladatok 1 napig a kukában maradnak, utána véglegesen törlődnek.",
+    "other": "A törölt feladatok {count} napig a kukában maradnak, utána véglegesen törlődnek."
+  },
+  "Import {count} notes": {
+    "one": "1 jegyzet importálása",
+    "other": "{count} jegyzet importálása"
+  },
+  "Saved {count} tasks.": {
+    "one": "1 feladat mentve.",
+    "other": "{count} feladat mentve."
+  },
+  "The last {count} weeks.": {
+    "one": "Az elmúlt hét.",
+    "other": "Az elmúlt {count} hét."
+  },
+  "{count} tasks": {
+    "one": "1 feladat",
+    "other": "{count} feladat"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 feladat véglegesen törlődik.",
+    "other": "{count} feladat véglegesen törlődik."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "A „- [ ]” soraikból 1 feladat lett.",
+    "other": "A „- [ ]” soraikból {count} feladat lett."
+  },
+  "Imported before": "Már importálva",
+  "Not readable as text": "Nem olvasható szövegként",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "A Kukában lévő megbeszélések, jegyzetek és feladatok {count} nap után véglegesen törlődnek.",
+    "other": "A Kukában lévő megbeszélések, jegyzetek és feladatok {count} nap után véglegesen törlődnek."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Csak az első {max} fájl látszik. Kimaradt: {left}."
 }

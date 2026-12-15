@@ -491,6 +491,24 @@ const api: YogurtApi = {
       ipcRenderer.on('tasks:changed', on)
       return () => { ipcRenderer.removeListener('tasks:changed', on) }
     },
+    trashed: () => ipcRenderer.invoke('tasks:trashed'),
+    restore: (taskId) => ipcRenderer.invoke('tasks:restore', taskId),
+    erase: (taskIds) => ipcRenderer.invoke('tasks:erase', taskIds),
+    exportCsv: () => ipcRenderer.invoke('tasks:export-csv'),
+  },
+  favorites: {
+    list: () => ipcRenderer.invoke('favorites:list'),
+    set: (kind, id, on) => ipcRenderer.invoke('favorites:set', kind, id, on),
+    onChange: (cb) => {
+      const on = () => cb()
+      ipcRenderer.on('favorites:changed', on)
+      return () => { ipcRenderer.removeListener('favorites:changed', on) }
+    },
+  },
+  analytics: { get: (weeks) => ipcRenderer.invoke('analytics:get', weeks) },
+  markdownImport: {
+    pick: () => ipcRenderer.invoke('import:markdown-pick'),
+    run: (ids) => ipcRenderer.invoke('import:markdown', ids),
   },
   attachments: {
     list: (meetingId) => ipcRenderer.invoke('attachments:list', meetingId),

@@ -543,7 +543,7 @@ it('keeps a failed preference actionable when another preference saves', async (
     await vi.waitFor(() => expect(toast).toHaveBeenCalled())
     const failed = toast.mock.lastCall![0]
     close.mockClear()
-    focus = 'general'
+    focus = 'appearance'
     find(draw(), 'ThemeSwitch').props.onChange('light')
     await vi.waitFor(() => expect(settings.setTheme).toHaveBeenCalledWith('light'))
     expect(close).not.toHaveBeenCalledWith(failed.id)
@@ -560,7 +560,7 @@ it.each([false, true])('retries the last requested AI access setting (reopen Set
   const set = vi.fn(async (enabled: boolean) => (saved = { ...saved, enabled }))
     .mockImplementationOnce(() => new Promise((_, no) => { reject = no }))
   vi.stubGlobal('window', { yogurt: { capabilities: {}, mcp: { status: async () => saved, onClients: () => () => {}, set } } })
-  const panel = find(renderer(() => Settings({ focus: 'connections' }))(), 'AiApps')
+  const panel = find(renderer(() => Settings({ focus: 'ai' }))(), 'AiApps')
   const mount = async () => {
     const render = renderer(() => (panel.type as Function)(panel.props))
     render()
@@ -601,7 +601,7 @@ it('offers letting AI apps make changes only once they can read, off until turne
   let saved = { enabled: false, changes: false, command: 'test', clients: [] as string[] }
   const setChanges = vi.fn(async (changes: boolean) => (saved = { ...saved, changes }))
   vi.stubGlobal('window', { yogurt: { capabilities: {}, mcp: { status: async () => saved, onClients: () => () => {}, set: vi.fn(), setChanges } } })
-  const panel = find(renderer(() => Settings({ focus: 'connections' }))(), 'AiApps')
+  const panel = find(renderer(() => Settings({ focus: 'ai' }))(), 'AiApps')
   const mount = async () => {
     const render = renderer(() => (panel.type as Function)(panel.props))
     render()
@@ -1933,7 +1933,7 @@ it.each([false, true])('Settings opens as a sheet over the note, and closing it 
   const go = vi.fn()
   vi.stubGlobal('window', { innerWidth: collapsed ? 800 : 1100, yogurt: {
     nav: { go }, setup: { state: async () => ({ phase: 'ready' }), onState: vi.fn() },
-    onboarding: { plan: async () => ({ steps: [], intro: false }) },
+    onboarding: { plan: async () => ({ steps: [], intro: false }) }, capabilities: {},
   } })
   const draw = renderer(App)
   draw()
@@ -1945,15 +1945,16 @@ it.each([false, true])('Settings opens as a sheet over the note, and closing it 
   vi.runAllTimers()
   const workspace = () => find(draw(), 'Workspace').props
   workspace().go('/note/standup')
-  workspace().go('/settings/calendar')
+  workspace().go('/settings/calendar-link')
   const shell = workspace()
   // the note stays the page, with its own sidebar; Settings lies over it with its own list of sections
   expect(shell.route).toBe('/note/standup')
   expect(shell.collapsed).toBe(collapsed)
   expect(find(draw(), 'Note').props.id).toBe('standup')
   const sidebar = shell.settings.props.sidebar
-  expect(renderToStaticMarkup(sidebar)).toContain('data-testid="settings-nav-connections" aria-current="page"')
-  expect(shell.settings.props.children.props.focus).toBe('calendar')
+  vi.stubGlobal('window', { ...window, yogurt: { ...window.yogurt, capabilities: { calendar: true } } })
+  expect(renderToStaticMarkup(sidebar)).toContain('data-testid="settings-nav-calendar" aria-current="page"')
+  expect(shell.settings.props.children.props.focus).toBe('calendar-link')
   const layout = renderer(() => Workspace(shell))()
   expect(find(layout, 'nav-home')).toBeTruthy()
   expect(find(layout, 'workspace-sidebar').props.inert).toBe(true)
@@ -1976,7 +1977,7 @@ it('opens Agents & Connections in Settings for the old Agents address, over the 
   const go = vi.fn()
   vi.stubGlobal('window', { innerWidth: 1100, yogurt: {
     nav: { go }, setup: { state: async () => ({ phase: 'ready' }), onState: vi.fn() },
-    onboarding: { plan: async () => ({ steps: [], intro: false }) },
+    onboarding: { plan: async () => ({ steps: [], intro: false }) }, capabilities: {},
   } })
   const draw = renderer(App)
   draw()
@@ -2043,7 +2044,7 @@ it('keeps Settings open when Escape dismisses a native select, then allows Back 
   vi.stubGlobal('document', doc)
   vi.stubGlobal('window', { innerWidth: 1100, addEventListener, removeEventListener, yogurt: {
     nav: { go }, setup: { state: async () => ({ phase: 'ready' }), onState: vi.fn() },
-    onboarding: { plan: async () => ({ steps: [], intro: false }) },
+    onboarding: { plan: async () => ({ steps: [], intro: false }) }, capabilities: {},
   } })
   const draw = renderer(App)
   draw()

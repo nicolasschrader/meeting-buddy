@@ -672,3 +672,17 @@ button.buddy-task-text:hover { text-decoration:underline;text-decoration-color:c
 .cal-event-popover h3 { font-size:15px;line-height:22px; }
 .peek-event-actions .workspace-button { display:inline-flex;align-items:center;gap:6px; }
 @media (prefers-reduced-motion: reduce) { .task-card,.task-board-col,.cal-event,.task-group-chevron { transition:none; } }
+
+/* Favorites: the page and the sidebar section */
+.favorites-list { display:flex;flex-direction:column;margin-top:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface); }
+.favorite-row { display:flex;align-items:center;gap:8px;padding-inline-end:8px; }
+.favorite-row+.favorite-row { border-top:1px solid var(--line); }
+.favorite-open { flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:11px 16px;text-align:start;color:var(--ink); }
+.favorite-open svg { flex:none;color:var(--muted); }
+.favorite-title { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px; }
+.favorite-when { flex:none;font-size:12px;color:var(--muted); }
+.favorite-row [data-testid="favorite-remove"] { color:var(--accent); }
+.person-head [data-testid="person-favorite"] { margin-inline-start:auto; }
+.person-head [data-testid="person-favorite"][aria-pressed="true"] { color:var(--accent); }
+.workspace-favorites { padding-block:4px; }
+.workspace-favorite { padding-inline-start:20px; }

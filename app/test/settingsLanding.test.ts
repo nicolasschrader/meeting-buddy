@@ -32,7 +32,7 @@ it('does not open or move focus for an ordinary Settings visit', () => {
 it('removes all Settings reveal flashes and keeps keyboard focus styling distinct from heading landing', () => {
   const read = (file: string) => readFileSync(new URL('../src/renderer/src/'+file,import.meta.url),'utf8')
   for (const file of ['setup.css','screens/Settings.tsx','components/GranolaImport.tsx','components/SettingsSidebar.tsx','components/CalendarSettings.tsx']) expect(read(file)).not.toContain('settings-reveal')
-  expect(read('screens/Settings.tsx')).toContain("focus !== 'calendar' && focus !== 'import') heading.current")
+  expect(read('screens/Settings.tsx')).toContain("focus !== 'calendar-link' && focus !== 'import') heading.current")
   const css=read('setup.css')
   expect(css).toContain('.settings-heading:focus,.settings-section-heading:focus { outline:none; }')
   expect(css).toContain('button.settings-row:focus-visible')

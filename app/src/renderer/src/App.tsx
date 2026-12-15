@@ -20,7 +20,6 @@ import { shortcutOf } from './keys'
 import { useCalendarPages } from './calendarData'
 import { showShortcutsHint } from './shortcutsHint'
 import { TrashToast, toasts } from './components/TrashToast'
-import { Trash } from './screens/Trash'
 import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
 import { bootHoldMs } from '../../shared/onboarding'
@@ -30,6 +29,7 @@ import { Tasks } from './screens/Tasks'
 import { Upcoming } from './screens/Upcoming'
 import { Calendar } from './screens/Calendar'
 import { Notes } from './screens/Notes'
+import { Favorites } from './screens/Favorites'
 import { SettingsOverlay } from './components/SettingsOverlay'
 import { AskRecordingWait, watchRecordingWait } from './askAvailability'
 import { useFolderRead } from './folders'
@@ -282,7 +282,6 @@ export function App() {
   // Settings is a sheet over the page it was opened from, which stays mounted beneath it.
   const pageRoute = settings ? history.current[history.current.length - 1] ?? '' : route
   const noteId = pageRoute.startsWith('/note/') ? pageRoute.slice(6) : null
-  const trash = pageRoute === '/trash'
   const chatId = pageRoute === '/chat' ? null : pageRoute.startsWith('/chat/') ? pageRoute.slice(6) : undefined
   const folderId = pageRoute.startsWith('/folder/') ? pageRoute.slice('/folder/'.length) : null
   const folder = folderId ? folders?.find((s) => s.id === folderId) : undefined
@@ -301,9 +300,9 @@ export function App() {
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
     : pageRoute === '/search' ? <MeetingSearch state={meetingSearch} change={setMeetingSearch} position={searchScroll} folders={folders} back={() => go(searchOrigin.current)} open={open} />
     : pageRoute === '/today' ? <Today go={go} /> : pageRoute === '/timeline' ? <Tasks go={go} />
-    : pageRoute === '/upcoming' ? <Upcoming /> : pageRoute === '/calendar' ? <Calendar /> : pageRoute === '/notes' ? <Notes open={open} />
+    : pageRoute === '/upcoming' ? <Upcoming /> : pageRoute === '/calendar' ? <Calendar /> : pageRoute === '/notes' ? <Notes open={open} /> : pageRoute === '/favorites' ? <Favorites go={go} />
     : pageRoute === '/people' ? <People go={go} /> : personOfRoute(pageRoute) ? <Person key={pageRoute} email={personOfRoute(pageRoute)!} go={go} />
-    : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={!!searching} />
+    : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={!!searching} />
   const mac = window.yogurt.platform === 'darwin'
   const startupError = !setup && setupFailed
   const launching = mac && !startupError && (!booted || holding)

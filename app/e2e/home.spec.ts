@@ -465,14 +465,14 @@ test('wide Home with both sidebars hidden in light and dark', async ({}, testInf
   } finally { await app.close() }
 })
 
-test('wide folder and Trash pages centre their headings and empty states on the same measure', async () => {
+test('a wide folder page centres its heading and empty state on the same measure', async () => {
   const { app, page } = await launch()
   try {
     await page.setViewportSize({ width: 2560, height: 760 })
     await page.evaluate(() => window.yogurt.folders.create('Planning'))
-    for (const empty of ['folder-empty', 'trash-none'] as const) {
-      if (empty === 'trash-none') await openFromCorner(page, 'nav-trash')
-      else await page.getByTestId('sidebar-folder-open').filter({ hasText: 'Planning' }).click()
+    // the Trash is a Settings section now, inside the sheet's own measure
+    for (const empty of ['folder-empty'] as const) {
+      await page.getByTestId('sidebar-folder-open').filter({ hasText: 'Planning' }).click()
       const state = page.getByTestId(empty)
       await expect(state).toBeVisible()
       const boxes = await state.evaluate(el => {
@@ -798,6 +798,7 @@ test('workspace navigation stays usable with the sidebar closed; nothing in it i
     await expect(page.getByTestId('trash-page')).toContainText('The Trash is empty')
     await expect(page.getByText('Planned', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'All meetings', exact: true })).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await page.getByTestId('nav-home').click()
     await expect(page.getByTestId('past-note')).toHaveCount(4)
     await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()

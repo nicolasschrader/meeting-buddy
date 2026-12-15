@@ -573,3 +573,24 @@ button.settings-row:focus-visible { --arrow-offset:2px;background-color:var(--ro
 .meeting-reminder-setting .settings-select-wrap { min-width:0;max-width:100%; }
 .meeting-reminder-calendar { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-basis:100%; }
 .meeting-reminder-calendar .workspace-button { flex:none; }
+
+/* Phase 7: Shortcuts, Analytics, Import & export, task Trash (functional; tokens only) */
+.settings-subheading { margin:20px 0 8px;font-size:12px;line-height:18px;font-weight:var(--weight-medium);color:var(--muted); }
+.settings-shortcut-row { min-height:38px;padding-block:6px;justify-content:space-between;font-size:13px; }
+.settings-shortcut-row+.settings-shortcut-row,.settings-import-preview>li+li,.analytics-list>li+li { border-top:1px solid var(--line); }
+.settings-shortcut-row kbd { font:12px var(--font-sans);white-space:nowrap;color:var(--muted); }
+.analytics-value { margin-inline-start:auto;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap; }
+.analytics-weeks { display:flex;align-items:flex-end;gap:8px;height:148px;padding:14px 16px 10px; }
+.analytics-weeks>li { flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0; }
+.analytics-bar { width:100%;max-width:28px;min-height:2px;border-radius:4px 4px 2px 2px;background:var(--accent); }
+.analytics-week-count { font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink); }
+.analytics-week-label { font-size:10px;color:var(--muted);white-space:nowrap; }
+.settings-import-preview { border-top:1px solid var(--line); }
+.settings-import-preview .settings-row { flex-wrap:nowrap;align-items:flex-start; }
+.settings-import-preview .settings-description { overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical; }
+.settings-import-title { font-size:13px;line-height:19px;color:var(--ink); }
+.settings-import-actions { justify-content:flex-end;border-top:1px solid var(--line); }
+.trash-empty { float:inline-end;margin-inline-start:12px; }
+.trash-task { flex-wrap:nowrap; }
+.trash-task+.trash-task { border-top:1px solid var(--line); }
+.trash-task-text { font-size:13px;line-height:19px;color:var(--ink); }

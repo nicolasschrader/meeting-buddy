@@ -16,7 +16,7 @@ it('uses plain page titles and always reserves both history controls', () => {
   for (const route of ['', '/meetings']) expect(heading(route)).toContain('>Meetings</span>')
   for (const [route, label] of [
     ['/chat', 'Ask Buddy'], ['/folder/s1', 'Acme &amp; co'], ['/folder/gone', 'Folder'],
-    ['/trash', 'Trash'],
+    ['/favorites', 'Favorites'],
   ]) {
     expect(heading(route)).toContain(`>${label}</span>`)
     expect(heading(route)).toContain('data-testid="nav-back"')

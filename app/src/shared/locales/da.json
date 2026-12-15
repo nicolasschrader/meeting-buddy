@@ -251,10 +251,6 @@
   "Meeting controls": "Mødeknapper",
   "Meeting view": "Mødevisning",
   "Meetings": "Møder",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Møder i papirkurven slettes for altid efter {count} dag, sammen med deres optagelser.",
-    "other": "Møder i papirkurven slettes for altid efter {count} dage, sammen med deres optagelser."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "Mikrofonen er slået til. Din næste optagelse bruger den.",
@@ -1234,7 +1230,6 @@
   "Summary template": "Resuméskabelon",
   "Summary template: {name}": "Resuméskabelon: {name}",
   "Task actions": "Opgavehandlinger",
-  "Task deleted": "Opgave slettet",
   "Tasks": "Opgaver",
   "Tasks & Actions": "Opgaver og handlinger",
   "Tasks, decisions and milestones from your meetings.": "Opgaver, beslutninger og milepæle fra dine møder.",
@@ -1301,7 +1296,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” kan selv samle møder og fortælle din agent, hvad den skal gøre med dem.",
   "“{name}” will shape this meeting’s summary.": "“{name}” former resuméet af dette møde.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” former dette resumé, næste gang det skrives.",
-  "“{task}” is removed for good.": "“{task}” fjernes for altid.",
   "Notes": "Noter",
   "No notes yet": "Ingen noter endnu",
   "Start writing…": "Begynd at skrive…",
@@ -1447,5 +1441,74 @@
   "{count} tasks due today": {
     "one": "{count} opgave forfalder i dag",
     "other": "{count} opgaver forfalder i dag"
-  }
+  },
+  "AI": "AI",
+  "About": "Om",
+  "Add to Favorites": "Føj til favoritter",
+  "Analytics": "Statistik",
+  "Choose files…": "Vælg filer …",
+  "Couldn't read those files.": "Filerne kunne ikke læses.",
+  "Couldn't save the file. Try again, or pick another place.": "Filen kunne ikke gemmes. Prøv igen, eller vælg et andet sted.",
+  "Deleted tasks": "Slettede opgaver",
+  "Done by their due date": "Udført inden forfaldsdatoen",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Hver fil bliver til en note. Dens “- [ ]”-linjer bliver til opgaver.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Alle opgaver, åbne og udførte, i én fil, som et regneark kan åbne.",
+  "Export": "Eksportér",
+  "Export tasks as CSV": "Eksportér opgaver som CSV",
+  "Favorites": "Favoritter",
+  "Import & export": "Import og eksport",
+  "Import Markdown": "Importér Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Møder pr. uge",
+  "Meetings without notes": "Møder uden noter",
+  "Nothing starred yet": "Intet er stjernemarkeret endnu",
+  "Remove from Favorites": "Fjern fra favoritter",
+  "Shortcuts": "Genveje",
+  "Star a meeting, note, task or person to keep it here.": "Stjernemarkér et møde, en note, en opgave eller en person for at have det her.",
+  "Tasks created": "Oprettede opgaver",
+  "Tasks done": "Udførte opgaver",
+  "Theme": "Tema",
+  "Time in meetings": "Tid i møder",
+  "Too big to import": "For stor til at importere",
+  "You spoke": "Din taletid",
+  "“{task}” moves to the Trash.": "“{task}” flyttes til papirkurven.",
+  "Added {count} notes.": {
+    "one": "Tilføjede 1 note.",
+    "other": "Tilføjede {count} noter."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Slettede opgaver bliver i papirkurven i 1 dag og slettes derefter permanent.",
+    "other": "Slettede opgaver bliver i papirkurven i {count} dage og slettes derefter permanent."
+  },
+  "Import {count} notes": {
+    "one": "Importér 1 note",
+    "other": "Importér {count} noter"
+  },
+  "Saved {count} tasks.": {
+    "one": "Gemte 1 opgave.",
+    "other": "Gemte {count} opgaver."
+  },
+  "The last {count} weeks.": {
+    "one": "Den seneste uge.",
+    "other": "De seneste {count} uger."
+  },
+  "{count} tasks": {
+    "one": "1 opgave",
+    "other": "{count} opgaver"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 opgave slettes permanent.",
+    "other": "{count} opgaver slettes permanent."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Deres “- [ ]”-linjer blev til 1 opgave.",
+    "other": "Deres “- [ ]”-linjer blev til {count} opgaver."
+  },
+  "Imported before": "Importeret før",
+  "Not readable as text": "Kan ikke læses som tekst",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Møder, noter og opgaver i papirkurven slettes permanent efter {count} dag.",
+    "other": "Møder, noter og opgaver i papirkurven slettes permanent efter {count} dage."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Kun de første {max} filer vises. Udeladt: {left}."
 }

@@ -118,6 +118,7 @@ test('settings: granted permissions offer Manage, with open at login and theme c
     await visibility.selectOption('both')
     await expect(visibility).toHaveValue('both')
     await expect.poll(() => settingsOf(dir).showInDock).toBeUndefined()
+    await page.getByTestId('settings-nav-appearance').click()
     await page.getByTestId('settings-theme-dark').click()
     await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
     await expect.poll(() => settingsOf(dir).theme).toBe('dark')
@@ -342,7 +343,8 @@ test('appearance: one segmented switch changes and saves all three choices', asy
     await expect(page.getByTestId('home')).toBeVisible()
     await page.keyboard.press('Meta+Comma')
     await expect(page.getByTestId('settings')).toBeVisible()
-    const group = page.getByRole('radiogroup', { name: 'Appearance', exact: true })
+    await page.getByTestId('settings-nav-appearance').click()
+    const group = page.getByRole('radiogroup', { name: 'Theme', exact: true })
     await expect(page.locator('.settings-theme-preview')).toHaveCount(0)
     await expect(group.getByRole('radio')).toHaveCount(3)
     for (const mode of ['light', 'dark', 'system']) {
@@ -373,7 +375,7 @@ test('settings permission statuses and actions stay consistent without claiming 
     }
     await page.keyboard.press('Meta+Comma')
     await page.getByTestId('settings-nav-recording').click()
-    const sectionFor = (kind: string) => page.getByTestId('settings-nav-' + (kind === 'calendar' ? 'connections' : kind === 'notifications' ? 'notifications' : 'recording')).click()
+    const sectionFor = (kind: string) => page.getByTestId('settings-nav-' + (kind === 'calendar' ? 'calendar' : kind === 'notifications' ? 'notifications' : 'recording')).click()
     const row = (kind: string) => page.locator(`[data-testid="permission-row"][data-kind="${kind}"]`)
     await expect(row('mic').getByTestId('permission-status')).toHaveCount(0)
     for (const [kind, status] of [['systemAudio', 'Off'], ['calendar', 'On'], ['notifications', 'Check in Settings'], ['accessibility', 'Not set up']]) {
@@ -390,7 +392,7 @@ test('settings permission statuses and actions stay consistent without claiming 
       await sectionFor(kind)
       await expect(row(kind).getByRole('button')).toHaveClass(/\bprimary\b/)
     }
-    await page.getByTestId('settings-nav-connections').click()
+    await page.getByTestId('settings-nav-calendar').click()
     await expect(row('calendar').getByRole('button')).toHaveText('Manage')
     await expect(row('calendar').getByRole('button')).not.toHaveClass(/\bprimary\b/)
     await page.getByTestId('settings-nav-recording').click()

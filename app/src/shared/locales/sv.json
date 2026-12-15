@@ -251,10 +251,6 @@
   "Meeting controls": "Mötesreglage",
   "Meeting view": "Mötesvy",
   "Meetings": "Möten",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Möten i papperskorgen raderas för alltid efter {count} dag, med sina inspelningar.",
-    "other": "Möten i papperskorgen raderas för alltid efter {count} dagar, med sina inspelningar."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Mikrofon",
   "Microphone is on. Your next recording uses it.": "Mikrofonen är på. Din nästa inspelning använder den.",
@@ -1234,7 +1230,6 @@
   "Summary template": "Sammanfattningsmall",
   "Summary template: {name}": "Sammanfattningsmall: {name}",
   "Task actions": "Uppgiftsåtgärder",
-  "Task deleted": "Uppgiften har raderats",
   "Tasks": "Uppgifter",
   "Tasks & Actions": "Uppgifter och åtgärder",
   "Tasks, decisions and milestones from your meetings.": "Uppgifter, beslut och milstolpar från dina möten.",
@@ -1301,7 +1296,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "”{folder}” kan samla möten på egen hand och berätta för din agent vad den ska göra med dem.",
   "“{name}” will shape this meeting’s summary.": "”{name}” formar sammanfattningen av det här mötet.",
   "“{name}” will shape this summary the next time it is written.": "”{name}” formar den här sammanfattningen nästa gång den skrivs.",
-  "“{task}” is removed for good.": "”{task}” raderas för alltid.",
   "Notes": "Anteckningar",
   "No notes yet": "Inga anteckningar än",
   "Start writing…": "Börja skriva…",
@@ -1447,5 +1441,74 @@
   "{count} tasks due today": {
     "one": "{count} uppgift förfaller i dag",
     "other": "{count} uppgifter förfaller i dag"
-  }
+  },
+  "AI": "AI",
+  "About": "Om",
+  "Add to Favorites": "Lägg till i favoriter",
+  "Analytics": "Statistik",
+  "Choose files…": "Välj filer …",
+  "Couldn't read those files.": "Det gick inte att läsa filerna.",
+  "Couldn't save the file. Try again, or pick another place.": "Det gick inte att spara filen. Försök igen eller välj en annan plats.",
+  "Deleted tasks": "Raderade uppgifter",
+  "Done by their due date": "Klara före förfallodatum",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Varje fil blir en anteckning. Dess ”- [ ]”-rader blir uppgifter.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Alla uppgifter, öppna och klara, i en fil som ett kalkylprogram kan öppna.",
+  "Export": "Exportera",
+  "Export tasks as CSV": "Exportera uppgifter som CSV",
+  "Favorites": "Favoriter",
+  "Import & export": "Import och export",
+  "Import Markdown": "Importera Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Möten per vecka",
+  "Meetings without notes": "Möten utan anteckningar",
+  "Nothing starred yet": "Inget är stjärnmärkt än",
+  "Remove from Favorites": "Ta bort från favoriter",
+  "Shortcuts": "Kortkommandon",
+  "Star a meeting, note, task or person to keep it here.": "Stjärnmärk ett möte, en anteckning, en uppgift eller en person för att ha den här.",
+  "Tasks created": "Skapade uppgifter",
+  "Tasks done": "Klara uppgifter",
+  "Theme": "Tema",
+  "Time in meetings": "Tid i möten",
+  "Too big to import": "För stor för att importeras",
+  "You spoke": "Din taltid",
+  "“{task}” moves to the Trash.": "”{task}” flyttas till papperskorgen.",
+  "Added {count} notes.": {
+    "one": "Lade till 1 anteckning.",
+    "other": "Lade till {count} anteckningar."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Raderade uppgifter ligger kvar i papperskorgen i 1 dag och raderas sedan för gott.",
+    "other": "Raderade uppgifter ligger kvar i papperskorgen i {count} dagar och raderas sedan för gott."
+  },
+  "Import {count} notes": {
+    "one": "Importera 1 anteckning",
+    "other": "Importera {count} anteckningar"
+  },
+  "Saved {count} tasks.": {
+    "one": "Sparade 1 uppgift.",
+    "other": "Sparade {count} uppgifter."
+  },
+  "The last {count} weeks.": {
+    "one": "Den senaste veckan.",
+    "other": "De senaste {count} veckorna."
+  },
+  "{count} tasks": {
+    "one": "1 uppgift",
+    "other": "{count} uppgifter"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 uppgift raderas för gott.",
+    "other": "{count} uppgifter raderas för gott."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Dess ”- [ ]”-rader blev 1 uppgift.",
+    "other": "Dess ”- [ ]”-rader blev {count} uppgifter."
+  },
+  "Imported before": "Importerad tidigare",
+  "Not readable as text": "Kan inte läsas som text",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Möten, anteckningar och uppgifter i papperskorgen raderas för gott efter {count} dag.",
+    "other": "Möten, anteckningar och uppgifter i papperskorgen raderas för gott efter {count} dagar."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Bara de första {max} filerna visas. Utelämnade: {left}."
 }

@@ -253,11 +253,6 @@
   "Meeting controls": "Commandes de la réunion",
   "Meeting view": "Vue de la réunion",
   "Meetings": "Réunions",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Les réunions dans la Corbeille sont supprimées définitivement après {count} jour, avec leurs enregistrements.",
-    "many": "Les réunions dans la Corbeille sont supprimées définitivement après {count} jours, avec leurs enregistrements.",
-    "other": "Les réunions dans la Corbeille sont supprimées définitivement après {count} jours, avec leurs enregistrements."
-  },
   "Megaphone": "Mégaphone",
   "Microphone": "Microphone",
   "Microphone is on. Your next recording uses it.": "Le micro est activé. Votre prochain enregistrement l’utilisera.",
@@ -1252,7 +1247,6 @@
   "Summary template": "Modèle de résumé",
   "Summary template: {name}": "Modèle de résumé : {name}",
   "Task actions": "Actions de la tâche",
-  "Task deleted": "Tâche supprimée",
   "Tasks": "Tâches",
   "Tasks & Actions": "Tâches et actions",
   "Tasks, decisions and milestones from your meetings.": "Tâches, décisions et jalons de vos réunions.",
@@ -1327,7 +1321,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "« {folder} » peut rassembler des réunions tout seul et dire à votre agent quoi en faire.",
   "“{name}” will shape this meeting’s summary.": "« {name} » orientera le résumé de cette réunion.",
   "“{name}” will shape this summary the next time it is written.": "« {name} » orientera ce résumé la prochaine fois qu’il sera rédigé.",
-  "“{task}” is removed for good.": "« {task} » est supprimée définitivement.",
   "Notes": "Notes",
   "No notes yet": "Aucune note pour l’instant",
   "Start writing…": "Commencez à écrire…",
@@ -1478,5 +1471,82 @@
     "one": "{count} tâche pour aujourd’hui",
     "many": "{count} tâches pour aujourd’hui",
     "other": "{count} tâches pour aujourd’hui"
-  }
+  },
+  "AI": "IA",
+  "About": "À propos",
+  "Add to Favorites": "Ajouter aux favoris",
+  "Analytics": "Statistiques",
+  "Choose files…": "Choisir des fichiers…",
+  "Couldn't read those files.": "Impossible de lire ces fichiers.",
+  "Couldn't save the file. Try again, or pick another place.": "Impossible d’enregistrer le fichier. Réessayez ou choisissez un autre emplacement.",
+  "Deleted tasks": "Tâches supprimées",
+  "Done by their due date": "Terminées avant l’échéance",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Chaque fichier devient une note. Ses lignes « - [ ] » deviennent des tâches.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Toutes les tâches, ouvertes et terminées, dans un fichier qu’un tableur peut ouvrir.",
+  "Export": "Exporter",
+  "Export tasks as CSV": "Exporter les tâches en CSV",
+  "Favorites": "Favoris",
+  "Import & export": "Importer et exporter",
+  "Import Markdown": "Importer du Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Réunions par semaine",
+  "Meetings without notes": "Réunions sans notes",
+  "Nothing starred yet": "Rien n’a encore d’étoile",
+  "Remove from Favorites": "Retirer des favoris",
+  "Shortcuts": "Raccourcis",
+  "Star a meeting, note, task or person to keep it here.": "Ajoutez une étoile à une réunion, une note, une tâche ou une personne pour la garder ici.",
+  "Tasks created": "Tâches créées",
+  "Tasks done": "Tâches terminées",
+  "Theme": "Thème",
+  "Time in meetings": "Temps en réunion",
+  "Too big to import": "Trop volumineux pour être importé",
+  "You spoke": "Votre temps de parole",
+  "“{task}” moves to the Trash.": "« {task} » va dans la Corbeille.",
+  "Added {count} notes.": {
+    "one": "{count} note ajoutée.",
+    "many": "{count} notes ajoutées.",
+    "other": "{count} notes ajoutées."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Les tâches supprimées restent {count} jour dans la Corbeille, puis sont supprimées définitivement.",
+    "many": "Les tâches supprimées restent {count} jours dans la Corbeille, puis sont supprimées définitivement.",
+    "other": "Les tâches supprimées restent {count} jours dans la Corbeille, puis sont supprimées définitivement."
+  },
+  "Import {count} notes": {
+    "one": "Importer {count} note",
+    "many": "Importer {count} notes",
+    "other": "Importer {count} notes"
+  },
+  "Saved {count} tasks.": {
+    "one": "{count} tâche enregistrée.",
+    "many": "{count} tâches enregistrées.",
+    "other": "{count} tâches enregistrées."
+  },
+  "The last {count} weeks.": {
+    "one": "La dernière semaine.",
+    "many": "Les {count} dernières semaines.",
+    "other": "Les {count} dernières semaines."
+  },
+  "{count} tasks": {
+    "one": "{count} tâche",
+    "many": "{count} tâches",
+    "other": "{count} tâches"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} tâche est supprimée définitivement.",
+    "many": "{count} tâches sont supprimées définitivement.",
+    "other": "{count} tâches sont supprimées définitivement."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Leurs lignes « - [ ] » ont créé {count} tâche.",
+    "many": "Leurs lignes « - [ ] » ont créé {count} tâches.",
+    "other": "Leurs lignes « - [ ] » ont créé {count} tâches."
+  },
+  "Imported before": "Déjà importé",
+  "Not readable as text": "Illisible en tant que texte",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Les réunions, notes et tâches de la corbeille sont supprimées définitivement après {count} jour.",
+    "other": "Les réunions, notes et tâches de la corbeille sont supprimées définitivement après {count} jours."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Seuls les {max} premiers fichiers sont listés. Laissés de côté : {left}."
 }

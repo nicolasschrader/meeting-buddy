@@ -251,10 +251,6 @@
   "Meeting controls": "Χειριστήρια σύσκεψης",
   "Meeting view": "Προβολή σύσκεψης",
   "Meetings": "Συσκέψεις",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Οι συσκέψεις στον Κάδο διαγράφονται οριστικά μετά από {count} ημέρα, μαζί με τις ηχογραφήσεις τους.",
-    "other": "Οι συσκέψεις στον Κάδο διαγράφονται οριστικά μετά από {count} ημέρες, μαζί με τις ηχογραφήσεις τους."
-  },
   "Megaphone": "Μεγάφωνο",
   "Microphone": "Μικρόφωνο",
   "Microphone is on. Your next recording uses it.": "Το μικρόφωνο είναι ενεργό. Η επόμενη ηχογράφηση θα το χρησιμοποιήσει.",
@@ -1237,7 +1233,6 @@
   "Summary template": "Πρότυπο σύνοψης",
   "Summary template: {name}": "Πρότυπο σύνοψης: {name}",
   "Task actions": "Ενέργειες εργασίας",
-  "Task deleted": "Η εργασία διαγράφηκε",
   "Tasks": "Εργασίες",
   "Tasks & Actions": "Εργασίες και ενέργειες",
   "Tasks, decisions and milestones from your meetings.": "Εργασίες, αποφάσεις και ορόσημα από τις συσκέψεις σας.",
@@ -1304,7 +1299,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "Ο φάκελος «{folder}» μπορεί να συγκεντρώνει συσκέψεις μόνος του και να λέει στον πράκτορά σας τι να κάνει με αυτές.",
   "“{name}” will shape this meeting’s summary.": "Το «{name}» θα διαμορφώσει τη σύνοψη αυτής της σύσκεψης.",
   "“{name}” will shape this summary the next time it is written.": "Το «{name}» θα διαμορφώσει αυτή τη σύνοψη την επόμενη φορά που θα γραφτεί.",
-  "“{task}” is removed for good.": "Το «{task}» αφαιρείται οριστικά.",
   "Notes": "Σημειώσεις",
   "No notes yet": "Δεν υπάρχουν ακόμη σημειώσεις",
   "Start writing…": "Ξεκινήστε να γράφετε…",
@@ -1450,5 +1444,74 @@
   "{count} tasks due today": {
     "one": "{count} εργασία λήγει σήμερα",
     "other": "{count} εργασίες λήγουν σήμερα"
-  }
+  },
+  "AI": "ΤΝ",
+  "About": "Σχετικά",
+  "Add to Favorites": "Προσθήκη στα αγαπημένα",
+  "Analytics": "Στατιστικά",
+  "Choose files…": "Επιλογή αρχείων…",
+  "Couldn't read those files.": "Δεν ήταν δυνατή η ανάγνωση αυτών των αρχείων.",
+  "Couldn't save the file. Try again, or pick another place.": "Δεν ήταν δυνατή η αποθήκευση του αρχείου. Δοκίμασε ξανά ή διάλεξε άλλη θέση.",
+  "Deleted tasks": "Διαγραμμένες εργασίες",
+  "Done by their due date": "Ολοκληρώθηκαν έως την προθεσμία",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Κάθε αρχείο γίνεται σημείωση. Οι γραμμές «- [ ]» γίνονται εργασίες.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Όλες οι εργασίες, ανοιχτές και ολοκληρωμένες, σε ένα αρχείο που ανοίγει ένα υπολογιστικό φύλλο.",
+  "Export": "Εξαγωγή",
+  "Export tasks as CSV": "Εξαγωγή εργασιών ως CSV",
+  "Favorites": "Αγαπημένα",
+  "Import & export": "Εισαγωγή και εξαγωγή",
+  "Import Markdown": "Εισαγωγή Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Συσκέψεις ανά εβδομάδα",
+  "Meetings without notes": "Συσκέψεις χωρίς σημειώσεις",
+  "Nothing starred yet": "Τίποτα με αστέρι ακόμη",
+  "Remove from Favorites": "Αφαίρεση από τα αγαπημένα",
+  "Shortcuts": "Συντομεύσεις",
+  "Star a meeting, note, task or person to keep it here.": "Βάλε αστέρι σε μια σύσκεψη, σημείωση, εργασία ή άτομο για να το κρατήσεις εδώ.",
+  "Tasks created": "Εργασίες που δημιουργήθηκαν",
+  "Tasks done": "Εργασίες που ολοκληρώθηκαν",
+  "Theme": "Θέμα",
+  "Time in meetings": "Χρόνος σε συσκέψεις",
+  "Too big to import": "Πολύ μεγάλο για εισαγωγή",
+  "You spoke": "Ο χρόνος ομιλίας σου",
+  "“{task}” moves to the Trash.": "Η «{task}» μετακινείται στον κάδο.",
+  "Added {count} notes.": {
+    "one": "Προστέθηκε 1 σημείωση.",
+    "other": "Προστέθηκαν {count} σημειώσεις."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Οι διαγραμμένες εργασίες μένουν στον κάδο για 1 ημέρα και μετά διαγράφονται οριστικά.",
+    "other": "Οι διαγραμμένες εργασίες μένουν στον κάδο για {count} ημέρες και μετά διαγράφονται οριστικά."
+  },
+  "Import {count} notes": {
+    "one": "Εισαγωγή 1 σημείωσης",
+    "other": "Εισαγωγή {count} σημειώσεων"
+  },
+  "Saved {count} tasks.": {
+    "one": "Αποθηκεύτηκε 1 εργασία.",
+    "other": "Αποθηκεύτηκαν {count} εργασίες."
+  },
+  "The last {count} weeks.": {
+    "one": "Η τελευταία εβδομάδα.",
+    "other": "Οι τελευταίες {count} εβδομάδες."
+  },
+  "{count} tasks": {
+    "one": "1 εργασία",
+    "other": "{count} εργασίες"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "1 εργασία διαγράφεται οριστικά.",
+    "other": "{count} εργασίες διαγράφονται οριστικά."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Οι γραμμές «- [ ]» έγιναν 1 εργασία.",
+    "other": "Οι γραμμές «- [ ]» έγιναν {count} εργασίες."
+  },
+  "Imported before": "Έχει εισαχθεί ήδη",
+  "Not readable as text": "Δεν διαβάζεται ως κείμενο",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Οι συσκέψεις, οι σημειώσεις και οι εργασίες στον Κάδο διαγράφονται οριστικά μετά από {count} ημέρα.",
+    "other": "Οι συσκέψεις, οι σημειώσεις και οι εργασίες στον Κάδο διαγράφονται οριστικά μετά από {count} ημέρες."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Εμφανίζονται μόνο τα πρώτα {max} αρχεία. Παραλείφθηκαν: {left}."
 }

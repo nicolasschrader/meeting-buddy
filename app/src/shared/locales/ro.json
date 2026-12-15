@@ -253,11 +253,6 @@
   "Meeting controls": "Comenzi întâlnire",
   "Meeting view": "Vizualizare întâlnire",
   "Meetings": "Întâlniri",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Întâlnirile din Coș sunt șterse definitiv după {count} zi, împreună cu înregistrările.",
-    "few": "Întâlnirile din Coș sunt șterse definitiv după {count} zile, împreună cu înregistrările.",
-    "other": "Întâlnirile din Coș sunt șterse definitiv după {count} de zile, împreună cu înregistrările."
-  },
   "Megaphone": "Megafon",
   "Microphone": "Microfon",
   "Microphone is on. Your next recording uses it.": "Microfonul este activat. Următoarea înregistrare îl va folosi.",
@@ -1253,7 +1248,6 @@
   "Summary template": "Șablon de rezumat",
   "Summary template: {name}": "Șablon de rezumat: {name}",
   "Task actions": "Acțiuni pentru sarcină",
-  "Task deleted": "Sarcina a fost ștearsă",
   "Tasks": "Sarcini",
   "Tasks & Actions": "Sarcini și acțiuni",
   "Tasks, decisions and milestones from your meetings.": "Sarcini, decizii și repere din întâlnirile tale.",
@@ -1328,7 +1322,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "„{folder}” poate aduna singur întâlniri și îi poate spune agentului ce să facă cu ele.",
   "“{name}” will shape this meeting’s summary.": "„{name}” va da forma rezumatului acestei întâlniri.",
   "“{name}” will shape this summary the next time it is written.": "„{name}” va da forma acestui rezumat data viitoare când va fi scris.",
-  "“{task}” is removed for good.": "„{task}” va fi ștearsă definitiv.",
   "Notes": "Notițe",
   "No notes yet": "Nicio notiță încă",
   "Start writing…": "Începeți să scrieți…",
@@ -1479,5 +1472,83 @@
     "one": "{count} sarcină scadentă azi",
     "few": "{count} sarcini scadente azi",
     "other": "{count} de sarcini scadente azi"
-  }
+  },
+  "AI": "IA",
+  "About": "Despre",
+  "Add to Favorites": "Adăugați la favorite",
+  "Analytics": "Statistici",
+  "Choose files…": "Alegeți fișiere…",
+  "Couldn't read those files.": "Fișierele nu au putut fi citite.",
+  "Couldn't save the file. Try again, or pick another place.": "Fișierul nu a putut fi salvat. Încercați din nou sau alegeți alt loc.",
+  "Deleted tasks": "Sarcini șterse",
+  "Done by their due date": "Finalizate până la termen",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Fiecare fișier devine o notiță. Rândurile „- [ ]” devin sarcini.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Toate sarcinile, deschise și finalizate, într-un fișier pe care îl deschide un program de calcul tabelar.",
+  "Export": "Exportați",
+  "Export tasks as CSV": "Exportați sarcinile ca CSV",
+  "Favorites": "Favorite",
+  "Import & export": "Import și export",
+  "Import Markdown": "Importați Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Întâlniri pe săptămână",
+  "Meetings without notes": "Întâlniri fără notițe",
+  "Nothing starred yet": "Nimic marcat cu stea încă",
+  "Remove from Favorites": "Eliminați din favorite",
+  "Shortcuts": "Scurtături",
+  "Star a meeting, note, task or person to keep it here.": "Marcați cu stea o întâlnire, o notiță, o sarcină sau o persoană pentru a o păstra aici.",
+  "Tasks created": "Sarcini create",
+  "Tasks done": "Sarcini finalizate",
+  "Theme": "Temă",
+  "Time in meetings": "Timp în întâlniri",
+  "Too big to import": "Prea mare pentru import",
+  "You spoke": "Timpul dvs. de vorbire",
+  "“{task}” moves to the Trash.": "„{task}” este mutată în Coș.",
+  "Added {count} notes.": {
+    "one": "A fost adăugată {count} notiță.",
+    "few": "Au fost adăugate {count} notițe.",
+    "other": "Au fost adăugate {count} de notițe."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Sarcinile șterse rămân în Coș {count} zi, apoi sunt șterse definitiv.",
+    "few": "Sarcinile șterse rămân în Coș {count} zile, apoi sunt șterse definitiv.",
+    "other": "Sarcinile șterse rămân în Coș {count} de zile, apoi sunt șterse definitiv."
+  },
+  "Import {count} notes": {
+    "one": "Importați {count} notiță",
+    "few": "Importați {count} notițe",
+    "other": "Importați {count} de notițe"
+  },
+  "Saved {count} tasks.": {
+    "one": "A fost salvată {count} sarcină.",
+    "few": "Au fost salvate {count} sarcini.",
+    "other": "Au fost salvate {count} de sarcini."
+  },
+  "The last {count} weeks.": {
+    "one": "Ultima săptămână.",
+    "few": "Ultimele {count} săptămâni.",
+    "other": "Ultimele {count} de săptămâni."
+  },
+  "{count} tasks": {
+    "one": "{count} sarcină",
+    "few": "{count} sarcini",
+    "other": "{count} de sarcini"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} sarcină este ștearsă definitiv.",
+    "few": "{count} sarcini sunt șterse definitiv.",
+    "other": "{count} de sarcini sunt șterse definitiv."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Rândurile „- [ ]” au devenit {count} sarcină.",
+    "few": "Rândurile „- [ ]” au devenit {count} sarcini.",
+    "other": "Rândurile „- [ ]” au devenit {count} de sarcini."
+  },
+  "Imported before": "Importat deja",
+  "Not readable as text": "Nu poate fi citit ca text",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Întâlnirile, notițele și sarcinile din Coș sunt șterse definitiv după {count} zi.",
+    "few": "Întâlnirile, notițele și sarcinile din Coș sunt șterse definitiv după {count} zile.",
+    "other": "Întâlnirile, notițele și sarcinile din Coș sunt șterse definitiv după {count} de zile."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Sunt afișate doar primele {max} fișiere. Omise: {left}."
 }

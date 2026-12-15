@@ -251,10 +251,6 @@
   "Meeting controls": "मीटिंग कंट्रोल",
   "Meeting view": "मीटिंग व्यू",
   "Meetings": "मीटिंग्स",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "ट्रैश में रखी मीटिंग्स {count} दिन बाद अपनी रिकॉर्डिंग के साथ हमेशा के लिए डिलीट हो जाती हैं।",
-    "other": "ट्रैश में रखी मीटिंग्स {count} दिन बाद अपनी रिकॉर्डिंग के साथ हमेशा के लिए डिलीट हो जाती हैं।"
-  },
   "Megaphone": "मेगाफ़ोन",
   "Microphone": "माइक्रोफ़ोन",
   "Microphone is on. Your next recording uses it.": "माइक्रोफ़ोन चालू है। आपकी अगली रिकॉर्डिंग इसे इस्तेमाल करेगी।",
@@ -1219,7 +1215,6 @@
   "Summary template": "सारांश टेम्पलेट",
   "Summary template: {name}": "सारांश टेम्पलेट: {name}",
   "Task actions": "टास्क कार्रवाइयाँ",
-  "Task deleted": "टास्क मिटा दिया गया",
   "Tasks": "टास्क",
   "Tasks & Actions": "टास्क और कार्रवाइयाँ",
   "Tasks, decisions and milestones from your meetings.": "आपकी मीटिंग के टास्क, फ़ैसले और माइलस्टोन।",
@@ -1286,7 +1281,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” खुद मीटिंग इकट्ठा कर सकता है और आपके एजेंट को बता सकता है कि उनके साथ क्या करना है।",
   "“{name}” will shape this meeting’s summary.": "“{name}” इस मीटिंग के सारांश को आकार देगा।",
   "“{name}” will shape this summary the next time it is written.": "“{name}” अगली बार लिखे जाने पर इस सारांश को आकार देगा।",
-  "“{task}” is removed for good.": "“{task}” हमेशा के लिए हटा दिया जाता है।",
   "Notes": "नोट्स",
   "No notes yet": "अभी तक कोई नोट नहीं",
   "Start writing…": "लिखना शुरू करें…",
@@ -1432,5 +1426,74 @@
   "{count} tasks due today": {
     "one": "आज {count} टास्क देय",
     "other": "आज {count} टास्क देय"
-  }
+  },
+  "AI": "एआई",
+  "About": "परिचय",
+  "Add to Favorites": "पसंदीदा में जोड़ें",
+  "Analytics": "आंकड़े",
+  "Choose files…": "फ़ाइलें चुनें…",
+  "Couldn't read those files.": "ये फ़ाइलें पढ़ी नहीं जा सकीं।",
+  "Couldn't save the file. Try again, or pick another place.": "फ़ाइल सेव नहीं हो सकी। फिर से कोशिश करें या कोई दूसरी जगह चुनें।",
+  "Deleted tasks": "हटाए गए टास्क",
+  "Done by their due date": "नियत तारीख तक पूरे हुए",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "हर फ़ाइल एक नोट बनती है। उसकी “- [ ]” लाइनें टास्क बनती हैं।",
+  "Every task, open and done, in one file a spreadsheet opens.": "सभी टास्क, खुले और पूरे, एक फ़ाइल में जिसे स्प्रेडशीट खोल सके।",
+  "Export": "एक्सपोर्ट करें",
+  "Export tasks as CSV": "टास्क CSV के रूप में एक्सपोर्ट करें",
+  "Favorites": "पसंदीदा",
+  "Import & export": "इंपोर्ट और एक्सपोर्ट",
+  "Import Markdown": "Markdown इंपोर्ट करें",
+  "Markdown": "Markdown",
+  "Meetings per week": "हर हफ़्ते मीटिंग्स",
+  "Meetings without notes": "बिना नोट्स की मीटिंग्स",
+  "Nothing starred yet": "अभी तक कुछ भी तारांकित नहीं",
+  "Remove from Favorites": "पसंदीदा से हटाएँ",
+  "Shortcuts": "शॉर्टकट",
+  "Star a meeting, note, task or person to keep it here.": "किसी मीटिंग, नोट, टास्क या व्यक्ति को यहाँ रखने के लिए तारांकित करें।",
+  "Tasks created": "बनाए गए टास्क",
+  "Tasks done": "पूरे हुए टास्क",
+  "Theme": "थीम",
+  "Time in meetings": "मीटिंग्स में समय",
+  "Too big to import": "इंपोर्ट करने के लिए बहुत बड़ी",
+  "You spoke": "आपका बोलने का हिस्सा",
+  "“{task}” moves to the Trash.": "“{task}” ट्रैश में चला जाता है।",
+  "Added {count} notes.": {
+    "one": "{count} नोट जोड़ा गया।",
+    "other": "{count} नोट जोड़े गए।"
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "हटाए गए टास्क {count} दिन ट्रैश में रहते हैं, फिर हमेशा के लिए हट जाते हैं।",
+    "other": "हटाए गए टास्क {count} दिन ट्रैश में रहते हैं, फिर हमेशा के लिए हट जाते हैं।"
+  },
+  "Import {count} notes": {
+    "one": "{count} नोट इंपोर्ट करें",
+    "other": "{count} नोट इंपोर्ट करें"
+  },
+  "Saved {count} tasks.": {
+    "one": "{count} टास्क सेव किया गया।",
+    "other": "{count} टास्क सेव किए गए।"
+  },
+  "The last {count} weeks.": {
+    "one": "पिछला {count} हफ़्ता।",
+    "other": "पिछले {count} हफ़्ते।"
+  },
+  "{count} tasks": {
+    "one": "{count} टास्क",
+    "other": "{count} टास्क"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "{count} टास्क हमेशा के लिए हटाया जाता है।",
+    "other": "{count} टास्क हमेशा के लिए हटाए जाते हैं।"
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "उनकी “- [ ]” लाइनों से {count} टास्क बना।",
+    "other": "उनकी “- [ ]” लाइनों से {count} टास्क बने।"
+  },
+  "Imported before": "पहले से इम्पोर्ट किया गया",
+  "Not readable as text": "टेक्स्ट के रूप में पढ़ा नहीं जा सकता",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "ट्रैश में रखी मीटिंग, नोट और काम {count} दिन बाद हमेशा के लिए मिट जाते हैं।",
+    "other": "ट्रैश में रखी मीटिंग, नोट और काम {count} दिन बाद हमेशा के लिए मिट जाते हैं।"
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "सिर्फ़ पहली {max} फ़ाइलें दिखाई गई हैं। छोड़ी गईं: {left}।"
 }

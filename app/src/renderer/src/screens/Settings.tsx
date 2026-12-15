@@ -8,15 +8,20 @@ import { AgentStatusOverview, AgentsSettings } from './Agents'
 import type { SettingsSection } from '../../../shared/routes'
 import { TRASH_DAYS } from '../../../shared/trash'
 import { sectionFor, sections } from '../settingsSections'
-import { setAgentStatus } from '../buddyData'
 import { BETA_FEATURES } from '../../../shared/beta'
 import { ImportSettings } from '../components/GranolaImport'
 import { AboutYogurt } from '../components/AboutYogurt'
-import { retryToast, toasts } from '../components/TrashToast'
+import { useSettingSave } from './settings/useSettingSave'
+import { AiApps } from './settings/AiApps'
+import { Updates } from './settings/Updates'
+import { DataPage, TasksPage } from './settings/DataPages'
+import { ShortcutsPage } from './settings/ShortcutsPage'
+import { Analytics } from './Analytics'
+import { Trash } from './Trash'
 import { LoadingContent } from '../components/LoadingContent'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronRight, Check, ChevronDown, Copy, Download, FileText, Folder, Lock, Upload } from '../components/Icons'
-import type { AlwaysThere, RecordingIndicator, AppVisibility, CalendarStatus, AutoExportState, McpStatus, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
+import { Check, ChevronDown, Download, FileText, Folder, Lock, Upload } from '../components/Icons'
+import type { AlwaysThere, RecordingIndicator, AppVisibility, CalendarStatus, AutoExportState, PermissionKind, PermissionStatus, SetupState, Theme } from '../../../shared/types'
 import { notesDownloadText, notesUpgradeSize } from '../notesSetup'
 import { PermissionRow } from '../components/PermissionRow'
 import { LOCALES, t } from '../../../shared/i18n'
@@ -32,7 +37,6 @@ import { VoiceModelStatus } from '../components/VoiceModelStatus'
 import { CalendarSettings } from '../components/CalendarSettings'
 import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds } from '../../../shared/platform'
-import { Swap, SwapText } from '../components/Swap'
 import { earlierStep, savingText, type Earlier } from '../autoExportProgress'
 
 export function NextMeetingSetting({ visible, on, onChange }: { visible: boolean; on: boolean; onChange(on: boolean): void | Promise<void> }) {
@@ -88,41 +92,6 @@ export function ThemeSwitch({ value, disabled, onChange }: { value: Theme; disab
 // each computer's own words for starting at login and its icon's place: the menu bar, the notification area, the tray
 const loginLabel = () => osWords({ mac: t('Open Yogurt when your Mac starts'), windows: t('Open Yogurt when Windows starts'), linux: t('Open Yogurt when you log in') })
 const trayLabel = () => window.yogurt.os === 'win32' ? t('Show Yogurt in the notification area') : t('Show Yogurt in the tray')
-
-const settingsRetried = new EventTarget()
-
-/** A retry repeats the requested value, including after navigation. */
-function useSettingSave(actionId: string, refresh: () => void) {
-  const [busy, setBusy] = useState(new Set<string>())
-  const pending = useRef(new Set<string>())
-  const mounted = useRef(true)
-  // A toast survives navigation. Refresh the mounted panel if a previous instance retries.
-  useEffect(() => {
-    mounted.current = true
-    settingsRetried.addEventListener(actionId, refresh)
-    return () => {
-      mounted.current = false
-      settingsRetried.removeEventListener(actionId, refresh)
-    }
-  }, [actionId, refresh])
-  const save = async (write: () => Promise<void>, retryId = actionId, retry = false) => {
-    const id = retryId + '-error'
-    if (pending.current.has(id)) return
-    pending.current.add(id)
-    setBusy(new Set(pending.current))
-    toasts.close(id)
-    try {
-      await write()
-      if (retry && !mounted.current) settingsRetried.dispatchEvent(new Event(actionId))
-    }
-    catch { retryToast(id, t("Couldn't save your changes"), retryId, () => save(write, retryId, true)) }
-    finally {
-      pending.current.delete(id)
-      setBusy(new Set(pending.current))
-    }
-  }
-  return { save, busy: (id: string) => busy.has(id + '-error') }
-}
 
 export function Settings({ revision = 0, indexing = false, focus, shortcuts, go }: { revision?: number; indexing?: boolean; focus?: string; shortcuts?(): void; go?(route: string): void }) {
   const section = sectionFor(focus)
@@ -215,7 +184,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
   const heading = useRef<HTMLHeadingElement>(null)
   const previousPage = useRef(focus)
   useEffect(() => {
-    if (previousPage.current !== focus && focus !== 'recordings' && focus !== 'calendar' && focus !== 'import') heading.current?.focus({ preventScroll: true })
+    if (previousPage.current !== focus && focus !== 'recordings' && focus !== 'calendar-link' && focus !== 'import') heading.current?.focus({ preventScroll: true })
     previousPage.current = focus
   }, [focus])
 
@@ -233,10 +202,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
       <div className="settings-scroll" ref={scroll}>
         {page('general', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
-            <div className="settings-row">
-              <p id="settings-theme-label" data-settings-keywords={[t('Light theme'), t('Dark theme'), t('Dark mode')].join(' ')} className="settings-label settings-row-copy">{t('Appearance')}</p>
-              <ThemeSwitch value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')} onChange={theme} />
-            </div>
             <AppLanguage language={prefs?.language ?? ''} systemLocale={prefs?.systemLocale} onChange={value => {
               void window.yogurt.settings.setLanguage(value).then(locale => {
                 setPrefs(p => p && { ...p, language: value, locale })
@@ -305,10 +270,24 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               </span>
             </div>
           </LoadingContent></div>
-          <button data-testid="settings-shortcuts" className="settings-row settings-group" onClick={shortcuts}>
-            <span className="settings-label settings-row-copy">{t('Keyboard shortcuts')}</span>
-            <span className="settings-row-arrow"><ChevronRight size={15} aria-hidden="true" className="rtl:-scale-x-100" /></span>
-          </button>
+        </>)}
+        {page('appearance', () => <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
+            <div className="settings-row">
+              <p id="settings-theme-label" data-settings-keywords={[t('Light theme'), t('Dark theme'), t('Dark mode')].join(' ')} className="settings-label settings-row-copy">{t('Theme')}</p>
+              <ThemeSwitch value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')} onChange={theme} />
+            </div>
+        </LoadingContent></div>)}
+        {page('shortcuts', () => <ShortcutsPage open={shortcuts} />)}
+        {page('calendar', () => window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar-link'} access={perms?.calendar} onAccessChanged={reload} />)}
+        {page('tasks', () => <TasksPage />)}
+        {page('ai', () => <>
+          <AiApps />
+          <LocalApiSettings />
+        </>)}
+        {page('data', () => <DataPage />)}
+        {page('analytics', () => <Analytics />)}
+        {page('trash', () => <Trash open={id => go?.(`/note/${id}`)} />)}
+        {page('about', () => <>
           <Updates />
           <AboutYogurt />
         </>)}
@@ -411,7 +390,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('notifications', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
             <MeetingReminderSetting value={prefs?.meetingReminders ?? (detectionOff ? 'off' : 'on-call')} disabled={!prefs || general.busy('detect-meetings-retry')}
-              calendar={calendar} onConnect={() => { window.location.hash = '/settings/calendar' }} onChange={value => { void general.save(async () => {
+              calendar={calendar} onConnect={() => { window.location.hash = '/settings/calendar-link' }} onChange={value => { void general.save(async () => {
                 await window.yogurt.settings.setMeetingReminders(value)
                 reload()
                 setPrefs(p => p && { ...p, meetingReminders: value, detectMeetingsAutomatically: value !== 'off' })
@@ -440,9 +419,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('dictation', () => <DictationSettings />)}
         {page('connections', () => <>
           <AgentStatusOverview />
-          {window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar'} access={perms?.calendar} onAccessChanged={reload} />}
-          <AiApps />
-          <LocalApiSettings />
           <ConnectionsV2Settings />
 
           {onMac() && <PhoneSettings />}
@@ -717,119 +693,6 @@ function AutoExport() {
 }
 
 /** AI apps on this Mac using meetings through MCP: reading off until turned on, changes off until turned on too, with what that means */
-function AiApps() {
-  const [status, setStatus] = useState<McpStatus>()
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    void window.yogurt.mcp.status().then(setStatus)
-    return window.yogurt.mcp.onClients((clients) => setStatus((s) => s && { ...s, clients }))
-  }, [])
-  const change = useSettingSave('ai-apps-retry', useCallback(() => { void window.yogurt.mcp.status().then(setStatus) }, []))
-  const toggle = () => status && change.save(async () => {
-    const next = await window.yogurt.mcp.set(!status.enabled)
-    setStatus(s => s && { ...s, enabled: next.enabled, command: next.command })
-    setAgentStatus({ mcp: { ...status, enabled: next.enabled, command: next.command } })
-  })
-  const toggleChanges = () => status && change.save(async () => {
-    const next = await window.yogurt.mcp.setChanges(!status.changes)
-    setStatus(s => s && { ...s, changes: next.changes })
-  }, 'ai-apps-changes-retry')
-  const copy = () => { if (status) void navigator.clipboard.writeText(status.command).then(() => setCopied(true)) }
-  const on = !!status?.enabled
-  return (
-    <>
-      <h2 className="settings-section-heading">{t('AI apps')}</h2>
-      <LoadingContent pending={!status} testId="ai-apps-loading"><div data-testid="ai-apps" className="settings-group">
-        <div className="settings-row">
-          <div className="settings-row-copy">
-            <p className="settings-label">{t('Let AI apps read your meetings')}</p>
-            <p className="settings-description">{osWords({ mac: t('Apps on this Mac can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.'), other: t('Apps on this computer can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.') })}</p>
-          </div>
-          <SettingsToggle data-testid="ai-apps-toggle" role="switch" aria-checked={on} aria-label={t('Let AI apps read your meetings')} onClick={toggle} className="settings-toggle">
-            <span className="settings-toggle-knob" />
-          </SettingsToggle>
-        </div>
-
-        {on && status &&
-          <div className="settings-row">
-            <div className="settings-row-copy">
-              <p className="settings-label">{t('Let AI apps make changes')}</p>
-              <p className="settings-description">{t('They can file and rename meetings, edit notes, start and stop recording, and bring in meetings from other notes apps. Nothing is deleted for good: removed meetings go to the Trash.')}</p>
-            </div>
-            <SettingsToggle data-testid="ai-apps-changes-toggle" role="switch" aria-checked={status.changes} aria-label={t('Let AI apps make changes')} onClick={toggleChanges} className="settings-toggle">
-              <span className="settings-toggle-knob" />
-            </SettingsToggle>
-          </div>
-        }
-        {on && status &&
-          <div className="settings-row">
-            <div className="settings-row-copy">
-              <p className="settings-description">{t('Copy this command and add it as a local MCP server in your AI app.')}</p>
-              <div className="mt-3 flex min-w-0 items-center gap-2 rounded-md border border-line bg-bg p-1.5">
-                <input data-testid="ai-apps-command" data-settings-item aria-label={t('MCP command')} dir="ltr" readOnly value={status.command} className="min-w-0 flex-1 bg-transparent px-2 font-mono text-[12px] text-muted" />
-                <button data-testid="ai-apps-copy" onClick={copy} className="workspace-button shrink-0">
-                  <Swap show={copied ? 'done' : 'copy'} options={{ copy: <Copy size={14} className="text-muted" />, done: <Check size={14} className="text-muted" /> }} /><SwapText text={copied ? t('Copied') : t('Copy')} widest={t('Copied')} />
-                </button>
-              </div>
-              {status.clients.length > 0 && <p data-testid="ai-apps-clients" data-settings-item aria-live="polite" className="mt-3 text-[12px] leading-[18px] text-muted">
-                {t('Connected apps · {apps}', { apps: [...new Set(status.clients)].join(', ') })}
-              </p>}
-            </div>
-          </div>
-        }
-      </div></LoadingContent>
-    </>
-  )
-}
-
-/** the version, and in a build that updates itself: the switch, what it's doing, Check now, and Restart Yogurt once a new version is ready */
-function Updates() {
-  const [status, setStatus] = useState<UpdateStatus>()
-  const [blocked, setBlocked] = useState(false)
-  useEffect(() => {
-    void window.yogurt.updates.status().then(setStatus)
-    return window.yogurt.updates.onStatus(setStatus)
-  }, [])
-  const change = useSettingSave('updates-save-retry', useCallback(() => { void window.yogurt.updates.status().then(setStatus) }, []))
-  const toggle = () => status && change.save(async () => { setStatus(await window.yogurt.updates.set(!status.on)) })
-  const restart = () => void window.yogurt.updates.restart().then((ok) => setBlocked(!ok))
-  const said = status?.available ? {
-    idle: '', latest: t('Up to date'), checking: t('Checking for updates…'), error: status.errorMessage ?? t("Couldn't check for updates."),
-    downloading: status.downloadPercent != null
-      ? t('Downloading version {version}… {percent}%', { version: status.next ?? '', percent: status.downloadPercent })
-      : t('Downloading version {version}…', { version: status.next ?? '' }), ready: t('Yogurt {version} is ready', { version: status.next ?? '' }),
-  }[status.state] : ''
-  return (
-    <>
-      <h2 className="settings-section-heading">{t('Updates')}</h2>
-      <LoadingContent pending={!status} testId="updates-loading"><div data-testid="updates" className="settings-group">
-        {status?.available &&
-          <div className="settings-row">
-            <div className="settings-row-copy">
-              <p className="settings-label">{t('Update Yogurt automatically')}</p>
-              <p className="settings-description">{t('New versions download in the background and install when you quit.')}</p>
-            </div>
-            <SettingsToggle data-testid="updates-toggle" role="switch" aria-checked={status.on} aria-label={t('Update Yogurt automatically')} onClick={toggle} className="settings-toggle">
-              <span className="settings-toggle-knob" />
-            </SettingsToggle>
-          </div>}
-
-        <div className="settings-row">
-          <div className="settings-row-copy" aria-live="polite">
-            <p data-testid="updates-version" className="settings-label">{t('Version {version}', { version: status?.version ?? '' })}</p>
-            {said && <p data-testid="updates-state" data-state={status?.state} className="settings-description">{said}</p>}
-            {blocked && <p className="settings-description">{t('You can restart once the recording stops.')}</p>}
-          </div>
-          {status?.state === 'ready' &&
-            <button data-settings-item data-testid="updates-restart" onClick={restart} className="workspace-button settings-action primary">{t('Restart Yogurt')}</button>}
-          {status?.available && status.on && (status.state === 'idle' || status.state === 'latest' || status.state === 'error') &&
-            <button data-settings-item data-testid="updates-check" onClick={() => void window.yogurt.updates.check()} className="workspace-button settings-action">{status.state === 'error' ? t('Try again') : t('Check now')}</button>}
-        </div>
-      </div></LoadingContent>
-    </>
-  )
-}
-
 /** The recording preference uses the same switch row as the other meeting settings. */
 export function RecordingSetting({ on, disabled, onChange, reveal = false }: { on: boolean; disabled?: boolean; onChange: (on: boolean) => Promise<void>; reveal?: boolean }) {
   const [failed, setFailed] = useState(false)

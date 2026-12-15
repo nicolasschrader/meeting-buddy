@@ -14,6 +14,7 @@ import type { PeekTarget } from '../../../shared/links'
 import { t } from '../../../shared/i18n'
 import { keys, onMac, shortcutOf } from '../keys'
 import { RecordingReturn } from './RecordingReturn'
+import { FavoritesNav } from '../screens/Favorites'
 import { FoldersNav } from './FoldersNav'
 import { Announcements } from './Announcements'
 import { FinishSetup } from './FinishSetup'
@@ -137,7 +138,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)
-  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route === '/trash' ? t('Trash') : route === '/search' ? t('Search meetings') : current?.label ?? t('Meetings')
+  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route === '/favorites' ? t('Favorites') : route === '/search' ? t('Search meetings') : current?.label ?? t('Meetings')
   const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.testId}
     data-sidebar="menu-button" aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
     <link.Icon size={18} aria-hidden="true" /><span>{link.label}</span>
@@ -165,6 +166,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         <div className="workspace-sidebar-inner">
           <div className="workspace-sidebar-body">
             <nav aria-label={t('Workspace')}>{links.map(nav)}</nav>
+            <FavoritesNav route={route} go={navigate} />
             <FoldersNav folders={folders} route={route} go={navigate} />
           </div>
           <div className="workspace-sidebar-footer">

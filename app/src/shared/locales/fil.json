@@ -251,10 +251,6 @@
   "Meeting controls": "Mga kontrol ng meeting",
   "Meeting view": "View ng meeting",
   "Meetings": "Mga Meeting",
-  "Meetings in the Trash are deleted for good after {count} days, with their recordings.": {
-    "one": "Tuluyang dine-delete ang mga meeting sa Trash pagkalipas ng {count} araw, kasama ang mga recording nito.",
-    "other": "Tuluyang dine-delete ang mga meeting sa Trash pagkalipas ng {count} na araw, kasama ang mga recording nito."
-  },
   "Megaphone": "Megapono",
   "Microphone": "Mikropono",
   "Microphone is on. Your next recording uses it.": "Naka-on ang mikropono. Gagamitin ito ng susunod mong recording.",
@@ -1225,7 +1221,6 @@
   "Summary template": "Template ng buod",
   "Summary template: {name}": "Template ng buod: {name}",
   "Task actions": "Mga aksyon sa gawain",
-  "Task deleted": "Nabura ang gawain",
   "Tasks": "Mga gawain",
   "Tasks & Actions": "Mga gawain at aksyon",
   "Tasks, decisions and milestones from your meetings.": "Mga gawain, desisyon at milestone mula sa mga meeting mo.",
@@ -1292,7 +1287,6 @@
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "Kayang kusang mangolekta ng mga meeting ng “{folder}” at sabihin sa agent mo kung ano ang gagawin sa mga ito.",
   "“{name}” will shape this meeting’s summary.": "Huhubugin ng “{name}” ang buod ng meeting na ito.",
   "“{name}” will shape this summary the next time it is written.": "Huhubugin ng “{name}” ang buod na ito sa susunod na pagsulat nito.",
-  "“{task}” is removed for good.": "Permanenteng aalisin ang “{task}”.",
   "Notes": "Mga note",
   "No notes yet": "Wala pang note",
   "Start writing…": "Magsimulang magsulat…",
@@ -1438,5 +1432,74 @@
   "{count} tasks due today": {
     "one": "{count} gawain ang due ngayong araw",
     "other": "{count} na gawain ang due ngayong araw"
-  }
+  },
+  "AI": "AI",
+  "About": "Tungkol",
+  "Add to Favorites": "Idagdag sa Mga Paborito",
+  "Analytics": "Analytics",
+  "Choose files…": "Pumili ng mga file…",
+  "Couldn't read those files.": "Hindi mabasa ang mga file na iyon.",
+  "Couldn't save the file. Try again, or pick another place.": "Hindi ma-save ang file. Subukang muli, o pumili ng ibang lugar.",
+  "Deleted tasks": "Mga binurang gawain",
+  "Done by their due date": "Natapos bago ang takdang petsa",
+  "Each file becomes a note. Its “- [ ]” lines become tasks.": "Bawat file ay magiging note. Ang mga linyang “- [ ]” nito ay magiging mga gawain.",
+  "Every task, open and done, in one file a spreadsheet opens.": "Lahat ng gawain, bukas at tapos, sa isang file na kayang buksan ng spreadsheet.",
+  "Export": "I-export",
+  "Export tasks as CSV": "I-export ang mga gawain bilang CSV",
+  "Favorites": "Mga Paborito",
+  "Import & export": "Import at export",
+  "Import Markdown": "Mag-import ng Markdown",
+  "Markdown": "Markdown",
+  "Meetings per week": "Mga meeting kada linggo",
+  "Meetings without notes": "Mga meeting na walang note",
+  "Nothing starred yet": "Wala pang naka-star",
+  "Remove from Favorites": "Alisin sa Mga Paborito",
+  "Shortcuts": "Mga shortcut",
+  "Star a meeting, note, task or person to keep it here.": "Lagyan ng star ang meeting, note, gawain o tao para manatili ito rito.",
+  "Tasks created": "Mga ginawang gawain",
+  "Tasks done": "Mga natapos na gawain",
+  "Theme": "Tema",
+  "Time in meetings": "Oras sa mga meeting",
+  "Too big to import": "Masyadong malaki para i-import",
+  "You spoke": "Bahagi mo sa usapan",
+  "“{task}” moves to the Trash.": "Mapupunta sa Trash ang “{task}”.",
+  "Added {count} notes.": {
+    "one": "Nagdagdag ng {count} note.",
+    "other": "Nagdagdag ng {count} note."
+  },
+  "Deleted tasks stay in the Trash for {count} days, then they’re deleted for good.": {
+    "one": "Mananatili sa Trash ang mga binurang gawain nang {count} araw, saka permanenteng mabubura.",
+    "other": "Mananatili sa Trash ang mga binurang gawain nang {count} araw, saka permanenteng mabubura."
+  },
+  "Import {count} notes": {
+    "one": "Mag-import ng {count} note",
+    "other": "Mag-import ng {count} note"
+  },
+  "Saved {count} tasks.": {
+    "one": "Na-save ang {count} gawain.",
+    "other": "Na-save ang {count} gawain."
+  },
+  "The last {count} weeks.": {
+    "one": "Ang nakaraang {count} linggo.",
+    "other": "Ang nakaraang {count} linggo."
+  },
+  "{count} tasks": {
+    "one": "{count} gawain",
+    "other": "{count} gawain"
+  },
+  "{count} tasks are deleted for good.": {
+    "one": "Permanenteng mabubura ang {count} gawain.",
+    "other": "Permanenteng mabubura ang {count} gawain."
+  },
+  "Their “- [ ]” lines made {count} tasks.": {
+    "one": "Naging {count} gawain ang mga linyang “- [ ]” nila.",
+    "other": "Naging {count} gawain ang mga linyang “- [ ]” nila."
+  },
+  "Imported before": "Na-import na dati",
+  "Not readable as text": "Hindi mabasa bilang text",
+  "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": {
+    "one": "Ang mga meeting, tala, at gawain sa Basurahan ay permanenteng binubura pagkalipas ng {count} araw.",
+    "other": "Ang mga meeting, tala, at gawain sa Basurahan ay permanenteng binubura pagkalipas ng {count} araw."
+  },
+  "Only the first {max} files are listed. Left out: {left}.": "Ang unang {max} file lang ang nakalista. Hindi isinama: {left}."
 }

@@ -229,7 +229,7 @@ test('the Trash: deleted meetings wait there, out of Meetings, folders and searc
     expect((await page.evaluate(() => window.yogurt.search.query('Weekly'))).map((h) => h.title)).toEqual([])
 
     await openFromCorner(page, 'nav-trash')
-    await expect(page.getByTestId('workspace-heading')).toHaveText('Trash')
+    await expect(page.getByTestId('settings-page-trash')).toBeVisible()
     await expect(page.getByTestId('trash-page')).toContainText('deleted for good after 30 days')
     // the last deleted first
     await expect(page.getByTestId('trash-row')).toHaveText([/Design crit/, /Weekly sync/])
@@ -247,8 +247,9 @@ test('the Trash: deleted meetings wait there, out of Meetings, folders and searc
     await page.getByTestId('trash-row').getByTestId('trash-restore').click()
     await expect(page.getByTestId('trash-none')).toContainText('The Trash is empty')
     await expect(page.getByTestId('trash-empty')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await expectFolderCount(page, 'Team', 1)
-    await page.getByTestId('nav-home').click()
+    await page.keyboard.press('Meta+4')
     await expect(page.getByTestId('past-note')).toHaveCount(4)
     expect((await page.evaluate(() => window.yogurt.search.query('Weekly'))).map((h) => h.title)).toEqual(['Weekly sync'])
   } finally { await app.close() }
@@ -277,6 +278,7 @@ test('Empty Trash asks first, then deletes every meeting in it for good, recordi
       expect(await page.evaluate((id) => window.yogurt.meetings.get(id), id)).toBeUndefined()
       expect(existsSync(join(userData, 'meetings', id))).toBe(false)
     }
+    await page.keyboard.press('Escape')
     await page.getByTestId('nav-home').click()
     await expect(page.getByTestId('past-note')).toHaveCount(2)
   } finally { await app.close() }

@@ -8,8 +8,8 @@ import { tellsSpeakersApart } from '../src/main/settings'
 import en from '../src/shared/locales/de.json'
 
 describe('Settings → Beta', () => {
-  it('is a section of its own, the last one, with its own address', () => {
-    expect(settingsSections.at(-1)).toBe('beta')
+  it('is a section of its own, the last of the original ones, with its own address', () => {
+    expect(settingsSections[settingsSections.indexOf('appearance') - 1]).toBe('beta')
     expect(settingsRoute('beta')).toBe('/settings/beta')
     expect(isAppRoute('/settings/beta')).toBe(true)
     expect(sectionFor('beta')).toBe('beta')
