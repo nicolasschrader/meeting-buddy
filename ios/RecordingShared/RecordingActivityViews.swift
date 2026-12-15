@@ -32,11 +32,12 @@ struct RecordingTimer: View {
 // Resolve ink and background from the same SwiftUI scheme, not separate UIKit traits.
 struct RecordingColors {
     let scheme: ColorScheme
-    var ink: Color { scheme == .dark ? .white : Color(red: 29/255, green: 29/255, blue: 32/255) }
+    var ink: Color { scheme == .dark ? .white : Color(red: 27/255, green: 27/255, blue: 29/255) }
     var background: Color { scheme == .dark ? .black : .white }
-    var muted: Color { scheme == .dark ? Color(red: 152/255, green: 152/255, blue: 162/255) : Color(red: 108/255, green: 108/255, blue: 117/255) }
-    var control: Color { scheme == .dark ? Color(red: 39/255, green: 39/255, blue: 42/255) : Color(red: 236/255, green: 236/255, blue: 239/255) }
-    var accent: Color { scheme == .dark ? Color(red: 58/255, green: 129/255, blue: 246/255) : Color(red: 16/255, green: 95/255, blue: 217/255) }
+    var muted: Color { scheme == .dark ? Color(red: 169/255, green: 169/255, blue: 171/255) : Color(red: 108/255, green: 108/255, blue: 110/255) }
+    var control: Color { scheme == .dark ? Color(red: 51/255, green: 51/255, blue: 56/255) : Color(red: 236/255, green: 236/255, blue: 238/255) }
+    // the app's coral accent, the same in both appearances
+    var accent: Color { Color(red: 226/255, green: 72/255, blue: 61/255) }
     var onAccent: Color { .white }
 }
 

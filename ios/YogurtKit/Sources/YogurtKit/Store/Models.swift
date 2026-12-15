@@ -78,8 +78,14 @@ public struct TaskItem: Sendable, Codable, Identifiable, Hashable {
     public var dueAt: Date?
     /// 0 none, 1 high, 2 medium, 3 low
     public var priority: Int
-    public init(id: String, meetingId: String?, dayKey: String?, text: String, done: Bool, dueAt: Date?, priority: Int) {
+    /// dueAt carries a time of day, not only a date
+    public var hasDueTime: Bool
+    /// who it is for, as the desktop names them; nil when no one is set
+    public var owner: String?
+    public init(id: String, meetingId: String?, dayKey: String?, text: String, done: Bool, dueAt: Date?, priority: Int,
+                hasDueTime: Bool = false, owner: String? = nil) {
         self.id = id; self.meetingId = meetingId; self.dayKey = dayKey; self.text = text; self.done = done; self.dueAt = dueAt; self.priority = priority
+        self.hasDueTime = hasDueTime; self.owner = owner
     }
 }
 

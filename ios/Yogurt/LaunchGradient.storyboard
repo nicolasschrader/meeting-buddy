@@ -38,7 +38,7 @@
     <resources>
         <image name="LaunchMark" width="64" height="57.302835365"/>
         <namedColor name="LaunchPurple">
-            <color red="0.062745098039216" green="0.372549019607843" blue="0.850980392156863" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+            <color red="0.886274509803922" green="0.282352941176471" blue="0.239215686274510" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
     </resources>
 </document>

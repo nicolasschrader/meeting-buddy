@@ -2,25 +2,27 @@ import SwiftUI
 import UIKit
 
 /// Otter's tokens, the same ones desktop Meeting Buddy uses (app/src/renderer/src/styles.css, the main window's
-/// `:root:not(.widget)` palette and its dark twin), so the phone reads as the same app.
+/// `:root:not(.widget)` palette and its dark twin, coral accent), so the phone reads as the same app.
 enum Theme {
-    static let bg = dynamic(0xFFFFFF, 0x121213)
-    static let chrome = dynamic(0xEDEDF0, 0x09090A)
-    static let card = dynamic(0xF7F7F8, 0x1B1B1C)
-    static let float = dynamic(0xFFFFFF, 0x232324)
-    static let ink = dynamic(0x1D1D20, 0xF2F2F3)
-    static let muted = dynamic(0x6C6C75, 0x9898A2)
-    static let heading = dynamic(0x1D1D20, 0xF2F2F3)
+    static let bg = dynamic(0xFFFFFF, 0x1E1E21)
+    static let chrome = dynamic(0xEBEBED, 0x141416)
+    static let card = dynamic(0xF7F7F8, 0x242428)
+    static let float = dynamic(0xFFFFFF, 0x2A2A2E)
+    static let ink = dynamic(0x1B1B1D, 0xF3F3F4)
+    static let muted = dynamic(0x6C6C6E, 0xA9A9AB)
+    static let heading = dynamic(0x1B1B1D, 0xF3F3F4)
     /// the written summary, a step softer than ink
-    static let written = dynamic(0x3D3D43, 0xC8C8CE)
-    static let line = dynamic(0xE3E3E7, 0x2A2A2E)
-    static let accent = dynamic(0x105FD9, 0x3A81F6)
-    static let accentSoft = dynamic(0xE8F1FD, 0x142642)
+    static let written = dynamic(0x525256, 0xC7C7CA)
+    static let line = dynamic(0xE5E5E7, 0x36363A)
+    static let accent = dynamic(0xE2483D, 0xE2483D)
+    static let accentSoft = dynamic(0xFCECEB, 0x3A2020)
     static let onAccent = dynamic(0xFFFFFF, 0xFFFFFF)
-    static let control = dynamic(0xECECEF, 0x27272A)
-    static let rowPressed = dynamic(0xEAEAEE, 0x222224)
-    static let live = dynamic(0x15803D, 0x4ADE80)
-    static let danger = dynamic(0xDC2626, 0xF87171)
+    static let control = dynamic(0xECECEE, 0x333338)
+    static let rowPressed = dynamic(0xF0F0F1, 0x28282D)
+    static let live = dynamic(0x047857, 0x34D399)
+    static let danger = dynamic(0xB91C1C, 0xF87171)
+    /// a high-priority task, desktop's --priority-high
+    static let priorityHigh = dynamic(0xB42318, 0xFF91A4)
 
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })

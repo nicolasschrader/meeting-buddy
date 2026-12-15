@@ -21,7 +21,7 @@ public final class Store {
         // no stored data to carry over before 1.0: version 0 is a new file
         let version = try db.query("PRAGMA user_version").first?.first?.int ?? 0
         // a file from a newer build (the app went back a version): reading it as this one could lose data
-        guard version <= 6 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
+        guard version <= 7 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
         if version == 1 { try addOneMic() }
         if (1...3).contains(version) { try upgradeSearch() }
         if version == 4 {
@@ -32,6 +32,7 @@ public final class Store {
         }
         if version == 0 { try create() }
         if version < 6 { try addTasks() }
+        if version < 7 { try addTaskDetails() }
     }
 
     private func create() throws {
@@ -69,6 +70,18 @@ public final class Store {
             try db.run("ALTER TABLE pending_ops ADD COLUMN task_id TEXT")
             try db.run("ALTER TABLE pending_ops ADD COLUMN done INTEGER")
             try db.run("PRAGMA user_version = 6")
+        }
+    }
+
+    /// Version 7: a task's due time and owner, as the desktop already sends them. Rows kept before get them with the
+    /// desktop's next record for that task.
+    private func addTaskDetails() throws {
+        try db.transaction {
+            let columns = Set(try db.query("PRAGMA table_info(tasks)").compactMap { $0[1].string })
+            // the default keeps a pending add's INSERT OR IGNORE (which names neither) from failing silently
+            if !columns.contains("has_due_time") { try db.run("ALTER TABLE tasks ADD COLUMN has_due_time INTEGER NOT NULL DEFAULT 0") }
+            if !columns.contains("owner") { try db.run("ALTER TABLE tasks ADD COLUMN owner TEXT") }
+            try db.run("PRAGMA user_version = 7")
         }
     }
 
@@ -203,8 +216,14 @@ public final class Store {
         case .people(let r):
             try db.run("INSERT OR REPLACE INTO people (email, display_name) VALUES (?, ?)", [.text(id), .of(r.displayName)])
         case .task(let r):
-            try db.run("INSERT OR REPLACE INTO tasks (id, meeting_id, day_key, text, done, due_at, priority) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       [.text(id), .of(r.meetingId), .of(r.dayKey), .text(r.text), .of(r.done ? 1 : 0), .of(r.dueAt.map(ms)), .of(r.priority ?? 0)])
+            // an upsert, not REPLACE: REPLACE deletes and inserts, so a new rowid would move the task to the end of its list
+            try db.run("""
+                INSERT INTO tasks (id, meeting_id, day_key, text, done, due_at, priority, has_due_time, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET meeting_id = excluded.meeting_id, day_key = excluded.day_key, text = excluded.text, done = excluded.done,
+                due_at = excluded.due_at, priority = excluded.priority, has_due_time = excluded.has_due_time, owner = excluded.owner
+                """,
+                       [.text(id), .of(r.meetingId), .of(r.dayKey), .text(r.text), .of(r.done ? 1 : 0), .of(r.dueAt.map(ms)), .of(r.priority ?? 0),
+                        .of(r.hasDueTime == true ? 1 : 0), .of(r.owner)])
             // a tick made here and not yet answered is newer than this record
             try applyPendingTaskEdits(id)
         case nil:
@@ -305,12 +324,21 @@ public final class Store {
 
     /// Open tasks, the ones with a due date first (soonest first), then by priority (high first), then as typed.
     public func openTasks() -> [TaskItem] {
+        tasks(where: "done = 0", order: "due_at IS NULL, due_at, CASE priority WHEN 0 THEN 4 ELSE priority END, rowid")
+    }
+
+    /// One meeting's tasks, ticked ones too (so a tick can be undone there): open first, then in the order they reached this phone
+    /// (an update keeps a task's place; after a new epoch that is the desktop's change order, not strictly as typed).
+    public func tasks(forMeeting meetingId: String) -> [TaskItem] {
+        tasks(where: "meeting_id = ?", [.text(meetingId)], order: "done, rowid")
+    }
+
+    private func tasks(where condition: String, _ args: [SQLValue] = [], order: String) -> [TaskItem] {
         ((try? db.query("""
-            SELECT id, meeting_id, day_key, text, done, due_at, priority FROM tasks WHERE done = 0
-            ORDER BY due_at IS NULL, due_at, CASE priority WHEN 0 THEN 4 ELSE priority END, rowid
-            """)) ?? []).map {
+            SELECT id, meeting_id, day_key, text, done, due_at, priority, has_due_time, owner FROM tasks WHERE \(condition) ORDER BY \(order)
+            """, args)) ?? []).map {
             TaskItem(id: $0[0].string ?? "", meetingId: $0[1].string, dayKey: $0[2].string, text: $0[3].string ?? "", done: $0[4].int == 1,
-                     dueAt: $0[5].int.map(date), priority: Int($0[6].int ?? 0))
+                     dueAt: $0[5].int.map(date), priority: Int($0[6].int ?? 0), hasDueTime: $0[7].int == 1, owner: $0[8].string)
         }
     }
 

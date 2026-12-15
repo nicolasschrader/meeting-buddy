@@ -84,6 +84,6 @@ Useful launch arguments (DEBUG builds only):
 
 ### Launch, lock and unlock
 
-`LaunchGradient.storyboard` and `LaunchCover` share the 48 pt white mark and `LaunchPurple` (the accent blue; the name predates Meeting Buddy), which matches the Record button in light and dark. After Face ID succeeds and the lock window hides, the cover drips into the actual Record capsule over 640 ms. If the button is absent or covered by a sheet, the cover drains below the screen; if it disappears mid-flight, the reveal clears. Reduce Motion keeps the stationary 200 ms fade. The app keeps its current screen and the real Record control throughout.
+`LaunchGradient.storyboard` and `LaunchCover` share the 48 pt white mark and `LaunchPurple` (the coral accent; the name predates Meeting Buddy), which matches the Record button in light and dark. After Face ID succeeds and the lock window hides, the cover drips into the actual Record capsule over 640 ms. If the button is absent or covered by a sheet, the cover drains below the screen; if it disappears mid-flight, the reveal clears. Reduce Motion keeps the stationary 200 ms fade. The app keeps its current screen and the real Record control throughout.
 
 Run `python3 ios/Tests/check-lock.py` to check the launch resources and the lock controller's lifecycle without opening the app or a simulator. Add `--disable-macro-sandbox` if the Swift macro host can't create a nested sandbox.

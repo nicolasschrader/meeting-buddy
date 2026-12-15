@@ -83,10 +83,82 @@ private func wire(_ op: Op) throws -> String {
         try asBeforeTasks(old)
         try old.db.run("PRAGMA user_version = 5")
         let upgraded = try Store(url: url)
-        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 6)
+        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 7)
         #expect(upgraded.pendingOps().map(\.op.text) == ["Keep this edit"] && upgraded.cursor == 9)
         try upgraded.enqueue(PendingOp(.toggleTask("t1", done: true)))
         #expect(upgraded.pendingOps().last?.op == .toggleTask("t1", done: true))
+    }
+
+    @Test func aRecordKeepsItsDueTimeAndOwner() throws {
+        let store = try Store(url: tempStoreURL())
+        try store.apply(changes(#"""
+            [{"entity":"task","id":"t1","record":{"id":"t1","meetingId":null,"dayKey":null,"text":"Call Ann","done":false,"owner":"Ann Lee","dueAt":1765623600000,"hasDueTime":true,"priority":1,"completedAt":null}},
+             {"entity":"task","id":"t2","record":{"id":"t2","text":"No details","done":false}}]
+            """#), cursor: 2)
+        let tasks = store.openTasks()
+        #expect(tasks.map(\.id) == ["t1", "t2"])
+        #expect(tasks[0].hasDueTime && tasks[0].owner == "Ann Lee" && tasks[0].dueAt == Date(timeIntervalSince1970: 1765623600))
+        // a record from a desktop that leaves both out: a date only, no one
+        #expect(!tasks[1].hasDueTime && tasks[1].owner == nil)
+        // the next record replaces both
+        try store.apply(changes(#"[{"entity":"task","id":"t1","record":{"id":"t1","text":"Call Ann","done":false,"owner":null,"dueAt":1765623600000,"hasDueTime":false}}]"#), cursor: 3)
+        #expect(store.openTasks().first { $0.id == "t1" }.map { !$0.hasDueTime && $0.owner == nil } == true)
+    }
+
+    @Test func aMeetingListsItsOwnTasksTickedOnesLast() throws {
+        let store = try Store(url: tempStoreURL())
+        try store.apply(changes(#"""
+            [{"entity":"task","id":"t1","record":{"id":"t1","meetingId":"m1","text":"Book the room","done":true}},
+             {"entity":"task","id":"t2","record":{"id":"t2","meetingId":"m1","text":"Send the notes","done":false,"owner":"Ann"}},
+             {"entity":"task","id":"t3","record":{"id":"t3","meetingId":"m2","text":"Other meeting","done":false}},
+             {"entity":"task","id":"t4","record":{"id":"t4","meetingId":null,"text":"Inbox","done":false}}]
+            """#), cursor: 4)
+        #expect(store.tasks(forMeeting: "m1").map(\.id) == ["t2", "t1"])
+        #expect(store.tasks(forMeeting: "m1").map(\.done) == [false, true])
+        #expect(store.tasks(forMeeting: "m3").isEmpty)
+        // one added in the meeting shows there at once, with the meeting's id; a tick moves it down and back
+        let add = try #require(Op.addTask("Follow up", meetingId: "m1", taskId: "p-1"))
+        try store.enqueue(PendingOp(add))
+        #expect(store.tasks(forMeeting: "m1").map(\.id) == ["t2", "p-1", "t1"])
+        #expect(store.tasks(forMeeting: "m1").first { $0.id == "p-1" }?.meetingId == "m1")
+        try store.enqueue(PendingOp(.toggleTask("t1", done: false)))
+        try store.enqueue(PendingOp(.toggleTask("t2", done: true)))
+        #expect(store.tasks(forMeeting: "m1").map(\.id) == ["t1", "p-1", "t2"])
+        #expect(!store.openTasks().map(\.id).contains("t2"))
+    }
+
+    @Test func aTaskSentAgainKeepsItsPlaceInTheMeeting() throws {
+        let store = try Store(url: tempStoreURL())
+        try store.apply(changes(#"""
+            [{"entity":"task","id":"a","record":{"id":"a","meetingId":"m1","text":"First","done":false}},
+             {"entity":"task","id":"b","record":{"id":"b","meetingId":"m1","text":"Second","done":false}},
+             {"entity":"task","id":"c","record":{"id":"c","meetingId":"m1","text":"Third","done":false}}]
+            """#), cursor: 3)
+        // the desktop edits the first one and sends its whole record again
+        try store.apply(changes(#"[{"entity":"task","id":"a","record":{"id":"a","meetingId":"m1","text":"First, edited","done":false,"owner":"Ann"}}]"#), cursor: 4)
+        let tasks = store.tasks(forMeeting: "m1")
+        #expect(tasks.map(\.id) == ["a", "b", "c"])
+        #expect(tasks[0].text == "First, edited" && tasks[0].owner == "Ann")
+    }
+
+    @Test func versionSixGainsDueTimeAndOwnerAndKeepsItsTasks() throws {
+        let url = tempStoreURL(), old = try Store(url: url)
+        try old.apply(changes(#"[{"entity":"task","id":"t1","record":{"id":"t1","meetingId":"m1","text":"Book the room","done":false,"priority":1}}]"#), cursor: 1)
+        try old.enqueue(PendingOp(Op.addTask("Call Ann", meetingId: "m1", taskId: "p-1")!))
+        // the tasks table as version 6 made it
+        try old.db.run("ALTER TABLE tasks DROP COLUMN has_due_time")
+        try old.db.run("ALTER TABLE tasks DROP COLUMN owner")
+        try old.db.run("PRAGMA user_version = 6")
+        let upgraded = try Store(url: url)
+        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 7)
+        #expect(upgraded.tasks(forMeeting: "m1").map(\.id) == ["t1", "p-1"])
+        #expect(upgraded.tasks(forMeeting: "m1").allSatisfy { !$0.hasDueTime && $0.owner == nil })
+        #expect(upgraded.pendingOps().count == 1)
+        // an add laid over the new columns after a new epoch still lands (the columns have defaults)
+        try upgraded.resetForNewEpoch()
+        #expect(upgraded.tasks(forMeeting: "m1").map(\.id) == ["p-1"])
+        // opening it again changes nothing
+        #expect(try Store(url: url).tasks(forMeeting: "m1").map(\.id) == ["p-1"])
     }
 }
 

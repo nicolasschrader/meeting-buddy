@@ -377,8 +377,9 @@ private struct FolderFilter: View {
     }
 }
 
-/// One open task: a ring to tick it, its text, and when it is due or which meeting it came from.
-private struct TaskRow: View {
+/// One task: a ring to tick it (or untick it, where ticked ones show), its text, when it is due, its owner and which
+/// meeting it came from.
+struct TaskRow: View {
     let task: TaskItem
     let meetingTitle: String?
     let tick: () -> Void
@@ -386,23 +387,39 @@ private struct TaskRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Button(action: tick) {
-                Image(systemName: "circle")
+                Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(task.priority == 1 ? Theme.danger : Theme.muted)
+                    .foregroundStyle(task.done ? Theme.accent : task.priority == 1 ? Theme.priorityHigh : Theme.muted)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(S.markDone)
+            // the label says what a tap does: in a meeting the same button opens a ticked task again
+            .accessibilityLabel(task.done ? S.markNotDone : S.markDone)
+            .accessibilityAddTraits(task.done ? .isSelected : [])
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.text)
                     .font(.body)
-                    .foregroundStyle(Theme.ink)
-                if let detail {
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
+                    .foregroundStyle(task.done ? Theme.muted : Theme.ink)
+                    .strikethrough(task.done, color: Theme.muted)
+                if detail != nil || owner != nil {
+                    HStack(spacing: 8) {
+                        if let detail {
+                            Text(detail)
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                        }
+                        if let owner {
+                            HStack(spacing: 3) {
+                                Image(systemName: "person").imageScale(.small).accessibilityHidden(true)
+                                Text(owner).lineLimit(1)
+                            }
+                            .foregroundStyle(Theme.muted)
+                            .padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Theme.control, in: Capsule())
+                        }
+                    }
+                    .font(.subheadline)
                 }
             }
             .padding(.vertical, 10)
@@ -411,8 +428,14 @@ private struct TaskRow: View {
         .padding(.trailing, 8)
     }
 
+    private var owner: String? {
+        task.owner.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     private var detail: String? {
-        let parts = [task.dueAt.map { Format.day($0) }, meetingTitle].compactMap { $0 }
+        // the time only when the desktop set one: a date alone is due all day
+        let due = task.dueAt.map { task.hasDueTime ? Format.day($0) + " " + Format.time($0) : Format.day($0) }
+        let parts = [due, meetingTitle].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

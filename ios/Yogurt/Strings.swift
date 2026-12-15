@@ -88,6 +88,7 @@ enum S {
     static let addTask = String(localized: "Add a task")
     static let noOpenTasks = String(localized: "No open tasks")
     static let markDone = String(localized: "Mark as done")
+    static let markNotDone = String(localized: "Mark as not done")
 
     // Note
     static let summary = String(localized: "Summary")

@@ -100,7 +100,7 @@ struct WatchRecorderContent: View {
     private var voice: some View {
         LevelMeter(wave: { recorder.wave(at: $0) },
                    still: recorder.screen != .recording || dimmed || scenePhase != .active,
-                   color: Color(red: 58 / 255, green: 129 / 255, blue: 246 / 255))
+                   color: WatchAppearance.accent)
     }
 
     private func saved(diameter: CGFloat) -> some View {

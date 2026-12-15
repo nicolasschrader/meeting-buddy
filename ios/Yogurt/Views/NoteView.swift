@@ -20,6 +20,7 @@ struct NoteView: View {
     @State private var renaming = false
     @State private var confirmDeleteAudio = false
     @State private var newTitle = ""
+    @State private var newTask = ""
     @State private var toast: String?
     @State private var toastTask: Task<Void, Never>?
     /// read off the main thread, again each time sync lands something
@@ -82,6 +83,7 @@ struct NoteView: View {
             VStack(alignment: .leading, spacing: 0) {
                 header(meeting, folders: inFolders)
                 if meeting.trashedAt != nil { trashBanner }
+                tasks(meeting)
                 tabs(shown)
                 Group {
                     switch shown {
@@ -155,6 +157,47 @@ struct NoteView: View {
             }
         }
         .padding(.top, 4)
+    }
+
+    /// This meeting's tasks, as its checklist on desktop: tick or untick here, or add one that goes to this meeting.
+    @ViewBuilder private func tasks(_ meeting: Meeting) -> some View {
+        let tasks = model.store.tasks(forMeeting: meetingId)
+        // a meeting the computer doesn't have yet (or one in the Trash) can't take a new task
+        let canAdd = model.engine.status.isPaired && meeting.trashedAt == nil && !model.store.awaitsFirstUpload(meetingId)
+        if !tasks.isEmpty || canAdd {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(S.tasks)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.heading)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 2)
+                ForEach(tasks) { t in
+                    TaskRow(task: t, meetingTitle: nil) { change(.toggleTask(t.id, done: !t.done)) }
+                        .padding(.leading, 2)
+                }
+                if canAdd {
+                    TextField(S.addTask, text: $newTask)
+                        .font(.body)
+                        .foregroundStyle(Theme.ink)
+                        .submitLabel(.done)
+                        .onSubmit(addTask)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("note-addTask")
+                }
+            }
+            .padding(.bottom, canAdd ? 4 : 8)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.top, 20)
+        }
+    }
+
+    private func addTask() {
+        guard let op = Op.addTask(newTask, meetingId: meetingId) else { return }
+        do {
+            if let message = try model.send(op) { say(message) }
+            newTask = ""
+        } catch { say(S.notSaved) }
     }
 
     private var trashBanner: some View {

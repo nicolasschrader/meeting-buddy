@@ -1,9 +1,9 @@
 import SwiftUI
 
 enum WatchAppearance {
-    // The iPhone Theme's accent blue, with white on the recording control.
-    static let accent = Color(red: 16 / 255, green: 95 / 255, blue: 217 / 255)
-    static let signal = Color(red: 191 / 255, green: 215 / 255, blue: 254 / 255)
+    // The iPhone Theme's coral accent, with white on the recording control.
+    static let accent = Color(red: 226 / 255, green: 72 / 255, blue: 61 / 255)
+    static let signal = Color(red: 254 / 255, green: 208 / 255, blue: 203 / 255)
     // A darker yellow keeps waiting distinct from the lighter green in grayscale.
     static let waiting = Color(red: 173 / 255, green: 145 / 255, blue: 0 / 255)
     // The iPhone dark-theme live status colour.
