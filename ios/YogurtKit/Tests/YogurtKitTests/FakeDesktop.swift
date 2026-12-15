@@ -39,15 +39,23 @@ import Network
         log.append(["entity": "notes", "id": id, "record": ["meetingId": id, "mine": mine, "summary": NSNull(), "mineHash": notesHash(mine)]])
     }
 
+    func addTask(_ id: String, text: String, meetingId: String? = nil, done: Bool = false) {
+        log.append(["entity": "task", "id": id, "record": ["id": id, "meetingId": meetingId as Any? ?? NSNull(), "dayKey": NSNull(), "text": text, "done": done,
+                                                          "owner": NSNull(), "dueAt": NSNull(), "hasDueTime": false, "priority": 0, "completedAt": NSNull()]])
+    }
+
     func answer(_ s: FakeSession, _ type: String, _ body: [String: Any]) throws -> [String: Any] {
         switch type {
         case "ping": return [:]
         case "pull":
             if let pullError { throw pullError }
             let since = body["since"] as? Int ?? 0, limit = body["limit"] as? Int ?? 200
-            let page = Array(log.dropFirst(since).prefix(limit))
-            let cursor = since + page.count
-            return ["changes": page, "cursor": cursor, "more": cursor < log.count, "epoch": epoch]
+            // as records.ts: task records only for a phone that says tasks: true, and another epoch for one that doesn't
+            let tasks = body["tasks"] as? Bool == true
+            let shown = log.enumerated().filter { $0.offset >= since && (tasks || $0.element["entity"] as? String != "task") }
+            let page = shown.prefix(limit)
+            let cursor = page.last.map { $0.offset + 1 } ?? since
+            return ["changes": page.map(\.element), "cursor": cursor, "more": shown.count > page.count, "epoch": tasks ? epoch : epoch + ":no-tasks"]
         case "op":
             return try opReply(body).get()
         case "uploadMeeting":

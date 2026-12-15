@@ -104,6 +104,8 @@ private final class DesktopSide: @unchecked Sendable {
             #expect(hello["type"] as? String == "hello")
             #expect((hello["body"] as? [String: Any])?["schema"] as? Int == 1)
             #expect((hello["body"] as? [String: Any])?["phoneModel"] as? String == "iPhone18,1")
+            // this build knows `task` records: the desktop then sends them, under its other epoch
+            #expect((hello["body"] as? [String: Any])?["tasks"] as? Bool == true)
             try await side.send(["id": hello["id"]!, "type": "ok", "body": ["desktopId": "d1", "desktopName": "Test Mac", "desktopVersion": "1", "epoch": "e1"]])
             try await side.send(["type": "changed", "body": ["cursor": 3]])
             for i in 0..<2 {

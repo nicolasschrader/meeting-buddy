@@ -542,7 +542,8 @@ public final class SyncEngine: SyncEngineProtocol {
     private func pull(_ s: DesktopSession, from: Int?) async throws {
         var since = from ?? store.cursor
         while true {
-            let r = try await s.request("pull", ["since": since, "limit": config.pullLimit], timeout: .seconds(60))
+            // tasks: true as on hello, or the two epochs differ and every connect pulls from 0 again
+            let r = try await s.request("pull", ["since": since, "limit": config.pullLimit, "tasks": true], timeout: .seconds(60))
             try still(s)
             let epoch = r["epoch"] as? String
             if let epoch, let mine = store.epoch, epoch != mine {
@@ -571,7 +572,9 @@ public final class SyncEngine: SyncEngineProtocol {
         var answered = false
         // a meeting whose op has to wait keeps its later ops waiting too, so they arrive in order
         var held = Set<String>()
-        for p in store.pendingOps() where !held.contains(p.op.meetingId) {
+        // a task's ops wait together too (a tick must not overtake its add): keyed by the task, not the meeting
+        let key = { (op: Op) in op.taskId.map { "task:" + $0 } ?? op.meetingId }
+        for p in store.pendingOps() where !held.contains(key(p.op)) {
             if let meetingIDs, !meetingIDs.contains(p.op.meetingId) { continue }
             if store.staysOnPhone(p.op.meetingId) { continue }
             let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p.op)) as? [String: Any] ?? [:]
@@ -585,12 +588,14 @@ public final class SyncEngine: SyncEngineProtocol {
             } catch SyncError.remote(let code) {
                 try still(s)
                 if code == "busy" || code == "failed" || (code == "gone" && notUploaded(p.op.meetingId)) {
-                    held.insert(p.op.meetingId)
+                    held.insert(key(p.op))
                     continue
                 }
                 // refused for good: dropped, and (unless the meeting is gone) the desktop's copy replaces the phone's
                 log.notice("op \(p.op.kind.rawValue, privacy: .public) refused: \(code, privacy: .public)")
                 try store.markSent(p.id)
+                // a task the desktop never took has no copy there to come back
+                if p.op.kind == .addTask, let taskId = p.op.taskId { try store.dropTask(taskId) }
                 if code != "gone" { fullPull = true }
             }
             answered = true

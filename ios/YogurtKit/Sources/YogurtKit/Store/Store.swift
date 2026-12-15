@@ -21,17 +21,20 @@ public final class Store {
         // no stored data to carry over before 1.0: version 0 is a new file
         let version = try db.query("PRAGMA user_version").first?.first?.int ?? 0
         // a file from a newer build (the app went back a version): reading it as this one could lose data
-        guard version <= 5 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
+        guard version <= 6 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
         if version == 1 { try addOneMic() }
-        if (1...3).contains(version) { try upgradeSearch(); return }
+        if (1...3).contains(version) { try upgradeSearch() }
         if version == 4 {
             try db.transaction {
                 try refreshSnippetLines()
                 try db.run("PRAGMA user_version = 5")
             }
-            return
         }
-        guard version == 0 else { return }
+        if version == 0 { try create() }
+        if version < 6 { try addTasks() }
+    }
+
+    private func create() throws {
         try db.transaction {
             for sql in [
                 "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -56,6 +59,16 @@ public final class Store {
             ] { try db.run(sql) }
             try addOneMic()
             try upgradeSearch()
+        }
+    }
+
+    /// Version 6: the desktop's tasks, and task ops waiting in pending_ops beside the others.
+    private func addTasks() throws {
+        try db.transaction {
+            try db.run("CREATE TABLE tasks (id TEXT PRIMARY KEY, meeting_id TEXT, day_key TEXT, text TEXT NOT NULL, done INTEGER NOT NULL, due_at INTEGER, priority INTEGER NOT NULL)")
+            try db.run("ALTER TABLE pending_ops ADD COLUMN task_id TEXT")
+            try db.run("ALTER TABLE pending_ops ADD COLUMN done INTEGER")
+            try db.run("PRAGMA user_version = 6")
         }
     }
 
@@ -107,10 +120,12 @@ public final class Store {
     /// from 0. Edits not yet sent and meetings recorded here stay.
     public func resetForNewEpoch() throws {
         try db.transaction {
-            for table in ["meetings", "notes", "segments", "one_mic", "folders", "folder_members", "people", "search", "search_documents", "search_attendees"] {
+            for table in ["meetings", "notes", "segments", "one_mic", "folders", "folder_members", "people", "search", "search_documents", "search_attendees", "tasks"] {
                 try db.run("DELETE FROM \(table)")
             }
             try db.run("DELETE FROM meta WHERE key IN ('cursor', 'epoch')")
+            // a task added or ticked here and not yet answered still shows; the pull from 0 brings the rest under the same ids
+            try applyPendingTaskEdits(nil)
             // one the computer already has stays there (its audio here is let go): it doesn't come back as a draft
             for rec in try loadRecordings() where rec.uploadedAt == nil { try writeDraft(rec) }
         }
@@ -187,6 +202,11 @@ public final class Store {
             }
         case .people(let r):
             try db.run("INSERT OR REPLACE INTO people (email, display_name) VALUES (?, ?)", [.text(id), .of(r.displayName)])
+        case .task(let r):
+            try db.run("INSERT OR REPLACE INTO tasks (id, meeting_id, day_key, text, done, due_at, priority) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       [.text(id), .of(r.meetingId), .of(r.dayKey), .text(r.text), .of(r.done ? 1 : 0), .of(r.dueAt.map(ms)), .of(r.priority ?? 0)])
+            // a tick made here and not yet answered is newer than this record
+            try applyPendingTaskEdits(id)
         case nil:
             guard change.deleted else { return }
             switch change.entity {
@@ -210,6 +230,8 @@ public final class Store {
                 try db.run("DELETE FROM folder_members WHERE folder_id = ?", [.text(id)])
             case "people":
                 try db.run("DELETE FROM people WHERE email = ?", [.text(id)])
+            case "task":
+                try db.run("DELETE FROM tasks WHERE id = ?", [.text(id)])
             default:
                 break
             }
@@ -281,6 +303,17 @@ public final class Store {
             .map { Person(email: $0[0].string ?? "", displayName: $0[1].string) }
     }
 
+    /// Open tasks, the ones with a due date first (soonest first), then by priority (high first), then as typed.
+    public func openTasks() -> [TaskItem] {
+        ((try? db.query("""
+            SELECT id, meeting_id, day_key, text, done, due_at, priority FROM tasks WHERE done = 0
+            ORDER BY due_at IS NULL, due_at, CASE priority WHEN 0 THEN 4 ELSE priority END, rowid
+            """)) ?? []).map {
+            TaskItem(id: $0[0].string ?? "", meetingId: $0[1].string, dayKey: $0[2].string, text: $0[3].string ?? "", done: $0[4].int == 1,
+                     dueAt: $0[5].int.map(date), priority: Int($0[6].int ?? 0))
+        }
+    }
+
     static let meetingColumns = "m.id, m.title, m.started_at, m.ended_at, m.attendees, m.app, m.trashed_at, m.language, "
         + "EXISTS (SELECT 1 FROM one_mic o WHERE o.meeting_id = m.id)"
 
@@ -324,9 +357,11 @@ public final class Store {
                     return
                 }
             }
-            try db.run("INSERT INTO pending_ops (id, created_at, kind, meeting_id, folder_id, text, title, base_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            try db.run("INSERT INTO pending_ops (id, created_at, kind, meeting_id, folder_id, text, title, base_hash, task_id, done) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                        [.text(pending.id), .real(pending.createdAt.timeIntervalSince1970), .text(op.kind.rawValue), .text(op.meetingId),
-                        .of(op.folderId), .of(op.text), .of(op.title), .of(op.baseHash)])
+                        .of(op.folderId), .of(op.text), .of(op.title), .of(op.baseHash), .of(op.taskId), op.done.map { .of($0 ? 1 : 0) } ?? .null])
+            // a tick or a new task shows at once too
+            if let taskId = op.taskId { try applyPendingTaskEdits(taskId) }
             // rename, trash and restore show at once too, so the phone works the same offline
             if [.rename, .trash, .restore].contains(op.kind) {
                 try applyPendingMeetingEdits(op.meetingId)
@@ -358,13 +393,36 @@ public final class Store {
         }
     }
 
+    /// Task adds and ticks still waiting for the desktop, laid over the tasks table (one task, or all of them): an add
+    /// the desktop hasn't sent back yet is a row of its own, the newest tick sets done.
+    private func applyPendingTaskEdits(_ taskId: String?) throws {
+        let rows = try db.query("SELECT kind, task_id, meeting_id, text, done FROM pending_ops WHERE kind IN ('addTask', 'toggleTask')"
+                                + (taskId == nil ? "" : " AND task_id = ?") + " ORDER BY seq", taskId.map { [.text($0)] } ?? [])
+        for r in rows {
+            guard let id = r[1].string else { continue }
+            if r[0].string == Op.Kind.addTask.rawValue {
+                let meeting = r[2].string ?? ""
+                try db.run("INSERT OR IGNORE INTO tasks (id, meeting_id, day_key, text, done, due_at, priority) VALUES (?, ?, NULL, ?, 0, NULL, 0)",
+                           [.text(id), meeting.isEmpty ? .null : .text(meeting), .text(r[3].string ?? "")])
+            } else {
+                try db.run("UPDATE tasks SET done = ? WHERE id = ?", [.of(r[4].int ?? 0), .text(id)])
+            }
+        }
+    }
+
+    /// The desktop refused a task added here for good (an older desktop, a meeting gone): it goes from the list.
+    public func dropTask(_ taskId: String) throws {
+        try db.run("DELETE FROM tasks WHERE id = ?", [.text(taskId)])
+    }
+
     /// Oldest first, the order to send them in.
     public func pendingOps() -> [PendingOp] {
-        ((try? db.query("SELECT id, created_at, kind, meeting_id, folder_id, text, title, base_hash FROM pending_ops ORDER BY seq")) ?? [])
+        ((try? db.query("SELECT id, created_at, kind, meeting_id, folder_id, text, title, base_hash, task_id, done FROM pending_ops ORDER BY seq")) ?? [])
             .compactMap { r in
                 guard let kind = Op.Kind(rawValue: r[2].string ?? "") else { return nil }
                 let createdAt: Double = if case .real(let d) = r[1] { d } else { Double(r[1].int ?? 0) }
-                return PendingOp(Op(kind: kind, meetingId: r[3].string ?? "", folderId: r[4].string, text: r[5].string, title: r[6].string, baseHash: r[7].string),
+                return PendingOp(Op(kind: kind, meetingId: r[3].string ?? "", folderId: r[4].string, text: r[5].string, title: r[6].string, baseHash: r[7].string,
+                                    taskId: r[8].string, done: r[9].int.map { $0 == 1 }),
                                  id: r[0].string ?? "", createdAt: Date(timeIntervalSince1970: createdAt))
             }
     }

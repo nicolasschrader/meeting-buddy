@@ -224,6 +224,16 @@ enum SampleData {
             let email = Self.email(name)
             out.append(["entity": "people", "id": email, "record": ["email": email, "displayName": name]])
         } }
+        let dueTomorrow = (calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now).timeIntervalSince1970 * 1000 + 12 * 3_600_000
+        for (id, meeting, text, due, priority) in [("sample-task-beta", "sample-product-sync", "Send Leo the beta numbers", dueTomorrow as Double?, 1),
+                                                   ("sample-task-copy", "sample-product-sync", "Draft the pricing page copy", nil, 2),
+                                                   ("sample-task-portfolio", "sample-interview-designer", "Share the portfolio feedback with Priya", nil, 0),
+                                                   ("sample-task-dentist", nil, "Book the dentist", nil, 0)] as [(String, String?, String, Double?, Int)] {
+            out.append(["entity": "task", "id": id, "record": [
+                "id": id, "meetingId": meeting ?? NSNull(), "dayKey": NSNull(), "text": text, "done": false, "owner": NSNull(),
+                "dueAt": due ?? NSNull(), "hasDueTime": false, "priority": priority, "completedAt": NSNull(),
+            ] as [String: Any]])
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: out) else { return [] }
         return (try? JSONDecoder().decode([Change].self, from: data)) ?? []
     }

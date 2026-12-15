@@ -72,7 +72,8 @@ final class PreviewSyncEngine: SyncEngineProtocol {
     /// Applies an edit the way the desktop would, then sends the records back as a pull would.
     private func takeAsDesktop(_ pending: PendingOp) {
         let op = pending.op
-        guard var m = store.meeting(op.meetingId) else { try? store.markSent(pending.id); return }
+        // a tick or a new task already shows in the Store as the desktop would send it back
+        guard op.taskId == nil, var m = store.meeting(op.meetingId) else { try? store.markSent(pending.id); return }
         var records: [[String: Any]] = []
         switch op.kind {
         case .setMine:
@@ -87,6 +88,8 @@ final class PreviewSyncEngine: SyncEngineProtocol {
         case .trash, .restore:
             m.trashedAt = op.kind == .trash ? Date() : nil
             records.append(meetingRecord(m))
+        case .toggleTask, .addTask:
+            break
         case .addToFolder, .removeFromFolder:
             guard let folder = op.folderId else { break }
             var ids = store.meetings(folder: folder).map(\.id).filter { $0 != m.id }

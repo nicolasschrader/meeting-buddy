@@ -74,7 +74,8 @@ public final class NoiseSession: DesktopSession {
         let s = NoiseSession(transport: transport, tx: send, rx: recv, rekeyBytes: rekeyBytes, rekeyAfter: rekeyAfter)
         s.readLoop()
         do {
-            var body: [String: Any] = ["appVersion": appVersion, "schema": 1]
+            // tasks: this phone knows `task` records and the toggleTask/addTask ops (the desktop's records.ts)
+            var body: [String: Any] = ["appVersion": appVersion, "schema": 1, "tasks": true]
             body["phoneModel"] = phoneModel
             let h = try await s.request("hello", body, timeout: .seconds(10))
             s.hello = DesktopHello(desktopId: h["desktopId"] as? String ?? "", desktopName: h["desktopName"] as? String ?? "",

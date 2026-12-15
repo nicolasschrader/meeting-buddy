@@ -18,6 +18,7 @@ struct HomeView: View {
     @Environment(\.undoManager) private var undoManager
     @State private var path: [Route] = []
     @State private var filter = MeetingFilter.all
+    @State private var newTask = ""
     @State private var trashNotice: (id: UUID, text: String)?
     @State private var showSettings = false
     @State private var showConnect = false
@@ -81,26 +82,32 @@ struct HomeView: View {
         let _ = model.revision
         let folders = model.store.folders()
         let hasTrash = model.store.hasTrashedMeetings
+        let tasks = model.store.openTasks()
+        // the computer's tasks come only while paired; ones still here show until they are ticked
+        let hasTasks = model.engine.status.isPaired || !tasks.isEmpty
         let shown: MeetingFilter = switch filter {
         case .trash where !hasTrash: .all
+        case .tasks where !hasTasks: .all
         case .folder(let id) where !folders.contains(where: { $0.id == id }): .all
         default: filter
         }
-        let meetings = model.store.meetings(folder: shown.folderID, trashed: shown == .trash)
+        let meetings = shown == .tasks ? [] : model.store.meetings(folder: shown.folderID, trashed: shown == .trash)
         let filed = shown == .all ? folderMap(folders) : [:]
         let alone = !model.engine.status.isPaired
         let recordings = Dictionary(model.store.localRecordings().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // a List, not a stack: it gives every meeting the standard swipe to the Trash
         return List {
             Group {
-                if !folders.isEmpty || hasTrash {
-                    FolderFilter(folders: folders, hasTrash: hasTrash, selected: shown) { picked in
+                if !folders.isEmpty || hasTrash || hasTasks {
+                    FolderFilter(folders: folders, hasTrash: hasTrash, hasTasks: hasTasks, selected: shown) { picked in
                         withAnimation(.easeOut(duration: 0.18)) { filter = picked }
                     }
                     .padding(.top, 8)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
-                if meetings.isEmpty {
+                if shown == .tasks {
+                    taskList(tasks)
+                } else if meetings.isEmpty {
                     EmptyMeetings(inFolder: shown.folderID != nil, alone: alone).padding(.top, 72)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } else {
@@ -151,6 +158,50 @@ struct HomeView: View {
                         .ignoresSafeArea(edges: .bottom)
                         .allowsHitTesting(false)
                 }
+        }
+    }
+
+    /// The computer's open tasks, and a field to add one of the person's own (it goes to the computer's Inbox).
+    @ViewBuilder private func taskList(_ tasks: [TaskItem]) -> some View {
+        TextField(S.addTask, text: $newTask)
+            .font(.body)
+            .foregroundStyle(Theme.ink)
+            .submitLabel(.done)
+            .onSubmit(addTask)
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.top, 14).padding(.bottom, 6)
+            .accessibilityIdentifier("addTask")
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        if tasks.isEmpty {
+            Text(S.noOpenTasks)
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        }
+        ForEach(tasks) { t in
+            TaskRow(task: t, meetingTitle: t.meetingId.flatMap { model.store.meeting($0) }.map { $0.title.isEmpty ? S.personalNotes : $0.title }) {
+                send(.toggleTask(t.id, done: true))
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+        }
+    }
+
+    private func addTask() {
+        guard let op = Op.addTask(newTask) else { return }
+        if send(op) { newTask = "" }
+    }
+
+    /// A tick or a new task: shown at once, and sent to the computer now or next time they connect.
+    @discardableResult private func send(_ op: Op) -> Bool {
+        do {
+            if let queued = try withAnimation(.easeOut(duration: 0.18), { try model.send(op) }) { trashNotice = (UUID(), queued) }
+            return true
+        } catch {
+            trashNotice = (UUID(), S.notSaved)
+            return false
         }
     }
 
@@ -257,6 +308,7 @@ struct HomeView: View {
         if d.bool(forKey: "openConnect") { showConnect = true }
         if d.bool(forKey: "openRecord") { showRecord = true }
         if let f = d.string(forKey: "openFolder") { filter = .folder(f) }
+        if d.bool(forKey: "openTasks") { filter = .tasks }
         #endif
     }
 }
@@ -279,7 +331,7 @@ struct IconButton: View {
 }
 
 private enum MeetingFilter: Equatable {
-    case all, folder(String), trash
+    case all, folder(String), trash, tasks
 
     var folderID: String? {
         if case .folder(let id) = self { return id }
@@ -290,6 +342,7 @@ private enum MeetingFilter: Equatable {
 private struct FolderFilter: View {
     let folders: [Folder]
     let hasTrash: Bool
+    let hasTasks: Bool
     let selected: MeetingFilter
     let pick: (MeetingFilter) -> Void
 
@@ -297,6 +350,7 @@ private struct FolderFilter: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 chip(S.allMeetings, id: .all)
+                if hasTasks { chip(S.tasks, id: .tasks) }
                 ForEach(folders) { chip($0.name, id: .folder($0.id)) }
                 if hasTrash { chip(S.trash, id: .trash) }
             }
@@ -320,6 +374,46 @@ private struct FolderFilter: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// One open task: a ring to tick it, its text, and when it is due or which meeting it came from.
+private struct TaskRow: View {
+    let task: TaskItem
+    let meetingTitle: String?
+    let tick: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button(action: tick) {
+                Image(systemName: "circle")
+                    .font(.title3)
+                    .foregroundStyle(task.priority == 1 ? Theme.danger : Theme.muted)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(S.markDone)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(task.text)
+                    .font(.body)
+                    .foregroundStyle(Theme.ink)
+                if let detail {
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.vertical, 10)
+            Spacer(minLength: 0)
+        }
+        .padding(.trailing, 8)
+    }
+
+    private var detail: String? {
+        let parts = [task.dueAt.map { Format.day($0) }, meetingTitle].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

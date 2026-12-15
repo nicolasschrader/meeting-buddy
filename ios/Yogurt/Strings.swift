@@ -83,6 +83,11 @@ enum S {
     static let yesterday = String(localized: "Yesterday")
     static func minutes(_ n: Int) -> String { String(localized: "\(n) min") }
     static func andMore(_ names: String, _ more: Int) -> String { String(localized: "\(names) + \(more)") }
+    // Tasks, from the computer's task list
+    static let tasks = String(localized: "Tasks")
+    static let addTask = String(localized: "Add a task")
+    static let noOpenTasks = String(localized: "No open tasks")
+    static let markDone = String(localized: "Mark as done")
 
     // Note
     static let summary = String(localized: "Summary")

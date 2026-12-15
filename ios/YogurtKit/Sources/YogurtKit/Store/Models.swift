@@ -67,19 +67,83 @@ public struct Person: Sendable, Codable, Identifiable, Hashable {
     public init(email: String, displayName: String?) { self.email = email; self.displayName = displayName }
 }
 
+/// A task the desktop keeps (its rail and notes), or one added here and not yet answered.
+public struct TaskItem: Sendable, Codable, Identifiable, Hashable {
+    public var id: String
+    /// nil for one of its own (the Inbox) or a day's
+    public var meetingId: String?
+    public var dayKey: String?
+    public var text: String
+    public var done: Bool
+    public var dueAt: Date?
+    /// 0 none, 1 high, 2 medium, 3 low
+    public var priority: Int
+    public init(id: String, meetingId: String?, dayKey: String?, text: String, done: Bool, dueAt: Date?, priority: Int) {
+        self.id = id; self.meetingId = meetingId; self.dayKey = dayKey; self.text = text; self.done = done; self.dueAt = dueAt; self.priority = priority
+    }
+}
+
 /// The wire `op` body.
 public struct Op: Sendable, Codable, Hashable {
-    public enum Kind: String, Sendable, Codable { case setMine, rename, addToFolder, removeFromFolder, trash, restore }
+    public enum Kind: String, Sendable, Codable { case setMine, rename, addToFolder, removeFromFolder, trash, restore, toggleTask, addTask }
     public var kind: Kind
+    /// "" for a task op that names no meeting (left out on the wire)
     public var meetingId: String
     public var folderId: String?
     public var text: String?
     public var title: String?
     /// for setMine: the desktop's mineHash the edit started from, so the desktop can tell if both sides changed
     public var baseHash: String?
+    /// toggleTask and addTask: the task (for addTask the phone's new id, so a resend adds it once)
+    public var taskId: String?
+    /// toggleTask: ticked or not
+    public var done: Bool?
 
-    public init(kind: Kind, meetingId: String, folderId: String? = nil, text: String? = nil, title: String? = nil, baseHash: String? = nil) {
+    public init(kind: Kind, meetingId: String, folderId: String? = nil, text: String? = nil, title: String? = nil, baseHash: String? = nil,
+                taskId: String? = nil, done: Bool? = nil) {
         self.kind = kind; self.meetingId = meetingId; self.folderId = folderId; self.text = text; self.title = title; self.baseHash = baseHash
+        self.taskId = taskId; self.done = done
+    }
+
+    public static func toggleTask(_ taskId: String, done: Bool) -> Op { Op(kind: .toggleTask, meetingId: "", taskId: taskId, done: done) }
+
+    /// A task typed here, with its own new id; nil when there is nothing but spaces. Cut to the 2000 UTF-16 units the
+    /// computer takes.
+    public static func addTask(_ typed: String, meetingId: String? = nil, taskId: String = UUID().uuidString) -> Op? {
+        var text = ""
+        for c in typed.split(whereSeparator: \.isWhitespace).joined(separator: " ") {
+            guard text.utf16.count + c.utf16.count <= 2000 else { break }
+            text.append(c)
+        }
+        guard !text.isEmpty else { return nil }
+        return Op(kind: .addTask, meetingId: meetingId ?? "", text: text, taskId: taskId)
+    }
+
+    enum CodingKeys: String, CodingKey { case kind, meetingId, folderId, text, title, baseHash, taskId, done }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        meetingId = try c.decodeIfPresent(String.self, forKey: .meetingId) ?? ""
+        folderId = try c.decodeIfPresent(String.self, forKey: .folderId)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        baseHash = try c.decodeIfPresent(String.self, forKey: .baseHash)
+        taskId = try c.decodeIfPresent(String.self, forKey: .taskId)
+        done = try c.decodeIfPresent(Bool.self, forKey: .done)
+    }
+
+    /// as records.ts reads it: a task op without a meeting leaves meetingId out (the Inbox)
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(kind, forKey: .kind)
+        if !meetingId.isEmpty || taskId == nil { try c.encode(meetingId, forKey: .meetingId) }
+        try c.encodeIfPresent(folderId, forKey: .folderId)
+        try c.encodeIfPresent(text, forKey: .text)
+        try c.encodeIfPresent(title, forKey: .title)
+        try c.encodeIfPresent(baseHash, forKey: .baseHash)
+        try c.encodeIfPresent(taskId, forKey: .taskId)
+        try c.encodeIfPresent(done, forKey: .done)
     }
 
     /// A title typed here, trimmed and cut to the 200 UTF-16 units the computer takes (it refuses a longer one), at
@@ -197,7 +261,7 @@ public func notesHash(_ text: String) -> String {
 public struct Change: Sendable, Codable {
     public enum Record: Sendable {
         case meeting(MeetingRecord), notes(NotesRecord), segments(SegmentsRecord)
-        case folder(FolderRecord), folderMembers(FolderMembersRecord), people(PersonRecord)
+        case folder(FolderRecord), folderMembers(FolderMembersRecord), people(PersonRecord), task(TaskRecord)
     }
     public var entity: String
     public var id: String
@@ -226,6 +290,7 @@ public struct Change: Sendable, Codable {
         case "folder": .folder(try c.decode(FolderRecord.self, forKey: .record))
         case "folderMembers": .folderMembers(try c.decode(FolderMembersRecord.self, forKey: .record))
         case "people": .people(try c.decode(PersonRecord.self, forKey: .record))
+        case "task": .task(try c.decode(TaskRecord.self, forKey: .record))
         default: nil
         }
     }
@@ -242,6 +307,7 @@ public struct Change: Sendable, Codable {
         case .folder(let r): try c.encode(r, forKey: .record)
         case .folderMembers(let r): try c.encode(r, forKey: .record)
         case .people(let r): try c.encode(r, forKey: .record)
+        case .task(let r): try c.encode(r, forKey: .record)
         case nil: break
         }
     }
@@ -295,4 +361,18 @@ public struct FolderMembersRecord: Sendable, Codable {
 public struct PersonRecord: Sendable, Codable {
     public var email: String
     public var displayName: String?
+}
+
+/// Sent only to a phone that says tasks: true. dueAt and completedAt are ms; priority 0 none, 1 high, 2 medium, 3 low.
+public struct TaskRecord: Sendable, Codable {
+    public var id: String
+    public var meetingId: String?
+    public var dayKey: String?
+    public var text: String
+    public var done: Bool
+    public var owner: String?
+    public var dueAt: Double?
+    public var hasDueTime: Bool?
+    public var priority: Int?
+    public var completedAt: Double?
 }
