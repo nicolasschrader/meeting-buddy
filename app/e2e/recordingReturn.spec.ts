@@ -40,8 +40,8 @@ test('the header recorder returns from every other page and follows pause, renam
     }
     for (const route of ['/chat', '/trash', '/settings', '', `/note/${other}`]) {
       await go(route)
-      if (route === '/settings') {
-        // Settings opens over the recording's own note: closing the sheet is the way back, so no second link
+      if (route === '/settings' || route === '/trash') {
+        // Settings (and the Trash, which lives in it) opens over the recording's own note: closing the sheet is the way back, so no second link
         await expect(page.getByTestId('settings-sheet')).toBeVisible()
         await expect(link).toHaveCount(0)
         await page.getByTestId('settings-back').click()
@@ -115,7 +115,8 @@ test('the header recorder returns from every other page and follows pause, renam
     await expect(page.getByTestId('note-pause')).toBeVisible()
     await page.getByTestId('note-pause').click()
     await expect(page.getByTestId('note-pause')).toHaveAccessibleName('Pause recording')
-    await go('/trash')
+    // the Trash is a Settings sheet over the recording now, so another page shows the resumed link
+    await go('/chat')
     await expect(link).not.toHaveAttribute('data-paused', 'true')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const still = await meterHeights(link.getByTestId('recording-return-wave'))

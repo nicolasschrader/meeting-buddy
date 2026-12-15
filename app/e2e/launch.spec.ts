@@ -18,7 +18,7 @@ test('@everywhere opens a window called Yogurt with the app shell', async () => 
   } finally { await app.close() }
 })
 
-test('@everywhere shows the Yogurt mark at launch and on the sidebar menu button', async ({}, info) => {
+test('@everywhere shows the Yogurt mark at launch and the settings gear on the sidebar menu button', async ({}, info) => {
   const userData = mkdtempSync(join(tmpdir(), 'yogurt-e2e-'))
   const app = await electron.launch({ args: [main], env: {
     ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: userData, YOGURT_FAKE_BOOT_MS: '8000',
@@ -39,10 +39,10 @@ test('@everywhere shows the Yogurt mark at launch and on the sidebar menu button
     const sidebar = page.getByRole('complementary', { name: 'Main navigation', exact: true })
     const button = sidebar.getByRole('button', { name: 'Help and settings', exact: true })
     await expect(button).toBeVisible()
-    const cornerMark = button.locator('svg path')
-    await expect(cornerMark).toBeVisible()
-    await expect(cornerMark).toHaveAttribute('d', MARK)
-    await expect(button.locator('svg')).toHaveAttribute('width', '18')
+    // the design pass replaced the corner mark with a settings gear
+    const gear = button.locator('svg.corner-gear')
+    await expect(gear).toBeVisible()
+    await expect(gear).toHaveAttribute('width', '19')
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       await page.screenshot({ path: info.outputPath(`brand-corner-${colorScheme}.png`) })

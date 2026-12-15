@@ -47,7 +47,9 @@ test('recording controls stay in the header and Ask lives in the footer with sta
     expect(Math.abs(footer.y + footer.height - card.bottom)).toBeLessThan(1)
     expect(Math.abs(footer.x - card.x)).toBeLessThan(1)
     expect(Math.abs(footer.width - card.width)).toBeLessThan(1)
-    expect(Math.abs(footer.height - (await page.locator('.workspace-corner').boundingBox())!.height)).toBeLessThan(1)
+    // the corner lifts its gear off the window edge, so the footer keeps the shared footer height on its own
+    const footerHeight = await page.getByTestId('workspace').evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--workspace-footer-height')))
+    expect(Math.abs(footer.height - footerHeight)).toBeLessThan(1)
     await expect.poll(async () => Number(await page.getByTestId('note-wave').getAttribute('data-level')), { timeout: 15_000 }).toBeGreaterThan(0.05)
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })

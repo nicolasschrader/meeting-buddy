@@ -31,6 +31,8 @@ test('keyboard regeneration focuses the optional note, respects Search, and rest
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('note-rename')).toBeFocused()
     await page.keyboard.press('ArrowDown')
+    await expect(page.getByTestId('note-favorite')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
     await expect(page.getByTestId('note-add-to-folder')).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(page.getByRole('menuitem', { name: 'Resume recording' })).toBeFocused()

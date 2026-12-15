@@ -183,7 +183,7 @@ test('AI status stays on every workspace page and clears recording and More in n
       await expect(trigger).toHaveCount(1)
       await expect(page.locator('.workspace-toolbar').getByTestId('notes-setup-open')).toBeVisible()
       await expect(page.locator('.note-footer-bar').getByTestId('notes-setup-open')).toHaveCount(0)
-      if (route === '/trash') await expect(page.locator('.workspace-toolbar').getByTestId('trash-empty')).toBeVisible()
+      if (route === '/trash') await expect(page.getByTestId('settings-sheet').getByTestId('trash-empty')).toBeVisible()
     }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => !w.webContents.getURL().includes('#'))!.setSize(720, 600))
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720)
@@ -214,7 +214,8 @@ test('AI status stays on every workspace page and clears recording and More in n
       for (const collapsed of [false, true]) {
         const toggle = page.locator('.workspace-sidebar-toggle')
         if (await toggle.getAttribute('aria-expanded') !== String(!collapsed)) await toggle.click()
-        for (const route of ['', '/trash', `/note/${other}`, recording]) {
+        // the Trash is a Settings sheet now, so Ask is the other non-note page whose header shares the recorder
+        for (const route of ['', '/chat', `/note/${other}`, recording]) {
           await go(page, route)
           await expect(trigger).toBeVisible()
           if (route !== recording) await expect(page.getByTestId('recording-return')).toBeVisible()
@@ -229,7 +230,7 @@ test('AI status stays on every workspace page and clears recording and More in n
           expect(panel.y).toBeGreaterThanOrEqual(box.y + box.height + 8)
           const end = locale === 'ar' ? box.x : box.x + box.width - panel.width
           const start = locale === 'ar' ? box.x + box.width - panel.width : box.x
-          // In narrow RTL Trash, Empty Trash and the recorder leave room only for the flipped alignment.
+          // In narrow RTL windows the recorder can leave room only for the flipped alignment.
           // Base UI adds a pixel to collision padding when deciding whether to flip.
           const fits = (x: number) => x >= 13 && x + panel.width <= width - 13
           if (fits(end)) expect(Math.abs(panel.x - end)).toBeLessThanOrEqual(0.5)
@@ -247,7 +248,7 @@ test('AI status stays on every workspace page and clears recording and More in n
     for (const collapsed of [false, true]) {
       const toggle = page.locator('.workspace-sidebar-toggle')
       if (await toggle.getAttribute('aria-expanded') !== String(!collapsed)) await toggle.click()
-      for (const route of ['', '/trash', `/note/${other}`]) {
+      for (const route of ['', '/chat', `/note/${other}`]) {
         await go(page, route)
         await expectClear(page)
         if (route.startsWith('/note/')) {
@@ -365,13 +366,14 @@ test('Settings shows restore progress without a title-bar download and keeps the
           `Getting the smaller model · ${detail}`,
           'The larger model keeps running summaries and Ask until then, and is removed after.',
         ])
-        for (const line of await descriptions.all()) {
+        // The 608px settings column (design pass) wraps the explanation; the progress line stays on one line, and neither overflows.
+        for (const [index, line] of (await descriptions.all()).entries()) {
           await expect(line).toHaveCSS('text-wrap', 'pretty')
-          expect(await line.evaluate(el => {
+          expect(await line.evaluate((el, single) => {
             const range = document.createRange()
             range.selectNodeContents(el)
-            return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth
-          })).toBe(true)
+            return (!single || range.getClientRects().length === 1) && el.scrollWidth <= el.clientWidth
+          }, index === 0)).toBe(true)
         }
         await expect(action).toBeDisabled()
         await expect(action).toHaveText('Removing…')
