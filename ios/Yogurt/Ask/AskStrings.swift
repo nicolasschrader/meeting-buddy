@@ -17,7 +17,7 @@ extension S {
     static let askReading = String(localized: "Reading your meetings…")
     static let askByComputer = String(localized: "Answered by your computer")
     static let askByPhone = String(localized: "Answered on this iPhone")
-    static let askFailed = String(localized: "Yogurt couldn't answer that.")
+    static let askFailed = String(localized: "Meeting Buddy couldn't answer that.")
     static let askNeedsModel = String(localized: "Ask needs Apple Intelligence on this iPhone, or your computer nearby.")
     static let askNeedsModelAlone = String(localized: "Ask needs Apple Intelligence on this iPhone.")
     static let askSearchInstead = String(localized: "You can still search your meetings.")

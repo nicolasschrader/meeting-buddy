@@ -1,6 +1,8 @@
-# Yogurt for iPhone
+# Meeting Buddy for iPhone
 
-Yogurt on your iPhone works on its own: it records, writes the transcript and draft notes, searches and answers questions, all on the phone. If you also use Yogurt on your computer, the two connect over your Wi-Fi and stay in sync. Nothing goes through the internet.
+Meeting Buddy on your iPhone works on its own: it records, writes the transcript and draft notes, searches and answers questions, all on the phone. If you also use Meeting Buddy on your computer, the two connect over your Wi-Fi and stay in sync. Nothing goes through the internet.
+
+Meeting Buddy is open source under the MIT License and is based on [Yogurt](https://github.com/FrigadeHQ/yogurt) by Frigade. The app shows this at the bottom of Settings. The Xcode project, its targets, the Swift package and the bundle identifiers keep their Yogurt names (`Yogurt.xcodeproj`, `Yogurt`, `YogurtKit`, `so.yogurt.ios`), so the steps below still use them.
 
 There's no App Store version yet. You install it yourself from Xcode onto your own iPhone.
 
@@ -20,14 +22,14 @@ There's no App Store version yet. You install it yourself from Xcode onto your o
 5. **Pick your team:** click **Yogurt** at the top of the file list, then the **Yogurt** target, then **Signing & Capabilities**. Under Team, choose `2JNSQVN3N8` if it's yours, otherwise your own name (Personal Team). If Xcode says the bundle identifier is taken, change `so.yogurt.ios` to something of your own, like `so.yogurt.ios.yourname`.
 6. **Pick your iPhone** in the device menu at the top of the window.
 7. Click **Run** (the play button, or Cmd-R). The first build takes a few minutes.
-8. The first time, the iPhone won't open the app until you trust yourself as a developer: Settings → General → VPN & Device Management → your Apple Account → **Trust**. Then tap Yogurt.
+8. The first time, the iPhone won't open the app until you trust yourself as a developer: Settings → General → VPN & Device Management → your Apple Account → **Trust**. Then tap Meeting Buddy.
 
-## Connect it to Yogurt on your computer (optional)
+## Connect it to Meeting Buddy on your computer (optional)
 
-On Mac, pairing is available in Settings. For development on Windows or Linux, start Yogurt with `YOGURT_PHONE=1`.
+On Mac, pairing is available in Settings. For development on Windows or Linux, start Meeting Buddy with `YOGURT_PHONE=1`.
 
-1. Open Yogurt on your computer.
-2. In Yogurt on the computer, open **Settings → iPhone** and click **Pair a phone**. A 6-digit code shows.
+1. Open Meeting Buddy on your computer.
+2. In Meeting Buddy on the computer, open **Settings → iPhone** and click **Pair a phone**. A 6-digit code shows.
 3. On the iPhone, tap the status pill at the top of Home ("On this iPhone only"), or go to Settings → Connect to your computer.
 4. Tap **Allow** when the iPhone asks to find devices on your network, pick your computer, and type the code.
 
@@ -35,8 +37,8 @@ Both need to be on the same Wi-Fi. Your meetings come over, and what you record 
 
 If the iPhone stays on "Looking for computers…":
 
-- **Mac:** System Settings → Privacy & Security → Local Network: turn on Yogurt (under `pnpm dev` it's listed as Electron, or as your terminal app).
-- **Windows:** when Windows Firewall asks about Yogurt, allow it on private networks, and check that your Wi-Fi is set to Private.
+- **Mac:** System Settings → Privacy & Security → Local Network: turn on Meeting Buddy (under `pnpm dev` it's listed as Electron, or as your terminal app).
+- **Windows:** when Windows Firewall asks about Meeting Buddy, allow it on private networks, and check that your Wi-Fi is set to Private.
 
 ## For developers
 
@@ -82,6 +84,6 @@ Useful launch arguments (DEBUG builds only):
 
 ### Launch, lock and unlock
 
-`LaunchGradient.storyboard` and `LaunchCover` share the 48 pt white mark and `LaunchPurple`, which matches the Record button in light and dark. After Face ID succeeds and the lock window hides, the cover drips into the actual Record capsule over 640 ms. If the button is absent or covered by a sheet, the cover drains below the screen; if it disappears mid-flight, the reveal clears. Reduce Motion keeps the stationary 200 ms fade. The app keeps its current screen and the real Record control throughout.
+`LaunchGradient.storyboard` and `LaunchCover` share the 48 pt white mark and `LaunchPurple` (the accent blue; the name predates Meeting Buddy), which matches the Record button in light and dark. After Face ID succeeds and the lock window hides, the cover drips into the actual Record capsule over 640 ms. If the button is absent or covered by a sheet, the cover drains below the screen; if it disappears mid-flight, the reveal clears. Reduce Motion keeps the stationary 200 ms fade. The app keeps its current screen and the real Record control throughout.
 
 Run `python3 ios/Tests/check-lock.py` to check the launch resources and the lock controller's lifecycle without opening the app or a simulator. Add `--disable-macro-sandbox` if the Swift macro host can't create a nested sandbox.

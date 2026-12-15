@@ -150,7 +150,7 @@ private struct SearchScreen: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .background(Color(uiColor: .systemBackground))
+                    .background(Theme.bg)
                     .scrollDismissesKeyboard(.interactively)
             }
         }
@@ -215,7 +215,7 @@ private struct SearchScreen: View {
     }
 
     private var askRow: some View {
-        Button { ask(query.words) } label: { suggestion(S.askYogurt, symbol: "text.bubble") }
+        Button { ask(query.words) } label: { suggestion(S.askBuddy, symbol: "text.bubble") }
     }
 
     private func suggestion(_ title: String, symbol: String, subtitle: String? = nil, detail: String? = nil) -> some View {

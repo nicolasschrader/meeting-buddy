@@ -9,7 +9,7 @@ struct RecordingMark: View {
     var body: some View {
         Image("YogurtSymbol").resizable().renderingMode(.template).scaledToFit()
             .frame(width: size, height: size).foregroundStyle(ink)
-            .accessibilityLabel(Text(verbatim: "Yogurt"))
+            .accessibilityLabel(Text(verbatim: "Meeting Buddy"))
     }
 }
 
@@ -32,12 +32,12 @@ struct RecordingTimer: View {
 // Resolve ink and background from the same SwiftUI scheme, not separate UIKit traits.
 struct RecordingColors {
     let scheme: ColorScheme
-    var ink: Color { scheme == .dark ? .white : Color(red: 41/255, green: 41/255, blue: 44/255) }
+    var ink: Color { scheme == .dark ? .white : Color(red: 29/255, green: 29/255, blue: 32/255) }
     var background: Color { scheme == .dark ? .black : .white }
-    var muted: Color { scheme == .dark ? Color(red: 167/255, green: 164/255, blue: 173/255) : Color(red: 96/255, green: 96/255, blue: 102/255) }
-    var control: Color { scheme == .dark ? Color(red: 51/255, green: 51/255, blue: 53/255) : Color(red: 236/255, green: 236/255, blue: 238/255) }
-    var accent: Color { scheme == .dark ? Color(red: 183/255, green: 128/255, blue: 1) : Color(red: 111/255, green: 0, blue: 1) }
-    var onAccent: Color { scheme == .dark ? .black : .white }
+    var muted: Color { scheme == .dark ? Color(red: 152/255, green: 152/255, blue: 162/255) : Color(red: 108/255, green: 108/255, blue: 117/255) }
+    var control: Color { scheme == .dark ? Color(red: 39/255, green: 39/255, blue: 42/255) : Color(red: 236/255, green: 236/255, blue: 239/255) }
+    var accent: Color { scheme == .dark ? Color(red: 58/255, green: 129/255, blue: 246/255) : Color(red: 16/255, green: 95/255, blue: 217/255) }
+    var onAccent: Color { .white }
 }
 
 struct RecordingActivityCard: View {
@@ -71,7 +71,7 @@ struct RecordingActivityCompactTimer: View {
             // Reserve the hour format so live digits grow left without changing the right edge.
             .frame(width: 52, height: 20, alignment: .trailing)
             .foregroundStyle(.white)
-            .accessibilityLabel(stale ? "Open Yogurt" : state.paused ? "Paused" : "Recording")
+            .accessibilityLabel(stale ? "Open Meeting Buddy" : state.paused ? "Paused" : "Recording")
             .accessibilityValue(Text(verbatim: state.elapsedText))
     }
 }
@@ -113,9 +113,10 @@ struct RecordingActivityStatus: View {
     var body: some View {
         HStack(spacing: 7) {
             RecordingMark(size: small ? 16 : 20, ink: RecordingColors(scheme: scheme).ink)
-            Text(stale ? "Open Yogurt" : state.paused ? "Paused" : "Recording")
+            Text(stale ? "Open Meeting Buddy" : state.paused ? "Paused" : "Recording")
                 .font(small ? .caption2 : .caption).foregroundStyle(RecordingColors(scheme: scheme).muted)
-                .lineLimit(1)
+                // "Open Meeting Buddy" is the longest label; the small family has about 115pt for it
+                .lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(height: 32)
     }

@@ -510,7 +510,7 @@ import Testing
         rig.network.shown = []
         rig.engine.setForeground(true)
         rig.network.denyLocalNetwork(true)
-        #expect(rig.engine.status == .error("Allow Local Network for Yogurt in Settings to reach your computer."))
+        #expect(rig.engine.status == .error("Allow Local Network for Meeting Buddy in Settings to reach your computer."))
         #expect(rig.engine.localNetworkDenied)
         // it doesn't turn into "Not on the same Wi-Fi" later
         try await Task.sleep(for: .milliseconds(400))

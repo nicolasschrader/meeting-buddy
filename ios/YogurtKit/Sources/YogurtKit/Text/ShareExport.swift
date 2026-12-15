@@ -84,7 +84,7 @@ public struct ShareExport: Sendable {
         return lines.joined(separator: "\n")
     }
 
-    private var credit: String { labels.recordedWith("[Yogurt](\(Self.website))") }
+    private var credit: String { labels.recordedWith("[Meeting Buddy](\(Self.website))") }
 
     private func speaker(_ s: String?) -> String {
         switch s {

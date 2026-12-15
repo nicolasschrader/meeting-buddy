@@ -99,6 +99,8 @@ struct PlayerBar: View {
 
 private extension View {
     func card() -> some View {
-        background(Theme.chrome, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            // the bar floats over the note, so a hairline holds its edge where card and page nearly meet
+            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line) }
     }
 }

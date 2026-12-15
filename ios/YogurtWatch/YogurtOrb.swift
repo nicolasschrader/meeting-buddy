@@ -20,9 +20,9 @@ struct YogurtOrb: View {
     static func draw(_ surface: Path, in context: GraphicsContext, bounds: CGRect, seconds: Double) {
         let size = bounds.size
         let phase = 2 * Double.pi * seconds / YogurtOrbGeometry.cycle
-        let shadow = violet(0.045, 0.26)
-        let milk = violet(0.62, 0.36)
-        let rim = violet(0.20, 0.66)
+        let shadow = blue(0.045, 0.26)
+        let milk = blue(0.62, 0.36)
+        let rim = blue(0.20, 0.66)
         context.fill(surface, with: .linearGradient(Gradient(colors: [rim, shadow]),
             startPoint: bounds.origin, endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY)))
         context.fill(surface, with: .radialGradient(Gradient(colors: [milk.opacity(0.48), milk.opacity(0)]),
@@ -43,7 +43,7 @@ struct YogurtOrb: View {
         ]), startPoint: bounds.origin, endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY)), lineWidth: 1)
     }
 
-    private static func violet(_ floor: Double, _ chroma: Double) -> Color {
-        Color(red: floor + chroma * 111 / 255, green: floor, blue: floor + chroma)
+    private static func blue(_ floor: Double, _ chroma: Double) -> Color {
+        Color(red: floor + chroma * 16 / 217, green: floor + chroma * 95 / 217, blue: floor + chroma)
     }
 }

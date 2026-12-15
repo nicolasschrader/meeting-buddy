@@ -1,26 +1,26 @@
 import SwiftUI
 import UIKit
 
-/// Desktop Yogurt's tokens (app/src/renderer/src/styles.css, the main window's `:root:not(.widget)` palette and its dark
-/// twin), so the phone reads as the same app.
+/// Otter's tokens, the same ones desktop Meeting Buddy uses (app/src/renderer/src/styles.css, the main window's
+/// `:root:not(.widget)` palette and its dark twin), so the phone reads as the same app.
 enum Theme {
-    static let bg = dynamic(0xFFFFFF, 0x1B1B1D)
-    static let chrome = dynamic(0xF3F3F3, 0x242425)
-    static let card = dynamic(0xF6F6F6, 0x202021)
-    static let float = dynamic(0xFFFFFF, 0x29292B)
-    static let ink = dynamic(0x29292C, 0xE7E6EB)
-    static let muted = dynamic(0x606066, 0xA7A4AD)
-    static let heading = dynamic(0x29292C, 0xE7E6EB)
+    static let bg = dynamic(0xFFFFFF, 0x121213)
+    static let chrome = dynamic(0xEDEDF0, 0x09090A)
+    static let card = dynamic(0xF7F7F8, 0x1B1B1C)
+    static let float = dynamic(0xFFFFFF, 0x232324)
+    static let ink = dynamic(0x1D1D20, 0xF2F2F3)
+    static let muted = dynamic(0x6C6C75, 0x9898A2)
+    static let heading = dynamic(0x1D1D20, 0xF2F2F3)
     /// the written summary, a step softer than ink
-    static let written = dynamic(0x54545A, 0xC6C3CC)
-    static let line = dynamic(0xE6E6E8, 0x343436)
-    static let accent = dynamic(0x6F00FF, 0xB780FF)
-    static let accentSoft = dynamic(0xF1E6FF, 0x2C164A)
-    static let onAccent = dynamic(0xFFFFFF, 0x1B1B1D)
-    static let control = dynamic(0xECECEE, 0x333335)
-    static let rowPressed = dynamic(0xF0F0F1, 0x262628)
-    static let live = dynamic(0x416D48, 0xAED4B5)
-    static let danger = dynamic(0xB63C4D, 0xF098A5)
+    static let written = dynamic(0x3D3D43, 0xC8C8CE)
+    static let line = dynamic(0xE3E3E7, 0x2A2A2E)
+    static let accent = dynamic(0x105FD9, 0x3A81F6)
+    static let accentSoft = dynamic(0xE8F1FD, 0x142642)
+    static let onAccent = dynamic(0xFFFFFF, 0xFFFFFF)
+    static let control = dynamic(0xECECEF, 0x27272A)
+    static let rowPressed = dynamic(0xEAEAEE, 0x222224)
+    static let live = dynamic(0x15803D, 0x4ADE80)
+    static let danger = dynamic(0xDC2626, 0xF87171)
 
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
@@ -34,7 +34,7 @@ extension UIColor {
     }
 }
 
-/// A full-width purple button, like desktop's primary buttons.
+/// A full-width accent button, like desktop's primary buttons.
 struct PrimaryButtonStyle: ButtonStyle {
     var background: Color = Theme.accent
     var foreground: Color = Theme.onAccent
@@ -57,7 +57,7 @@ struct RowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
-            .background(configuration.isPressed ? Theme.rowPressed : .clear, in: RoundedRectangle(cornerRadius: 10))
+            .background(configuration.isPressed ? Theme.rowPressed : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -73,7 +73,9 @@ struct MeetingTabStyle: ButtonStyle {
             .padding(.horizontal, 6)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(selected ? Theme.float : .clear, in: RoundedRectangle(cornerRadius: 11))
+            .background(selected ? Theme.float : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            // float on card is one step apart in both appearances, so a hairline carries the selected edge
+            .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(selected ? Theme.line : .clear) }
             .contentShape(Rectangle())
     }
 }

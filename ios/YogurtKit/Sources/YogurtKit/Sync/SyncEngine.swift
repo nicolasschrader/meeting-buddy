@@ -106,8 +106,8 @@ public struct SyncConfig: Sendable {
 @MainActor @Observable
 public final class SyncEngine: SyncEngineProtocol {
     public static let unrecognised = String(localized: "This computer doesn't recognise this iPhone any more. Pair again.")
-    public static let localNetwork = String(localized: "Allow Local Network for Yogurt in Settings to reach your computer.")
-    public static let updateNeeded = String(localized: "Update Yogurt on your iPhone or computer so they can sync again.")
+    public static let localNetwork = String(localized: "Allow Local Network for Meeting Buddy in Settings to reach your computer.")
+    public static let updateNeeded = String(localized: "Update Meeting Buddy on your iPhone or computer so they can sync again.")
     static func syncFailed(_ name: String) -> String { String(localized: "Couldn't sync with \(name) just now. Trying again soon.") }
     static func uploadFailed(_ name: String) -> String { String(localized: "Couldn't send a recording to \(name). Trying again soon.") }
 

@@ -55,6 +55,7 @@ struct SettingsView: View {
                         .listRowBackground(Theme.card)
                 }
                 #endif
+                attribution
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(20)
@@ -123,13 +124,36 @@ struct SettingsView: View {
                 }
                 .disabled(syncing)
                 Button(role: .destructive) { confirmUnpair = true } label: {
-                    rowLabel(S.unpair, icon: "minus.circle", color: .red, iconColor: .red)
+                    rowLabel(S.unpair, icon: "minus.circle", color: Theme.danger, iconColor: Theme.danger)
                 }
             }
         } header: { sectionTitle(S.computer) } footer: {
             if status == .notPaired { Text(S.connectFooter) }
         }
         .listRowBackground(Theme.card)
+        .listRowSeparator(.hidden)
+    }
+
+    /// Where the app comes from: it's open source under the MIT licence, built on Yogurt by Frigade.
+    private var attribution: some View {
+        Section {
+            VStack(spacing: 6) {
+                Image("LaunchMark").renderingMode(.template).resizable().scaledToFit()
+                    .frame(height: 20)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.bottom, 4)
+                    .accessibilityHidden(true)
+                Text(verbatim: S.attribution).font(.footnote)
+                Text(verbatim: S.copyright).font(.caption)
+            }
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings-attribution")
+        }
+        .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }
 
@@ -209,7 +233,7 @@ struct SettingsView: View {
         .listRowSeparator(.hidden)
     }
 
-    /// Permissions and the passcode can change in the Settings app while Yogurt is open.
+    /// Permissions and the passcode can change in the Settings app while Meeting Buddy is open.
     private func recheck() {
         access = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, $0.access) })
         lockAvailable = LockController.available

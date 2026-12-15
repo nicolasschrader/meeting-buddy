@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Yogurt</string>
+	<string>Meeting Buddy</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -75,13 +75,13 @@
 		<string>_yogurt._tcp</string>
 	</array>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Yogurt can ask for Face ID before showing your meetings.</string>
+	<string>Meeting Buddy can ask for Face ID before showing your meetings.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Yogurt finds your computer on this Wi-Fi to keep your meetings in sync. Nothing goes through the internet.</string>
+	<string>Meeting Buddy finds your computer on this Wi-Fi to keep your meetings in sync. Nothing goes through the internet.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Yogurt records your meetings so it can write the transcript and notes.</string>
+	<string>Meeting Buddy records your meetings so it can write the transcript and notes.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Yogurt turns your recordings into a transcript on this iPhone.</string>
+	<string>Meeting Buddy turns your recordings into a transcript on this iPhone.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

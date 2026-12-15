@@ -23,11 +23,20 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if step == .welcome {
                         Spacer(minLength: 32)
-                        Image("BrandLockup").resizable().scaledToFit()
-                            .frame(width: 192)
-                            .frame(maxWidth: .infinity)
-                            .padding(.bottom, 40)
-                            .accessibilityLabel("Yogurt")
+                        // the mark in the accent with the name set beside it, as desktop's Wordmark draws it
+                        HStack(spacing: 10) {
+                            Image("LaunchMark").renderingMode(.template).resizable().scaledToFit()
+                                .frame(height: 32)
+                                .foregroundStyle(Theme.accent)
+                                .accessibilityHidden(true)
+                            Text(verbatim: S.appName)
+                                .font(.system(size: 24, weight: .semibold))
+                                .tracking(-0.4)
+                                .foregroundStyle(Theme.heading)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, 40)
                     }
                     copy(step)
                     if step == .welcome {

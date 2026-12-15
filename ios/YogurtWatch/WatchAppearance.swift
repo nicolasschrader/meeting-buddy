@@ -1,15 +1,15 @@
 import SwiftUI
 
 enum WatchAppearance {
-    // The iPhone Theme's brand purple, with white on the recording control.
-    static let accent = Color(red: 111 / 255, green: 0, blue: 1)
-    static let signal = Color(red: 220 / 255, green: 194 / 255, blue: 1)
+    // The iPhone Theme's accent blue, with white on the recording control.
+    static let accent = Color(red: 16 / 255, green: 95 / 255, blue: 217 / 255)
+    static let signal = Color(red: 191 / 255, green: 215 / 255, blue: 254 / 255)
     // A darker yellow keeps waiting distinct from the lighter green in grayscale.
     static let waiting = Color(red: 173 / 255, green: 145 / 255, blue: 0 / 255)
     // The iPhone dark-theme live status colour.
-    static let synced = Color(red: 174 / 255, green: 212 / 255, blue: 181 / 255)
+    static let synced = Color(red: 74 / 255, green: 222 / 255, blue: 128 / 255)
     // The iPhone dark-theme recording status colour.
-    static let recording = Color(red: 240 / 255, green: 152 / 255, blue: 165 / 255)
+    static let recording = Color(red: 248 / 255, green: 113 / 255, blue: 113 / 255)
 }
 
 struct WatchMark: View {

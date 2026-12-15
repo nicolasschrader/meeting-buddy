@@ -53,11 +53,11 @@ import Testing
 
     @Test func summaryHasTitleDatePeopleSummaryThenMyNotesThenTheCredit() {
         let md = export().summary(summary: "## Plan\n- ship", mine: "<mine>call Maya</mine>")
-        let order = ["# Weekly sync", "October 29, 2026", "With: Maya Chen, Sam", "## Plan\n- ship", "## My notes\n\ncall Maya", "Recorded with [Yogurt](https://yogurt.so)"]
+        let order = ["# Weekly sync", "October 29, 2026", "With: Maya Chen, Sam", "## Plan\n- ship", "## My notes\n\ncall Maya", "Recorded with [Meeting Buddy](https://yogurt.so)"]
         let at = order.map { md.range(of: $0)?.lowerBound }
         #expect(at.allSatisfy { $0 != nil }, "\(md)")
         #expect(at.compactMap { $0 } == at.compactMap { $0 }.sorted())
-        #expect(md.hasSuffix("Recorded with [Yogurt](https://yogurt.so)\n"))
+        #expect(md.hasSuffix("Recorded with [Meeting Buddy](https://yogurt.so)\n"))
         #expect(!md.contains("<mine>"))
     }
 
@@ -84,7 +84,7 @@ import Testing
         let md = export().transcript(Self.segments)
         #expect(md.hasPrefix("# Weekly sync\n\n\(Self.when)\n\nWith: Maya Chen, Sam\n\n## Transcript\n\n"))
         #expect(md.contains("**You** (0:00)\n\nHi all. Starting now.\n\n**Maya** (0:06)\n\nHello \\*there\\*\n\n**Them** (1:10)\n\nHm."))
-        #expect(md.hasSuffix("Hm.\n\nRecorded with [Yogurt](https://yogurt.so)\n"))
+        #expect(md.hasSuffix("Hm.\n\nRecorded with [Meeting Buddy](https://yogurt.so)\n"))
     }
 
     @Test func aLongPauseStartsANewTurnSoTheTimeShowsAgain() {

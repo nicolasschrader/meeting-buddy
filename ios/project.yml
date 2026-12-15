@@ -49,12 +49,12 @@ targets:
     info:
       path: Yogurt/Info.plist
       properties:
-        CFBundleDisplayName: Yogurt
+        CFBundleDisplayName: Meeting Buddy
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: so.yogurt.ios.recording
             CFBundleURLSchemes: [yogurt]
-        # the languages Localizable.xcstrings has, the same as desktop Yogurt's: iOS shows its per-app Language picker
+        # the languages Localizable.xcstrings has, the same as desktop Meeting Buddy's: iOS shows its per-app Language picker
         CFBundleLocalizations:
           - en
           - ar
@@ -95,12 +95,12 @@ targets:
         UILaunchStoryboardName: LaunchGradient
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSLocalNetworkUsageDescription: Yogurt finds your computer on this Wi-Fi to keep your meetings in sync. Nothing goes through the internet.
+        NSLocalNetworkUsageDescription: Meeting Buddy finds your computer on this Wi-Fi to keep your meetings in sync. Nothing goes through the internet.
         NSBonjourServices:
           - _yogurt._tcp
-        NSMicrophoneUsageDescription: Yogurt records your meetings so it can write the transcript and notes.
-        NSSpeechRecognitionUsageDescription: Yogurt turns your recordings into a transcript on this iPhone.
-        NSFaceIDUsageDescription: Yogurt can ask for Face ID before showing your meetings.
+        NSMicrophoneUsageDescription: Meeting Buddy records your meetings so it can write the transcript and notes.
+        NSSpeechRecognitionUsageDescription: Meeting Buddy turns your recordings into a transcript on this iPhone.
+        NSFaceIDUsageDescription: Meeting Buddy can ask for Face ID before showing your meetings.
         UIBackgroundModes:
           - audio
 
@@ -150,13 +150,13 @@ targets:
     info:
       path: YogurtWatch/Info.plist
       properties:
-        CFBundleDisplayName: Yogurt
+        CFBundleDisplayName: Meeting Buddy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: so.yogurt.ios
         WKRunsIndependentlyOfCompanionApp: false
-        NSMicrophoneUsageDescription: Yogurt records audio on your watch and sends it to your iPhone.
+        NSMicrophoneUsageDescription: Meeting Buddy records audio on your watch and sends it to your iPhone.
         UIBackgroundModes:
           - audio
 schemes:

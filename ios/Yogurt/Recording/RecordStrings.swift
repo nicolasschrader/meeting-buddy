@@ -16,14 +16,14 @@ extension S {
     static let jumpToLatest = String(localized: "Jump to latest")
     static let listening = String(localized: "Listening…")
     static let transcriptWaiting = String(localized: "The transcript shows up here as people talk.")
-    static let myNotesWhileRecording = String(localized: "Type notes as you go. Yogurt uses them to write better notes.")
+    static let myNotesWhileRecording = String(localized: "Type notes as you go. Meeting Buddy uses them to write better notes.")
     static func meetingAt(_ time: String) -> String { String(localized: "Meeting at \(time)") }
     static let recordedTime = String(localized: "Recorded time")
     static let micLevel = String(localized: "Microphone level")
 
-    static let micOff = String(localized: "Yogurt can't use the microphone. Turn it on in Settings to record.")
+    static let micOff = String(localized: "Meeting Buddy can't use the microphone. Turn it on in Settings to record.")
     static let recordingCantStart = String(localized: "The recording couldn't start. Close other apps using the microphone and try again.")
-    static let recordingSaveFailed = String(localized: "Your recording is kept, but it couldn't be saved as a meeting yet. Open Yogurt again to finish.")
+    static let recordingSaveFailed = String(localized: "Your recording is kept, but it couldn't be saved as a meeting yet. Open Meeting Buddy again to finish.")
     static let recordingWriteFailed = String(localized: "The recording stopped because the audio couldn't be saved any more.")
     static let recordingDiskFull = String(localized: "The recording stopped because your iPhone is full.")
     static let recordingAudioReset = String(localized: "The recording stopped because your iPhone restarted its audio.")
@@ -32,7 +32,7 @@ extension S {
     static let recordingLowSpace = String(localized: "Your iPhone is low on space. A long meeting might not fit.")
     static let recordingPausedTitle = String(localized: "Recording paused")
     static let recordingPausedBody = String(localized: "Another app is using the microphone. Tap to keep recording.")
-    static let notificationsOff = String(localized: "Notifications are off, so if a call pauses the recording, you'll see it only when you open Yogurt.")
+    static let notificationsOff = String(localized: "Notifications are off, so if a call pauses the recording, you'll see it only when you open Meeting Buddy.")
     static func transcriptDownloading(_ language: String) -> String {
         String(localized: "Getting \(language) ready for transcripts on this iPhone. This happens once; the recording has already started.")
     }

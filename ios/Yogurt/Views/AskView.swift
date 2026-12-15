@@ -270,7 +270,7 @@ private struct TurnView: View {
     }
 }
 
-/// The answer's Markdown (bold, "- " bullets) with each [n] in purple, matching the numbered sources below it.
+/// The answer's Markdown (bold, "- " bullets) with each [n] in the accent, matching the numbered sources below it.
 private struct AnswerBody: View {
     let text: String
 
