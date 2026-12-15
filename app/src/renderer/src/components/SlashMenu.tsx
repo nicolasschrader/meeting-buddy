@@ -65,10 +65,18 @@ export function SlashMenu({ blocks, line, keys, pick, close, label, owner }: {
   const id = useId()
   const [active, setActive] = useState(0)
   const menu = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ width: 280, height: 0 })
+  const [size, setSize] = useState({ width: 270, height: 373 })
   const ids = blocks.map((b) => b.id).join()
   useEffect(() => setActive(0), [ids])
-  useLayoutEffect(() => { if (menu.current) setSize({ width: menu.current.offsetWidth, height: menu.current.scrollHeight }) }, [ids])
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = menu.current
+      if (el) setSize({ width: el.offsetWidth, height: Math.min(373, el.scrollHeight + el.offsetHeight - el.clientHeight) })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [ids])
   useLayoutEffect(() => { menu.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }) }, [active])
   useMenuOwner(owner, id, blocks.length ? `${id}-${Math.min(active, blocks.length - 1)}` : undefined)
   keys.current = (e) => {
@@ -82,7 +90,7 @@ export function SlashMenu({ blocks, line, keys, pick, close, label, owner }: {
   }
   useEffect(() => () => { keys.current = null }, [keys])
   const place = mentionPosition(line, size, { width: window.innerWidth, height: window.innerHeight })
-  return createPortal(<div ref={menu} className="block-menu overlay-dark" data-testid="block-menu" style={{ left: place.left, top: place.top, maxHeight: place.maxHeight || undefined }}
+  return createPortal(<div ref={menu} className="block-menu overlay-dark" data-testid="block-menu" style={{ left: place.left, top: place.top, maxHeight: place.maxHeight }}
     onMouseDown={(e) => e.preventDefault()}>
     <p className="block-menu-label" aria-hidden="true">{label}</p>
     {!blocks.length ? <p className="block-menu-empty" data-testid="block-menu-empty">{t('No blocks match')}</p>

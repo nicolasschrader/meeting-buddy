@@ -12,7 +12,7 @@ import { weekStartOf } from '../../../shared/searchQuery'
 import type { AgendaEvent, MeetingTask } from '../../../shared/types'
 
 const MODE_KEY = 'buddy.calendar.mode'
-const HOUR = 56
+const HOUR = 72
 /** a task with a time takes half an hour on the grid */
 const TASK_MINUTES = 30
 const readMode = (): CalendarMode => { try { const v = localStorage.getItem(MODE_KEY) as CalendarMode; return CALENDAR_MODES.includes(v) ? v : 'week' } catch { return 'week' } }

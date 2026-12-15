@@ -49,7 +49,8 @@ export function Notes({ open }: { open: (id: string) => void }) {
         : <ul className="notes-grid" aria-label={t('Notes')}>
           {cards.map((card) => <li key={card.id}>
             <button type="button" className="notes-card" data-testid="notes-card" onClick={() => open(card.id)}>
-              <span className="notes-card-title"><span className="notes-card-icon" aria-hidden="true"><LineNotes size={16} /></span><span>{cardTitle(card)}</span></span>
+              <span className="notes-cover" aria-hidden="true" />
+              <span className="notes-card-title"><span className="notes-card-icon" aria-hidden="true">{card.folders?.length ? '📂' : '📝'}</span><span>{cardTitle(card)}</span></span>
               <span className="notes-card-preview">{card.preview}</span>
               <span className="notes-card-chips">
                 <span className="buddy-chip quiet"><time dateTime={new Date(card.startedAt).toISOString()}>{noteDateLabel(card.startedAt)}</time></span>

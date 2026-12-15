@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { Menu } from '@base-ui/react/menu'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { Logo as CornerMark } from './Logo'
 import { ActionTooltipPopup } from './ActionTooltipPopup'
-import { Keyboard, Megaphone, MessageCircle, RotateCw, SidebarSettings as Settings, Trash2 } from './Icons'
+import { Keyboard, LineSettings, Megaphone, MessageCircle, RotateCw, SidebarSettings as Settings, Trash2 } from './Icons'
 import type { UpdateStatus } from '../../../shared/types'
 import { dirOf, language, t } from '../../../shared/i18n'
 import { keys } from '../keys'
@@ -110,7 +109,7 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
           <Menu.Trigger ref={button} data-testid="corner-menu-button" className="workspace-icon ghost-btn corner-trigger no-drag"
             aria-label={t('Help and settings')} aria-description={showRestart ? t('Update ready') : undefined}
             render={<Tooltip.Trigger delay={180} />}>
-            <span aria-hidden="true"><CornerMark size={18} className="corner-brand" /></span>
+            <LineSettings size={19} className="corner-gear" aria-hidden="true" />
             {showRestart && <span className="corner-badge" data-testid="corner-notice-dot" aria-hidden="true" />}
           </Menu.Trigger>
           <ActionTooltipPopup label={t('Help and settings')} align="start" />

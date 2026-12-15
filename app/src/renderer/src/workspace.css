@@ -1,5 +1,5 @@
 /* Only chrome reveals the Mac's blurred backdrop; text and reading surfaces stay opaque. */
-.workspace { position:relative;isolation:isolate;display:flex;height:100%;overflow:hidden;--window-bar-min:124px;--sidebar-inset:10px;--nav-inset:11px;--workspace-footer-height:52px;--chrome-glass:color-mix(in srgb,var(--chrome) 85%,transparent);--sidebar-field:#F4F4F6;--sidebar-field-edge:var(--line);--sidebar-muted:var(--muted);--sidebar-selected:#DADADC;--reading-surface:linear-gradient(to bottom,transparent 52px,var(--bg) 52px);background:var(--chrome-glass); }
+.workspace { position:relative;isolation:isolate;display:flex;height:100%;overflow:hidden;--window-bar-min:124px;--sidebar-inset:10px;--nav-inset:11px;--workspace-footer-height:52px;--chrome-glass:color-mix(in srgb,var(--chrome) 85%,transparent);--sidebar-field:#F4F4F6;--sidebar-field-edge:var(--line);--sidebar-muted:var(--muted);--sidebar-selected:#E0E0E2;--reading-surface:linear-gradient(to bottom,transparent 52px,var(--bg) 52px);background:var(--chrome-glass); }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more) { .workspace { --chrome-glass:var(--chrome); } }
 /* 85% glass keeps a trace of the desktop without a light page behind the window washing the sidebar out; search is a filled field with a quiet edge. */
 @media (prefers-color-scheme:dark) { .workspace { --sidebar-field:#26262A;--sidebar-selected:#303035; } .workspace-sidebar { --row-hover:color-mix(in srgb,var(--ink) 8%,transparent);--control-pressed:color-mix(in srgb,var(--ink) 14%,transparent); } }
@@ -75,7 +75,7 @@ button.workspace-search:active,.workspace-nav:active,.workspace-folder-toggle:ac
 .workspace-folders { padding-block:4px; }
 .workspace-sidebar-body>nav:first-of-type+.workspace-folders { margin-block-start:8px; }
 .workspace-folder-header { position:relative;border-radius:6px;color:var(--sidebar-muted,var(--muted)); }
-.workspace-folder-header h2 { margin:0;border-radius:inherit; }
+.workspace-folder-header h2 { font-size:11px;margin:0;border-radius:inherit; }
 .workspace-folder-toggle:focus-visible { color:var(--ink); }
 .workspace-folder-toggle { display:flex;align-items:center;gap:6px;width:100%;height:28px;padding-inline:var(--nav-inset) 30px;border-radius:inherit;text-align:start;font:inherit; }
 .workspace-folder-toggle>span { min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
@@ -524,9 +524,9 @@ button.workspace-search:active,.workspace-nav:active,.workspace-folder-toggle:ac
 
 /* Only the filled pane changes; the frame stays fixed. */
 .sidebar-toggle-pane { width:6px; }
-.workspace-sidebar-toggle[aria-expanded=false] .sidebar-toggle-pane,.agenda-toggle[aria-expanded=false] .sidebar-toggle-pane { width:2px; }
+.workspace-sidebar-toggle[aria-expanded=false] .sidebar-toggle-pane { width:2px; }
 @media (prefers-reduced-motion:no-preference) {
-  .workspace[data-sidebar-motion=true] .workspace-sidebar-toggle .sidebar-toggle-pane,.agenda-toggle[data-agenda-motion=true] .sidebar-toggle-pane { transition:width 200ms cubic-bezier(.22,1,.36,1); }
+  .workspace[data-sidebar-motion=true] .workspace-sidebar-toggle .sidebar-toggle-pane { transition:width 200ms cubic-bezier(.22,1,.36,1); }
 }
 
 /* Ask keeps one reading column and one composer in both surfaces. */
@@ -745,9 +745,10 @@ button.workspace-search:active,.workspace-nav:active,.workspace-folder-toggle:ac
 .workspace-button.primary:active:not(:disabled) { transform:scale(.97); }
 @media (prefers-reduced-motion:reduce) { .workspace-button.primary { transition:none; } .workspace-button.primary:active:not(:disabled) { transform:none; } }
 
-.workspace-corner { display:flex;align-items:center;min-height:var(--workspace-footer-height);border-top:0;padding-top:1px;margin-top:9px;margin-inline:calc(-1 * var(--sidebar-inset));padding-inline:calc(var(--sidebar-inset) + var(--nav-inset) - 6px); }
-.workspace-icon.corner-trigger { position:relative;width:28px;height:28px;flex:none;display:grid;place-items:center; }
-.corner-brand { display:block;translate:0 .5px; }
+.workspace-corner { display:flex;align-items:center;min-height:var(--workspace-footer-height);border-top:0;padding-top:1px;padding-bottom:20px;margin-top:15px;margin-inline:calc(-1 * var(--sidebar-inset));padding-inline:calc(var(--sidebar-inset) + 2px); }
+.workspace-icon.corner-trigger { position:relative;width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid var(--sidebar-field-edge);background:var(--sidebar-field); }
+.corner-gear path { fill:currentColor;stroke-width:1px; }
+.corner-gear circle { fill:var(--sidebar-field);stroke:none; }
 .corner-mark { display:inline-block;flex:none;width:15px;height:15px;background:currentColor;color:var(--muted); }
 .corner-mark.github { mask:url('./assets/github-black.svg') center / contain no-repeat; }
 .corner-mark.discord { mask:url('./assets/discord.svg') center / contain no-repeat; }
@@ -772,7 +773,7 @@ button.workspace-search:active,.workspace-nav:active,.workspace-folder-toggle:ac
   .menu-entry.corner-menu,.menu-entry.corner-menu:is([data-starting-style],[data-ending-style]) { transform:none;transition:opacity 120ms var(--ease-out); }
 }
 @media (forced-colors:active) {
-  .corner-brand { color:ButtonText; }
+  .corner-gear { color:ButtonText; }
   .corner-mark { forced-color-adjust:none;background:CanvasText; }
   .corner-badge,.corner-row-dot { forced-color-adjust:none;background:Highlight; }
 }
@@ -825,7 +826,9 @@ pre.answer-word { display:block; }
 .workspace-toolbar-end { display:flex;align-items:center;justify-content:flex-end;gap:16px;flex:1 1 0; }
 .workspace-toolbar-end:has(.notes-download-status) { gap:10px; }
 /* once search is at its narrowest (its shrink weight makes it give way first), Record truncates its label rather than run the bar under the circles */
-.workspace-toolbar-end:has(.recording-split) { flex:1 1 auto;min-width:0; }
+.workspace-toolbar-end:has(.recording-split) { flex:1 1 0;min-width:0;gap:var(--bar-gap); }
+.workspace:has(.chrome-circle.record[data-live=false]) .workspace-toolbar:has(.recording-split) { --chrome-circles:122px; }
+@media (max-width:1039.98px) { .workspace:has(.chrome-circle.record[data-live=false]) .workspace-toolbar:has(.recording-split) { --chrome-circles:calc(22px + var(--bar-button) + var(--bar-gap)); } }
 .workspace[data-shell=card] { --bar-height:68px;--bar-start:100px;--bar-button:40px;--bar-gap:10px;--card-top:70px;--card-gap:14px;--card-radius:17px;--chrome-circles:172px;--chrome-end:var(--chrome-circles);
   --window-bar-min:calc(var(--bar-start) + var(--bar-button) + var(--bar-gap));--sidebar-inset:18px;--nav-inset:14px;--nav-active:color-mix(in srgb,var(--accent) 32%,transparent);--card-edge:color-mix(in srgb,var(--ink) 13%,transparent); }
 /* no rail toggle where the window has no room for the rail */
@@ -868,13 +871,14 @@ pre.answer-word { display:block; }
 .workspace[data-shell=card] .workspace-history { gap:var(--bar-gap); }
 .workspace[data-shell=card] .note-topbar { top:calc((var(--bar-height) - 30px) / 2);margin-inline-end:var(--chrome-end); }
 /* Every button in the bar is the same 40px circle on the ground; search is the same fill as a pill. */
-.workspace[data-shell=card] :is(.workspace-sidebar-toggle,.workspace-history>button,.chrome-circle,.workspace-search-pill) { border:1px solid var(--sidebar-field-edge);background:var(--sidebar-field);color:var(--sidebar-muted);box-shadow:none; }
-.workspace[data-shell=card] :is(.workspace-sidebar-toggle,.workspace-history>button) { display:grid;place-items:center;width:var(--bar-button);height:var(--bar-button);padding:0;border-radius:50%; }
+.workspace[data-shell=card] :is(.workspace-sidebar-toggle,.workspace-history>button,.agenda-toggle,.chrome-circle,.workspace-search-pill) { border:1px solid var(--sidebar-field-edge);background:var(--sidebar-field);color:var(--sidebar-muted);box-shadow:none; }
+.workspace[data-shell=card] :is(.workspace-sidebar-toggle,.workspace-history>button,.agenda-toggle) { display:grid;place-items:center;width:var(--bar-button);height:var(--bar-button);padding:0;border-radius:50%; }
 .workspace[data-shell=card] .workspace-sidebar-toggle { left:var(--bar-start);top:calc((var(--bar-height) - var(--bar-button)) / 2); }
 .workspace[data-shell=card] .workspace-history>button:disabled { opacity:1;background:var(--sidebar-field); }
 .workspace[data-shell=card] .workspace-history>button:disabled>svg { opacity:.32; }
-@media (hover:hover) { .workspace[data-shell=card] :is(.workspace-sidebar-toggle,.workspace-history>button,.chrome-circle):hover:not(:disabled) { background:color-mix(in srgb,var(--ink) 6%,var(--sidebar-field));color:var(--ink); } }
+@media (hover:hover) { .workspace[data-shell=card] :is(.workspace-sidebar-toggle,.workspace-history>button,.agenda-toggle,.chrome-circle):hover:not(:disabled) { background:color-mix(in srgb,var(--ink) 6%,var(--sidebar-field));color:var(--ink); } }
 .workspace[data-shell=card] .workspace-sidebar-body { padding-top:0; }
+.workspace-sidebar .workspace-sidebar-body { padding-inline-end:calc(var(--sidebar-inset) - 1px); }
 /* Search lives in the bar, centred while both sides have room. */
 .workspace-search-pill { display:flex;align-items:center;gap:10px;flex:0 100000 460px;min-width:132px;height:40px;padding:0 12px 0 15px;border-radius:var(--radius-pill);font-size:14px;line-height:20px;-webkit-app-region:no-drag;transition:color var(--dur-micro) ease,border-color var(--dur-micro) ease,background-color var(--dur-micro) ease; }
 .workspace-search-pill>span { flex:1;min-width:0;overflow:hidden;text-align:start;text-overflow:ellipsis;white-space:nowrap; }
@@ -899,7 +903,7 @@ pre.answer-word { display:block; }
 .chrome-circle:disabled { opacity:.55; }
 .chrome-circle:focus-visible { outline-offset:2px; }
 /* the open Inbox: its button wears the accent */
-.workspace[data-shell=card] .chrome-circle[aria-expanded=true],.workspace[data-shell=card] .chrome-circle[aria-expanded=true]:hover { border-color:transparent;background:var(--nav-active);color:var(--accent); }
+.workspace[data-shell=card] .agenda-toggle[aria-expanded=true],.workspace[data-shell=card] .chrome-circle[aria-expanded=true],.workspace[data-shell=card] .chrome-circle[aria-expanded=true]:hover { border-color:transparent;background:var(--nav-active);color:var(--accent); }
 .workspace[data-shell=card] .chrome-circle.record[data-live=true] { border-color:transparent;background:color-mix(in srgb,var(--status-live) 16%,transparent);color:var(--status-live); }
 .chrome-live-dot { position:relative;width:9px;height:9px;border-radius:50%;background:currentColor; }
 .chrome-live-dot::after { content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;opacity:0; }
@@ -916,7 +920,7 @@ pre.answer-word { display:block; }
 .workspace-rail-gap[data-open=true] { max-width:367px; }
 .workspace-rail { pointer-events:auto;display:flex;flex-direction:column;width:var(--rail-width);height:calc(100% - var(--card-top) - var(--card-gap));margin-block-start:var(--card-top);margin-inline-start:13px;border:1px solid var(--card-edge);border-radius:var(--card-radius);background:var(--bg);overflow:clip; }
 /* Sidebar rows: 35px pills 4px apart; the current page on the neutral selection, its icon in the accent, a plain count at the end. */
-.workspace[data-shell=card] .workspace-nav { gap:12px;border-radius:18px; }
+.workspace[data-shell=card] .workspace-nav { gap:10px;line-height:18px;border-radius:18px; }
 .workspace[data-shell=card] :is(.workspace-sidebar-body>nav,.settings-nav-list)>.workspace-nav+.workspace-nav { margin-top:4px; }
 .workspace-nav-count { flex:none;margin-inline-start:auto;color:var(--sidebar-muted);font-size:12px;line-height:18px;font-weight:var(--weight-medium);font-variant-numeric:tabular-nums; }
 .workspace[data-shell=card] .workspace-nav[aria-current=page] { background:var(--sidebar-selected);color:var(--ink);font-weight:var(--weight-semibold); }

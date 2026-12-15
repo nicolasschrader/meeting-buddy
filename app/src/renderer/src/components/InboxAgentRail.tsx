@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Check, ChevronDown, LineOpenExternal } from './Icons'
+import { Check, ChevronDown, LineFilter, LineOpenExternal } from './Icons'
 import { InlineError } from './InlineError'
 import { QuickAddTask, TaskRow } from './Tasks'
 import { useTaskList } from '../buddyData'
@@ -28,9 +28,9 @@ export function InboxRail({ go, route }: { go: (route: string) => void; route: s
   const tasks = inbox.tasks?.filter(task => inView(task, view))
   const count = view === 'inbox' ? inbox.openCount : tasks?.filter(task => !inbox.isDone(task)).length
   return <section className="rail-section rail-inbox" data-testid="inbox-rail" data-view={view} aria-labelledby="rail-inbox-title">
-    <header className="rail-head">
-      <h2 id="rail-inbox-title">
-        <Menu.Root modal={false}>
+    <Menu.Root modal={false}>
+      <header className="rail-head">
+        <h2 id="rail-inbox-title">
           <Menu.Trigger data-testid="rail-view-menu" className="rail-view-trigger" aria-label={t('Switch list: {list}', { list: viewLabel(view) })}>
             <span>{viewLabel(view)}</span><ChevronDown size={15} aria-hidden="true" />
           </Menu.Trigger>
@@ -43,11 +43,12 @@ export function InboxRail({ go, route }: { go: (route: string) => void; route: s
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
-        </Menu.Root>
-      </h2>
-      {count !== undefined && <span className="rail-count" data-testid="rail-inbox-count">{count}</span>}
-      <button type="button" className="ghost-btn workspace-icon" data-testid="rail-all-tasks" aria-label={t('All tasks')} title={t('All tasks')} onClick={() => go('/timeline')}><LineOpenExternal size={15} aria-hidden="true" /></button>
-    </header>
+        </h2>
+        {count !== undefined && <span className="rail-count" data-testid="rail-inbox-count">{count}</span>}
+        <button type="button" className="ghost-btn workspace-icon" data-testid="rail-all-tasks" aria-label={t('All tasks')} title={t('All tasks')} onClick={() => go('/timeline')}><LineOpenExternal size={15} aria-hidden="true" /></button>
+        <Menu.Trigger className="ghost-btn workspace-icon" aria-label={t('Lists')} title={t('Lists')}><LineFilter size={15} aria-hidden="true" /></Menu.Trigger>
+      </header>
+    </Menu.Root>
     {/* a task added here has no date, so only the Inbox would show it */}
     {view === 'inbox' && <QuickAddTask compact placeholder={t('New task')} />}
     <div className="rail-scroll" tabIndex={-1}>

@@ -8,7 +8,7 @@ import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SIDEBAR_WIDTH, useSidebarWidth } from '../sidebarWidth'
-import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, LineUpcoming, Mic, SidebarToggle } from './Icons'
+import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, LineUpcoming, Mic, RailToggle, SidebarToggle } from './Icons'
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import type { PeekTarget } from '../../../shared/links'
 import { t } from '../../../shared/i18n'
@@ -221,7 +221,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       </Tooltip.Root>
       {roomy && <Tooltip.Root>
         <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-rail" aria-label={railLabel} aria-expanded={rail} aria-controls="workspace-rail" delay={600} onClick={toggleRail}>
-          <LineInbox size={18} aria-hidden="true" />
+          <RailToggle size={18} aria-hidden="true" />
         </Tooltip.Trigger>
         <ActionTooltipPopup label={railLabel} />
       </Tooltip.Root>}

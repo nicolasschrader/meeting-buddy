@@ -184,8 +184,8 @@ export function Today({ go }: { go: (route: string) => void }) {
     <div className="buddy-scroll" tabIndex={-1}>
       <header className="buddy-head">
         <div className="min-w-0">
-          <h1 data-testid="today-heading">{weekday}</h1>
-          <p className="buddy-head-sub">{fullDate}{isToday && <span className="buddy-chip buddy-tint">{t('Today')}</span>}</p>
+          <h1 data-testid="today-heading">{isToday ? t('Today') : weekday}</h1>
+          <p className="buddy-head-sub">{fullDate}</p>
         </div>
         <div className="buddy-head-actions">
           <button type="button" className="ghost-btn workspace-icon" aria-label={t('Previous day')} title={t('Previous day')} onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={15} className="rtl:-scale-x-100" /></button>
