@@ -1495,5 +1495,21 @@
     "one": "ट्रैश में रखी मीटिंग, नोट और काम {count} दिन बाद हमेशा के लिए मिट जाते हैं।",
     "other": "ट्रैश में रखी मीटिंग, नोट और काम {count} दिन बाद हमेशा के लिए मिट जाते हैं।"
   },
-  "Only the first {max} files are listed. Left out: {left}.": "सिर्फ़ पहली {max} फ़ाइलें दिखाई गई हैं। छोड़ी गईं: {left}।"
+  "Only the first {max} files are listed. Left out: {left}.": "सिर्फ़ पहली {max} फ़ाइलें दिखाई गई हैं। छोड़ी गईं: {left}।",
+  "Add to note": "नोट में जोड़ें",
+  "Applied": "लागू किया गया",
+  "Apply": "लागू करें",
+  "Applying…": "लागू किया जा रहा है…",
+  "Ask before applying changes": "बदलाव लागू करने से पहले पूछें",
+  "Change task": "टास्क बदलें",
+  "Change the model in Settings": "सेटिंग्स में मॉडल बदलें",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy आपके कार्यों और नोट्स में जो बदलाव सुझाता है, वे आपके लागू करने तक रुके रहते हैं। बंद होने पर, जब तक AI ऐप्स को बदलाव करने की अनुमति है, वे तुरंत लागू हो जाते हैं। किसी कार्य को ट्रैश में ले जाना हमेशा आपका इंतज़ार करता है।",
+  "Couldn't apply this change.": "यह बदलाव लागू नहीं हो सका।",
+  "Mark done": "पूरा हुआ चिह्नित करें",
+  "Mark not done": "अधूरा चिह्नित करें",
+  "On this computer": "इस कंप्यूटर पर",
+  "Proposed changes": "सुझाए गए बदलाव",
+  "Reject": "अस्वीकार करें",
+  "Rejected": "अस्वीकृत",
+  "No description": "कोई विवरण नहीं"
 }

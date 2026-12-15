@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs'
 import { mkdir, open, rm, stat, type FileHandle } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import type { Store } from '../store'
-import { applyOp, changesSince, type Op, type OpDeps } from './records'
+import { applyOp, applyTaskOp, changesSince, type Op, type OpDeps, type TaskOp, type TaskOpDeps } from './records'
 import { CHUNK_BYTES } from './frames'
 
 export type Scope = { folderId?: string; meetingIds?: string[] }
@@ -26,7 +26,7 @@ export type HandlerDeps = {
   /** makes the meeting with the phone's id from its audio; called once per meeting */
   importRecording: (meeting: UploadMeeting, audioPath: string, phoneDraft: PhoneDraft) => Promise<void>
   audioFiles: (meetingId: string) => Promise<{ track: 'me' | 'them'; path: string }[]>
-  ops: Omit<OpDeps, 'nowMs'> & { /** a trash the desktop's own UI would refuse right now (saving, resuming) */ trashBlocked?: (meetingId: string) => boolean }
+  ops: Omit<OpDeps, 'nowMs'> & Partial<TaskOpDeps> & { /** a trash the desktop's own UI would refuse right now (saving, resuming) */ trashBlocked?: (meetingId: string) => boolean }
   now: () => number
   log: (...parts: unknown[]) => void
 }
@@ -185,7 +185,22 @@ export function createHandlers(d: HandlerDeps & { hello: (phoneModel?: unknown) 
     return { received: index, done: true, imported: true }
   }
 
+  async function taskOp(body: Record<string, unknown>) {
+    const tickTask = d.ops.tickTask
+    if (!tickTask) throw new RequestError('unknown-type')
+    if (body.kind === 'toggleTask' && typeof body.done !== 'boolean') throw bad()
+    const o: TaskOp = body.kind === 'toggleTask' ? { kind: 'toggleTask', taskId: id(body.taskId), done: body.done as boolean }
+      : { kind: 'addTask', taskId: id(body.taskId), text: str(body.text, 2000), ...(body.meetingId == null ? {} : { meetingId: id(body.meetingId) }) }
+    try {
+      return await applyTaskOp(d.store, o, { tickTask, tasksChanged: d.ops.tasksChanged })
+    } catch (err) {
+      const code = (err as Error).message
+      throw new RequestError(['gone', 'bad-op'].includes(code) ? code : 'failed')
+    }
+  }
+
   async function op(body: Record<string, unknown>) {
+    if (body.kind === 'toggleTask' || body.kind === 'addTask') return taskOp(body)
     const kinds = ['setMine', 'rename', 'addToFolder', 'removeFromFolder', 'trash', 'restore']
     if (typeof body.kind !== 'string' || !kinds.includes(body.kind)) throw bad()
     const o: Op = {
@@ -231,13 +246,16 @@ export function createHandlers(d: HandlerDeps & { hello: (phoneModel?: unknown) 
     const ok = (b: object) => send({ id: reqId, type: 'ok', body: b })
     try {
       switch (msg.type) {
+        // tasks: true is a phone that knows `task` records and the toggleTask/addTask ops (records.ts). The iPhone app doesn't
+        // yet: its build that does sends it on hello and pull, decodes `task`, ticks and adds with its own UUID as taskId,
+        // and, seeing the other epoch, pulls from 0 as it does for any new epoch
         case 'hello': {
           if (body.schema !== 1) throw new RequestError('schema')
-          return await ok({ ...d.hello(body.phoneModel), epoch: changesSince(d.store, Number.MAX_SAFE_INTEGER, 1).epoch })
+          return await ok({ ...d.hello(body.phoneModel), epoch: changesSince(d.store, Number.MAX_SAFE_INTEGER, 1, { tasks: body.tasks === true }).epoch })
         }
         case 'pull': {
           const since = int(body.since ?? 0), limit = int(body.limit ?? 200, 1, 10_000)
-          const page = changesSince(d.store, since, limit)
+          const page = changesSince(d.store, since, limit, { tasks: body.tasks === true })
           d.log('COMPANION', 'pull', `since=${since}`, `changes=${page.changes.length}`, `more=${page.more}`)
           return await ok(page)
         }

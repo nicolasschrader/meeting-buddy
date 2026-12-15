@@ -1486,5 +1486,21 @@
     "one": "A Kukában lévő megbeszélések, jegyzetek és feladatok {count} nap után véglegesen törlődnek.",
     "other": "A Kukában lévő megbeszélések, jegyzetek és feladatok {count} nap után véglegesen törlődnek."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Csak az első {max} fájl látszik. Kimaradt: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Csak az első {max} fájl látszik. Kimaradt: {left}.",
+  "Add to note": "Hozzáadás a jegyzethez",
+  "Applied": "Alkalmazva",
+  "Apply": "Alkalmaz",
+  "Applying…": "Alkalmazás…",
+  "Ask before applying changes": "Kérdezzen a módosítások alkalmazása előtt",
+  "Change task": "Feladat módosítása",
+  "Change the model in Settings": "Modell módosítása a Beállításokban",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "A Buddy által a feladataidhoz és jegyzeteidhez javasolt módosítások megvárják, hogy alkalmazd őket. Kikapcsolva azonnal érvénybe lépnek, amíg az MI-alkalmazások módosíthatnak. Egy feladat Kukába helyezése mindig rád vár.",
+  "Couldn't apply this change.": "Ezt a módosítást nem sikerült alkalmazni.",
+  "Mark done": "Megjelölés késznek",
+  "Mark not done": "Megjelölés nem késznek",
+  "On this computer": "Ezen a számítógépen",
+  "Proposed changes": "Javasolt módosítások",
+  "Reject": "Elutasítás",
+  "Rejected": "Elutasítva",
+  "No description": "Nincs leírás"
 }

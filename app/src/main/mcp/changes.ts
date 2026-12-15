@@ -4,22 +4,66 @@ import { WHISPER_CODES, spokenLanguageName } from '../../shared/spoken'
 import { REWRITE_NOTE_MAX } from '../../shared/rewriteNote'
 import { NOTES_MAX } from '../notes'
 import { TITLE_MAX, PEOPLE_MAX } from '../meeting'
-import { Refusal, day, list, oneOf, people, str, type Args } from './args'
+import { Busy, Missing, Refusal, bool, day, isoTime, list, oneOf, people, str, type Args } from './args'
+import { noonOf } from '../tasks'
+import { taskLineBody } from '../../shared/markdown'
 import type { Ctx, SaveOutcome, Tool } from './server'
 import { restoreMentions } from '../../shared/links'
+import type { MeetingTask, TaskPatch } from '../../shared/types'
+import type { Store } from '../store'
 
 /**
  * The changes an AI app can make, only with "Let AI apps make changes" on in Settings: filing, renaming, notes,
  * recording and a few settings. Each goes through the function behind the app's own button. Nothing here deletes a
- * meeting or its audio for good, empties the Trash, or touches privacy, permission or AI-app settings.
+ * meeting or its audio for good, empties the Trash, or touches privacy, permission or AI-app settings. A task is never
+ * deleted either: update_task's trash moves it to the task Trash, where the person can restore it.
  */
 
 const id = { type: 'string', description: 'The meeting id, from list_meetings or search' }
 const folder = { type: 'string', description: 'The folder: its id or name, from list_folders' }
+const taskId = { type: 'string', description: 'The task id, from list_tasks or get_day' }
+const due = { type: 'string', description: 'When it is due: a day like 2026-11-03, or a time like 2026-11-03T15:00:00Z ("" for none)' }
+const priority = { type: 'string', enum: ['none', 'high', 'medium', 'low'] }
 /** a change the person may want to confirm first; destructive: it replaces or removes something */
 const change = (destructive = false) => ({ readOnlyHint: false, destructiveHint: destructive, idempotentHint: false, openWorldHint: false })
 const tool = (name: string, description: string, properties: object, required: string[] = [], destructive = false): Tool =>
   ({ name, description, inputSchema: { type: 'object', properties, ...(required.length ? { required } : {}) }, annotations: change(destructive) })
+
+/** The changes to tasks and notes, which Yogurt's own assistant may also propose (the person applies each) */
+export const TASK_TOOLS: Tool[] = [
+  tool('create_task', "Adds a task of the person's own (in their Inbox), optionally due on a day or at a time, with a priority, and for a meeting or note. Gives the task.",
+    { text: { type: 'string', description: 'What to do, at most 2000 characters' }, due, priority, meeting: { type: 'string', description: 'The meeting or note it is for: its id, from list_meetings or list_notes' } }, ['text']),
+  tool('update_task', "Changes a task: its words (its line in a note changes too), due day or time, priority, description, or whether it waits on someone. trash: true moves it to the task Trash, where the person can restore it.",
+    { id: taskId, text: { type: 'string', description: 'At most 2000 characters' }, due, priority, description: { type: 'string', description: 'Notes under the task ("" for none)' },
+      waiting: { type: 'boolean' }, trash: { type: 'boolean' } }, ['id'], true),
+  tool('complete_task', 'Ticks a task done (done: false opens it again). Its "- [ ]" line in a note is ticked with it.', { id: taskId, done: { type: 'boolean' } }, ['id']),
+  tool('append_to_note', "Adds Markdown after the person's own notes of a meeting or note (id), or of a day's note (date: made when there is none). \"- [ ]\" lines become tasks.",
+    { id: { type: 'string', description: 'The meeting or note id, from list_meetings, list_notes or get_day' }, date: { type: 'string', description: 'A day like 2026-11-03, instead of id' }, markdown: { type: 'string' } }, ['markdown']),
+]
+
+/** the note is open in the window and its editor couldn't take the change just now */
+const BUSY = 'That note is open in Yogurt and busy right now, so nothing was changed. Try again in a moment.'
+const PRIORITY = { none: 0, high: 1, medium: 2, low: 3 } as const
+const PRIORITY_NAME = ['none', 'high', 'medium', 'low'] as const
+/** "2026-11-03" is that local day (no time); a full ISO time keeps its time; "" is none */
+function dueOf(a: Args): { dueAt: number | null; hasDueTime: boolean } | undefined {
+  const s = str(a, 'due', { max: 64 })
+  if (s === undefined) return undefined
+  if (!s) return { dueAt: null, hasDueTime: false }
+  const noon = noonOf(s), ms = noon === undefined ? isoTime(s) : undefined
+  if (noon === undefined && ms === undefined) throw new Refusal('due must be a day like 2026-11-03, a time like 2026-11-03T15:00:00Z, or "" for none.')
+  return noon === undefined ? { dueAt: ms!, hasDueTime: true } : { dueAt: noon, hasDueTime: false }
+}
+const localDay = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+/** A task as other apps read it: words as written (no hidden line ids), its day or time, and where it came from */
+export function taskOut(store: Pick<Store, 'db'>, t: MeetingTask) {
+  const day = t.meetingKind === 'day' && t.meetingId ? (store.db.prepare('SELECT day_key FROM meetings WHERE id = ?').get(t.meetingId) as { day_key?: unknown } | undefined)?.day_key : undefined
+  return { id: t.id, text: t.text, done: t.done, owner: t.owner, email: t.email,
+    due: t.dueAt == null ? t.dueDate : t.hasDueTime ? new Date(t.dueAt).toISOString() : localDay(t.dueAt),
+    priority: t.priority ? PRIORITY_NAME[t.priority] : null, waiting: t.waitingSince != null, description: t.body ?? null,
+    meeting: t.meetingId && t.meetingKind !== 'day' ? { id: t.meetingId, title: t.meetingTitle ?? null } : null, day: day == null ? null : String(day),
+    completed: t.completedAt == null ? null : new Date(t.completedAt).toISOString() }
+}
 
 export const changeTools: Tool[] = [
   tool('create_folder', 'Makes a new folder for filing meetings. Gives its id and name.', { name: { type: 'string', description: 'At most 200 characters' } }, ['name']),
@@ -60,12 +104,13 @@ export const changeTools: Tool[] = [
     { timing: { type: 'string', enum: ['after-call', 'manual'] } }, ['timing']),
   tool('set_summary_language', `Sets the language Yogurt writes new summaries in: a language id (${LOCALES.map((l) => l.id).join(', ')}), or "" for each meeting's own language.`,
     { language: { type: 'string' } }, ['language']),
+  ...TASK_TOOLS,
 ]
 
 const saved = (what: string, r: SaveOutcome) => {
   if (r === 'saved') return
-  throw new Refusal(r === 'busy' ? `Yogurt is writing this meeting's summary right now. Try again once it's done.`
-    : r === 'too-long' ? `That ${what} is too long: at most ${NOTES_MAX} characters.` : `Yogurt couldn't save the ${what}. Try again.`)
+  if (r === 'busy') throw new Busy("Yogurt is writing this meeting's summary right now. Try again once it's done.")
+  throw new Refusal(r === 'too-long' ? `That ${what} is too long: at most ${NOTES_MAX} characters.` : `Yogurt couldn't save the ${what}. Try again.`)
 }
 
 export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): Record<string, (a: Args) => Promise<string>> {
@@ -82,6 +127,14 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
     return cur
   }
   const ok = (v: object) => JSON.stringify(v, null, 2)
+  const taskOf = (a: Args) => {
+    const want = str(a, 'id', { max: 64, required: true })!
+    const t = s.task(want)
+    if (!t) throw new Missing(`No task with id ${JSON.stringify(want)}. list_tasks or get_day gives the ids.`)
+    return t
+  }
+  const tasks = () => { d.app.changed('tasks') }
+  const priorityOf = (a: Args) => { const p = oneOf(a, 'priority', ['none', 'high', 'medium', 'low'] as const); return p === undefined ? undefined : PRIORITY[p] }
   return {
     async create_folder(a) {
       const n = name(a)
@@ -180,7 +233,12 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       const was = s.notes(m.id).mine
       // it read mentions as words (notesOut): those words link again
       const words = restoreMentions(was, md)
-      saved('notes', d.app.setMyNotes(m.id, mode === 'append' && was.trim() ? `${was.replace(/\s+$/, '')}\n\n${words}` : words))
+      // open in the window: its editor makes the change and saves, or its next save would undo it
+      const here = await d.app.editNote(m.id, { kind: mode, markdown: words })
+      if (here === 'busy') throw new Busy(BUSY)
+      if (here === 'closed') saved('notes', d.app.setMyNotes(m.id, mode === 'append' && was.trim() ? `${was.replace(/\s+$/, '')}\n\n${words}` : words))
+      if (here === 'done') s.settleNoteTasks(m.id)
+      if (here === 'pending') return ok({ id: m.id, saving: true, note: 'Written in the note open in Yogurt; it is still being saved. Do not send it again.' })
       return ok({ id: m.id, myNotes: s.notesOut(m.id).mine })
     },
     async set_summary(a) {
@@ -244,6 +302,68 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       if (!value) throw new Refusal('timing is required.')
       d.app.setSummaryTiming(value)
       return `Summary timing is now ${value} for future recordings.`
+    },
+    async create_task(a) {
+      const text = str(a, 'text', { max: 2000, required: true })!.replace(/\s+/g, ' ')
+      const m = a.meeting == null ? undefined : meetingOf(a.meeting)
+      if (m?.kind === 'day') throw new Refusal('That is a day\'s note: append_to_note with its date adds a "- [ ]" line there.')
+      const when = dueOf(a), p = priorityOf(a)
+      const t = s.createTask({ meetingId: m?.id ?? null, text, ...(when ? { dueAt: when.dueAt, hasDueTime: when.hasDueTime } : {}), ...(p === undefined ? {} : { priority: p }) })
+      tasks()
+      return ok(taskOut(s, t))
+    },
+    async update_task(a) {
+      const t = taskOf(a)
+      if (bool(a, 'trash')) {
+        if (!s.deleteTask(t.id)) throw new Refusal("Yogurt couldn't move that task to the Trash. Try again.")
+        tasks()
+        return `Moved the task ${JSON.stringify(t.text)} to the task Trash. The person can restore it there.`
+      }
+      const patch: TaskPatch = {}
+      const text = str(a, 'text', { max: 2000 })
+      if (text !== undefined) { if (!text) throw new Refusal("text can't be blank."); patch.text = text.replace(/\s+/g, ' ') }
+      const when = dueOf(a)
+      if (when) { patch.dueAt = when.dueAt; patch.hasDueTime = when.hasDueTime }
+      const p = priorityOf(a)
+      if (p !== undefined) patch.priority = p
+      const body = str(a, 'description', { max: 20_000, keepSpace: true })
+      if (body !== undefined) patch.body = body.trim() ? body : null
+      const waiting = bool(a, 'waiting')
+      if (waiting !== undefined) patch.waiting = waiting
+      if (!Object.keys(patch).length) throw new Refusal('Nothing to change: give text, due, priority, description, waiting or trash.')
+      // new words for a line in a note open in the window: its editor writes them, or its next save would undo them
+      const here = patch.text !== undefined && t.meetingId && t.anchor ? await d.app.editNote(t.meetingId, { kind: 'line', anchor: t.anchor, markdown: taskLineBody(t, patch.text) }) : 'closed'
+      if (here === 'busy') throw new Busy(BUSY)
+      const next = s.updateTask(t.id, patch, { written: here === 'done' || here === 'pending' })
+      tasks()
+      return ok(taskOut(s, next ?? t))
+    },
+    async complete_task(a) {
+      const t = taskOf(a)
+      const done = bool(a, 'done') ?? true
+      if (!(await d.app.tickTask(t.id, done))) throw new Refusal("Yogurt couldn't tick that task. Try again.")
+      return ok(taskOut(s, s.task(t.id) ?? { ...t, done }))
+    },
+    async append_to_note(a) {
+      const md = str(a, 'markdown', { max: NOTES_MAX, required: true, keepSpace: true })!
+      const date = str(a, 'date', { max: 16 })
+      if (a.id == null && !date) throw new Refusal('id or date is needed.')
+      if (date && noonOf(date) === undefined) throw new Refusal('date must be a day, like 2026-11-03.')
+      if (date && s.dayNote(date, false)?.trashedAt != null) throw new Refusal("That day's note is in the Trash. The person can restore it there.")
+      const m = date ? s.dayNote(date)! : meetingOf(a.id)
+      const was = s.notes(m.id).mine
+      // it read mentions as words (notesOut): those words link again
+      const words = restoreMentions(was, md)
+      // open in the window: its editor adds them and saves, or its next save would drop them
+      const here = await d.app.editNote(m.id, { kind: 'append', markdown: words })
+      if (here === 'busy') throw new Busy(BUSY)
+      if (here === 'closed') saved('notes', d.app.setMyNotes(m.id, was.trim() ? `${was.replace(/\s+$/, '')}\n\n${words}` : words))
+      // the editor saved it as typing, whose lines wait to hold still: these are tasks now, as with the note closed
+      if (here === 'done') s.settleNoteTasks(m.id)
+      tasks()
+      // in the open note, still being saved: there already, so it must not be sent again
+      if (here === 'pending') return ok({ id: m.id, added: true, saving: true, note: 'Added in the note open in Yogurt; it is still being saved. Do not send it again.' })
+      return ok({ id: m.id, myNotes: s.notesOut(m.id).mine })
     },
     async set_summary_language(a) {
       const v = str(a, 'language', { max: 16 })

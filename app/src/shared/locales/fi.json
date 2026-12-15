@@ -1516,5 +1516,21 @@
     "one": "Roskakorin kokoukset, muistiinpanot ja tehtävät poistetaan lopullisesti {count} päivän kuluttua.",
     "other": "Roskakorin kokoukset, muistiinpanot ja tehtävät poistetaan lopullisesti {count} päivän kuluttua."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Vain {max} ensimmäistä tiedostoa näytetään. Pois jätetty: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Vain {max} ensimmäistä tiedostoa näytetään. Pois jätetty: {left}.",
+  "Add to note": "Lisää muistiinpanoon",
+  "Applied": "Otettu käyttöön",
+  "Apply": "Ota käyttöön",
+  "Applying…": "Otetaan käyttöön…",
+  "Ask before applying changes": "Kysy ennen muutosten tekemistä",
+  "Change task": "Muuta tehtävää",
+  "Change the model in Settings": "Vaihda malli asetuksissa",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddyn ehdottamat muutokset tehtäviisi ja muistiinpanoihisi odottavat, kunnes otat ne käyttöön. Pois päältä ne otetaan käyttöön heti, kun tekoälysovellukset saavat tehdä muutoksia. Tehtävän siirto roskakoriin odottaa aina sinua.",
+  "Couldn't apply this change.": "Muutosta ei voitu tehdä.",
+  "Mark done": "Merkitse tehdyksi",
+  "Mark not done": "Merkitse tekemättömäksi",
+  "On this computer": "Tällä tietokoneella",
+  "Proposed changes": "Ehdotetut muutokset",
+  "Reject": "Hylkää",
+  "Rejected": "Hylätty",
+  "No description": "Ei kuvausta"
 }

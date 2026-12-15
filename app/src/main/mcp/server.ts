@@ -3,11 +3,12 @@ import { isMine, micVoice } from '../../shared/micVoice'
 import { spokenLanguageName, type Spoken } from '../../shared/spoken'
 import type { ContextChip } from '../../shared/askContext'
 import { toMarkdownFile } from '../../shared/exportNotes'
-import type { LibrarySource, StartResult } from '../../shared/types'
+import type { LibrarySource, NoteEdit, NoteEditResult, StartResult } from '../../shared/types'
 import type { CalEvent, CalendarStatus } from '../calendar'
 import type { Meeting, Person, Store } from '../store'
-import { Refusal, str, list, oneOf, day, type Args } from './args'
-import { changeTools, changeHandlers } from './changes'
+import { Busy, Missing, Refusal, str, list, oneOf, day, type Args } from './args'
+import { changeTools, changeHandlers, taskOut } from './changes'
+import { plainMentions } from '../../shared/links'
 import { importTools, importHandlers } from './importMeeting'
 
 /**
@@ -27,8 +28,12 @@ export type McpApp = {
   comingUp(): Promise<{ status: CalendarStatus; events: CalEvent[] }>
   calendarDay(at: number): Promise<{ status: CalendarStatus; events: CalEvent[] }>
   settings(): { myName: string; locale: string; spoken: Spoken; summaryLanguage: string; jargon: string[]; stopWhenCallEnds: boolean; keepRecordings: boolean; liveTranscript: boolean; transcriptionTiming: import('../../shared/types').TranscriptionTiming; summaryTiming: import('../../shared/types').SummaryTiming }
-  /** the windows hear that meetings or folders changed */
-  changed(what: 'meetings' | 'folders'): void
+  /** the windows hear that meetings, folders or tasks changed */
+  changed(what: 'meetings' | 'folders' | 'tasks'): void
+  /** ticks a task as the rail does: an open note's editor ticks its line, else its line is ticked with it. false: no such task */
+  tickTask(id: string, done: boolean): Promise<boolean>
+  /** a note open in the window takes the change in its editor and saves it (done, or pending while it saves); closed: not open, the store writes it; busy: nothing changed */
+  editNote(meetingId: string, edit: NoteEdit): Promise<NoteEditResult>
   /** a meeting came in from another app: shown, searched and read for Ask like one recorded here */
   imported(id: string): void
   rename(id: string, title: string): boolean
@@ -70,7 +75,10 @@ export type McpDeps = {
   /** main.log, which goes in public issues: ids and outcomes only, never names or words */
   log?: (line: string) => void
 }
-export type Mcp = { handle(msg: unknown): Promise<object | null> }
+/** run: a tool called by the app itself (its assistant's Apply, the local API), past the AI-app switches; missing: what it named isn't there */
+export type ToolRun = { ok: boolean; text: string; missing?: true; busy?: true }
+/** run: a tool called by Yogurt itself (from: the Local API, Buddy's proposals), past the AI-app switches; changes are logged as an AI app's are */
+export type Mcp = { handle(msg: unknown): Promise<object | null>; run(name: string, args: Args, from?: 'app' | 'local-api' | 'assistant'): Promise<ToolRun> }
 export type Tool = { name: string; description: string; inputSchema: object; annotations: object }
 
 /** newest first: the app asked for one of these, it gets that one; otherwise the newest */
@@ -81,6 +89,7 @@ export const folderArg = { type: 'string', description: 'A folder: its id or nam
 const inFolder = { type: 'string', description: 'Only meetings in this folder: its id or name, from list_folders' }
 const person = { type: 'string', description: 'Only meetings with this person: their name or email, from list_people' }
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+const date = { type: 'string', description: 'A day, like 2026-11-03' }
 /** The reading tools, in this computer's words: a Mac records AAC in .m4a, Windows and Linux Ogg Opus (a backup can bring either) */
 const readTools = (platform: string): Tool[] => [
   { name: 'list_folders', description: 'The folders the person files meetings in: id, name and how many meetings each holds. Pass a folder to list_meetings or search to read only its meetings.',
@@ -103,6 +112,13 @@ const readTools = (platform: string): Tool[] => [
     inputSchema: { type: 'object', properties: {} } },
   { name: 'calendar_day', description: "The events on one day of the person's calendar, earliest first, the same way upcoming_meetings gives them.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'The day, like 2026-11-03' } }, required: ['date'] } },
+  { name: 'list_tasks', description: "The person's tasks, from meetings' next steps, \"- [ ]\" lines in notes and days, and their own: id, text, done, owner, due (a day, or an ISO time), priority, waiting, description, the meeting it came from or the day it is on. Open ones only unless done is given. Optional due_from and due_to (days, to exclusive), person (owner's name or email), meeting (id) and folder narrow it.",
+    inputSchema: { type: 'object', properties: { done: { type: 'boolean', description: 'true: done tasks only; false: open ones (default)' }, due_from: date, due_to: date, person: { type: 'string' }, meeting: { type: 'string' }, folder: inFolder,
+      limit: { type: 'number', description: 'Most to return (default 50, at most 500)' } } } },
+  { name: 'get_day', description: "One day as the person plans it: the calendar's events (as calendar_day gives them), the tasks due that day (done ones too) and those overdue, and the day's own note (its Markdown, null when there is none). Today when date is left out.",
+    inputSchema: { type: 'object', properties: { date } } },
+  { name: 'get_person', description: 'One person, by email or full name (from list_people): their name, email, company, role, phone, the notes the person keeps on them, the meetings and notes with them, and their open tasks.',
+    inputSchema: { type: 'object', properties: { person: { type: 'string' } }, required: ['person'] } },
   { name: 'list_trash', description: 'Meetings in the Trash: id, title, start and when they were moved there. They are deleted for good 30 days after. restore_meeting brings one back.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'get_settings', description: "Yogurt's settings that shape notes: the person's name, the interface language, the language spoken in meetings, the language summaries are written in, custom words spelled right in transcripts, when transcription and summaries run, whether recording stops when a call ends, and whether audio is kept.",
@@ -165,7 +181,7 @@ export function createMcp(d: McpDeps): Mcp {
     const p = all.find((x) => x.email?.toLowerCase() === want) ?? all.find((x) => x.name.trim().toLowerCase() === want)
     if (p) return p
     const close = all.filter((x) => want.split(/\s+/).some((w) => x.name.toLowerCase().includes(w) || x.email?.toLowerCase().includes(w))).slice(0, 10)
-    throw new Refusal(`No one called ${JSON.stringify(text(v))} is in the meetings. ${close.length ? `Close: ${close.map((x) => x.email ? `${x.name} <${x.email}>` : x.name).join(', ')}.` : 'list_people gives everyone.'}`)
+    throw new Missing(`No one called ${JSON.stringify(text(v))} is in the meetings. ${close.length ? `Close: ${close.map((x) => x.email ? `${x.name} <${x.email}>` : x.name).join(', ')}.` : 'list_people gives everyone.'}`)
   }
   /** the calendar event the meeting is linked to, as last read (it stays without calendar access); null for none */
   const calendarEvent = (m: Meeting) => (m.eventId
@@ -174,7 +190,7 @@ export function createMcp(d: McpDeps): Mcp {
   const meetingOf = (v: unknown) => {
     const m = typeof v === 'string' ? d.store.meeting(v) : undefined
     // a meeting in the Trash is gone as far as AI apps can tell
-    if (!m || m.trashedAt != null) throw new Refusal(`No meeting with id ${JSON.stringify(v ?? null)}. list_meetings or search gives the ids.`)
+    if (!m || m.trashedAt != null) throw new Missing(`No meeting with id ${JSON.stringify(v ?? null)}. list_meetings or search gives the ids.`)
     return m
   }
   /** the folder Yogurt suggests for a meeting not filed yet, as the note's header offers it */
@@ -265,6 +281,39 @@ export function createMcp(d: McpDeps): Mcp {
     },
     async upcoming_meetings() { return events(await d.app.comingUp()) },
     async calendar_day(a) { return events(await d.app.calendarDay(day(a, 'date', { required: true })!)) },
+    async list_tasks(a) {
+      const m = a.meeting == null ? undefined : meetingOf(a.meeting)
+      const f = folderOf(a.folder)
+      const done = typeof a.done === 'boolean' ? a.done : false
+      const from = day(a, 'due_from'), to = day(a, 'due_to')
+      const startOf = (ms: number) => { const x = new Date(ms); return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() }
+      const who = text(a.person)
+      const found = d.store.tasks({ done, ...(m ? { meetingId: m.id } : {}), ...(f ? { folderId: f.id } : {}), ...(from == null ? {} : { from: startOf(from) }), ...(to == null ? {} : { to: startOf(to) }), ...(who ? { person: who } : {}) })
+      return JSON.stringify(found.slice(0, limitOf(a.limit, 50, 500)).map((t) => taskOut(d.store, t)), null, 2)
+    },
+    async get_day(a) {
+      const at = day(a, 'date') ?? Date.now()
+      const x = new Date(at), start = new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), end = new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1).getTime()
+      const key = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+      // only read: a day nobody wrote in gets no note, and one in the Trash stays there
+      const note = d.store.dayNote(key, false)
+      // the events, or why there are none to read
+      const said = events(await d.app.calendarDay(at)), listed = said.startsWith('[')
+      const today = start <= Date.now() && Date.now() < end
+      return JSON.stringify({ date: key, events: listed ? JSON.parse(said) : [], ...(listed ? {} : { calendar: said }),
+        tasks: d.store.tasks({ from: start, to: end }).map((t) => taskOut(d.store, t)),
+        ...(today ? { overdue: d.store.tasks({ done: false, to: start }).map((t) => taskOut(d.store, t)) } : {}),
+        note: note && note.trashedAt == null ? { id: note.id, markdown: d.store.notesOut(note.id).mine } : null }, null, 2)
+    },
+    async get_person(a) {
+      const want = str(a, 'person', { max: 320, required: true })!
+      const p = personOf(want)!
+      const v = p.email ? d.store.person(p.email) : undefined
+      if (!v) throw new Refusal(`Yogurt has no email address for ${JSON.stringify(p.name)}, so it keeps nothing more on them. list_meetings with person finds their meetings.`)
+      return JSON.stringify({ name: v.name, email: v.email, company: v.company, role: v.role, phone: v.phone, notes: plainMentions(v.notes),
+        meetings: v.meetings.filter((m) => m.kind !== 'day').map((m) => ({ id: m.id, title: m.title, start: iso(m.startedAt), ...(m.kind === 'note' ? { kind: 'note' } : {}) })),
+        open_tasks: v.tasks.map((t) => taskOut(d.store, t)) }, null, 2)
+    },
     async list_trash() {
       return JSON.stringify(d.store.trashed().map((m) => ({ id: m.id, title: m.title, start: iso(m.startedAt), trashed_at: iso(m.trashedAt) })), null, 2)
     },
@@ -301,6 +350,21 @@ export function createMcp(d: McpDeps): Mcp {
   }
 
   return {
+    async run(name, a, from = 'app') {
+      const tool = tools[name]
+      if (!tool) return { ok: false, text: `Yogurt has no tool called ${name}.` }
+      const change = CHANGES.has(name)
+      try {
+        const text = await tool(a)
+        if (change) logged(name, a, `ok from=${from}`)
+        return { ok: true, text }
+      } catch (e) {
+        if (e instanceof Refusal) { if (change) logged(name, a, `refused from=${from}`); return { ok: false, text: e.message, ...(e instanceof Missing ? { missing: true as const } : {}), ...(e instanceof Busy ? { busy: true as const } : {}) } }
+        console.error(`mcp: ${name} failed`, e)
+        if (change) logged(name, a, `failed from=${from}`)
+        return { ok: false, text: `Yogurt couldn't do that (${name}). Try again.` }
+      }
+    },
     async handle(msg) {
       if (!msg || typeof msg !== 'object' || (msg as { jsonrpc?: unknown }).jsonrpc !== '2.0' || typeof (msg as { method?: unknown }).method !== 'string') return fail(null, -32600, 'Not a JSON-RPC request')
       const { id: msgId, method, params } = msg as { id?: unknown; method: string; params?: Record<string, unknown> }
@@ -313,7 +377,8 @@ export function createMcp(d: McpDeps): Mcp {
           capabilities: { tools: {} },
           serverInfo: { name: 'yogurt', title: 'Yogurt', version: d.version },
           instructions: `Yogurt holds the person's meeting notes, transcripts and recordings on this ${mac ? 'Mac' : 'computer'}. Use list_meetings or search to find a meeting, then get_meeting, get_transcript or get_audio.`
-            + " With changes allowed in Yogurt's Settings, it can also file and edit meetings, take notes of a call, and bring in meetings from other notes apps (create_meeting).",
+            + " list_tasks and get_day read the person's tasks and day."
+            + " With changes allowed in Yogurt's Settings, it can also file and edit meetings, add and tick tasks, take notes of a call, and bring in meetings from other notes apps (create_meeting).",
         })
       }
       if (method === 'ping') return ok(msgId, {})

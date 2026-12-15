@@ -362,3 +362,19 @@ it('translates the menu bar panel, due-task notifications, the briefing and the 
     }
   }
 })
+
+it('translates the AI panel, its proposed changes and the confirmation setting in every locale', () => {
+  const plain = ['Proposed changes', 'Add task', 'Change task', 'Mark done', 'Mark not done', 'Add to note', 'Apply', 'Reject', 'Applied', 'Rejected', 'Applying…',
+    "Couldn't apply this change.", 'On this computer', 'Change the model in Settings', 'Ask before applying changes', 'Show all', 'No date', 'No description', 'No longer waiting',
+    'Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.']
+  for (const key of plain) expect(keys).toContain(key)
+  for (const { id } of LOCALES) {
+    if (id === 'en') continue
+    const table = load(id)
+    for (const key of plain) {
+      expect(table[key], `${id}: ${key}`).toBeTypeOf('string')
+      expect(table[key]).not.toBe(key)
+      expect(table[key]).toContain(key.includes('Buddy') ? 'Buddy' : '')
+    }
+  }
+})

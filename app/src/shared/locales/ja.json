@@ -1414,5 +1414,21 @@
   "Imported before": "インポート済み",
   "Not readable as text": "テキストとして読み込めません",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "ゴミ箱の会議、メモ、タスクは{count}日後に完全に削除されます。",
-  "Only the first {max} files are listed. Left out: {left}.": "最初の{max}ファイルのみ表示しています。除外: {left}。"
+  "Only the first {max} files are listed. Left out: {left}.": "最初の{max}ファイルのみ表示しています。除外: {left}。",
+  "Add to note": "メモに追加",
+  "Applied": "適用済み",
+  "Apply": "適用",
+  "Applying…": "適用中…",
+  "Ask before applying changes": "変更を適用する前に確認",
+  "Change task": "タスクを変更",
+  "Change the model in Settings": "設定でモデルを変更",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy がタスクやメモに提案した変更は、適用するまで保留されます。オフにすると、AI アプリによる変更が許可されている間はすぐに適用されます。タスクをゴミ箱に移す操作は常にあなたの確認を待ちます。",
+  "Couldn't apply this change.": "この変更を適用できませんでした。",
+  "Mark done": "完了にする",
+  "Mark not done": "未完了にする",
+  "On this computer": "このコンピュータ上",
+  "Proposed changes": "提案された変更",
+  "Reject": "却下",
+  "Rejected": "却下済み",
+  "No description": "説明なし"
 }

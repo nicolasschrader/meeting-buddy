@@ -1414,5 +1414,21 @@
   "Imported before": "Đã nhập trước đó",
   "Not readable as text": "Không đọc được dưới dạng văn bản",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "Cuộc họp, ghi chú và việc cần làm trong Thùng rác sẽ bị xóa vĩnh viễn sau {count} ngày.",
-  "Only the first {max} files are listed. Left out: {left}.": "Chỉ liệt kê {max} tệp đầu tiên. Bỏ qua: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Chỉ liệt kê {max} tệp đầu tiên. Bỏ qua: {left}.",
+  "Add to note": "Thêm vào ghi chú",
+  "Applied": "Đã áp dụng",
+  "Apply": "Áp dụng",
+  "Applying…": "Đang áp dụng…",
+  "Ask before applying changes": "Hỏi trước khi áp dụng thay đổi",
+  "Change task": "Sửa công việc",
+  "Change the model in Settings": "Đổi mô hình trong Cài đặt",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Những thay đổi Buddy đề xuất cho công việc và ghi chú của bạn sẽ chờ đến khi bạn áp dụng. Khi tắt, chúng được áp dụng ngay miễn là ứng dụng AI được phép thực hiện thay đổi. Chuyển một công việc vào Thùng rác luôn chờ bạn.",
+  "Couldn't apply this change.": "Không thể áp dụng thay đổi này.",
+  "Mark done": "Đánh dấu đã xong",
+  "Mark not done": "Đánh dấu chưa xong",
+  "On this computer": "Trên máy tính này",
+  "Proposed changes": "Thay đổi được đề xuất",
+  "Reject": "Từ chối",
+  "Rejected": "Đã từ chối",
+  "No description": "Không có mô tả"
 }

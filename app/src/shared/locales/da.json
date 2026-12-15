@@ -1510,5 +1510,21 @@
     "one": "Møder, noter og opgaver i papirkurven slettes permanent efter {count} dag.",
     "other": "Møder, noter og opgaver i papirkurven slettes permanent efter {count} dage."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Kun de første {max} filer vises. Udeladt: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Kun de første {max} filer vises. Udeladt: {left}.",
+  "Add to note": "Føj til note",
+  "Applied": "Anvendt",
+  "Apply": "Anvend",
+  "Applying…": "Anvender…",
+  "Ask before applying changes": "Spørg før ændringer anvendes",
+  "Change task": "Rediger opgave",
+  "Change the model in Settings": "Skift model i Indstillinger",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Ændringer, som Buddy foreslår til dine opgaver og noter, venter på, at du anvender dem. Slået fra anvendes de med det samme, så længe AI-apps må foretage ændringer. At flytte en opgave til papirkurven venter altid på dig.",
+  "Couldn't apply this change.": "Ændringen kunne ikke anvendes.",
+  "Mark done": "Markér som færdig",
+  "Mark not done": "Markér som ikke færdig",
+  "On this computer": "På denne computer",
+  "Proposed changes": "Foreslåede ændringer",
+  "Reject": "Afvis",
+  "Rejected": "Afvist",
+  "No description": "Ingen beskrivelse"
 }

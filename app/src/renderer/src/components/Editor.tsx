@@ -3,9 +3,9 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { Extension, Mark } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import Placeholder from '@tiptap/extension-placeholder'
-import { Fragment, Slice } from '@tiptap/pm/model'
+import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { docToMd, mdToDoc, newAnchor } from '../../../shared/markdown'
-import { onNoteTick } from '../openNoteTasks'
+import { onNoteEdit, onNoteTick } from '../openNoteTasks'
 import { citationTargetIndex } from '../../../shared/citations'
 import { EditorToolbar } from './EditorToolbar'
 import { inkKey, StreamingInk } from '../streamingInk'
@@ -76,8 +76,10 @@ export function Editor(p: {
   placeholder?: string
   testId: string
   className?: string
-  /** the note shown (a meeting or day id): a task ticked elsewhere ticks its line here */
+  /** the note shown (a meeting or day id): a task ticked or reworded elsewhere changes its line here */
   taskScope?: string
+  /** it shows the note's My notes: Markdown from outside (an AI app, Buddy) is added at its end, or replaces them, here */
+  appendable?: boolean
   /** "@" links a person, meeting or note (My notes, notes, a day); "/", the block bar, ⌥⌘1…⌥⌘7 and ⌘/ add blocks */
   mentions?: boolean
 }) {
@@ -216,6 +218,35 @@ export function Editor(p: {
       return found
     })
   }, [editor, p.taskScope])
+  // an edit from outside as a transaction, like a tick: the caret and what is being typed stay
+  useEffect(() => {
+    if (!editor || !p.taskScope) return
+    return onNoteEdit(p.taskScope, (edit) => {
+      if (editor.isDestroyed || !editor.isEditable) return false
+      const { schema, doc } = editor.state
+      if (edit.kind !== 'line') {
+        if (!p.appendable) return false
+        const added = schema.nodeFromJSON(mdToDoc(edit.markdown, { tables: true, rich: true }))
+        // an empty note's lone paragraph gives way to what is added
+        const empty = doc.childCount === 1 && doc.firstChild!.isTextblock && doc.firstChild!.content.size === 0
+        editor.view.dispatch(editor.state.tr.replaceWith(empty || edit.kind === 'replace' ? 0 : doc.content.size, doc.content.size, added.content))
+        return true
+      }
+      let at = -1
+      const anchor = edit.anchor
+      doc.descendants((node, pos) => {
+        if (at !== -1) return false
+        if (node.type.name === 'taskItem' && node.attrs.anchor === anchor) { at = pos; return false }
+      })
+      const item = at === -1 ? null : doc.nodeAt(at), para = item?.firstChild
+      if (!item || !para?.isTextblock) return false
+      let words: ProseMirrorNode | undefined
+      schema.nodeFromJSON(mdToDoc(`- [ ] ${edit.markdown}`, { tables: true, rich: true })).descendants((node) => { if (!words && node.isTextblock) words = node; return !words })
+      if (!words) return false
+      editor.view.dispatch(editor.state.tr.replaceWith(at + 2, at + 2 + para.content.size, words.content))
+      return true
+    })
+  }, [editor, p.taskScope, p.appendable])
 
   const pickMention = (s: LinkSuggestion) => {
     if (!editor || !mention) return

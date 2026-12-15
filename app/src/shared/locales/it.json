@@ -1551,5 +1551,21 @@
     "one": "Riunioni, note e attività nel Cestino vengono eliminate definitivamente dopo {count} giorno.",
     "other": "Riunioni, note e attività nel Cestino vengono eliminate definitivamente dopo {count} giorni."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Sono elencati solo i primi {max} file. Esclusi: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Sono elencati solo i primi {max} file. Esclusi: {left}.",
+  "Add to note": "Aggiungi alla nota",
+  "Applied": "Applicata",
+  "Apply": "Applica",
+  "Applying…": "Applicazione…",
+  "Ask before applying changes": "Chiedi prima di applicare le modifiche",
+  "Change task": "Modifica attività",
+  "Change the model in Settings": "Cambia il modello nelle Impostazioni",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Le modifiche che Buddy propone alle tue attività e note aspettano che tu le applichi. Se disattivato, vengono applicate subito finché le app di IA possono apportare modifiche. Spostare un’attività nel Cestino aspetta sempre te.",
+  "Couldn't apply this change.": "Impossibile applicare questa modifica.",
+  "Mark done": "Segna come fatta",
+  "Mark not done": "Segna come non fatta",
+  "On this computer": "Su questo computer",
+  "Proposed changes": "Modifiche proposte",
+  "Reject": "Rifiuta",
+  "Rejected": "Rifiutata",
+  "No description": "Nessuna descrizione"
 }

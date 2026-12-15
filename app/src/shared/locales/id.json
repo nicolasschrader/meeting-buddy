@@ -1390,5 +1390,21 @@
   "Imported before": "Sudah diimpor sebelumnya",
   "Not readable as text": "Tidak dapat dibaca sebagai teks",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "Rapat, catatan, dan tugas di Sampah dihapus permanen setelah {count} hari.",
-  "Only the first {max} files are listed. Left out: {left}.": "Hanya {max} file pertama yang ditampilkan. Dilewati: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Hanya {max} file pertama yang ditampilkan. Dilewati: {left}.",
+  "Add to note": "Tambahkan ke catatan",
+  "Applied": "Diterapkan",
+  "Apply": "Terapkan",
+  "Applying…": "Menerapkan…",
+  "Ask before applying changes": "Tanya sebelum menerapkan perubahan",
+  "Change task": "Ubah tugas",
+  "Change the model in Settings": "Ganti model di Pengaturan",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Perubahan yang diusulkan Buddy untuk tugas dan catatan Anda menunggu sampai Anda menerapkannya. Jika dimatikan, perubahan langsung diterapkan selama aplikasi AI boleh membuat perubahan. Memindahkan tugas ke Sampah selalu menunggu Anda.",
+  "Couldn't apply this change.": "Perubahan ini tidak dapat diterapkan.",
+  "Mark done": "Tandai selesai",
+  "Mark not done": "Tandai belum selesai",
+  "On this computer": "Di komputer ini",
+  "Proposed changes": "Perubahan yang diusulkan",
+  "Reject": "Tolak",
+  "Rejected": "Ditolak",
+  "No description": "Tanpa deskripsi"
 }

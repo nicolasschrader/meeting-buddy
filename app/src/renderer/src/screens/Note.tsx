@@ -25,8 +25,8 @@ import { NotesModelWait } from '../components/NotesModelWait'
 import { SummaryWaiting } from '../components/SummaryWaiting'
 import { Editor } from '../components/Editor'
 import { LinkedFrom } from '../components/LinkedFrom'
-import { onNoteTick } from '../openNoteTasks'
-import { setBoxByAnchor } from '../../../shared/markdown'
+import { onNoteEdit, onNoteTick } from '../openNoteTasks'
+import { setBoxByAnchor, setLineByAnchor } from '../../../shared/markdown'
 import { mergeNoteView } from '../noteMerge'
 import { Transcript } from '../components/Transcript'
 import { Ask } from '../components/Chat'
@@ -287,6 +287,20 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
     }
     return false
   }, 'page'), [id])
+  // a change from outside (an AI app, Buddy) for a side no editor shows: that side's text is changed here and saved
+  useEffect(() => onNoteEdit(id, (edit) => {
+    const cur = current.current
+    if (!cur) return false
+    for (const side of edit.kind === 'line' ? ['mine', 'enhanced'] as const : ['mine'] as const) {
+      const md = edit.kind === 'line' ? setLineByAnchor(cur[side] ?? '', edit.anchor, edit.markdown)
+        : edit.kind === 'replace' ? edit.markdown : cur.mine.trim() ? `${cur.mine.replace(/\s+$/, '')}\n\n${edit.markdown}` : edit.markdown
+      if (md === undefined) continue
+      const next = { ...cur, [side]: md }
+      current.current = next; setNotes(next); saves.current[side].change(md)
+      return true
+    }
+    return false
+  }, 'page'), [id])
 
   useLayoutEffect(() => {
     const tabs = primaryTabs.current
@@ -527,7 +541,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           <div ref={panels} className="note-panels">
           <NoteReadingPane active={primary === 'notes'} summary={shown === 'enhanced'} generating={shown === 'enhanced' && ['waiting', 'rewriting', 'handoff', 'reset', 'streaming'].includes(summaryState)} resetting={shown === 'enhanced' && summaryState === 'reset'} writing={shown === 'enhanced' && summaryState === 'streaming'} scroll={readingScroll}>
                 {shown === 'mine' ? <Editor
-                  focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} mentions testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
+                  focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} appendable mentions testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
                   onChange={(md) => { typing.current = true; const next = { ...current.current!, mine: md }; current.current = next; setNotes(next); mineSave.change(md) }}
                   onBlur={() => { typing.current = false; void mineSave.flush().then(saved => { if (saved) window.yogurt.notes.settleTasks(id) }) }}
                 /> : manualSummary && notes.status === 'idle' ? <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}

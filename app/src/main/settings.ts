@@ -69,6 +69,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   aiApps?: boolean
   /** those AI apps may also change meetings, notes and a few settings (never delete for good); off unless turned on */
   aiAppChanges?: boolean
+  /** Settings › AI "Ask before applying changes" for Buddy's assistant: on unless false */
+  aiConfirmChanges?: boolean
   /** the local REST API on 127.0.0.1 (api/server.ts); off unless turned on */
   localApi?: boolean
   /** it may also write summaries and notes; off unless turned on */

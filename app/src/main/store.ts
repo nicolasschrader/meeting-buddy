@@ -16,8 +16,8 @@ import { randomUUID } from 'node:crypto'
 import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
-import { escapeText, mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, splitAnchor, stripAnchors, type PMNode } from '../shared/markdown'
-import type { Backlink, Favorite, FavoriteKind, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
+import { mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, setLineByAnchor, splitAnchor, stripAnchors, taskLineBody, type PMNode } from '../shared/markdown'
+import type { Backlink, Favorite, FavoriteKind, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TaskPriority, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
 import { dueAtOf, extractNoteTasks, extractSummaryItems, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask } from './tasks'
 import { appEvents } from './events'
 import { linksIn, plainMentions } from '../shared/links'
@@ -148,6 +148,10 @@ const toTask = (r: Row): MeetingTask => ({ id: String(r.id), meetingId: r.meetin
   ...([1, 2, 3].includes(Number(r.priority)) ? { priority: Number(r.priority) as 1 | 2 | 3 } : {}), ...(r.body == null ? {} : { body: String(r.body) }),
   ...(r.waiting_since == null ? {} : { waitingSince: Number(r.waiting_since) }),
   ...(r.favorited_at == null ? {} : { favoritedAt: Number(r.favorited_at) }), ...(r.binned_at == null ? {} : { trashedAt: Number(r.binned_at) }) })
+/** what a task event says of a change: completed on an open→done flip; updated on another change a reader sees (never its place, box or side) */
+const taskChange = (was: MeetingTask, now: MeetingTask): 'task.completed' | 'task.updated' | undefined =>
+  !was.done && now.done ? 'task.completed'
+    : (['text', 'owner', 'email', 'dueDate', 'dueAt', 'hasDueTime', 'priority', 'body', 'waitingSince', 'done'] as const).some((k) => was[k] !== now[k]) ? 'task.updated' : undefined
 /** the task columns and its meeting's title, start and kind */
 const TASK_COLS = 't.*, m.title AS m_title, m.started_at AS m_started_at, m.kind AS m_kind'
 const toAttachment = (r: Row): MeetingAttachment => ({ id: String(r.id), meetingId: String(r.meeting_id), name: String(r.name), kind: String(r.kind) as MeetingAttachment['kind'],
@@ -250,7 +254,7 @@ function around(raw: string, pairs: string[]): SnippetPart[] {
  * One row per thing: a new change drops its older row, so the log never outgrows what it describes and a
  * phone behind by any amount gets each thing once. companion/records.ts reads it.
  */
-const COMPANION_SOURCES: Array<{ table: string; entity: string; id: string; update: string }> = [
+const COMPANION_SOURCES: Array<{ table: string; entity: string; id: string; update: string; changed?: string }> = [
   // only what the phone shows: opening a note or a folder suggestion is no change to it
   { table: 'meetings', entity: 'meeting', id: 'id', update: 'title, started_at, ended_at, attendees, app, trashed_at, language' },
   { table: 'notes', entity: 'notes', id: 'meeting_id', update: 'mine, enhanced' },
@@ -258,9 +262,13 @@ const COMPANION_SOURCES: Array<{ table: string; entity: string; id: string; upda
   { table: 'folders', entity: 'folder', id: 'id', update: 'name' },
   { table: 'folder_meetings', entity: 'folderMembers', id: 'folder_id', update: 'folder_id, meeting_id' },
   { table: 'people', entity: 'people', id: 'email', update: 'display_name' },
+  // a task as the phone ticks it: hidden while typed (trashed_at) or binned reads as gone
+  // only when one really changed (a summary's sync writes every task again on each save); binned_at moves with deleted
+  { table: 'meeting_tasks', entity: 'task', id: 'id', update: 'meeting_id, text, owner, due_at, has_due_time, priority, done, deleted, trashed_at, binned_at',
+    changed: 'meeting_id, text, owner, due_at, has_due_time, priority, done, deleted, trashed_at' },
 ]
 /** Raise when the triggers change: a database with an older set gets them made again. */
-const COMPANION_TRIGGERS = 1
+const COMPANION_TRIGGERS = 3
 function companionTables(db: DatabaseSync) {
   // one transaction: a crash between making the log and filling it would leave old history out for good
   db.exec('BEGIN')
@@ -279,11 +287,18 @@ function companionTables(db: DatabaseSync) {
       const log = (entity: string, id: string) => `DELETE FROM companion_changes WHERE entity = '${entity}' AND entity_id = ${id};
         INSERT INTO companion_changes (entity, entity_id, at) VALUES ('${entity}', ${id}, CAST(unixepoch('subsec') * 1000 AS INTEGER));`
       for (const s of COMPANION_SOURCES) {
+        const when = s.changed ? ` WHEN ${s.changed.split(', ').map((c) => `old.${c} IS NOT new.${c}`).join(' OR ')}` : ''
         db.exec(`CREATE TRIGGER companion_${s.table}_ai AFTER INSERT ON ${s.table} BEGIN ${log(s.entity, `new.${s.id}`)} END;
           CREATE TRIGGER companion_${s.table}_ad AFTER DELETE ON ${s.table} BEGIN ${log(s.entity, `old.${s.id}`)} END;
-          CREATE TRIGGER companion_${s.table}_au AFTER UPDATE OF ${s.update} ON ${s.table} BEGIN ${log(s.entity, `old.${s.id}`)} ${log(s.entity, `new.${s.id}`)} END;`)
+          CREATE TRIGGER companion_${s.table}_au AFTER UPDATE OF ${s.update} ON ${s.table}${when} BEGIN ${log(s.entity, `old.${s.id}`)} ${log(s.entity, `new.${s.id}`)} END;`)
       }
+      // a meeting to the Trash and back takes its tasks off the phone and back
+      db.exec(`CREATE TRIGGER companion_meetings_tasks AFTER UPDATE OF trashed_at ON meetings BEGIN
+        DELETE FROM companion_changes WHERE entity = 'task' AND entity_id IN (SELECT id FROM meeting_tasks WHERE meeting_id = new.id);
+        INSERT INTO companion_changes (entity, entity_id, at) SELECT 'task', id, CAST(unixepoch('subsec') * 1000 AS INTEGER) FROM meeting_tasks WHERE meeting_id = new.id; END;`)
       db.prepare("INSERT OR REPLACE INTO companion_meta (key, value) VALUES ('triggers', ?)").run(String(COMPANION_TRIGGERS))
+      // tasks came to the phone with version 2: the ones there already are new to it
+      if (!fresh && Number(version) < 2) db.exec("INSERT OR IGNORE INTO companion_changes (entity, entity_id, at) SELECT 'task', id, 0 FROM meeting_tasks WHERE deleted = 0 AND trashed_at IS NULL")
     }
     // a database from before the log: everything in it is new to a phone
     if (fresh) for (const s of COMPANION_SOURCES) db.exec(`INSERT OR IGNORE INTO companion_changes (entity, entity_id, at) SELECT DISTINCT '${s.entity}', ${s.id}, 0 FROM ${s.table}`)
@@ -452,7 +467,6 @@ ${NOTES_INDEX}
     const hadPeople = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'people'").get()
     this.db.exec('CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, display_name TEXT, seen_names TEXT NOT NULL DEFAULT "[]", first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL)')
     if (!hadPeople) backfillPeople(this.db)
-    companionTables(this.db)
     // chat across meetings: its chunks, vectors and saved conversations (library/store.ts)
     libraryTables(this.db)
     // voices told apart by letter (Speaker A, B) are gone: a database from then loses the letters, so those lines say Them
@@ -491,6 +505,8 @@ ${NOTES_INDEX}
     // (deleted = 1) with the time it went there, so every build, older ones too, already leaves it out and never purges it
     this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS meeting_tasks_anchor ON meeting_tasks(meeting_id, anchor) WHERE anchor IS NOT NULL;
       CREATE INDEX IF NOT EXISTS meeting_tasks_due ON meeting_tasks(due_at) WHERE done = 0`)
+    // after the task columns: its task triggers name them
+    companionTables(this.db)
     // tasks hidden while typing that a quit never purged (a crash)
     this.purgeHiddenNoteTasks()
     // Once: a task's free-text due date ("Friday") read as a date, from when it was said; the text stays for what can't be read
@@ -1328,11 +1344,11 @@ ${NOTES_INDEX}
   syncSummaryItems(meetingId: string, md: string): { created: MeetingTask[] } {
     const { tasks, timeline } = extractSummaryItems(md)
     const now = Date.now()
-    const created: string[] = []
+    const created: string[] = [], changed: MeetingTask[] = []
     this.writeAtomically(() => {
       // live tasks first, so a tie goes to the task still on the lists rather than a tombstone
       const free = (this.db.prepare("SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = 'summary' ORDER BY deleted, position").all(meetingId) as Row[])
-        .map((r) => ({ task: toTask(r), deleted: Number(r.deleted) === 1, box: r.box_done == null ? null : Number(r.box_done) === 1 }))
+        .map((r) => ({ task: toTask(r), deleted: Number(r.deleted) === 1, box: r.box_done == null ? null : Number(r.box_done) === 1, told: Number(r.announced) === 1 && r.trashed_at == null }))
       const taken = this.anchorsOf(meetingId)
       const lines = tasks.map((t, position) => ({ t, position })).filter(({ t }, i) => tasks.findIndex((u) => taskKey(u) === taskKey(t)) === i)
       const matched = new Map<number, (typeof free)[number]>()
@@ -1359,6 +1375,7 @@ ${NOTES_INDEX}
         const old = matched.get(i)
         const box = t.checkbox ? (t.done ? 1 : 0) : null
         if (old) {
+          if (old.told && !old.deleted) changed.push(old.task)
           // a "- [ ]" box decides done only when it changed since it was last read; a plain Next steps bullet keeps what was ticked in the app
           const done = t.checkbox ? (old.box === null || old.box !== t.done ? t.done : old.task.done) : t.done || old.task.done
           this.db.prepare('UPDATE meeting_tasks SET text = ?, owner = ?, email = ?, due_date = ?, kind = ?, position = ?, done = ?, box_done = ?, updated_at = CASE WHEN text = ? AND owner IS ? AND due_date IS ? AND kind = ? AND position = ? AND done = ? THEN updated_at ELSE ? END, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?')
@@ -1380,6 +1397,7 @@ ${NOTES_INDEX}
       const ins = this.db.prepare('INSERT INTO meeting_timeline (id, meeting_id, label, detail, kind, at_text, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       timeline.forEach((e, position) => ins.run(randomUUID(), meetingId, e.label, e.detail, e.kind, e.atText, position, now))
     })
+    this.tellTasks(changed)
     return { created: created.map((id) => this.task(id)!).filter(Boolean) }
   }
   /** task.created for the meeting's tasks not announced yet (once each); the tasks announced. Their lines get their anchors first */
@@ -1389,6 +1407,15 @@ ${NOTES_INDEX}
     const tasks = ids.map((id) => this.task(id)).filter((t): t is MeetingTask => !!t)
     for (const task of tasks) appEvents.emit('task.created', { task })
     return tasks
+  }
+  /** task.completed or task.updated for each of these that changed, as it is now; one hidden or binned since tells nothing */
+  private tellTasks(before: MeetingTask[]) {
+    for (const was of before) {
+      // a summary's task not yet announced (no task.created) says nothing either
+      if (!(this.db.prepare('SELECT announced FROM meeting_tasks WHERE id = ?').get(was.id) as Row | undefined)?.announced) continue
+      const now = this.task(was.id), type = now && taskChange(was, now)
+      if (type) appEvents.emit(type, { task: now })
+    }
   }
   task(id: string): MeetingTask | undefined {
     const r = this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id WHERE t.id = ? AND t.deleted = 0 AND t.trashed_at IS NULL`).get(id) as Row | undefined
@@ -1407,11 +1434,14 @@ ${NOTES_INDEX}
     const tasks = rows.map(toTask)
     return person ? tasks.filter((t) => t.email?.toLocaleLowerCase() === person || t.owner?.toLocaleLowerCase() === person) : tasks
   }
-  createTask(input: { meetingId?: string | null; text: string; owner?: string | null; email?: string | null; dueDate?: string | null; kind?: TaskKind; body?: string }): MeetingTask {
-    const id = randomUUID(), now = Date.now()
+  /** id: one the phone made, so its resend adds the task once */
+  createTask(input: { id?: string; meetingId?: string | null; text: string; owner?: string | null; email?: string | null; dueDate?: string | null; kind?: TaskKind; body?: string
+    dueAt?: number | null; hasDueTime?: boolean; priority?: TaskPriority | 0 }): MeetingTask {
+    const id = input.id ?? randomUUID(), now = Date.now()
     const position = Number((this.db.prepare('SELECT COALESCE(MAX(position) + 1, 0) AS p FROM meeting_tasks WHERE meeting_id IS ?').get(input.meetingId ?? null) as Row).p)
-    this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, announced, created_at, updated_at, body) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'manual', ?, 1, ?, ?, ?)")
-      .run(id, input.meetingId ?? null, input.text, input.owner ?? null, input.email ?? null, input.dueDate ?? null, input.kind ?? 'action', position, now, now, input.body ?? null)
+    this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, announced, created_at, updated_at, body, due_at, has_due_time, priority) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'manual', ?, 1, ?, ?, ?, ?, ?, ?)")
+      .run(id, input.meetingId ?? null, input.text, input.owner ?? null, input.email ?? null, input.dueDate ?? null, input.kind ?? 'action', position, now, now, input.body ?? null,
+        input.dueAt ?? null, input.dueAt != null && input.hasDueTime ? 1 : 0, input.priority ?? 0)
     const task = this.task(id)!
     appEvents.emit('task.created', { task })
     return task
@@ -1421,7 +1451,7 @@ ${NOTES_INDEX}
    * line itself and its autosave brings it (a write here would be undone by the editor's next save).
    */
   setTaskDone(id: string, done: boolean, o: { written?: boolean } = {}): MeetingTask | undefined {
-    const now = Date.now()
+    const now = Date.now(), before = this.task(id)
     this.writeAtomically(() => {
       // SET reads the row as it was: ticking a done task again keeps when it was first ticked
       this.db.prepare('UPDATE meeting_tasks SET done = ?, updated_at = ?, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?').run(done ? 1 : 0, now, done ? 1 : 0, now, id)
@@ -1438,12 +1468,16 @@ ${NOTES_INDEX}
         break
       }
     })
+    if (before) this.tellTasks([before])
     return this.task(id)
   }
   /** done: nobody is waited on any more, so reopening it doesn't bring Waiting back */
   private endWaiting(id: string) { this.db.prepare('UPDATE meeting_tasks SET waiting_since = NULL WHERE id = ? AND waiting_since IS NOT NULL').run(id) }
-  /** Priority, date, words, description or waiting changed; words change in its line too. undefined: no such task */
-  updateTask(id: string, patch: TaskPatch): MeetingTask | undefined {
+  /**
+   * Priority, date, words, description or waiting changed; words change in its line too, unless written: the open note's
+   * editor wrote the line itself and its autosave brings it. undefined: no such task
+   */
+  updateTask(id: string, patch: TaskPatch, o: { written?: boolean } = {}): MeetingTask | undefined {
     const task = this.task(id)
     if (!task) return undefined
     const sets: string[] = [], vals: Array<string | number | null> = []
@@ -1456,23 +1490,18 @@ ${NOTES_INDEX}
     if (!sets.length) return task
     this.writeAtomically(() => {
       this.db.prepare(`UPDATE meeting_tasks SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...vals, Date.now(), id)
-      if (patch.text?.trim() && task.anchor && task.meetingId) {
+      if (!o.written && patch.text?.trim() && task.anchor && task.meetingId) {
         const notes = this.notes(task.meetingId)
         for (const side of ['mine', 'enhanced'] as NoteSide[]) {
-          const md = notes[side]
-          if (!md) continue
-          const lines = md.split('\n'), i = lines.findIndex((l) => splitAnchor(l).anchor === task.anchor)
-          const head = i === -1 ? null : /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/.exec(lines[i])
-          if (!head) continue
-          // the words as a line of their own: its owner and date stay readable for the next sync
-          const body = (task.owner ? `**${escapeText(task.owner)}:** ` : '') + escapeText(patch.text.trim()) + (task.dueDate ? `, by ${task.dueDate}` : '')
-          lines[i] = `${head[1]}${body} ^t${task.anchor}`
-          this.db.prepare(`UPDATE notes SET ${side === 'mine' ? 'mine' : 'enhanced'} = ? WHERE meeting_id = ?`).run(lines.join('\n'), task.meetingId)
+          const md = notes[side] ? setLineByAnchor(notes[side]!, task.anchor, taskLineBody(task, patch.text)) : undefined
+          if (md === undefined) continue
+          this.db.prepare(`UPDATE notes SET ${side === 'mine' ? 'mine' : 'enhanced'} = ? WHERE meeting_id = ?`).run(md, task.meetingId)
           indexNoteWords(this.db, task.meetingId)
           break
         }
       }
     })
+    this.tellTasks([task])
     return this.task(id)
   }
   /** Due on that local day; the number moved */
@@ -1480,8 +1509,10 @@ ${NOTES_INDEX}
     const at = noonOf(dayKey)
     if (at === undefined) return 0
     const set = this.db.prepare('UPDATE meeting_tasks SET due_at = ?, has_due_time = 0, updated_at = ? WHERE id = ? AND deleted = 0')
+    const before = ids.map((id) => this.task(id)).filter((t): t is MeetingTask => !!t)
     let moved = 0
     this.writeAtomically(() => { for (const id of ids) moved += Number(set.run(at, Date.now(), id).changes) })
+    this.tellTasks(before)
     return moved
   }
   /** Open tasks due in [from, to), soonest first; never the Trash */
@@ -1547,12 +1578,12 @@ ${NOTES_INDEX}
     const present = new Set([...md.matchAll(/ \^t([0-9a-z]{8})[ \t]*$/gm)].map((a) => a[1]))
     const dueAt = m.kind === 'day' && m.day_key ? noonOf(String(m.day_key)) ?? null : null
     const before = this.notePending.get(meetingId) ?? new Map<string, string>(), pending = new Map<string, string>()
-    const stamps = new Map<number, string>()
+    const stamps = new Map<number, string>(), told: MeetingTask[] = []
     const now = Date.now()
     let changed = false
     this.writeAtomically(() => {
       const free = (this.db.prepare("SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = 'note' ORDER BY deleted, position").all(meetingId) as Row[])
-        .map((r) => ({ task: toTask(r), deleted: Number(r.deleted) === 1, box: r.box_done == null ? null : Number(r.box_done) === 1 }))
+        .map((r) => ({ task: toTask(r), deleted: Number(r.deleted) === 1, box: r.box_done == null ? null : Number(r.box_done) === 1, told: r.trashed_at == null }))
       const taken = this.anchorsOf(meetingId)
       const matched = new Map<number, (typeof free)[number]>()
       const claim = (pick: (t: ExtractedTask, candidates: typeof free) => (typeof free)[number] | undefined) => lines.forEach((t, i) => {
@@ -1577,6 +1608,7 @@ ${NOTES_INDEX}
             taken.add(t.anchor)
           } else if (old.task.anchor && t.anchor !== old.task.anchor) stamps.set(t.line!, old.task.anchor)
           if (old.deleted) return
+          if (old.told) told.push(old.task)
           const done = old.box === null || old.box !== t.done ? t.done : old.task.done
           const r = this.db.prepare(`UPDATE meeting_tasks SET text = ?, owner = ?, due_date = ?, kind = ?, position = ?, done = ?, box_done = ?, side = 'mine', trashed_at = NULL,
             updated_at = ?, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END
@@ -1618,6 +1650,7 @@ ${NOTES_INDEX}
       }
     })
     this.notePending.set(meetingId, pending)
+    this.tellTasks(told)
     if (changed) this.onTasksChanged()
   }
   /** The editor let go of the notes: their typed lines are taken as they are */

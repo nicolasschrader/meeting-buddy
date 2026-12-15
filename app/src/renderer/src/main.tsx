@@ -1,6 +1,6 @@
 import { RendererGuard, RendererFailureTest } from './components/RendererGuard'
 import { installNoteLifecycle } from './noteLifecycle'
-import { installPanelTicks } from './openNoteTasks'
+import { installNoteEdits, installPanelTicks } from './openNoteTasks'
 import { installRendererErrors } from './rendererErrors'
 import { installFocusNavigation } from './focusNavigation'
 import { installScrollActivity } from './scrollActivity'
@@ -26,7 +26,7 @@ document.documentElement.classList.toggle('menu-panel-window', Which === MenuPan
 // Windows and Linux: the system's window buttons over the top right, no traffic lights (workspace.css)
 if (window.yogurt.platform !== 'darwin') document.documentElement.dataset.chrome = 'overlay'
 installRendererErrors()
-if (Which === App) { installFocusNavigation(document); installScrollActivity(document); installNoteLifecycle(); installPanelTicks() }
+if (Which === App) { installFocusNavigation(document); installScrollActivity(document); installNoteLifecycle(); installPanelTicks(); installNoteEdits() }
 // everything re-renders in a newly picked language, in every window at once
 function Page() { useLanguage(); return <Which /> }
 const render = () => createRoot(document.getElementById('root')!).render(<StrictMode><RendererGuard><RendererFailureTest><Page /></RendererFailureTest></RendererGuard></StrictMode>)

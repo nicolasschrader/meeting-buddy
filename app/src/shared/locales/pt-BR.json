@@ -1548,5 +1548,21 @@
     "one": "Reuniões, notas e tarefas na Lixeira são apagadas de vez após {count} dia.",
     "other": "Reuniões, notas e tarefas na Lixeira são apagadas de vez após {count} dias."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Só os primeiros {max} arquivos aparecem. Deixados de fora: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Só os primeiros {max} arquivos aparecem. Deixados de fora: {left}.",
+  "Add to note": "Adicionar à nota",
+  "Applied": "Aplicada",
+  "Apply": "Aplicar",
+  "Applying…": "Aplicando…",
+  "Ask before applying changes": "Perguntar antes de aplicar mudanças",
+  "Change task": "Alterar tarefa",
+  "Change the model in Settings": "Trocar o modelo nos Ajustes",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "As mudanças que o Buddy propõe nas suas tarefas e notas esperam você aplicá-las. Desativado, elas são aplicadas na hora enquanto os apps de IA puderem fazer mudanças. Mover uma tarefa para a Lixeira sempre espera por você.",
+  "Couldn't apply this change.": "Não foi possível aplicar esta mudança.",
+  "Mark done": "Marcar como feita",
+  "Mark not done": "Marcar como não feita",
+  "On this computer": "Neste computador",
+  "Proposed changes": "Mudanças propostas",
+  "Reject": "Recusar",
+  "Rejected": "Recusada",
+  "No description": "Sem descrição"
 }

@@ -1414,5 +1414,21 @@
   "Imported before": "之前已导入",
   "Not readable as text": "无法作为文本读取",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "废纸篓中的会议、笔记和任务会在 {count} 天后永久删除。",
-  "Only the first {max} files are listed. Left out: {left}.": "只列出前 {max} 个文件。已略过：{left}。"
+  "Only the first {max} files are listed. Left out: {left}.": "只列出前 {max} 个文件。已略过：{left}。",
+  "Add to note": "添加到笔记",
+  "Applied": "已应用",
+  "Apply": "应用",
+  "Applying…": "正在应用…",
+  "Ask before applying changes": "应用更改前先询问",
+  "Change task": "更改任务",
+  "Change the model in Settings": "在设置中更改模型",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy 对你的任务和笔记提出的更改会等你应用后才生效。关闭后，只要允许 AI 应用进行更改，就会立即应用。将任务移到废纸篓始终会等待你确认。",
+  "Couldn't apply this change.": "无法应用此更改。",
+  "Mark done": "标为已完成",
+  "Mark not done": "标为未完成",
+  "On this computer": "在这台电脑上",
+  "Proposed changes": "建议的更改",
+  "Reject": "拒绝",
+  "Rejected": "已拒绝",
+  "No description": "无描述"
 }

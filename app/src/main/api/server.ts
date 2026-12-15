@@ -3,20 +3,25 @@ import { restoreMentions } from '../../shared/links'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { isMine } from '../../shared/micVoice'
-import { clock, iso, speakerName, type SaveOutcome } from '../mcp/server'
+import { clock, iso, speakerName, type SaveOutcome, type ToolRun } from '../mcp/server'
 import type { Meeting, Store } from '../store'
 import { appEvents, type AppEventBus } from '../events'
 
 /**
  * Meeting Buddy's local REST API, for agents and scripts on this computer that poll for new meetings.
  * Bound to 127.0.0.1 only, off until turned on in Settings → Connections, and every request carries
- * `Authorization: Bearer <token>`. Writing (summary, notes) needs "Allow changes" too. No CORS headers: a web page
+ * `Authorization: Bearer <token>`. Writing (summary, notes, tasks) needs "Allow changes" too. No CORS headers: a web page
  * can't call it. The token is never logged.
+ * Tasks, days and people mirror the AI-app tools: POST /tasks (create_task), POST /tasks/:id (update_task),
+ * POST /tasks/:id/complete, GET /days/:date (get_day), POST /days/:date/notes (append_to_note), GET /people/:who
+ * (get_person), POST /notes (create_note).
  */
 
 export const DEFAULT_LOCAL_API_PORT = 47821
 const MAX_BODY = 1024 * 1024
 /** the routes with no meeting id */
+/** a task as it leaves: without its line's hidden id */
+const withoutAnchor = <T extends { anchor?: string }>({ anchor: _, ...t }: T) => t
 const TOP = new Set(['health', 'meetings', 'search', 'folders', 'events', 'tasks', 'timeline'])
 /** a comment line on the event stream this often, so proxies and clients know it is alive */
 export const SSE_HEARTBEAT_MS = 25_000
@@ -43,6 +48,11 @@ export type LocalApiDeps = {
   events?: AppEventBus
   /** heartbeat comments on the event stream; 25 s when left out */
   heartbeatMs?: number
+  /**
+   * The AI-app tools behind the task, day, person and new-note routes (mcp/server.ts), so both say and do the same.
+   * Without it those routes answer 404.
+   */
+  run?(tool: string, args: Record<string, unknown>): Promise<ToolRun>
 }
 
 class HttpError extends Error {
@@ -166,7 +176,7 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
       const from = dayOf(q.get('from'), 'from'), to = dayOf(q.get('to'), 'to'), person = q.get('person')?.trim()
       if (q.get('folder') != null && !q.get('folder')!.trim()) throw new HttpError(400, 'folder must be a folder id or name')
       return { tasks: d.store.tasks({ meetingId, ...(done == null ? {} : { done: done === 'true' }), ...(from == null ? {} : { from }), ...(to == null ? {} : { to }),
-        ...(priority == null ? {} : { priority: Number(priority) as 0 | 1 | 2 | 3 }), ...(q.get('folder') ? { folderId: folderOf(q.get('folder'))!.id } : {}), ...(person ? { person } : {}) }) }
+        ...(priority == null ? {} : { priority: Number(priority) as 0 | 1 | 2 | 3 }), ...(q.get('folder') ? { folderId: folderOf(q.get('folder'))!.id } : {}), ...(person ? { person } : {}) }).map(withoutAnchor) }
     },
     timeline: (q) => {
       const limit = q.get('limit') ? limitOf(q.get('limit')) : 100
@@ -179,7 +189,9 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
     res.write(': connected\n\n')
     let n = 0
     const off = (d.events ?? appEvents).subscribe((e) => {
-      res.write(`id: ${++n}\nevent: ${e.type}\ndata: ${JSON.stringify({ type: e.type, at: iso(e.at), ...e.data })}\n\n`)
+      // the app's own listeners still need the line's hidden id; it never leaves
+      const task = e.data.task && typeof e.data.task === 'object' ? withoutAnchor(e.data.task as { anchor?: string }) : undefined
+      res.write(`id: ${++n}\nevent: ${e.type}\ndata: ${JSON.stringify({ type: e.type, at: iso(e.at), ...e.data, ...(task ? { task } : {}) })}\n\n`)
     })
     const beat = setInterval(() => res.write(': heartbeat\n\n'), d.heartbeatMs ?? SSE_HEARTBEAT_MS)
     beat.unref()
@@ -195,6 +207,11 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
       const mode = (body as { mode?: unknown }).mode ?? 'replace'
       if (mode !== 'replace' && mode !== 'append') throw new HttpError(400, 'mode must be replace or append')
       const m = meetingOf(id)
+      // through the notes tool where there is one: a note open in the window then takes it in its editor (409 when busy)
+      if (d.run) return d.run('set_my_notes', { id: m.id, markdown: md, mode }).then((got) => {
+        if (!got.ok) throw new HttpError(got.busy ? 409 : got.missing ? 404 : /too long/.test(got.text) ? 413 : 400, got.text)
+        return { ok: true, id: m.id }
+      })
       const was = d.store.notes(m.id).mine, mine = was.replace(/\s+$/, '')
       // it read mentions as words: those words link again
       const words = restoreMentions(was, md)
@@ -202,18 +219,42 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
     },
   }
 
-  /** GET routes by name, the meeting id for those under /meetings/:id */
-  const route = (path: string): { name: string; id?: string } | undefined => {
+  /**
+   * The routes answered by an AI-app tool: its method, the tool, and the id the path gives (as `key`). Writes need
+   * "Allow changes" like the others.
+   */
+  const TOOL_ROUTES: Record<string, { method: 'GET' | 'POST'; tool: string; key?: string }> = {
+    'POST tasks': { method: 'POST', tool: 'create_task' }, 'POST notes': { method: 'POST', tool: 'create_note' },
+    'tasks/:id': { method: 'POST', tool: 'update_task', key: 'id' }, 'tasks/:id/complete': { method: 'POST', tool: 'complete_task', key: 'id' },
+    'days/:id': { method: 'GET', tool: 'get_day', key: 'date' }, 'days/:id/notes': { method: 'POST', tool: 'append_to_note', key: 'date' },
+    'people/:id': { method: 'GET', tool: 'get_person', key: 'person' },
+  }
+  const runTool = async (r: { tool: string; key?: string; id?: string; method: string }, body: unknown) => {
+    if (!d.run) throw new HttpError(404, 'Not found')
+    if (r.method === 'POST') {
+      writable()
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'The body must be a JSON object')
+    }
+    const args = { ...(r.method === 'POST' ? body as Record<string, unknown> : {}), ...(r.key ? { [r.key]: r.id } : {}) }
+    const got = await d.run(r.tool, args)
+    if (!got.ok) throw new HttpError(got.busy ? 409 : got.missing ? 404 : 400, got.text)
+    try { return JSON.parse(got.text) as unknown } catch { return { ok: true, message: got.text } }
+  }
+
+  /** routes by name, the meeting id for those under /meetings/:id; tool: one an AI-app tool answers */
+  const route = (path: string, method: string): { name: string; id?: string; tool?: { method: 'GET' | 'POST'; tool: string; key?: string } } | undefined => {
     const parts = path.replace(/\/+$/, '').split('/').slice(1)
     if (parts[0] !== 'api' || parts[1] !== 'v1') return undefined
     const [, , first, id, sub, ...rest] = parts
     if (rest.length) return undefined
-    if (first === 'meetings' && id) {
-      let meetingId: string
-      try { meetingId = decodeURIComponent(id) } catch { return undefined }
-      if (!sub) return { name: 'meeting', id: meetingId }
-      return sub === 'transcript' || sub === 'summary' || sub === 'notes' ? { name: sub, id: meetingId } : undefined
+    let decoded: string | undefined
+    if (id) { try { decoded = decodeURIComponent(id) } catch { return undefined } }
+    if (first === 'meetings' && decoded) {
+      if (!sub) return { name: 'meeting', id: decoded }
+      return sub === 'transcript' || sub === 'summary' || sub === 'notes' ? { name: sub, id: decoded } : undefined
     }
+    const tool = TOOL_ROUTES[decoded ? `${first}/:id${sub ? `/${sub}` : ''}` : `${method} ${first}`]
+    if (tool) return { name: tool.tool, id: decoded, tool }
     return !id && TOP.has(first) ? { name: first } : undefined
   }
 
@@ -245,12 +286,16 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
       const given = /^Bearer\s+(\S+)$/i.exec(auth)?.[1] ?? ''
       if (!sameToken(given, d.token())) return send(res, 401, { error: 'Missing or wrong Bearer token' }, { 'WWW-Authenticate': 'Bearer' })
       const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-      const r = route(url.pathname)
+      const r = route(url.pathname, req.method ?? 'GET')
       if (!r) return send(res, 404, { error: 'Not found' })
+      if (r.tool) {
+        if (req.method !== r.tool.method) return send(res, 405, { error: 'Method not allowed' }, { Allow: r.tool.method })
+        return send(res, 200, await runTool({ ...r.tool, id: r.id }, r.tool.method === 'POST' ? await readJson(req) : undefined))
+      }
       const isPost = r.name === 'summary' || r.name === 'notes'
       if (r.name === 'events' && req.method === 'GET') return stream(req, res)
       if (req.method === (isPost ? 'POST' : 'GET')) {
-        const body = isPost ? post[r.name](await readJson(req), r.id!) : get[r.name](url.searchParams, r.id)
+        const body = await (isPost ? post[r.name](await readJson(req), r.id!) : get[r.name](url.searchParams, r.id))
         return send(res, 200, body)
       }
       return send(res, 405, { error: 'Method not allowed' }, { Allow: isPost ? 'POST' : 'GET' })

@@ -1550,5 +1550,21 @@
     "few": "Întâlnirile, notițele și sarcinile din Coș sunt șterse definitiv după {count} zile.",
     "other": "Întâlnirile, notițele și sarcinile din Coș sunt șterse definitiv după {count} de zile."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Sunt afișate doar primele {max} fișiere. Omise: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Sunt afișate doar primele {max} fișiere. Omise: {left}.",
+  "Add to note": "Adaugă la notă",
+  "Applied": "Aplicată",
+  "Apply": "Aplică",
+  "Applying…": "Se aplică…",
+  "Ask before applying changes": "Întreabă înainte de a aplica modificări",
+  "Change task": "Modifică sarcina",
+  "Change the model in Settings": "Schimbă modelul în Setări",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Modificările propuse de Buddy pentru sarcinile și notițele tale așteaptă să le aplici. Dezactivat, se aplică imediat cât timp aplicațiile AI pot face modificări. Mutarea unei sarcini în Coșul de gunoi te așteaptă mereu.",
+  "Couldn't apply this change.": "Modificarea nu a putut fi aplicată.",
+  "Mark done": "Marchează ca făcută",
+  "Mark not done": "Marchează ca nefăcută",
+  "On this computer": "Pe acest computer",
+  "Proposed changes": "Modificări propuse",
+  "Reject": "Respinge",
+  "Rejected": "Respinsă",
+  "No description": "Fără descriere"
 }

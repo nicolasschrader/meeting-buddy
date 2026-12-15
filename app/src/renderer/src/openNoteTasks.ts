@@ -1,4 +1,5 @@
-import type { MeetingTask } from '../../shared/types'
+import type { MeetingTask, NoteEdit, NoteEditResult } from '../../shared/types'
+import { flushOpenNotes } from './noteAutosave'
 
 /**
  * Ticking a task whose note is open: its line is ticked there, by an editor transaction, and the note's autosave
@@ -26,4 +27,39 @@ export function tickInOpenNote(task: Pick<MeetingTask, 'meetingId' | 'anchor'>, 
   if (!task.meetingId || !task.anchor) return false
   for (const kind of ['editor', 'page'] as const) for (const tick of ticks[kind].get(task.meetingId) ?? []) if (tick(task.anchor, done)) return true
   return false
+}
+
+/**
+ * A note changed from outside the window (main's editNote): one open here takes it in its editor, as a tick, and its
+ * autosave brings it to the app before the answer. An editor answers first; the page patches a side no editor shows.
+ */
+type Edit = (edit: NoteEdit) => boolean
+/** how long an answer waits for the note's save: within the app's wait (index.ts editNote) */
+const SAVE_WAIT_MS = 2500
+const edits = { editor: new Map<string, Set<Edit>>(), page: new Map<string, Set<Edit>>() }
+
+export function onNoteEdit(meetingId: string, edit: Edit, kind: 'editor' | 'page' = 'editor'): () => void {
+  const map = edits[kind]
+  const set = map.get(meetingId) ?? new Set<Edit>()
+  set.add(edit); map.set(meetingId, set)
+  return () => { set.delete(edit); if (!set.size && map.get(meetingId) === set) map.delete(meetingId) }
+}
+
+/**
+ * done: an open note took it and saved; pending: it took it, its save still running (it is there, never to be sent
+ * again); closed: it isn't open here; busy: open, but it couldn't, or the app stopped waiting (by): nothing was changed
+ */
+export async function editInOpenNote(meetingId: string, edit: NoteEdit, by = Infinity): Promise<NoteEditResult> {
+  if (!edits.editor.has(meetingId) && !edits.page.has(meetingId)) return 'closed'
+  if (Date.now() > by) return 'busy'
+  for (const kind of ['editor', 'page'] as const) for (const fn of edits[kind].get(meetingId) ?? []) {
+    if (!fn(edit)) continue
+    const saved = await Promise.race([flushOpenNotes(), new Promise<false>((r) => setTimeout(() => r(false), SAVE_WAIT_MS))])
+    return saved ? 'done' : 'pending'
+  }
+  return 'busy'
+}
+
+export function installNoteEdits(): () => void {
+  return window.yogurt.panel.onEditHere(editInOpenNote)
 }

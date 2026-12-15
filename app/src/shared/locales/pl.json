@@ -1598,5 +1598,21 @@
     "many": "Spotkania, notatki i zadania z kosza są usuwane na zawsze po {count} dniach.",
     "other": "Spotkania, notatki i zadania z kosza są usuwane na zawsze po {count} dnia."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Widać tylko pierwsze {max} plików. Pominięto: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Widać tylko pierwsze {max} plików. Pominięto: {left}.",
+  "Add to note": "Dodaj do notatki",
+  "Applied": "Zastosowano",
+  "Apply": "Zastosuj",
+  "Applying…": "Stosowanie…",
+  "Ask before applying changes": "Pytaj przed zastosowaniem zmian",
+  "Change task": "Zmień zadanie",
+  "Change the model in Settings": "Zmień model w Ustawieniach",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Zmiany, które Buddy proponuje w Twoich zadaniach i notatkach, czekają, aż je zastosujesz. Po wyłączeniu są stosowane od razu, o ile aplikacje AI mogą wprowadzać zmiany. Przeniesienie zadania do kosza zawsze czeka na Ciebie.",
+  "Couldn't apply this change.": "Nie udało się zastosować tej zmiany.",
+  "Mark done": "Oznacz jako zrobione",
+  "Mark not done": "Oznacz jako niezrobione",
+  "On this computer": "Na tym komputerze",
+  "Proposed changes": "Proponowane zmiany",
+  "Reject": "Odrzuć",
+  "Rejected": "Odrzucono",
+  "No description": "Brak opisu"
 }

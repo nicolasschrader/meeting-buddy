@@ -1510,5 +1510,21 @@
     "one": "Meetings, Notizen und Aufgaben im Papierkorb werden nach {count} Tag endgültig gelöscht.",
     "other": "Meetings, Notizen und Aufgaben im Papierkorb werden nach {count} Tagen endgültig gelöscht."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Nur die ersten {max} Dateien werden gezeigt. Ausgelassen: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Nur die ersten {max} Dateien werden gezeigt. Ausgelassen: {left}.",
+  "Add to note": "Zur Notiz hinzufügen",
+  "Applied": "Übernommen",
+  "Apply": "Übernehmen",
+  "Applying…": "Wird übernommen…",
+  "Ask before applying changes": "Vor dem Übernehmen fragen",
+  "Change task": "Aufgabe ändern",
+  "Change the model in Settings": "Modell in den Einstellungen ändern",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Änderungen, die Buddy an deinen Aufgaben und Notizen vorschlägt, warten, bis du sie übernimmst. Ausgeschaltet werden sie sofort übernommen, solange KI-Apps Änderungen vornehmen dürfen. Eine Aufgabe in den Papierkorb zu legen wartet immer auf dich.",
+  "Couldn't apply this change.": "Diese Änderung ließ sich nicht übernehmen.",
+  "Mark done": "Als erledigt markieren",
+  "Mark not done": "Als nicht erledigt markieren",
+  "On this computer": "Auf diesem Computer",
+  "Proposed changes": "Vorgeschlagene Änderungen",
+  "Reject": "Ablehnen",
+  "Rejected": "Abgelehnt",
+  "No description": "Keine Beschreibung"
 }

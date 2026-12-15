@@ -1593,5 +1593,21 @@
     "many": "Schůzky, poznámky a úkoly v koši se trvale smažou po {count} dne.",
     "other": "Schůzky, poznámky a úkoly v koši se trvale smažou po {count} dnech."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Zobrazuje se jen prvních {max} souborů. Vynecháno: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Zobrazuje se jen prvních {max} souborů. Vynecháno: {left}.",
+  "Add to note": "Přidat do poznámky",
+  "Applied": "Použito",
+  "Apply": "Použít",
+  "Applying…": "Používá se…",
+  "Ask before applying changes": "Ptát se před použitím změn",
+  "Change task": "Upravit úkol",
+  "Change the model in Settings": "Změnit model v Nastavení",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Změny, které Buddy navrhne ve vašich úkolech a poznámkách, čekají, až je použijete. Po vypnutí se použijí hned, pokud aplikace AI smějí provádět změny. Přesunutí úkolu do koše vždy čeká na vás.",
+  "Couldn't apply this change.": "Tuto změnu se nepodařilo použít.",
+  "Mark done": "Označit jako hotové",
+  "Mark not done": "Označit jako nehotové",
+  "On this computer": "Na tomto počítači",
+  "Proposed changes": "Navržené změny",
+  "Reject": "Odmítnout",
+  "Rejected": "Odmítnuto",
+  "No description": "Bez popisu"
 }

@@ -3,7 +3,8 @@
  * Plain Node, no Electron: the store and tests emit and listen without the app.
  */
 
-export const APP_EVENTS = ['meeting.stopped', 'transcript.ready', 'summary.ready', 'task.created', 'task.dispatched'] as const
+/** task.updated: its words, date, priority, description, waiting or reopening changed; task.completed: ticked done. Never for a hidden or binned task */
+export const APP_EVENTS = ['meeting.stopped', 'transcript.ready', 'summary.ready', 'task.created', 'task.updated', 'task.completed', 'task.dispatched'] as const
 export type AppEventType = typeof APP_EVENTS[number]
 export type AppEvent = { type: AppEventType; at: number; data: Record<string, unknown> }
 export type AppEventBus = {

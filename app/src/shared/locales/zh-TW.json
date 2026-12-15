@@ -1414,5 +1414,21 @@
   "Imported before": "之前已匯入",
   "Not readable as text": "無法當作文字讀取",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "垃圾桶中的會議、筆記和任務會在 {count} 天後永久刪除。",
-  "Only the first {max} files are listed. Left out: {left}.": "只列出前 {max} 個檔案。已略過：{left}。"
+  "Only the first {max} files are listed. Left out: {left}.": "只列出前 {max} 個檔案。已略過：{left}。",
+  "Add to note": "加入筆記",
+  "Applied": "已套用",
+  "Apply": "套用",
+  "Applying…": "正在套用…",
+  "Ask before applying changes": "套用變更前先詢問",
+  "Change task": "變更任務",
+  "Change the model in Settings": "在設定中更改模型",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy 為你的任務和筆記提議的變更會等你套用後才生效。關閉後，只要允許 AI App 進行變更，就會立即套用。將任務移到垃圾桶一律會等待你確認。",
+  "Couldn't apply this change.": "無法套用此變更。",
+  "Mark done": "標示為已完成",
+  "Mark not done": "標示為未完成",
+  "On this computer": "在這台電腦上",
+  "Proposed changes": "提議的變更",
+  "Reject": "拒絕",
+  "Rejected": "已拒絕",
+  "No description": "無描述"
 }

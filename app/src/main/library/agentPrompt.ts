@@ -30,6 +30,10 @@ export const agentInstructions = [
   peopleRule.replace('the person these notes are for', 'the person asking'),
 ].join('\n')
 
+/** With proposals on: the change tools only propose, for the person to apply */
+export const agentProposalInstructions = agentInstructions.replace('No create, update or delete tools are available.',
+  'The change tools (create_task, update_task, complete_task, append_to_note) only propose a change: the person applies or rejects it. Call one only when the current question asks for that change, using ids from tool results, then say in one sentence what you proposed. Never claim it is done.')
+
 export function agentQuestion(question: string, history: History, now: number): string {
   const today = new Date(now).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
   return [

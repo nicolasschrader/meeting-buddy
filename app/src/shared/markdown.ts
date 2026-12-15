@@ -43,6 +43,17 @@ export function setBoxByAnchor(md: string, anchor: string, done: boolean): strin
   lines[i] = box[1] + (done ? '[x]' : '[ ]') + lines[i].slice(box[0].length)
   return lines.join('\n')
 }
+/** A task's line with new words: its owner and date stay readable for the next sync (the line's body, no box or anchor) */
+export const taskLineBody = (t: { owner: string | null; dueDate: string | null }, text: string) =>
+  (t.owner ? `**${escapeText(t.owner)}:** ` : '') + escapeText(text.trim()) + (t.dueDate ? `, by ${t.dueDate}` : '')
+/** The line with this anchor given this body, its bullet and box kept; undefined when no such line */
+export function setLineByAnchor(md: string, anchor: string, body: string): string | undefined {
+  const lines = md.split('\n'), i = lines.findIndex((l) => splitAnchor(l).anchor === anchor)
+  const head = i === -1 ? null : /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/.exec(lines[i])
+  if (!head) return undefined
+  lines[i] = `${head[1]}${body} ^t${anchor}`
+  return lines.join('\n')
+}
 
 // ---------- inline ----------
 

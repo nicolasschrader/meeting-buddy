@@ -1545,5 +1545,21 @@
     "one": "Las reuniones, notas y tareas de la papelera se eliminan para siempre después de {count} día.",
     "other": "Las reuniones, notas y tareas de la papelera se eliminan para siempre después de {count} días."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Solo se muestran los primeros {max} archivos. Omitidos: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Solo se muestran los primeros {max} archivos. Omitidos: {left}.",
+  "Add to note": "Añadir a la nota",
+  "Applied": "Aplicado",
+  "Apply": "Aplicar",
+  "Applying…": "Aplicando…",
+  "Ask before applying changes": "Preguntar antes de aplicar cambios",
+  "Change task": "Cambiar tarea",
+  "Change the model in Settings": "Cambiar el modelo en Ajustes",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Los cambios que Buddy propone en tus tareas y notas esperan a que los apliques. Si lo desactivas, se aplican al momento mientras las apps de IA puedan hacer cambios. Mover una tarea a la Papelera siempre espera tu confirmación.",
+  "Couldn't apply this change.": "No se pudo aplicar este cambio.",
+  "Mark done": "Marcar como hecha",
+  "Mark not done": "Marcar como no hecha",
+  "On this computer": "En este ordenador",
+  "Proposed changes": "Cambios propuestos",
+  "Reject": "Rechazar",
+  "Rejected": "Rechazado",
+  "No description": "Sin descripción"
 }

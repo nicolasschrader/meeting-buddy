@@ -123,6 +123,7 @@ import { hookGranola } from './granolaIpc'
 import { garbledPeople, meetingImporter } from './mcp/importMeeting'
 import type { McpApp } from './mcp/server'
 import { hookMcp } from './mcp'
+import { createProposals } from './proposals'
 import { hookLocalApi } from './api'
 import { agentMdFor, hookBuddy, templateForMeeting } from './buddyIpc'
 import { appEvents } from './events'
@@ -140,7 +141,7 @@ import { askSources } from './companion/handlers'
 import { hookCompanion } from './companion/ipc'
 import { companionWanted } from './companion/gate'
 import { copyFile, mkdir, rename } from 'node:fs/promises'
-import type { RecordingIndicator, NoteSaveResult, StartResult } from '../shared/types'
+import type { RecordingIndicator, NoteEdit, NoteEditResult, NoteSaveResult, StartResult } from '../shared/types'
 
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
 protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
@@ -184,6 +185,43 @@ let dueNotifier: ReturnType<typeof createDueNotifier> | undefined
 let alwaysThereChanged = () => {}
 /** tasks changed: the main window and the panel read again, the badge and notifications follow */
 const tasksTouched = () => { win?.webContents.send('tasks:changed'); menuPanel?.send('tasks:changed'); void dueNotifier?.refresh() }
+let tickRequest = 0
+const ticked = new Map<number, () => void>()
+/**
+ * A task ticked from outside the main window (the menu bar panel, an AI app, the iPhone): in the main window when there
+ * is one, so a note open there ticks its line and its autosave keeps it. A main window that doesn't answer in time
+ * (hung, gone) leaves it to the app, so nothing waits on it. false: no such task.
+ */
+async function tickTask(id: string, done: boolean): Promise<boolean> {
+  const task = storeRef?.task(id)
+  if (!task) return false
+  const here = !!win && !win.isDestroyed() && !win.webContents.isLoadingMainFrame() && !win.webContents.isCrashed()
+  const answered = here && await new Promise<boolean>((resolve) => {
+    const request = ++tickRequest
+    const timer = setTimeout(() => { ticked.delete(request); resolve(false) }, 3000)
+    ticked.set(request, () => { clearTimeout(timer); ticked.delete(request); resolve(true) })
+    win!.webContents.send('panel:toggle-here', request, { id: task.id, meetingId: task.meetingId, anchor: task.anchor }, done)
+  })
+  if (!answered) { storeRef!.setTaskDone(task.id, done); tasksTouched() }
+  return true
+}
+let editRequest = 0
+const edited = new Map<number, (r: NoteEditResult) => void>()
+/**
+ * A note changed from outside the main window (an AI app, the Local API, Buddy's proposals): a note open there takes it
+ * in its editor and saves it ('done', or 'pending' while its save runs), or its next save would undo a write here.
+ * 'closed': not open, the app writes it. A main window that doesn't answer in time is 'busy': it changes nothing after
+ * `by`, and its answer, once it changed the note, comes well before the wait ends (openNoteTasks.ts).
+ */
+async function editNote(meetingId: string, edit: NoteEdit): Promise<NoteEditResult> {
+  if (!win || win.isDestroyed() || win.webContents.isLoadingMainFrame() || win.webContents.isCrashed()) return 'closed'
+  return new Promise((resolve) => {
+    const request = ++editRequest
+    const timer = setTimeout(() => { edited.delete(request); resolve('busy') }, 6000)
+    edited.set(request, (r) => { clearTimeout(timer); edited.delete(request); resolve(r) })
+    win!.webContents.send('note:edit-here', request, meetingId, edit, Date.now() + 2000)
+  })
+}
 /** test runs: no window on screen, never takes focus from what the person is doing */
 const BACKGROUND = process.env.YOGURT_BACKGROUND === '1'
 /** how this Yogurt started (#147): an AI app's start waits quietly, with no call watching, until the person opens it */
@@ -757,24 +795,11 @@ function startDetection(refreshCalendarLinks: () => void) {
     tasksTouched()
     return task ?? null
   })
-  // the panel's checkbox: ticked in the main window when there is one, so a note open there ticks its line and its autosave keeps it
-  // a main window that doesn't answer in time (hung, gone) leaves it to the app, so the panel's box never hangs
-  let tickRequest = 0
-  const ticked = new Map<number, () => void>()
   ipcMain.on('panel:toggled-here', (e, request: unknown) => { if (e.sender === win?.webContents && typeof request === 'number') ticked.get(request)?.() })
-  ipcMain.handle('panel:toggle-task', async (_e, id: unknown, done: unknown) => {
-    const task = isId(id) && typeof done === 'boolean' ? storeRef?.task(id) : undefined
-    if (!task) return false
-    const here = !!win && !win.isDestroyed() && !win.webContents.isLoadingMainFrame() && !win.webContents.isCrashed()
-    const answered = here && await new Promise<boolean>((resolve) => {
-      const request = ++tickRequest
-      const timer = setTimeout(() => { ticked.delete(request); resolve(false) }, 3000)
-      ticked.set(request, () => { clearTimeout(timer); ticked.delete(request); resolve(true) })
-      win!.webContents.send('panel:toggle-here', request, { id: task.id, meetingId: task.meetingId, anchor: task.anchor }, done)
-    })
-    if (!answered) { storeRef!.setTaskDone(task.id, done as boolean); tasksTouched() }
-    return true
+  ipcMain.on('note:edited-here', (e, request: unknown, r: unknown) => {
+    if (e.sender === win?.webContents && typeof request === 'number' && (r === 'done' || r === 'pending' || r === 'closed' || r === 'busy')) edited.get(request)?.(r)
   })
+  ipcMain.handle('panel:toggle-task', (_e, id: unknown, done: unknown) => (isId(id) && typeof done === 'boolean' ? tickTask(id, done) : false))
   onMeetingChange(() => panel.send('panel:now-changed'))
   // due tasks, the daily briefing and the Dock badge (dueNotifier.ts); test runs collect what would show
   const dueFile = join(userDataDir(), 'due-notifications.json')
@@ -1380,7 +1405,21 @@ app.whenReady().then(() => {
     waitsForMeeting, waitsForModel: () => !notesReady(),
     // a meeting read in ahead during a recording only where reading ahead is allowed (32 GB and up; the fake Mac is big)
     warmAllowed: () => !activeMeeting() || (isFake() ? !smallMac : readAheadAllowed(os.totalmem())),
+    propose: (tool, args) => proposals.propose(tool, args),
   })
+  // what the assistant proposes waits on the AI panel's card; Apply runs that very AI-app tool
+  const proposals = createProposals({ store, run: (tool, args) => runTool(tool, args, 'assistant'), send: (l) => win?.webContents.send('proposals:changed', l),
+    confirm: () => loadSettings(settingsFile).aiConfirmChanges !== false, changes: () => !!loadSettings(settingsFile).aiAppChanges })
+  ipcMain.handle('proposals:list', () => proposals.list())
+  ipcMain.handle('proposals:apply', (_e, id: unknown) => typeof id === 'string' && proposals.apply(id))
+  ipcMain.handle('proposals:reject', (_e, id: unknown) => typeof id === 'string' && proposals.reject(id))
+  ipcMain.handle('proposals:confirm', () => loadSettings(settingsFile).aiConfirmChanges !== false)
+  ipcMain.handle('proposals:set-confirm', (_e, on: unknown) => {
+    if (typeof on === 'boolean') updateSettings(settingsFile, { aiConfirmChanges: on ? undefined : false })
+    return loadSettings(settingsFile).aiConfirmChanges !== false
+  })
+  // tests: the stand-in model makes no tool calls, so a proposal comes in as the agent's would
+  if (isFake()) Object.assign(((globalThis as Record<string, unknown>).__fake__ ??= {}) as object, { propose: (o: { tool: string; args: unknown }) => proposals.propose(o.tool, o.args) })
   const validChips = (value: unknown): value is ContextChip[] => Array.isArray(value) && value.length <= 40 && value.every(c =>
     c && (c.kind === 'meeting' || c.kind === 'folder') && isId(c.id)) && new Set(value.map(c => `${c.kind}:${c.id}`)).size === value.length
   ipcMain.handle('conversations:current', (_e, chips: unknown, fresh: unknown) => {
@@ -1417,7 +1456,8 @@ app.whenReady().then(() => {
   ipcMain.handle('conversations:ask', (_e, id: unknown, q: unknown) => {
     if ((id !== null && !isId(id)) || typeof q !== 'string' || !q.trim()) return null
     if (askUnavailable()) return { waitsForMeeting: true }
-    const result = conversations.ask(id, q)
+    // the person's own question: the agent may propose changes for them to apply
+    const result = conversations.ask(id, q, { propose: true })
     return result.waitsForTranscript ? { waitsForTranscript: true } : result.id
   })
   ipcMain.on('conversations:stop', (_e, id: unknown) => { if (isId(id)) conversations.stop(id) })
@@ -1477,7 +1517,9 @@ app.whenReady().then(() => {
     comingUp: () => calendarComingUp(),
     calendarDay: (at) => calendarDay(at),
     settings: () => preferences.read(),
-    changed: (what) => { if (what === 'folders') foldersChanged(); else win?.webContents.send('meetings:changed') },
+    changed: (what) => { if (what === 'folders') foldersChanged(); else if (what === 'tasks') tasksTouched(); else win?.webContents.send('meetings:changed') },
+    tickTask,
+    editNote,
     // a meeting from another notes app: on home, in the library for Ask, and offered a folder like any other
     imported: (id) => { win?.webContents.send('meetings:changed'); void indexer.schedule(); folderSuggestions.schedule(id) },
     rename: (id, title) => !!renameMeeting(id, title),
@@ -1510,7 +1552,7 @@ app.whenReady().then(() => {
     recording: () => !!activeMeeting() || !!resumingId,
     previouslyImported: () => !!store.db.prepare("SELECT 1 FROM meetings WHERE source = 'import' AND source_id GLOB 'granola:*' LIMIT 1").get(),
   })
-  void hookMcp({
+  const mcpHook = hookMcp({
     store, profile: userDataDir(), me, version: app.getVersion(),
     enabled: () => !!loadSettings(settingsFile).aiApps, setEnabled: (on) => { updateSettings(settingsFile, { aiApps: on || undefined }) },
     changesEnabled: () => !!loadSettings(settingsFile).aiAppChanges, setChangesEnabled: (on) => { updateSettings(settingsFile, { aiAppChanges: on || undefined }) },
@@ -1519,8 +1561,10 @@ app.whenReady().then(() => {
     send: (clients) => { quietStart?.clients(clients.length); win?.webContents.send('mcp:clients', clients) },
   })
   // agents on this computer polling for meetings over HTTP (Settings → Connections → Local API): writes go through the same functions
+  // its task, day, person and new-note routes are the AI-app tools themselves
+  const runTool = async (tool: string, args: Record<string, unknown>, from: 'local-api' | 'assistant' = 'local-api') => (await mcpHook).run(tool, args, from)
   hookLocalApi({ file: settingsFile, store, version: app.getVersion(), me, seal: sealSecret, open: openSecret,
-    setSummary: meetingActions.setSummary, setMyNotes: meetingActions.setMyNotes })
+    setSummary: meetingActions.setSummary, setMyNotes: meetingActions.setMyNotes, run: runTool })
   // notes only for a meeting that exists: saving one for an unknown id would throw (its row must exist)
   const known = (id: unknown): id is string => isId(id) && !!store.meeting(id)
   ipcMain.handle('notes:get', (_e, id: unknown) => (isId(id) ? notes.view(id) : undefined))
@@ -1800,6 +1844,8 @@ app.whenReady().then(() => {
       },
       restored: (id) => { indexer.restored(id); meetingsChanged() },
       foldersChanged: () => { win?.webContents.send('folders:changed'); folderSuggestions.refresh() },
+      // ticked on the phone as on the rail: an open note's line is ticked by its editor
+      tickTask, tasksChanged: tasksTouched,
     },
   }).then((c) => { companion = c; return c }, (err) => { console.error('COMPANION could not start', (err as Error).name); return undefined })
   hookCompanion({ companion: companionReady, send: (s) => { if (win && !win.isDestroyed()) win.webContents.send('companion:status', s) } })

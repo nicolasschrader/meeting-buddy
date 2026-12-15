@@ -45,6 +45,8 @@ export function setup(o: { enabled?: boolean; changes?: boolean; platform?: stri
     calendarDay: rec('calendarDay', async () => ({ status: 'granted' as const, events: [EVENT] })),
     settings: () => ({ myName: 'Sam Rivera', locale: 'en', spoken: 'en', summaryLanguage: '', jargon: ['Acme'], stopWhenCallEnds: true, keepRecordings: false, liveTranscript: true, transcriptionTiming: 'live', summaryTiming: 'after-call' }),
     changed: rec('changed', () => {}),
+    tickTask: rec('tickTask', async (id: string, done: boolean) => !!store.setTaskDone(id, done)),
+    editNote: async () => 'closed' as const,
     imported: rec('imported', () => {}),
     rename: rec('rename', (id: string, title: string) => { store.updateMeeting(id, { title, titleSource: 'user' }); return true }),
     setAttendees: rec('setAttendees', (id: string, people) => { store.updateMeeting(id, { attendees: people, keepAttendees: true }); return true }),

@@ -12,7 +12,7 @@ import { BETA_FEATURES } from '../../../shared/beta'
 import { ImportSettings } from '../components/GranolaImport'
 import { AboutYogurt } from '../components/AboutYogurt'
 import { useSettingSave } from './settings/useSettingSave'
-import { AiApps } from './settings/AiApps'
+import { AiApps, AssistantChanges } from './settings/AiApps'
 import { Updates } from './settings/Updates'
 import { DataPage, TasksPage } from './settings/DataPages'
 import { ShortcutsPage } from './settings/ShortcutsPage'
@@ -281,6 +281,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('calendar', () => window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar-link'} access={perms?.calendar} onAccessChanged={reload} />)}
         {page('tasks', () => <TasksPage />)}
         {page('ai', () => <>
+          <AssistantChanges />
           <AiApps />
           <LocalApiSettings />
         </>)}

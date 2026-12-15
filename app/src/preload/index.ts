@@ -7,7 +7,7 @@ import type { WidgetLayout } from '../shared/widgetMorph'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
-import type { AutoExportState, ChatView, ConversationSummary, ConversationView, NoteView, PromptAction, PromptView, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
+import type { AutoExportState, ChatView, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
 
 function onLevel(channel: 'widget:level' | 'dictation:level', cb: (packet: MeterPacket) => void) {
   const on = (_event: unknown, packet: MeterPacket) => cb(packet)
@@ -285,6 +285,14 @@ const api: YogurtApi = {
     setChanges: (on) => ipcRenderer.invoke('mcp:set-changes', on),
     onClients: (fn) => { const f = (_e: unknown, c: string[]) => fn(c); ipcRenderer.on('mcp:clients', f); return () => { ipcRenderer.off('mcp:clients', f) } },
   },
+  proposals: {
+    list: () => ipcRenderer.invoke('proposals:list'),
+    apply: (id) => ipcRenderer.invoke('proposals:apply', id),
+    reject: (id) => ipcRenderer.invoke('proposals:reject', id),
+    onChange: (fn) => { const f = (_e: unknown, l: ProposedChange[]) => fn(l); ipcRenderer.on('proposals:changed', f); return () => { ipcRenderer.off('proposals:changed', f) } },
+    confirm: () => ipcRenderer.invoke('proposals:confirm'),
+    setConfirm: (on) => ipcRenderer.invoke('proposals:set-confirm', on),
+  },
   localApi: {
     status: () => ipcRenderer.invoke('local-api:status'),
     set: (on) => ipcRenderer.invoke('local-api:set', on),
@@ -430,6 +438,11 @@ const api: YogurtApi = {
       const fn = (_e: unknown, request: number, task: { id: string; meetingId: string | null; anchor?: string }, done: boolean) =>
         void Promise.resolve(cb(task, done)).then(() => ipcRenderer.send('panel:toggled-here', request), () => {})
       ipcRenderer.on('panel:toggle-here', fn); return () => { ipcRenderer.off('panel:toggle-here', fn) }
+    },
+    onEditHere: (cb) => {
+      const fn = (_e: unknown, request: number, meetingId: string, edit: NoteEdit, by: number) =>
+        void cb(meetingId, edit, by).catch(() => 'busy' as const).then((r) => ipcRenderer.send('note:edited-here', request, r))
+      ipcRenderer.on('note:edit-here', fn); return () => { ipcRenderer.off('note:edit-here', fn) }
     },
     onClosed: (cb) => { const fn = () => cb(); ipcRenderer.on('panel:closed', fn); return () => { ipcRenderer.off('panel:closed', fn) } },
     openInMain: (route) => ipcRenderer.invoke('panel:open-in-main', route),

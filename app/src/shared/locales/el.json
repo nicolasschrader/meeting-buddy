@@ -1513,5 +1513,21 @@
     "one": "Οι συσκέψεις, οι σημειώσεις και οι εργασίες στον Κάδο διαγράφονται οριστικά μετά από {count} ημέρα.",
     "other": "Οι συσκέψεις, οι σημειώσεις και οι εργασίες στον Κάδο διαγράφονται οριστικά μετά από {count} ημέρες."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Εμφανίζονται μόνο τα πρώτα {max} αρχεία. Παραλείφθηκαν: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Εμφανίζονται μόνο τα πρώτα {max} αρχεία. Παραλείφθηκαν: {left}.",
+  "Add to note": "Προσθήκη στη σημείωση",
+  "Applied": "Εφαρμόστηκε",
+  "Apply": "Εφαρμογή",
+  "Applying…": "Γίνεται εφαρμογή…",
+  "Ask before applying changes": "Ερώτηση πριν από την εφαρμογή αλλαγών",
+  "Change task": "Αλλαγή εργασίας",
+  "Change the model in Settings": "Αλλαγή μοντέλου στις Ρυθμίσεις",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Οι αλλαγές που προτείνει το Buddy στις εργασίες και τις σημειώσεις σας περιμένουν να τις εφαρμόσετε. Όταν είναι ανενεργό, εφαρμόζονται αμέσως όσο οι εφαρμογές AI μπορούν να κάνουν αλλαγές. Η μετακίνηση μιας εργασίας στον Κάδο περιμένει πάντα εσάς.",
+  "Couldn't apply this change.": "Δεν ήταν δυνατή η εφαρμογή αυτής της αλλαγής.",
+  "Mark done": "Σήμανση ως ολοκληρωμένη",
+  "Mark not done": "Σήμανση ως μη ολοκληρωμένη",
+  "On this computer": "Σε αυτόν τον υπολογιστή",
+  "Proposed changes": "Προτεινόμενες αλλαγές",
+  "Reject": "Απόρριψη",
+  "Rejected": "Απορρίφθηκε",
+  "No description": "Χωρίς περιγραφή"
 }

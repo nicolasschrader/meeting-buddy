@@ -255,6 +255,15 @@ export type YogurtApi = {
     setChanges(on: boolean): Promise<McpStatus>
     onClients(fn: (clients: string[]) => void): () => void
   }
+  /** Changes Buddy's assistant proposes (the AI panel's card), and Settings › AI "Ask before applying changes" */
+  proposals: {
+    list(): Promise<ProposedChange[]>
+    apply(id: string): Promise<boolean>
+    reject(id: string): Promise<boolean>
+    onChange(fn: (list: ProposedChange[]) => void): () => void
+    confirm(): Promise<boolean>
+    setConfirm(on: boolean): Promise<boolean>
+  }
   /** Settings → Connections → Local API: a REST API on 127.0.0.1 for agents that poll for meetings */
   localApi: {
     status(): Promise<LocalApiStatus>
@@ -514,6 +523,8 @@ export type YogurtApi = {
     toggleTask(taskId: string, done: boolean): Promise<boolean>
     /** the main window: a tick from the panel to make here */
     onToggleHere(cb: (task: { id: string; meetingId: string | null; anchor?: string }, done: boolean) => Promise<unknown> | void): () => void
+    /** a note change from outside (index.ts editNote): the open note's editor makes it and saves, or says it isn't open here */
+    onEditHere(cb: (meetingId: string, edit: NoteEdit, by: number) => Promise<NoteEditResult>): () => void
     /** the panel was hidden (blur, ↗, Esc): its clock stops reading */
     onClosed(cb: () => void): () => void
     /** shows a page in the main window and closes the panel; false for an address the window may not go to */
@@ -775,6 +786,20 @@ export type ConversationSummary = { id: string; title: string; updatedAt: number
 /** enabled: in Settings. clients: apps connected now. command: the program to give an AI app */
 /** changes: AI apps may also change meetings, notes and a few settings (off unless turned on) */
 export type McpStatus = { enabled: boolean; changes: boolean; clients: string[]; command: string }
+/** A change Buddy's assistant proposes, through an AI-app tool for tasks and notes: the person applies or rejects it */
+/** A change to a note open in the window, made by its editor: a task line's new words (its body, no box or anchor), or Markdown added under My notes or replacing them */
+export type NoteEdit = { kind: 'line'; anchor: string; markdown: string } | { kind: 'append' | 'replace'; markdown: string }
+/** done: made and saved; pending: made, its save still running; closed: the note isn't open; busy: open, nothing changed */
+export type NoteEditResult = 'done' | 'pending' | 'closed' | 'busy'
+export type ProposedChange = { id: string; tool: 'create_task' | 'update_task' | 'complete_task' | 'append_to_note'; args: Record<string, unknown>
+  /** the task's words, or the note's title or day, when it was proposed */
+  subject: string
+  /** create_task's meeting or note, by its title */
+  target?: string
+  status: 'pending' | 'applying' | 'applied' | 'rejected' | 'failed'
+  /** why applying failed, in the tool's words */
+  error?: string
+  createdAt: number }
 /** Settings → Connections → Local API (main/api): error says why it isn't running while turned on */
 /** A folder's Smart Workspace: calendars whose meetings land in it, its summary template, agent instructions and webhook */
 export type WorkspaceConfig = { calendarIds: string[]; defaultTemplateId?: string; agentMd?: string; webhookUrl?: string; autoAssign: boolean }

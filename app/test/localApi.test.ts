@@ -1,9 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { request } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { localApiServer, newLocalApiToken } from '../src/main/api/server'
 import { openStore, type Store } from '../src/main/store'
+import { appEvents } from '../src/main/events'
+import { setup as setupMcp } from './mcpRig'
 
 const TOKEN = newLocalApiToken()
 const cleanup: Array<() => unknown> = []
@@ -175,5 +178,114 @@ describe('local API', () => {
     await server.apply({ enabled: false, port: 0 })
     expect(server.state().running).toBe(false)
     await expect(fetch(`http://127.0.0.1:${port}/api/v1/health`)).rejects.toThrow()
+  })
+})
+
+/** the task, day, person and note routes: the AI-app tools over the same store, behind the token and "Allow changes" */
+describe('local API task routes', () => {
+  async function tools(o: { writes?: boolean; app?: NonNullable<Parameters<typeof setupMcp>[0]>['app'] } = {}) {
+    const rig = setupMcp({ changes: false, app: o.app })
+    let writes = o.writes ?? false
+    const server = localApiServer({ store: rig.store, version: '9.9.9', token: () => TOKEN, allowWrites: () => writes, me: () => 'Sam Rivera',
+      setSummary: () => 'saved', setMyNotes: (id, md) => { rig.store.setNotes(id, { mine: md }); return 'saved' }, run: (tool, args) => rig.mcp.run(tool, args) })
+    await server.apply({ enabled: true, port: 0 })
+    cleanup.push(() => server.close())
+    const url = `http://127.0.0.1:${server.state().port}`
+    const call = async (path: string, init: { method?: string; body?: unknown; token?: string | null } = {}) => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (init.token !== null) headers.Authorization = `Bearer ${init.token ?? TOKEN}`
+      const res = await fetch(url + path, { method: init.method ?? (init.body === undefined ? 'GET' : 'POST'), headers, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) })
+      return { status: res.status, body: await res.json() as any }
+    }
+    return { ...rig, call, server, allowWrites: (v: boolean) => { writes = v } }
+  }
+
+  it('needs the Bearer token on every new route', async () => {
+    const { call, older } = await tools({ writes: true })
+    for (const [path, body] of [['/api/v1/tasks', { text: 'x' }], ['/api/v1/tasks/abc', { text: 'x' }], ['/api/v1/tasks/abc/complete', {}], ['/api/v1/days/2026-11-21', undefined],
+      ['/api/v1/days/2026-11-21/notes', { markdown: 'x' }], ['/api/v1/people/ann%40acme.com', undefined], ['/api/v1/notes', { title: 'x' }], [`/api/v1/meetings/${older.id}/notes`, { markdown: 'x' }]] as const) {
+      expect((await call(path, { body, token: null })).status).toBe(401)
+      expect((await call(path, { body, token: 'mb_' + '1'.repeat(32) })).status).toBe(401)
+    }
+  })
+
+  it('refuses every write with "Allow changes" off (403) and changes nothing; reads still answer', async () => {
+    const { call, store, allowWrites } = await tools()
+    const t = store.createTask({ text: 'Send the deck' })
+    for (const [path, body] of [['/api/v1/tasks', { text: 'x' }], [`/api/v1/tasks/${t.id}`, { text: 'x' }], [`/api/v1/tasks/${t.id}/complete`, {}], ['/api/v1/days/2026-11-21/notes', { markdown: '- [ ] x' }], ['/api/v1/notes', { title: 'x' }]] as const) {
+      const r = await call(path, { body })
+      expect(r.status).toBe(403)
+      expect(r.body.error).toContain('Allow changes')
+    }
+    expect(store.tasks().map((x) => [x.text, x.done])).toEqual([['Send the deck', false]])
+    expect(store.dayNote('2026-11-21', false)).toBeUndefined()
+    expect((await call('/api/v1/days/2026-11-21')).status).toBe(200)
+    allowWrites(true)
+    expect((await call(`/api/v1/tasks/${t.id}/complete`, { body: {} })).body).toMatchObject({ id: t.id, done: true })
+  })
+
+  it('a note open in Yogurt that is busy answers 409, so the client tries again; nothing is written', async () => {
+    const { call, store, older } = await tools({ writes: true, app: { editNote: async () => 'busy' } })
+    const r = await call('/api/v1/days/2026-11-21/notes', { body: { markdown: '- [ ] Water the plants' } })
+    expect(r).toMatchObject({ status: 409, body: { error: expect.stringContaining('busy') } })
+    const n = await call(`/api/v1/meetings/${older.id}/notes`, { body: { markdown: 'new words' } })
+    expect(n.status).toBe(409)
+    expect(store.notesOut(older.id).mine).toBe('travel flat')
+  })
+
+  it('the event stream and the task list send a task without its hidden line id', async () => {
+    const { store, older, server, call } = await tools({ writes: true })
+    store.setNotes(older.id, { mine: '- [ ] Book the venue' })
+    const [task] = store.tasks({ meetingId: older.id })
+    expect(task.anchor).toBeTruthy()
+    let text = ''
+    const req = request({ host: '127.0.0.1', port: server.state().port!, path: '/api/v1/events', headers: { Authorization: `Bearer ${TOKEN}` } }, (res) => { res.setEncoding('utf8'); res.on('data', (c: string) => { text += c }); res.on('error', () => {}) })
+    req.on('error', () => {}); req.end()
+    cleanup.push(() => req.destroy())
+    await expect.poll(() => text).toContain(': connected')
+    store.setTaskDone(task.id, true)
+    await expect.poll(() => text).toContain('event: task.completed')
+    const data = JSON.parse(/event: task\.completed\ndata: (.*)\n/.exec(text)![1])
+    expect(data.task).toMatchObject({ id: task.id, text: 'Book the venue', done: true })
+    expect(data.task).not.toHaveProperty('anchor')
+    expect(text).not.toContain(task.anchor!)
+    const listed = (await call('/api/v1/tasks')).body.tasks.find((t: { id: string }) => t.id === task.id)
+    expect(listed).toMatchObject({ id: task.id, text: 'Book the venue' })
+    expect(listed).not.toHaveProperty('anchor')
+  })
+
+  it('creates, changes, ticks and bins a task the same way the AI-app tools do; the event stream hears it', async () => {
+    const { call, store, older } = await tools({ writes: true })
+    const types: string[] = []
+    const off = appEvents.subscribe((e) => { if (e.type.startsWith('task.')) types.push(e.type) })
+    cleanup.push(off)
+    const made = await call('/api/v1/tasks', { body: { text: 'Send the deck', due: '2026-11-03', priority: 'medium', meeting: older.id } })
+    expect(made).toMatchObject({ status: 200, body: { text: 'Send the deck', due: '2026-11-03', priority: 'medium', meeting: { id: older.id } } })
+    const id = made.body.id
+    expect((await call(`/api/v1/tasks/${id}`, { body: { text: 'Send the new deck' } })).body).toMatchObject({ text: 'Send the new deck' })
+    expect((await call(`/api/v1/tasks/${id}/complete`, { body: { done: true } })).body).toMatchObject({ done: true })
+    expect((await call(`/api/v1/tasks/${id}`, { body: { trash: true } })).body).toEqual({ ok: true, message: expect.stringContaining('task Trash') })
+    expect(store.trashedTasks().map((x) => x.id)).toEqual([id])
+    expect(types).toEqual(['task.created', 'task.updated', 'task.completed'])
+    expect((await call(`/api/v1/tasks/${id}`, { body: { text: 'again' } })).status).toBe(404)
+    expect((await call('/api/v1/tasks', { body: { text: '' } })).status).toBe(400)
+    expect((await call('/api/v1/tasks', { body: ['not', 'an', 'object'] })).status).toBe(400)
+    expect((await call(`/api/v1/tasks/${id}`)).status).toBe(405)
+    // listing stays the GET it was
+    expect((await call('/api/v1/tasks')).status).toBe(200)
+  })
+
+  it('reads a day (events, tasks, its note without line ids) and a person; appends to a day\'s note and makes a note', async () => {
+    const { call, store } = await tools({ writes: true })
+    expect((await call('/api/v1/days/2026-11-21/notes', { body: { markdown: '- [ ] Water the plants' } })).body).toMatchObject({ myNotes: '- [ ] Water the plants' })
+    const day = await call('/api/v1/days/2026-11-21')
+    expect(day.body).toMatchObject({ date: '2026-11-21', events: [expect.objectContaining({ title: 'Pricing sync' })], tasks: [expect.objectContaining({ text: 'Water the plants', day: '2026-11-21' })] })
+    expect(day.body.note.markdown).toBe('- [ ] Water the plants')
+    expect(store.notes(day.body.note.id).mine).toMatch(/ \^t[0-9a-z]{8}$/)
+    expect((await call('/api/v1/days/someday')).status).toBe(400)
+    expect((await call('/api/v1/people/ann%40acme.com')).body).toMatchObject({ name: 'Ann Lee', email: 'ann@acme.com' })
+    expect((await call('/api/v1/people/nobody%40example.com')).status).toBe(404)
+    const note = await call('/api/v1/notes', { body: { title: 'Ideas', markdown: 'First thought' } })
+    expect(note.body).toMatchObject({ title: 'Ideas', myNotes: 'First thought' })
   })
 })

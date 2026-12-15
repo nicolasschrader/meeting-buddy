@@ -1486,5 +1486,21 @@
     "one": "Çöp Kutusu’ndaki toplantılar, notlar ve görevler {count} gün sonra kalıcı olarak silinir.",
     "other": "Çöp Kutusu’ndaki toplantılar, notlar ve görevler {count} gün sonra kalıcı olarak silinir."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Yalnızca ilk {max} dosya listelenir. Dışarıda kalan: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Yalnızca ilk {max} dosya listelenir. Dışarıda kalan: {left}.",
+  "Add to note": "Nota ekle",
+  "Applied": "Uygulandı",
+  "Apply": "Uygula",
+  "Applying…": "Uygulanıyor…",
+  "Ask before applying changes": "Değişiklikleri uygulamadan önce sor",
+  "Change task": "Görevi değiştir",
+  "Change the model in Settings": "Modeli Ayarlar’da değiştir",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy’nin görevlerine ve notlarına önerdiği değişiklikler, sen uygulayana kadar bekler. Kapalıyken, yapay zekâ uygulamaları değişiklik yapabildiği sürece hemen uygulanır. Bir görevi Çöp Kutusu’na taşımak her zaman seni bekler.",
+  "Couldn't apply this change.": "Bu değişiklik uygulanamadı.",
+  "Mark done": "Tamamlandı olarak işaretle",
+  "Mark not done": "Tamamlanmadı olarak işaretle",
+  "On this computer": "Bu bilgisayarda",
+  "Proposed changes": "Önerilen değişiklikler",
+  "Reject": "Reddet",
+  "Rejected": "Reddedildi",
+  "No description": "Açıklama yok"
 }

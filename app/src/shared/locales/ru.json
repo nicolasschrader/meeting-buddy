@@ -1590,5 +1590,21 @@
     "many": "Встречи, заметки и задачи в корзине удаляются навсегда через {count} дней.",
     "other": "Встречи, заметки и задачи в корзине удаляются навсегда через {count} дня."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Показаны только первые {max} файлов. Пропущено: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Показаны только первые {max} файлов. Пропущено: {left}.",
+  "Add to note": "Добавить в заметку",
+  "Applied": "Применено",
+  "Apply": "Применить",
+  "Applying…": "Применение…",
+  "Ask before applying changes": "Спрашивать перед применением изменений",
+  "Change task": "Изменить задачу",
+  "Change the model in Settings": "Сменить модель в настройках",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Изменения, которые Buddy предлагает для ваших задач и заметок, ждут, пока вы их примените. Если выключить, они применяются сразу, пока ИИ-приложениям разрешено вносить изменения. Перемещение задачи в корзину всегда ждёт вашего решения.",
+  "Couldn't apply this change.": "Не удалось применить это изменение.",
+  "Mark done": "Отметить выполненной",
+  "Mark not done": "Отметить невыполненной",
+  "On this computer": "На этом компьютере",
+  "Proposed changes": "Предложенные изменения",
+  "Reject": "Отклонить",
+  "Rejected": "Отклонено",
+  "No description": "Без описания"
 }

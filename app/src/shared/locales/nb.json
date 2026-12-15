@@ -1510,5 +1510,21 @@
     "one": "Møter, notater og oppgaver i papirkurven slettes for godt etter {count} dag.",
     "other": "Møter, notater og oppgaver i papirkurven slettes for godt etter {count} dager."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Bare de første {max} filene vises. Utelatt: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Bare de første {max} filene vises. Utelatt: {left}.",
+  "Add to note": "Legg til i notat",
+  "Applied": "Brukt",
+  "Apply": "Bruk",
+  "Applying…": "Bruker…",
+  "Ask before applying changes": "Spør før endringer brukes",
+  "Change task": "Endre oppgave",
+  "Change the model in Settings": "Bytt modell i Innstillinger",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Endringer Buddy foreslår for oppgavene og notatene dine, venter til du tar dem i bruk. Slått av tas de i bruk med en gang så lenge AI-apper får gjøre endringer. Å flytte en oppgave til papirkurven venter alltid på deg.",
+  "Couldn't apply this change.": "Kunne ikke bruke denne endringen.",
+  "Mark done": "Merk som ferdig",
+  "Mark not done": "Merk som ikke ferdig",
+  "On this computer": "På denne datamaskinen",
+  "Proposed changes": "Foreslåtte endringer",
+  "Reject": "Avvis",
+  "Rejected": "Avvist",
+  "No description": "Ingen beskrivelse"
 }

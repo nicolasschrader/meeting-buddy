@@ -1510,5 +1510,21 @@
     "one": "Möten, anteckningar och uppgifter i papperskorgen raderas för gott efter {count} dag.",
     "other": "Möten, anteckningar och uppgifter i papperskorgen raderas för gott efter {count} dagar."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Bara de första {max} filerna visas. Utelämnade: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Bara de första {max} filerna visas. Utelämnade: {left}.",
+  "Add to note": "Lägg till i anteckning",
+  "Applied": "Tillämpad",
+  "Apply": "Tillämpa",
+  "Applying…": "Tillämpar…",
+  "Ask before applying changes": "Fråga innan ändringar tillämpas",
+  "Change task": "Ändra uppgift",
+  "Change the model in Settings": "Byt modell i Inställningar",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Ändringar som Buddy föreslår för dina uppgifter och anteckningar väntar tills du tillämpar dem. Avstängt tillämpas de direkt så länge AI-appar får göra ändringar. Att flytta en uppgift till papperskorgen väntar alltid på dig.",
+  "Couldn't apply this change.": "Det gick inte att tillämpa ändringen.",
+  "Mark done": "Markera som klar",
+  "Mark not done": "Markera som inte klar",
+  "On this computer": "På den här datorn",
+  "Proposed changes": "Föreslagna ändringar",
+  "Reject": "Avvisa",
+  "Rejected": "Avvisad",
+  "No description": "Ingen beskrivning"
 }

@@ -1548,5 +1548,21 @@
     "one": "Les réunions, notes et tâches de la corbeille sont supprimées définitivement après {count} jour.",
     "other": "Les réunions, notes et tâches de la corbeille sont supprimées définitivement après {count} jours."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Seuls les {max} premiers fichiers sont listés. Laissés de côté : {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Seuls les {max} premiers fichiers sont listés. Laissés de côté : {left}.",
+  "Add to note": "Ajouter à la note",
+  "Applied": "Appliquée",
+  "Apply": "Appliquer",
+  "Applying…": "Application…",
+  "Ask before applying changes": "Demander avant d’appliquer les changements",
+  "Change task": "Modifier la tâche",
+  "Change the model in Settings": "Changer de modèle dans les Réglages",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Les changements que Buddy propose pour vos tâches et notes attendent que vous les appliquiez. Désactivé, ils s’appliquent aussitôt tant que les apps d’IA peuvent faire des changements. Mettre une tâche à la corbeille attend toujours votre accord.",
+  "Couldn't apply this change.": "Impossible d’appliquer ce changement.",
+  "Mark done": "Marquer comme faite",
+  "Mark not done": "Marquer comme non faite",
+  "On this computer": "Sur cet ordinateur",
+  "Proposed changes": "Changements proposés",
+  "Reject": "Refuser",
+  "Rejected": "Refusée",
+  "No description": "Aucune description"
 }

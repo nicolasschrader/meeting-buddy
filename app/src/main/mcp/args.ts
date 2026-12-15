@@ -2,9 +2,14 @@
  * What another app's model sends is checked strictly before Yogurt acts on it: a wrong type, a value too long or a
  * list too big is refused in plain words the model can act on, never half-done. Text here goes to that model, in English.
  */
+import { noonOf } from '../tasks'
 
 /** a plain answer for the other app's model, not a crash: handle() turns it into an error result */
 export class Refusal extends Error {}
+/** a refusal because the meeting, task or person asked for isn't there (the local API's 404) */
+export class Missing extends Refusal {}
+/** a refusal because what it would change is busy just now: the same call later can work (the local API's 409) */
+export class Busy extends Refusal {}
 
 export type Args = Record<string, unknown>
 
@@ -57,13 +62,19 @@ export function time(a: Args, key: string, o: { required?: boolean } = {}): numb
   return ms
 }
 
+/** "2026-11-03T15:00:00Z" as ms: ISO only, on a day the calendar has; with no zone it is the person's own clock */
+export function isoTime(s: string): number | undefined {
+  const m = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?$/.exec(s)
+  const ms = m && noonOf(m[1]) !== undefined ? Date.parse(s) : NaN
+  return Number.isFinite(ms) ? ms : undefined
+}
+
 /** "2026-11-03" is that day where the person is (midday, so no time zone moves it a day); a full ISO time is its own day */
 export function day(a: Args, key: string, o: { required?: boolean } = {}): number | undefined {
   const s = str(a, key, { max: 64, required: o.required })
   if (s === undefined) return undefined
-  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
-  const ms = ymd ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12).getTime() : Date.parse(s)
-  if (!Number.isFinite(ms)) throw new Refusal(`${key} must be a date, like 2026-11-03.`)
+  const ms = noonOf(s) ?? isoTime(s)
+  if (ms === undefined) throw new Refusal(`${key} must be a date, like 2026-11-03.`)
   return ms
 }
 

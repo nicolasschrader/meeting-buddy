@@ -20,14 +20,27 @@ import { AUDIO_SPEAKER } from '../../shared/audioUpload'
  * - folder [folder id]: { id, name, createdAt }
  * - folderMembers [folder id]: { folderId, meetingIds }: trashed meetings stay listed (a restore puts them back).
  * - people [email]: { email, displayName }: a name the person gave someone, null for none.
+ * - task [task id]: { id, meetingId, dayKey, text, done, owner, dueAt, hasDueTime, priority, completedAt }: meetingId null for
+ *   one of its own (the Inbox) or a day's (dayKey "2026-12-13" then: the day note itself stays on this Mac); dueAt ms or
+ *   null; priority 0 (none), 1 high, 2 medium, 3 low. A task hidden while typed or in the task Trash comes as deleted.
  * A thing that no longer exists comes as { entity, id, deleted: true }, a meeting deleted for good from the Trash too.
  *
  * pull replies { changes, cursor, more, epoch }: epoch is a random id made once per log (companion_meta). A phone whose
  * kept epoch differs (this Mac's database was replaced or started afresh) drops its cursor and pulls from 0.
+ * Task records go only to a phone that says it knows them (tasks: true on hello and pull): its epoch is another one, so
+ * a phone that learns tasks pulls everything from 0 once and gets the tasks an older build skipped.
  */
-export type Entity = 'meeting' | 'notes' | 'segments' | 'folder' | 'folderMembers' | 'people'
+export type Entity = 'meeting' | 'notes' | 'segments' | 'folder' | 'folderMembers' | 'people' | 'task'
 export type Change = { entity: Entity; id: string; deleted?: true; record?: object }
 export type Op = { kind: 'setMine' | 'rename' | 'addToFolder' | 'removeFromFolder' | 'trash' | 'restore'; meetingId: string; folderId?: string; text?: string; title?: string; baseHash?: string }
+/** toggleTask: { taskId, done }. addTask: { taskId (the phone's new id, so a resend adds it once), text, meetingId? } */
+export type TaskOp = { kind: 'toggleTask'; taskId: string; done: boolean } | { kind: 'addTask'; taskId: string; text: string; meetingId?: string }
+export type TaskOpDeps = {
+  /** ticks it the way the rail does: an open note's editor ticks its line, else the store writes the line */
+  tickTask: (taskId: string, done: boolean) => Promise<boolean>
+  /** the windows read tasks again */
+  tasksChanged?: () => void
+}
 export type OpDeps = {
   /** saves My notes the way the editor does (the notes module), so an open note shows the phone's text */
   notesRewrite: (meetingId: string, mine: string) => void
@@ -74,6 +87,14 @@ function record(store: Store, entity: Entity, id: string): object | undefined {
       const p = store.db.prepare('SELECT email, display_name FROM people WHERE email = ?').get(id)
       return p && { email: String(p.email), displayName: p.display_name == null ? null : String(p.display_name) }
     }
+    case 'task': {
+      const t = store.task(id)
+      // a meeting's in the Trash go with it (the Trash brings them back)
+      if (!t || (t.meetingId && store.meeting(t.meetingId)?.trashedAt != null)) return undefined
+      const day = t.meetingKind === 'day' && t.meetingId ? store.db.prepare('SELECT day_key FROM meetings WHERE id = ?').get(t.meetingId)?.day_key ?? null : null
+      return { id: t.id, meetingId: t.meetingKind === 'day' ? null : t.meetingId, dayKey: day == null ? null : String(day), text: t.text, done: t.done, owner: t.owner,
+        dueAt: t.dueAt ?? null, hasDueTime: !!t.hasDueTime, priority: t.priority ?? 0, completedAt: t.completedAt }
+    }
   }
 }
 
@@ -85,10 +106,10 @@ export const PAGE_BYTES = 1_000_000
  * The changes after `since`, oldest first, at most `limit` (clamped to 1..PAGE_MAX) and about PAGE_BYTES; cursor is
  * the `since` for the next pull. epoch names this log: when it differs from the one the phone kept, it pulls from 0.
  */
-export function changesSince(store: Store, since: number, limit: number): { changes: Change[]; cursor: number; more: boolean; epoch: string } {
+export function changesSince(store: Store, since: number, limit: number, o: { tasks?: boolean } = {}): { changes: Change[]; cursor: number; more: boolean; epoch: string } {
   const max = Math.min(PAGE_MAX, Math.max(1, Math.floor(limit) || 1))
-  const epoch = String(store.db.prepare("SELECT value FROM companion_meta WHERE key = 'epoch'").get()?.value)
-  const rows = store.db.prepare('SELECT seq, entity, entity_id FROM companion_changes WHERE seq > ? ORDER BY seq LIMIT ?').all(since, max + 1)
+  const epoch = String(store.db.prepare("SELECT value FROM companion_meta WHERE key = 'epoch'").get()?.value) + (o.tasks ? ':tasks' : '')
+  const rows = store.db.prepare(`SELECT seq, entity, entity_id FROM companion_changes WHERE seq > ?${o.tasks ? '' : " AND entity != 'task'"} ORDER BY seq LIMIT ?`).all(since, max + 1)
   const changes: Change[] = []
   let cursor = since, bytes = 0
   for (const r of rows.slice(0, max)) {
@@ -100,6 +121,26 @@ export function changesSince(store: Store, since: number, limit: number): { chan
     changes.push(change); bytes += size; cursor = Number(r.seq)
   }
   return { changes, cursor, more: rows.some((r) => Number(r.seq) > cursor), epoch }
+}
+
+/** A task ticked or added on the phone, the way the rail ticks and adds one. Throws 'gone' or 'bad-op'. */
+export async function applyTaskOp(store: Store, op: TaskOp, deps: TaskOpDeps): Promise<{ applied: true }> {
+  if (op.kind === 'toggleTask') {
+    if (!store.task(op.taskId)) throw new Error('gone')
+    if (!(await deps.tickTask(op.taskId, op.done))) throw new Error('gone')
+    return { applied: true }
+  }
+  // sent again after a dropped connection: added once
+  if (store.db.prepare('SELECT 1 FROM meeting_tasks WHERE id = ?').get(op.taskId)) return { applied: true }
+  const text = op.text.replace(/\s+/g, ' ').trim()
+  if (!text) throw new Error('bad-op')
+  if (op.meetingId) {
+    const m = store.meeting(op.meetingId)
+    if (!m || m.trashedAt != null || m.kind === 'day') throw new Error('gone')
+  }
+  store.createTask({ id: op.taskId, meetingId: op.meetingId ?? null, text })
+  deps.tasksChanged?.()
+  return { applied: true }
 }
 
 /** An edit from the phone, through the same functions the desktop's own UI uses. Throws 'gone', 'recording' or 'bad-op'. */

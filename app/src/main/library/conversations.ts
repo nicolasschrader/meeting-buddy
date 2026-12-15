@@ -48,6 +48,8 @@ type Deps = {
   agentEnabled?: () => boolean
   locale?: () => string | undefined
   now?: () => number
+  /** the agent asked to change a task or note: shown to the person to apply (proposals.ts); what the model is told. Only for ask's propose */
+  propose?: (tool: string, args: unknown) => Promise<string>
 }
 
 /**
@@ -113,7 +115,8 @@ export function hookConversations(p: Deps) {
   }
 
   /** Resuming or regenerating keeps the saved turn, its scope and only the history before it. */
-  function ask(id: string | null, raw: string, o: { scope?: string[] } = {}, resume?: number): { id: string; done: Promise<void>; waitsForTranscript?: true } {
+  /** propose: the person's own question, so the agent may propose changes; never another app's or the phone's */
+  function ask(id: string | null, raw: string, o: { scope?: string[]; propose?: boolean } = {}, resume?: number): { id: string; done: Promise<void>; waitsForTranscript?: true } {
     const question = raw.trim().slice(0, 4000)
     if (id && !p.library.conversation(id)) throw new Error('Conversation not found')
     if (id && running.has(id)) throw new Error('An answer is already running')
@@ -186,7 +189,7 @@ export function hookConversations(p: Deps) {
           const got = await runAgent({
             tools: createAskTools(p, { now: now(), scope, locale: p.locale?.() }),
             model: { contextSize: llm.contextSize, count: llm.count, turn: llm.agent },
-            question, history, follow: followOn(done.at(-1)), now: now(), signal, ...(p.onProcessor?.() ? { budgetMs: AGENT_CPU_MS } : {}),
+            question, history, follow: followOn(done.at(-1)), now: now(), signal, ...(p.onProcessor?.() ? { budgetMs: AGENT_CPU_MS } : {}), ...(o.propose && p.propose ? { propose: p.propose } : {}),
             onRead: p.onAgentRead,
             onStep: step => { if (!over) { turn.steps = recordAgentStep(turn.steps ?? [], step); flush() } },
             onSources: sources => { turn.sources = sources; later() },
@@ -278,12 +281,12 @@ export function hookConversations(p: Deps) {
   const api = {
     list,
     view,
-    ask: (id: string | null, raw: string, o: { scope?: string[] } = {}) => ask(id, raw, o),
+    ask: (id: string | null, raw: string, o: { scope?: string[]; propose?: boolean } = {}) => ask(id, raw, o),
     regenerate(id: string, turnId: number) {
       if (!p.betaEnabled?.()) throw new Error('Ask beta is off')
       const turn = turns(id).find(t => t.id === turnId)
       if (!turn) throw new Error('Turn not found')
-      return ask(id, turn.question, {}, turnId)
+      return ask(id, turn.question, { propose: true }, turnId)
     },
     context(id: string, chips: import('../../shared/askContext').ContextChip[]) {
       if (running.has(id)) throw new Error('Wait for the current answer before changing context')

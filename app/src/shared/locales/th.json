@@ -1414,5 +1414,21 @@
   "Imported before": "นำเข้าแล้วก่อนหน้านี้",
   "Not readable as text": "อ่านเป็นข้อความไม่ได้",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "การประชุม โน้ต และงานในถังขยะจะถูกลบถาวรหลังจาก {count} วัน",
-  "Only the first {max} files are listed. Left out: {left}.": "แสดงเฉพาะ {max} ไฟล์แรก ไม่ได้รวม: {left}"
+  "Only the first {max} files are listed. Left out: {left}.": "แสดงเฉพาะ {max} ไฟล์แรก ไม่ได้รวม: {left}",
+  "Add to note": "เพิ่มลงในโน้ต",
+  "Applied": "นำไปใช้แล้ว",
+  "Apply": "นำไปใช้",
+  "Applying…": "กำลังนำไปใช้…",
+  "Ask before applying changes": "ถามก่อนนำการเปลี่ยนแปลงไปใช้",
+  "Change task": "เปลี่ยนงาน",
+  "Change the model in Settings": "เปลี่ยนโมเดลในการตั้งค่า",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "การเปลี่ยนแปลงที่ Buddy เสนอสำหรับงานและโน้ตของคุณจะรอจนกว่าคุณจะนำไปใช้ หากปิดไว้ จะนำไปใช้ทันทีตราบใดที่แอป AI ได้รับอนุญาตให้ทำการเปลี่ยนแปลง การย้ายงานไปที่ถังขยะจะรอคุณเสมอ",
+  "Couldn't apply this change.": "ไม่สามารถนำการเปลี่ยนแปลงนี้ไปใช้ได้",
+  "Mark done": "ทำเครื่องหมายว่าเสร็จแล้ว",
+  "Mark not done": "ทำเครื่องหมายว่ายังไม่เสร็จ",
+  "On this computer": "บนคอมพิวเตอร์เครื่องนี้",
+  "Proposed changes": "การเปลี่ยนแปลงที่เสนอ",
+  "Reject": "ปฏิเสธ",
+  "Rejected": "ปฏิเสธแล้ว",
+  "No description": "ไม่มีคำอธิบาย"
 }

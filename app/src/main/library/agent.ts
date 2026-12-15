@@ -2,7 +2,8 @@ import type { ChatHistoryItem, ChatModelFunctions, LlamaTextJSON } from 'node-ll
 import type { LibrarySource } from '../../shared/types'
 import { recordAgentStep, type AgentMeeting, type AgentStep } from '../../shared/askAgent'
 import type { History } from './prompt'
-import { agentInstructions, agentQuestion } from './agentPrompt'
+import { agentInstructions, agentProposalInstructions, agentQuestion } from './agentPrompt'
+import { proposalTools } from './proposalTools'
 import { askTools, ReadArgumentError, type ReadSelection, type AskTools, type ToolResult } from './agentTools'
 import { citedIn, normalizeCitations, tidyAgentCitations as tidyCitations } from '../../shared/citations'
 import { t, language } from '../../shared/i18n'
@@ -44,7 +45,9 @@ async function untilStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T
 
 export async function runAgent(o: { tools: AskTools; model: AgentModel; question: string; history: History; follow?: string[]; now: number; signal?: AbortSignal; onRead?: (trace: AgentReadTrace) => void; onStep?: (s: AgentStep) => void; onSources?: (s: LibrarySource[]) => void; onToken?: (text: string) => void; onReset?: () => void; clock?: () => number
   /** how long it may take; longer when the notes model runs without the graphics card (#272) */
-  budgetMs?: number }) {
+  budgetMs?: number
+  /** a change tool called: shown to the person as a proposed change; what the model is told back */
+  propose?: (name: string, args: unknown) => Promise<string> }) {
   const budget = o.budgetMs ?? AGENT_MS
   const clock = o.clock ?? performance.now.bind(performance), start = clock()
   const deadline = new AbortController(), timer = setTimeout(() => deadline.abort(), budget)
@@ -143,7 +146,17 @@ export async function runAgent(o: { tools: AskTools; model: AgentModel; question
       const ids = head.scoped ? head.searchIds : head.followed && head.searchIds?.length === 1 && sources.length > 0 ? head.searchIds : []
       return ids?.find(id => !supplementedIds.has(id) && !sources.some(s => s.meetingId === id && s.atMs !== null))
     }
+    const instructions = o.propose ? agentProposalInstructions : agentInstructions
     const execute = async (call: AgentCall, allowed: boolean, origin?: AgentReadTrace['origin']) => {
+      if (o.propose && call.name in proposalTools) {
+        // never run here: the person applies it, exactly as proposed
+        const packed = allowed ? await o.propose(call.name, call.args) : 'Tool round limit reached. Answer from existing sources.'
+        // a change asked for is what the turn needed: no search is owed before the answer
+        if (allowed) searched = true
+        o.onRead?.({ name: call.name, args: call.args, status: allowed ? 'executed' : 'skipped', result: packed })
+        remaining -= (await count([packed]))[0]
+        return packed
+      }
       const trace: AgentReadTrace = { name: call.name, args: call.args, status: 'skipped', ...(origin ? { origin } : {}) }
       let packed: string | Awaited<ReturnType<typeof pack>> = 'Tool round limit reached. Answer from existing sources.'
       if (allowed && remaining >= 400 && !signal.aborted && clock() - start < budget - 10000) {
@@ -190,7 +203,7 @@ export async function runAgent(o: { tools: AskTools; model: AgentModel; question
     const taskTokens = (await count([task]))[0]
     remaining -= taskTokens
     const promptOf = () => agentQuestion(question, recent, o.now)
-    const instructionsTokens = (await count([agentInstructions]))[0]
+    const instructionsTokens = (await count([instructions]))[0]
     while (recent.length && (await count([promptOf()]))[0] + instructionsTokens > remaining / 2) recent.shift()
     const prompt = promptOf()
     remaining -= (await count([prompt]))[0] + instructionsTokens
@@ -205,7 +218,7 @@ export async function runAgent(o: { tools: AskTools; model: AgentModel; question
     for (const source of sources) step({ kind: 'summary', title: source.title, meetings: [{ meetingId: source.meetingId, title: source.title, startedAt: source.startedAt }] })
     if (periodPack?.shortened) step({ kind: 'shortened' })
     const recap = !!head.period?.recap && !mustSearch
-    let history: ChatHistoryItem[] = [{ type: 'system', text: agentInstructions }, { type: 'user', text: prompt + '\n<initial_sources>\n' + headText + '\n</initial_sources>\n' + (recap ? 'The date range was resolved in code. Recap every meeting represented above, group related events, and cite their sources. Do not search for a topic quoted inside a summary.\n' : '') + task }, { type: 'model', response: [] }]
+    let history: ChatHistoryItem[] = [{ type: 'system', text: instructions }, { type: 'user', text: prompt + '\n<initial_sources>\n' + headText + '\n</initial_sources>\n' + (recap ? 'The date range was resolved in code. Recap every meeting represented above, group related events, and cite their sources. Do not search for a topic quoted inside a summary.\n' : '') + task }, { type: 'model', response: [] }]
     while (!signal.aborted) {
       const final = recap || recovering || supplemented || rounds >= AGENT_ROUNDS || exploration.signal.aborted || clock() - start >= budget - 10000 || remaining < 400
       if (final && mustSearch && !searched) throw new Error('The search did not finish before the answer budget ended')
@@ -217,7 +230,7 @@ export async function runAgent(o: { tools: AskTools; model: AgentModel; question
       streamed = ''
       canStream = (searched || final) && !recovering && !unreadContext()
       let result: AgentResponse
-      try { result = await untilStopped(o.model.turn({ history, ...(final ? {} : { tools: askTools, requireSearch: mustSearch && !searched }), maxTokens: 1024 }, text => { if (!signal.aborted && (final || !exploring.aborted)) { streamed += text; if (canStream) o.onToken?.(text) } }, final ? signal : exploring), final ? signal : exploring) } catch (e) {
+      try { result = await untilStopped(o.model.turn({ history, ...(final ? {} : { tools: o.propose ? { ...askTools, ...proposalTools } : askTools, requireSearch: mustSearch && !searched }), maxTokens: 1024 }, text => { if (!signal.aborted && (final || !exploring.aborted)) { streamed += text; if (canStream) o.onToken?.(text) } }, final ? signal : exploring), final ? signal : exploring) } catch (e) {
         if (signal.aborted || !exploration.signal.aborted || final) throw e
         o.onReset?.()
         continue

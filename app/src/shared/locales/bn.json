@@ -1486,5 +1486,21 @@
     "one": "ট্র্যাশে থাকা মিটিং, নোট ও কাজ {count} দিন পরে চিরতরে মুছে যায়।",
     "other": "ট্র্যাশে থাকা মিটিং, নোট ও কাজ {count} দিন পরে চিরতরে মুছে যায়।"
   },
-  "Only the first {max} files are listed. Left out: {left}.": "শুধু প্রথম {max}টি ফাইল দেখানো হয়েছে। বাদ পড়েছে: {left}।"
+  "Only the first {max} files are listed. Left out: {left}.": "শুধু প্রথম {max}টি ফাইল দেখানো হয়েছে। বাদ পড়েছে: {left}।",
+  "Add to note": "নোটে যোগ করুন",
+  "Applied": "প্রয়োগ করা হয়েছে",
+  "Apply": "প্রয়োগ করুন",
+  "Applying…": "প্রয়োগ করা হচ্ছে…",
+  "Ask before applying changes": "পরিবর্তন প্রয়োগের আগে জিজ্ঞেস করুন",
+  "Change task": "টাস্ক পরিবর্তন করুন",
+  "Change the model in Settings": "সেটিংসে মডেল পরিবর্তন করুন",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy আপনার কাজ ও নোটে যে পরিবর্তনগুলো প্রস্তাব করে, সেগুলো আপনি প্রয়োগ না করা পর্যন্ত অপেক্ষা করে। বন্ধ থাকলে, AI অ্যাপগুলোর পরিবর্তন করার অনুমতি থাকা পর্যন্ত সেগুলো সঙ্গে সঙ্গে প্রয়োগ হয়। কোনো কাজ ট্র্যাশে সরানো সবসময় আপনার জন্য অপেক্ষা করে।",
+  "Couldn't apply this change.": "এই পরিবর্তনটি প্রয়োগ করা যায়নি।",
+  "Mark done": "সম্পন্ন হিসেবে চিহ্নিত করুন",
+  "Mark not done": "অসম্পন্ন হিসেবে চিহ্নিত করুন",
+  "On this computer": "এই কম্পিউটারে",
+  "Proposed changes": "প্রস্তাবিত পরিবর্তন",
+  "Reject": "প্রত্যাখ্যান করুন",
+  "Rejected": "প্রত্যাখ্যাত",
+  "No description": "কোনো বিবরণ নেই"
 }

@@ -1414,5 +1414,21 @@
   "Imported before": "이미 가져옴",
   "Not readable as text": "텍스트로 읽을 수 없음",
   "Meetings, notes and tasks in the Trash are deleted for good after {count} days.": "휴지통에 있는 회의, 메모, 할 일은 {count}일 후 영구적으로 삭제됩니다.",
-  "Only the first {max} files are listed. Left out: {left}.": "처음 {max}개 파일만 표시됩니다. 제외됨: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "처음 {max}개 파일만 표시됩니다. 제외됨: {left}.",
+  "Add to note": "메모에 추가",
+  "Applied": "적용됨",
+  "Apply": "적용",
+  "Applying…": "적용 중…",
+  "Ask before applying changes": "변경 사항 적용 전에 묻기",
+  "Change task": "작업 변경",
+  "Change the model in Settings": "설정에서 모델 변경",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Buddy가 작업과 메모에 제안한 변경 사항은 사용자가 적용할 때까지 대기합니다. 끄면 AI 앱의 변경이 허용된 동안 바로 적용됩니다. 작업을 휴지통으로 옮기는 것은 항상 사용자를 기다립니다.",
+  "Couldn't apply this change.": "이 변경 사항을 적용하지 못했습니다.",
+  "Mark done": "완료로 표시",
+  "Mark not done": "미완료로 표시",
+  "On this computer": "이 컴퓨터에서",
+  "Proposed changes": "제안된 변경 사항",
+  "Reject": "거절",
+  "Rejected": "거절됨",
+  "No description": "설명 없음"
 }

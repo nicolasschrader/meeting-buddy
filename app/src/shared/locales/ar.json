@@ -1649,5 +1649,21 @@
     "many": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد {count} يومًا.",
     "other": "تُحذف الاجتماعات والملاحظات والمهام في سلة المهملات نهائيًا بعد {count} يوم."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "تظهر أول {max} ملفًا فقط. المستبعد: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "تظهر أول {max} ملفًا فقط. المستبعد: {left}.",
+  "Add to note": "إضافة إلى الملاحظة",
+  "Applied": "تم التطبيق",
+  "Apply": "تطبيق",
+  "Applying…": "جارٍ التطبيق…",
+  "Ask before applying changes": "السؤال قبل تطبيق التغييرات",
+  "Change task": "تغيير المهمة",
+  "Change the model in Settings": "غيّر النموذج من الإعدادات",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "تنتظر التغييرات التي يقترحها Buddy على مهامك وملاحظاتك حتى تطبّقها. عند الإيقاف، تُطبَّق فورًا ما دامت تطبيقات الذكاء الاصطناعي مسموحًا لها بإجراء تغييرات. نقل مهمة إلى سلة المهملات ينتظرك دائمًا.",
+  "Couldn't apply this change.": "تعذّر تطبيق هذا التغيير.",
+  "Mark done": "وضع علامة كمنجزة",
+  "Mark not done": "وضع علامة كغير منجزة",
+  "On this computer": "على هذا الكمبيوتر",
+  "Proposed changes": "تغييرات مقترحة",
+  "Reject": "رفض",
+  "Rejected": "مرفوض",
+  "No description": "بلا وصف"
 }

@@ -4,7 +4,7 @@
     "2025-03-26",
     "2024-11-05"
   ],
-  "instructions": "Yogurt holds the person's meeting notes, transcripts and recordings on this computer. Use list_meetings or search to find a meeting, then get_meeting, get_transcript or get_audio. With changes allowed in Yogurt's Settings, it can also file and edit meetings, take notes of a call, and bring in meetings from other notes apps (create_meeting).",
+  "instructions": "Yogurt holds the person's meeting notes, transcripts and recordings on this computer. Use list_meetings or search to find a meeting, then get_meeting, get_transcript or get_audio. list_tasks and get_day read the person's tasks and day. With changes allowed in Yogurt's Settings, it can also file and edit meetings, add and tick tasks, take notes of a call, and bring in meetings from other notes apps (create_meeting).",
   "tools": [
     {
       "name": "list_folders",
@@ -230,6 +230,84 @@
         },
         "required": [
           "date"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "The person's tasks, from meetings' next steps, \"- [ ]\" lines in notes and days, and their own: id, text, done, owner, due (a day, or an ISO time), priority, waiting, description, the meeting it came from or the day it is on. Open ones only unless done is given. Optional due_from and due_to (days, to exclusive), person (owner's name or email), meeting (id) and folder narrow it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "description": "true: done tasks only; false: open ones (default)"
+          },
+          "due_from": {
+            "type": "string",
+            "description": "A day, like 2026-11-03"
+          },
+          "due_to": {
+            "type": "string",
+            "description": "A day, like 2026-11-03"
+          },
+          "person": {
+            "type": "string"
+          },
+          "meeting": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string",
+            "description": "Only meetings in this folder: its id or name, from list_folders"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Most to return (default 50, at most 500)"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_day",
+      "description": "One day as the person plans it: the calendar's events (as calendar_day gives them), the tasks due that day (done ones too) and those overdue, and the day's own note (its Markdown, null when there is none). Today when date is left out.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "A day, like 2026-11-03"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_person",
+      "description": "One person, by email or full name (from list_people): their name, email, company, role, phone, the notes the person keeps on them, the meetings and notes with them, and their open tasks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person"
         ]
       },
       "annotations": {
@@ -1046,6 +1124,148 @@
         },
         "required": [
           "language"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_task",
+      "description": "Adds a task of the person's own (in their Inbox), optionally due on a day or at a time, with a priority, and for a meeting or note. Gives the task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What to do, at most 2000 characters"
+          },
+          "due": {
+            "type": "string",
+            "description": "When it is due: a day like 2026-11-03, or a time like 2026-11-03T15:00:00Z (\"\" for none)"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "none",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "meeting": {
+            "type": "string",
+            "description": "The meeting or note it is for: its id, from list_meetings or list_notes"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_task",
+      "description": "Changes a task: its words (its line in a note changes too), due day or time, priority, description, or whether it waits on someone. trash: true moves it to the task Trash, where the person can restore it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The task id, from list_tasks or get_day"
+          },
+          "text": {
+            "type": "string",
+            "description": "At most 2000 characters"
+          },
+          "due": {
+            "type": "string",
+            "description": "When it is due: a day like 2026-11-03, or a time like 2026-11-03T15:00:00Z (\"\" for none)"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "none",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Notes under the task (\"\" for none)"
+          },
+          "waiting": {
+            "type": "boolean"
+          },
+          "trash": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "complete_task",
+      "description": "Ticks a task done (done: false opens it again). Its \"- [ ]\" line in a note is ticked with it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The task id, from list_tasks or get_day"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "append_to_note",
+      "description": "Adds Markdown after the person's own notes of a meeting or note (id), or of a day's note (date: made when there is none). \"- [ ]\" lines become tasks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The meeting or note id, from list_meetings, list_notes or get_day"
+          },
+          "date": {
+            "type": "string",
+            "description": "A day like 2026-11-03, instead of id"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
         ]
       },
       "annotations": {

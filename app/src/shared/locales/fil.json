@@ -1501,5 +1501,21 @@
     "one": "Ang mga meeting, tala, at gawain sa Basurahan ay permanenteng binubura pagkalipas ng {count} araw.",
     "other": "Ang mga meeting, tala, at gawain sa Basurahan ay permanenteng binubura pagkalipas ng {count} araw."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Ang unang {max} file lang ang nakalista. Hindi isinama: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Ang unang {max} file lang ang nakalista. Hindi isinama: {left}.",
+  "Add to note": "Idagdag sa note",
+  "Applied": "Nailapat na",
+  "Apply": "Ilapat",
+  "Applying…": "Inilalapat…",
+  "Ask before applying changes": "Magtanong bago ilapat ang mga pagbabago",
+  "Change task": "Baguhin ang gawain",
+  "Change the model in Settings": "Palitan ang model sa Settings",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Ang mga pagbabagong iminumungkahi ni Buddy sa iyong mga gawain at tala ay naghihintay hanggang ilapat mo ang mga ito. Kapag naka-off, agad itong nailalapat habang pinapayagan ang mga AI app na gumawa ng pagbabago. Ang paglipat ng gawain sa Basurahan ay laging naghihintay sa iyo.",
+  "Couldn't apply this change.": "Hindi mailapat ang pagbabagong ito.",
+  "Mark done": "Markahang tapos na",
+  "Mark not done": "Markahang hindi pa tapos",
+  "On this computer": "Sa computer na ito",
+  "Proposed changes": "Mga iminumungkahing pagbabago",
+  "Reject": "Tanggihan",
+  "Rejected": "Tinanggihan",
+  "No description": "Walang paglalarawan"
 }

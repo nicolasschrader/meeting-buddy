@@ -1590,5 +1590,21 @@
     "many": "Зустрічі, нотатки й завдання в кошику видаляються назавжди через {count} днів.",
     "other": "Зустрічі, нотатки й завдання в кошику видаляються назавжди через {count} дні."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Показано лише перші {max} файлів. Пропущено: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Показано лише перші {max} файлів. Пропущено: {left}.",
+  "Add to note": "Додати до нотатки",
+  "Applied": "Застосовано",
+  "Apply": "Застосувати",
+  "Applying…": "Застосування…",
+  "Ask before applying changes": "Питати перед застосуванням змін",
+  "Change task": "Змінити завдання",
+  "Change the model in Settings": "Змінити модель у Параметрах",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Зміни, які Buddy пропонує для ваших завдань і нотаток, чекають, доки ви їх застосуєте. Якщо вимкнути, вони застосовуються одразу, поки ШІ-застосункам дозволено вносити зміни. Переміщення завдання в Кошик завжди чекає на вас.",
+  "Couldn't apply this change.": "Не вдалося застосувати цю зміну.",
+  "Mark done": "Позначити виконаним",
+  "Mark not done": "Позначити невиконаним",
+  "On this computer": "На цьому комп’ютері",
+  "Proposed changes": "Запропоновані зміни",
+  "Reject": "Відхилити",
+  "Rejected": "Відхилено",
+  "No description": "Без опису"
 }

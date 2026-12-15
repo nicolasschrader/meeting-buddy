@@ -1510,5 +1510,21 @@
     "one": "Vergaderingen, notities en taken in de prullenmand worden na {count} dag definitief verwijderd.",
     "other": "Vergaderingen, notities en taken in de prullenmand worden na {count} dagen definitief verwijderd."
   },
-  "Only the first {max} files are listed. Left out: {left}.": "Alleen de eerste {max} bestanden staan erbij. Weggelaten: {left}."
+  "Only the first {max} files are listed. Left out: {left}.": "Alleen de eerste {max} bestanden staan erbij. Weggelaten: {left}.",
+  "Add to note": "Aan notitie toevoegen",
+  "Applied": "Toegepast",
+  "Apply": "Toepassen",
+  "Applying…": "Toepassen…",
+  "Ask before applying changes": "Vragen voor wijzigingen worden toegepast",
+  "Change task": "Taak wijzigen",
+  "Change the model in Settings": "Model wijzigen in Instellingen",
+  "Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.": "Wijzigingen die Buddy voorstelt voor je taken en notities wachten tot je ze toepast. Uitgeschakeld worden ze meteen toegepast zolang AI-apps wijzigingen mogen aanbrengen. Een taak naar de prullenmand verplaatsen wacht altijd op jou.",
+  "Couldn't apply this change.": "Deze wijziging kon niet worden toegepast.",
+  "Mark done": "Markeren als klaar",
+  "Mark not done": "Markeren als niet klaar",
+  "On this computer": "Op deze computer",
+  "Proposed changes": "Voorgestelde wijzigingen",
+  "Reject": "Afwijzen",
+  "Rejected": "Afgewezen",
+  "No description": "Geen beschrijving"
 }

@@ -74,3 +74,28 @@ export function AiApps() {
     </>
   )
 }
+
+/** Settings › AI: whether the changes Buddy proposes in its panel wait for the person to apply them (on unless turned off) */
+export function AssistantChanges() {
+  const [on, setOn] = useState<boolean>()
+  const refresh = useCallback(() => { void window.yogurt.proposals.confirm().then(setOn) }, [])
+  useEffect(refresh, [refresh])
+  const change = useSettingSave('assistant-confirm-retry', refresh)
+  const toggle = () => { if (on !== undefined) void change.save(async () => setOn(await window.yogurt.proposals.setConfirm(!on))) }
+  return (
+    <>
+      <h2 className="settings-section-heading">{t('Ask Buddy')}</h2>
+      <LoadingContent pending={on === undefined} testId="assistant-loading"><div className="settings-group">
+        <div className="settings-row">
+          <div className="settings-row-copy">
+            <p className="settings-label">{t('Ask before applying changes')}</p>
+            <p className="settings-description">{t('Changes Buddy proposes to your tasks and notes wait for you to apply them. Turned off, they apply at once while AI apps may make changes. Moving a task to the Trash always waits for you.')}</p>
+          </div>
+          <SettingsToggle data-testid="assistant-confirm-toggle" role="switch" aria-checked={!!on} aria-label={t('Ask before applying changes')} onClick={toggle} className="settings-toggle">
+            <span className="settings-toggle-knob" />
+          </SettingsToggle>
+        </div>
+      </div></LoadingContent>
+    </>
+  )
+}

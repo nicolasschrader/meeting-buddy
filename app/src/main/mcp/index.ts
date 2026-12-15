@@ -57,5 +57,5 @@ export async function hookMcp(d: {
   ipcMain.handle('mcp:status', status)
   ipcMain.handle('mcp:set', (_e, on: unknown) => { d.setEnabled(on === true); return status() })
   ipcMain.handle('mcp:set-changes', (_e, on: unknown) => { d.setChangesEnabled(on === true); return status() })
-  return { close: () => server?.close() }
+  return { close: () => server?.close(), run: mcp.run }
 }
