@@ -1394,11 +1394,11 @@ ${NOTES_INDEX}
     const tasks = rows.map(toTask)
     return person ? tasks.filter((t) => t.email?.toLocaleLowerCase() === person || t.owner?.toLocaleLowerCase() === person) : tasks
   }
-  createTask(input: { meetingId?: string | null; text: string; owner?: string | null; email?: string | null; dueDate?: string | null; kind?: TaskKind }): MeetingTask {
+  createTask(input: { meetingId?: string | null; text: string; owner?: string | null; email?: string | null; dueDate?: string | null; kind?: TaskKind; body?: string }): MeetingTask {
     const id = randomUUID(), now = Date.now()
     const position = Number((this.db.prepare('SELECT COALESCE(MAX(position) + 1, 0) AS p FROM meeting_tasks WHERE meeting_id IS ?').get(input.meetingId ?? null) as Row).p)
-    this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, announced, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'manual', ?, 1, ?, ?)")
-      .run(id, input.meetingId ?? null, input.text, input.owner ?? null, input.email ?? null, input.dueDate ?? null, input.kind ?? 'action', position, now, now)
+    this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, announced, created_at, updated_at, body) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'manual', ?, 1, ?, ?, ?)")
+      .run(id, input.meetingId ?? null, input.text, input.owner ?? null, input.email ?? null, input.dueDate ?? null, input.kind ?? 'action', position, now, now, input.body ?? null)
     const task = this.task(id)!
     appEvents.emit('task.created', { task })
     return task

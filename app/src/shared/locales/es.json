@@ -1423,5 +1423,57 @@
   "Simple list item": "Elemento de lista simple",
   "Small section title": "Título de sección pequeño",
   "Task added": "Tarea añadida",
-  "Text": "Texto"
+  "Text": "Texto",
+  "Add a task to this recording": "Añadir una tarea a esta grabación",
+  "Added at {time}": "Añadida en {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "A su hora, o a las 9:00 de su día si no tiene hora.",
+  "Badge on the Dock icon": "Globo en el icono del Dock",
+  "Briefing time": "Hora del resumen",
+  "Close panel": "Cerrar panel",
+  "Counts the tasks due today, overdue ones included.": "Cuenta las tareas que vencen hoy, incluidas las atrasadas.",
+  "Daily briefing": "Resumen diario",
+  "Menu bar panel": "Panel de la barra de menús",
+  "Next month": "Mes siguiente",
+  "No open tasks": "No hay tareas abiertas",
+  "Nothing due today": "Nada vence hoy",
+  "Nothing found": "No se encontró nada",
+  "Nothing is recording": "No se está grabando nada",
+  "Open a panel from the menu bar icon": "Abrir un panel desde el icono de la barra de menús",
+  "Open in main window": "Abrir en la ventana principal",
+  "Open the panel with {keys}": "Abrir el panel con {keys}",
+  "Previous month": "Mes anterior",
+  "Recently edited": "Editadas recientemente",
+  "Search tasks, events and notes…": "Buscar tareas, eventos y notas…",
+  "Task due": "Tarea pendiente",
+  "Tasks due": "Tareas pendientes",
+  "Tell me when a task is due": "Avisarme cuando venza una tarea",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Hoy, las tareas y la grabación en un clic. Haz clic derecho en el icono para ver su menú.",
+  "Works in any app.": "Funciona en cualquier app.",
+  "Your day": "Tu día",
+  "Your tasks and meetings for the day, once each morning.": "Tus tareas y reuniones del día, una vez cada mañana.",
+  "{count} events": {
+    "one": "{count} evento",
+    "many": "{count} eventos",
+    "other": "{count} eventos"
+  },
+  "{count} min left": {
+    "one": "queda {count} min",
+    "many": "quedan {count} min",
+    "other": "quedan {count} min"
+  },
+  "{count} overdue": {
+    "one": "{count} atrasada",
+    "many": "{count} atrasadas",
+    "other": "{count} atrasadas"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} tarea vence ahora",
+    "many": "{count} tareas vencen ahora",
+    "other": "{count} tareas vencen ahora"
+  },
+  "{count} tasks due today": {
+    "one": "{count} tarea vence hoy",
+    "many": "{count} tareas vencen hoy",
+    "other": "{count} tareas vencen hoy"
+  }
 }

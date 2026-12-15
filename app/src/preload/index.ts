@@ -375,6 +375,7 @@ const api: YogurtApi = {
     setAgentConfig: (provider, patch) => ipcRenderer.invoke('settings:agent-config', provider, patch),
     probeAgent: provider => ipcRenderer.invoke('settings:probe-agent', provider),
     setRecordingReminder: (on) => ipcRenderer.invoke('settings:recording-reminder', on),
+    setAlwaysThere: (key, value) => ipcRenderer.invoke('settings:always-there', key, value),
     setKeepRecordings: (on) => ipcRenderer.invoke('settings:keep-recordings', on),
     setJargon: (terms) => ipcRenderer.invoke('settings:jargon', terms),
     onJargon: (cb) => { const f = (_e: unknown, terms: string[]) => cb(terms); ipcRenderer.on('settings:jargon-changed', f); return () => { ipcRenderer.off('settings:jargon-changed', f) } },
@@ -419,6 +420,23 @@ const api: YogurtApi = {
       ipcRenderer.on('sidebar:toggle', on)
       return () => { ipcRenderer.removeListener('sidebar:toggle', on) }
     },
+  },
+  panel: {
+    now: () => ipcRenderer.invoke('panel:now'),
+    onNowChanged: (cb) => { const fn = () => cb(); ipcRenderer.on('panel:now-changed', fn); return () => { ipcRenderer.off('panel:now-changed', fn) } },
+    quickTask: (text) => ipcRenderer.invoke('panel:quick-task', text),
+    toggleTask: (taskId, done) => ipcRenderer.invoke('panel:toggle-task', taskId, done),
+    onToggleHere: (cb) => {
+      const fn = (_e: unknown, request: number, task: { id: string; meetingId: string | null; anchor?: string }, done: boolean) =>
+        void Promise.resolve(cb(task, done)).then(() => ipcRenderer.send('panel:toggled-here', request), () => {})
+      ipcRenderer.on('panel:toggle-here', fn); return () => { ipcRenderer.off('panel:toggle-here', fn) }
+    },
+    onClosed: (cb) => { const fn = () => cb(); ipcRenderer.on('panel:closed', fn); return () => { ipcRenderer.off('panel:closed', fn) } },
+    openInMain: (route) => ipcRenderer.invoke('panel:open-in-main', route),
+    close: () => { ipcRenderer.send('panel:close') },
+    takeTab: () => ipcRenderer.invoke('panel:take-tab'),
+    onOpened: (cb) => { const fn = () => cb(); ipcRenderer.on('panel:opened', fn); return () => { ipcRenderer.off('panel:opened', fn) } },
+    onTab: (cb) => { const fn = (_e: unknown, tab: string) => cb(tab); ipcRenderer.on('panel:tab', fn); return () => { ipcRenderer.off('panel:tab', fn) } },
   },
   nav: {
     takeAsk: () => ipcRenderer.invoke('nav:take-ask'),

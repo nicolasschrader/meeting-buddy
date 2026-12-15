@@ -1400,5 +1400,52 @@
   "Simple list item": "Enkelt listobjekt",
   "Small section title": "Liten avsnittsrubrik",
   "Task added": "Uppgiften har lagts till",
-  "Text": "Text"
+  "Text": "Text",
+  "Add a task to this recording": "Lägg till en uppgift i den här inspelningen",
+  "Added at {time}": "Tillagd vid {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "Vid sin tid, eller kl. 9:00 på sin dag om den saknar tid.",
+  "Badge on the Dock icon": "Bricka på Dock-symbolen",
+  "Briefing time": "Tid för genomgången",
+  "Close panel": "Stäng panelen",
+  "Counts the tasks due today, overdue ones included.": "Räknar uppgifter som förfaller i dag, försenade inräknade.",
+  "Daily briefing": "Daglig genomgång",
+  "Menu bar panel": "Menyradspanel",
+  "Next month": "Nästa månad",
+  "No open tasks": "Inga öppna uppgifter",
+  "Nothing due today": "Inget förfaller i dag",
+  "Nothing found": "Inget hittades",
+  "Nothing is recording": "Inget spelas in",
+  "Open a panel from the menu bar icon": "Öppna en panel från menyradssymbolen",
+  "Open in main window": "Öppna i huvudfönstret",
+  "Open the panel with {keys}": "Öppna panelen med {keys}",
+  "Previous month": "Föregående månad",
+  "Recently edited": "Nyligen redigerade",
+  "Search tasks, events and notes…": "Sök uppgifter, händelser och anteckningar…",
+  "Task due": "Uppgift förfaller",
+  "Tasks due": "Uppgifter förfaller",
+  "Tell me when a task is due": "Meddela mig när en uppgift förfaller",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "I dag, uppgifter och inspelningen med ett klick. Högerklicka på symbolen för dess meny.",
+  "Works in any app.": "Fungerar i alla appar.",
+  "Your day": "Din dag",
+  "Your tasks and meetings for the day, once each morning.": "Dagens uppgifter och möten, en gång varje morgon.",
+  "{count} events": {
+    "one": "{count} händelse",
+    "other": "{count} händelser"
+  },
+  "{count} min left": {
+    "one": "{count} min kvar",
+    "other": "{count} min kvar"
+  },
+  "{count} overdue": {
+    "one": "{count} försenad",
+    "other": "{count} försenade"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} uppgift förfaller nu",
+    "other": "{count} uppgifter förfaller nu"
+  },
+  "{count} tasks due today": {
+    "one": "{count} uppgift förfaller i dag",
+    "other": "{count} uppgifter förfaller i dag"
+  }
 }

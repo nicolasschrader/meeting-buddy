@@ -1487,5 +1487,72 @@
   "Simple list item": "عنصر قائمة بسيط",
   "Small section title": "عنوان قسم صغير",
   "Task added": "تمت إضافة المهمة",
-  "Text": "نص"
+  "Text": "نص",
+  "Add a task to this recording": "أضف مهمة إلى هذا التسجيل",
+  "Added at {time}": "أُضيفت عند {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "في موعدها، أو الساعة 9:00 في يومها إن لم يكن لها وقت.",
+  "Badge on the Dock icon": "شارة على أيقونة Dock",
+  "Briefing time": "وقت الملخص",
+  "Close panel": "إغلاق اللوحة",
+  "Counts the tasks due today, overdue ones included.": "تعدّ المهام المستحقة اليوم، بما فيها المتأخرة.",
+  "Daily briefing": "ملخص يومي",
+  "Menu bar panel": "لوحة شريط القوائم",
+  "Next month": "الشهر التالي",
+  "No open tasks": "لا توجد مهام مفتوحة",
+  "Nothing due today": "لا شيء مستحق اليوم",
+  "Nothing found": "لم يُعثر على شيء",
+  "Nothing is recording": "لا يوجد تسجيل الآن",
+  "Open a panel from the menu bar icon": "افتح لوحة من أيقونة شريط القوائم",
+  "Open in main window": "افتح في النافذة الرئيسية",
+  "Open the panel with {keys}": "افتح اللوحة بـ {keys}",
+  "Previous month": "الشهر السابق",
+  "Recently edited": "عُدّلت مؤخرًا",
+  "Search tasks, events and notes…": "ابحث في المهام والأحداث والملاحظات…",
+  "Task due": "مهمة مستحقة",
+  "Tasks due": "مهام مستحقة",
+  "Tell me when a task is due": "نبّهني عند استحقاق مهمة",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "اليوم والمهام والتسجيل بنقرة واحدة. انقر بزر الماوس الأيمن على الأيقونة لقائمتها.",
+  "Works in any app.": "تعمل في أي تطبيق.",
+  "Your day": "يومك",
+  "Your tasks and meetings for the day, once each morning.": "مهامك واجتماعاتك لليوم، مرة كل صباح.",
+  "{count} events": {
+    "zero": "لا أحداث",
+    "one": "حدث واحد",
+    "two": "حدثان",
+    "few": "{count} أحداث",
+    "many": "{count} حدثًا",
+    "other": "{count} حدث"
+  },
+  "{count} min left": {
+    "zero": "لم تبق دقائق",
+    "one": "تبقّت دقيقة واحدة",
+    "two": "تبقّت دقيقتان",
+    "few": "تبقّت {count} دقائق",
+    "many": "تبقّت {count} دقيقة",
+    "other": "تبقّت {count} دقيقة"
+  },
+  "{count} overdue": {
+    "zero": "لا متأخرات",
+    "one": "مهمة متأخرة واحدة",
+    "two": "مهمتان متأخرتان",
+    "few": "{count} مهام متأخرة",
+    "many": "{count} مهمة متأخرة",
+    "other": "{count} مهمة متأخرة"
+  },
+  "{count} tasks are due now": {
+    "zero": "لا مهام مستحقة الآن",
+    "one": "مهمة واحدة مستحقة الآن",
+    "two": "مهمتان مستحقتان الآن",
+    "few": "{count} مهام مستحقة الآن",
+    "many": "{count} مهمة مستحقة الآن",
+    "other": "{count} مهمة مستحقة الآن"
+  },
+  "{count} tasks due today": {
+    "zero": "لا مهام مستحقة اليوم",
+    "one": "مهمة واحدة مستحقة اليوم",
+    "two": "مهمتان مستحقتان اليوم",
+    "few": "{count} مهام مستحقة اليوم",
+    "many": "{count} مهمة مستحقة اليوم",
+    "other": "{count} مهمة مستحقة اليوم"
+  }
 }

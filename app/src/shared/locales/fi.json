@@ -1406,5 +1406,52 @@
   "Simple list item": "Yksinkertainen luettelokohta",
   "Small section title": "Pieni osion otsikko",
   "Task added": "Tehtävä lisätty",
-  "Text": "Teksti"
+  "Text": "Teksti",
+  "Add a task to this recording": "Lisää tehtävä tähän tallenteeseen",
+  "Added at {time}": "Lisätty kohdassa {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "Määräaikanaan tai klo 9:00 päivänään, jos aikaa ei ole.",
+  "Badge on the Dock icon": "Merkki Dockin kuvakkeessa",
+  "Briefing time": "Katsauksen aika",
+  "Close panel": "Sulje paneeli",
+  "Counts the tasks due today, overdue ones included.": "Laskee tänään erääntyvät tehtävät, myöhässä olevat mukaan lukien.",
+  "Daily briefing": "Päivittäinen katsaus",
+  "Menu bar panel": "Valikkorivin paneeli",
+  "Next month": "Seuraava kuukausi",
+  "No open tasks": "Ei avoimia tehtäviä",
+  "Nothing due today": "Tänään ei erääntyvää",
+  "Nothing found": "Mitään ei löytynyt",
+  "Nothing is recording": "Mitään ei tallenneta",
+  "Open a panel from the menu bar icon": "Avaa paneeli valikkorivin kuvakkeesta",
+  "Open in main window": "Avaa pääikkunassa",
+  "Open the panel with {keys}": "Avaa paneeli näppäimillä {keys}",
+  "Previous month": "Edellinen kuukausi",
+  "Recently edited": "Viimeksi muokatut",
+  "Search tasks, events and notes…": "Hae tehtäviä, tapahtumia ja muistiinpanoja…",
+  "Task due": "Tehtävä erääntyy",
+  "Tasks due": "Tehtäviä erääntyy",
+  "Tell me when a task is due": "Ilmoita, kun tehtävä erääntyy",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Tänään, tehtävät ja tallennus yhdellä klikkauksella. Napsauta kuvaketta oikealla saadaksesi valikon.",
+  "Works in any app.": "Toimii kaikissa apeissa.",
+  "Your day": "Päiväsi",
+  "Your tasks and meetings for the day, once each morning.": "Päivän tehtävät ja tapaamiset, kerran joka aamu.",
+  "{count} events": {
+    "one": "{count} tapahtuma",
+    "other": "{count} tapahtumaa"
+  },
+  "{count} min left": {
+    "one": "{count} min jäljellä",
+    "other": "{count} min jäljellä"
+  },
+  "{count} overdue": {
+    "one": "{count} myöhässä",
+    "other": "{count} myöhässä"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} tehtävä erääntyy nyt",
+    "other": "{count} tehtävää erääntyy nyt"
+  },
+  "{count} tasks due today": {
+    "one": "{count} tehtävä erääntyy tänään",
+    "other": "{count} tehtävää erääntyy tänään"
+  }
 }

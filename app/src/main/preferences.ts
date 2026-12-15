@@ -1,7 +1,7 @@
 import { isRecordingIndicator, type AgentProbeResult, type AgentProviderConfig, type AgentProviderId, type NotesProvider, type RecordingIndicator } from '../shared/types'
 import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import { BETA_FEATURES, betaOn, isBetaKey, type BetaKey } from '../shared/beta'
-import { agentConfigSetting, isNotesProvider, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, loadSettings, localeOf, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting, transcriptionTimingSetting, summaryTimingSetting } from './settings'
+import { agentConfigSetting, alwaysThereSettings, isNotesProvider, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, loadSettings, localeOf, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting, transcriptionTimingSetting, summaryTimingSetting } from './settings'
 import { systemLocale } from './locale'
 import { PERMISSION_KINDS, type PermissionKind, type Permissions } from './permissions'
 import { firstRunPlan, missing, nudge } from '../shared/onboarding'
@@ -28,6 +28,8 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
   detectionChanged?(on: boolean): void
   usedGranola?: boolean
   recordingIndicatorChanged?(value: RecordingIndicator): void
+  /** the panel, its shortcut, due-task notifications, the briefing or the badge changed */
+  alwaysThereChanged?(): void
   notchAvailable?(): boolean
   /** a beta feature was turned on or off (shared/beta.ts) */
   betaChanged?(key: BetaKey, on: boolean): void
@@ -102,7 +104,7 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
     // what the Mac says, so a change in System Settings shows here
     // locale: every window (main, card, widget) shows the interface language
     // language: the one picked ('' is the Mac's); locale: the one in use; systemLocale: the Mac's, for the picker
-    return { meetingReminders: meetingRemindersSetting(s), detectMeetingsAutomatically: detectsMeetings(s), theme: s.theme ?? 'system', openAtLogin: d.loginOn(s.openAtLogin), showInMenuBar: visible.showInMenuBar, showNextMeeting: s.showNextMeeting !== false, recordingIndicator: visible.recordingIndicator, notchAvailable: os === 'darwin' && !!d.notchAvailable?.(), appVisibility: !visible.showInMenuBar ? 'dock' : visible.showInDock ? 'both' : 'menu-bar', language: isLocale(s.language) ? s.language : '', locale: localeOf(s, systemLocale()), systemLocale: systemLocale(), myName: s.myName?.trim() || d.macName(), macName: d.macName(), stopWhenCallEnds: stopsWhenCallEnds(s), recordingReminder: recordingReminderOn(s), liveTranscript: transcriptionTimingSetting(s) === 'live', transcriptionTiming: transcriptionTimingSetting(s), summaryTiming: summaryTimingSetting(s), notesProvider: notesProviderSetting(s), agentProviders: { claude: agentConfigSetting(s, 'claude'), codex: agentConfigSetting(s, 'codex') }, includeRecordingCredit: includesRecordingCredit(s), cleanTranscript: readsClean(s), beta: Object.fromEntries(BETA_FEATURES.map((f) => [f.key, betaOn(s, f.key)])) as Record<BetaKey, boolean>, keepRecordings: s.keepRecordings !== false, jargon: cleanJargon(s.jargon), spoken: spokenSetting(s), summaryLanguage: summaryLanguageSetting(s) }
+    return { meetingReminders: meetingRemindersSetting(s), detectMeetingsAutomatically: detectsMeetings(s), theme: s.theme ?? 'system', openAtLogin: d.loginOn(s.openAtLogin), showInMenuBar: visible.showInMenuBar, showNextMeeting: s.showNextMeeting !== false, recordingIndicator: visible.recordingIndicator, notchAvailable: os === 'darwin' && !!d.notchAvailable?.(), appVisibility: !visible.showInMenuBar ? 'dock' : visible.showInDock ? 'both' : 'menu-bar', language: isLocale(s.language) ? s.language : '', locale: localeOf(s, systemLocale()), systemLocale: systemLocale(), myName: s.myName?.trim() || d.macName(), macName: d.macName(), stopWhenCallEnds: stopsWhenCallEnds(s), recordingReminder: recordingReminderOn(s), liveTranscript: transcriptionTimingSetting(s) === 'live', transcriptionTiming: transcriptionTimingSetting(s), summaryTiming: summaryTimingSetting(s), notesProvider: notesProviderSetting(s), agentProviders: { claude: agentConfigSetting(s, 'claude'), codex: agentConfigSetting(s, 'codex') }, includeRecordingCredit: includesRecordingCredit(s), cleanTranscript: readsClean(s), beta: Object.fromEntries(BETA_FEATURES.map((f) => [f.key, betaOn(s, f.key)])) as Record<BetaKey, boolean>, keepRecordings: s.keepRecordings !== false, jargon: cleanJargon(s.jargon), spoken: spokenSetting(s), summaryLanguage: summaryLanguageSetting(s), ...alwaysThereSettings(s) }
   }
   ipcMain.handle('settings:get', read)
   let reminderChange = 0
@@ -201,6 +203,13 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
   })
   ipcMain.handle('settings:live-transcript', (_e, on: unknown) => {
     if (typeof on === 'boolean') setTranscriptionTiming(on ? 'live' : 'after-call')
+  })
+  // the menu bar panel, notifications for due tasks, the daily briefing and the Dock badge: one switch or the briefing's time at a time
+  ipcMain.handle('settings:always-there', (_e, key: unknown, value: unknown) => {
+    const time = key === 'dailyBriefingTime' && typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+    if (!time && !((key === 'menuPanel' || key === 'panelShortcut' || key === 'dueTaskNotifications' || key === 'dailyBriefing' || key === 'dockBadge') && typeof value === 'boolean')) return
+    updateSettings(d.file, { [key]: value })
+    d.alwaysThereChanged?.()
   })
   ipcMain.handle('settings:recording-reminder', (_e, on: unknown) => {
     if (typeof on !== 'boolean') return

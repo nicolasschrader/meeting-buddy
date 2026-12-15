@@ -1,0 +1,43 @@
+/* The menu bar panel (MenuPanel.tsx): a functional first pass on the app's tokens; the visual polish comes later. */
+html.menu-panel-window, html.menu-panel-window body { height: 100%; margin: 0; overflow: hidden; background: var(--chrome); color: var(--ink); font-family: var(--font-ui); }
+.menu-panel { display: flex; flex-direction: column; height: 100vh; padding: 10px; gap: 8px; box-sizing: border-box; }
+.menu-panel-top { display: flex; align-items: flex-start; gap: 4px; }
+.menu-panel-tabs { display: flex; flex: 1; gap: 4px; }
+.menu-panel-tab { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: var(--radius-xl); color: var(--muted); font-size: 11px; }
+.menu-panel-tab:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.menu-panel-tab[aria-selected=true] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); font-weight: var(--weight-semibold); }
+.menu-panel-tab[aria-selected=true] svg { color: var(--accent); }
+.menu-panel-tab[data-live] svg { color: var(--danger); }
+.menu-panel-search { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--bg); color: var(--muted); }
+.menu-panel-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
+.menu-panel-content { flex: 1; min-height: 0; display: flex; }
+.menu-panel-card { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); overflow: hidden; }
+.menu-panel-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 14px 8px; }
+.menu-panel-head-copy { flex: 1; min-width: 0; }
+.menu-panel-head h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: var(--tracking-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--heading); }
+.menu-panel-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.menu-panel-round { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--radius-pill); background: var(--card); color: var(--ink); }
+.menu-panel-round:hover { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }
+.menu-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.menu-panel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.menu-panel-row { display: flex; width: 100%; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--radius-lg); text-align: start; }
+.menu-panel-row:hover { background: var(--card); }
+.menu-panel-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.menu-panel-row-meta { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.menu-panel-group h2 { margin: 4px 0 2px; font-size: 12px; font-weight: var(--weight-semibold); color: var(--muted); }
+.menu-panel-empty { margin: 8px 0; font-size: 13px; color: var(--muted); }
+.menu-panel-note { margin: 0; font-size: 12px; color: var(--status-live); }
+.menu-panel-progress { display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+.menu-panel-progress > span:first-child { font-size: 15px; font-weight: var(--weight-semibold); }
+.menu-panel-bar { display: block; height: 4px; border-radius: var(--radius-pill); background: var(--card); overflow: hidden; }
+.menu-panel-bar i { display: block; height: 100%; background: var(--danger); }
+.menu-panel-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--written); }
+.menu-panel-lines b { font-weight: var(--weight-semibold); color: var(--ink); }
+.menu-panel-month-nav { display: flex; justify-content: flex-end; gap: 4px; margin-top: -4px; }
+.menu-panel-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.menu-panel-month button { position: relative; height: 30px; border-radius: var(--radius-lg); font-size: 12px; font-variant-numeric: tabular-nums; }
+.menu-panel-month button:hover { background: var(--card); }
+.menu-panel-month button[data-outside] { color: var(--muted); opacity: .6; }
+.menu-panel-month button[data-today] { color: var(--accent); font-weight: var(--weight-semibold); }
+.menu-panel-month button[aria-selected=true] { background: var(--accent-soft); }
+.menu-panel-month button[data-busy]::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }

@@ -1454,5 +1454,62 @@
   "Simple list item": "Пункт простого списка",
   "Small section title": "Небольшой заголовок раздела",
   "Task added": "Задача добавлена",
-  "Text": "Текст"
+  "Text": "Текст",
+  "Add a task to this recording": "Добавить задачу к этой записи",
+  "Added at {time}": "Добавлено на {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "В назначенное время или в 9:00 в назначенный день, если времени нет.",
+  "Badge on the Dock icon": "Наклейка на значке в Dock",
+  "Briefing time": "Время сводки",
+  "Close panel": "Закрыть панель",
+  "Counts the tasks due today, overdue ones included.": "Считает задачи на сегодня, включая просроченные.",
+  "Daily briefing": "Ежедневная сводка",
+  "Menu bar panel": "Панель в строке меню",
+  "Next month": "Следующий месяц",
+  "No open tasks": "Нет открытых задач",
+  "Nothing due today": "На сегодня ничего",
+  "Nothing found": "Ничего не найдено",
+  "Nothing is recording": "Ничего не записывается",
+  "Open a panel from the menu bar icon": "Открывать панель по значку в строке меню",
+  "Open in main window": "Открыть в главном окне",
+  "Open the panel with {keys}": "Открыть панель сочетанием {keys}",
+  "Previous month": "Предыдущий месяц",
+  "Recently edited": "Недавно изменённые",
+  "Search tasks, events and notes…": "Искать задачи, события и заметки…",
+  "Task due": "Срок задачи",
+  "Tasks due": "Сроки задач",
+  "Tell me when a task is due": "Сообщать, когда наступает срок задачи",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Сегодня, задачи и запись в один клик. Щёлкните значок правой кнопкой, чтобы открыть меню.",
+  "Works in any app.": "Работает в любом приложении.",
+  "Your day": "Ваш день",
+  "Your tasks and meetings for the day, once each morning.": "Задачи и встречи на день, каждое утро.",
+  "{count} events": {
+    "one": "{count} событие",
+    "few": "{count} события",
+    "many": "{count} событий",
+    "other": "{count} события"
+  },
+  "{count} min left": {
+    "one": "осталась {count} мин",
+    "few": "осталось {count} мин",
+    "many": "осталось {count} мин",
+    "other": "осталось {count} мин"
+  },
+  "{count} overdue": {
+    "one": "{count} просрочена",
+    "few": "{count} просрочены",
+    "many": "{count} просрочено",
+    "other": "{count} просрочено"
+  },
+  "{count} tasks are due now": {
+    "one": "Наступил срок {count} задачи",
+    "few": "Наступил срок {count} задач",
+    "many": "Наступил срок {count} задач",
+    "other": "Наступил срок {count} задачи"
+  },
+  "{count} tasks due today": {
+    "one": "{count} задача на сегодня",
+    "few": "{count} задачи на сегодня",
+    "many": "{count} задач на сегодня",
+    "other": "{count} задачи на сегодня"
+  }
 }

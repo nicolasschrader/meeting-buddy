@@ -15,6 +15,12 @@ export function onNoteTick(meetingId: string, tick: Tick, kind: 'editor' | 'page
   return () => { set.delete(tick); if (!set.size && map.get(meetingId) === set) map.delete(meetingId) }
 }
 
+/** The main window takes the menu bar panel's ticks, as its own checkboxes do: a note open here ticks the line itself */
+export function installPanelTicks(): () => void {
+  // answered only once ticked: an unanswered tick is made by the app itself (index.ts, panel:toggle-task)
+  return window.yogurt.panel.onToggleHere((task, done) => window.yogurt.tasks.toggle(task.id, done, tickInOpenNote(task, done)))
+}
+
 /** true: an open note ticked the task's line itself */
 export function tickInOpenNote(task: Pick<MeetingTask, 'meetingId' | 'anchor'>, done: boolean): boolean {
   if (!task.meetingId || !task.anchor) return false

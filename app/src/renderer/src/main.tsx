@@ -1,5 +1,6 @@
 import { RendererGuard, RendererFailureTest } from './components/RendererGuard'
 import { installNoteLifecycle } from './noteLifecycle'
+import { installPanelTicks } from './openNoteTasks'
 import { installRendererErrors } from './rendererErrors'
 import { installFocusNavigation } from './focusNavigation'
 import { installScrollActivity } from './scrollActivity'
@@ -14,16 +15,18 @@ import { App } from './App'
 import { Prompt } from './windows/Prompt'
 import { Widget } from './windows/Widget'
 import { Dictation } from './windows/Dictation'
+import { MenuPanel } from './windows/MenuPanel'
 import { applyLanguage, useLanguage } from './i18n'
 
-// The small prompt card, the recording widget and dictation's pill are the same page with #prompt, #widget and #dictation
-const Which = location.hash === '#prompt' ? Prompt : location.hash === '#widget' ? Widget : location.hash === '#dictation' ? Dictation : App
+// The small prompt card, the recording widget, dictation's pill and the menu bar panel are the same page with #prompt, #widget, #dictation and #panel
+const Which = location.hash === '#prompt' ? Prompt : location.hash === '#widget' ? Widget : location.hash === '#dictation' ? Dictation : location.hash === '#panel' ? MenuPanel : App
 document.documentElement.classList.toggle('main-window', Which === App)
 document.documentElement.classList.toggle('dictation', Which === Dictation)
+document.documentElement.classList.toggle('menu-panel-window', Which === MenuPanel)
 // Windows and Linux: the system's window buttons over the top right, no traffic lights (workspace.css)
 if (window.yogurt.platform !== 'darwin') document.documentElement.dataset.chrome = 'overlay'
 installRendererErrors()
-if (Which === App) { installFocusNavigation(document); installScrollActivity(document); installNoteLifecycle() }
+if (Which === App) { installFocusNavigation(document); installScrollActivity(document); installNoteLifecycle(); installPanelTicks() }
 // everything re-renders in a newly picked language, in every window at once
 function Page() { useLanguage(); return <Which /> }
 const render = () => createRoot(document.getElementById('root')!).render(<StrictMode><RendererGuard><RendererFailureTest><Page /></RendererFailureTest></RendererGuard></StrictMode>)

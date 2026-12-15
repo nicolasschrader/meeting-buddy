@@ -12,7 +12,7 @@ const GROUPS: Record<ShortcutGroup, () => string> = {
 
 export function Shortcuts({ onClose }: { onClose(): void }) {
   const [query, setQuery] = useState('')
-  const listed = shortcutsFor(onMac() ? 'darwin' : 'other').filter(s => s.id !== 'agenda' || window.yogurt.capabilities.calendar)
+  const listed = shortcutsFor(onMac() ? 'darwin' : 'other').filter(s => !s.global && (s.id !== 'agenda' || window.yogurt.capabilities.calendar))
   const rows = (group: ShortcutGroup) => listed.filter(s => s.group === group).map(s => [s.label(), keys(s.keys)] as const)
   const groups: (readonly [string, readonly (readonly [string, string])[]])[] = [
     [GROUPS.go(), rows('go')], [GROUPS.create(), rows('create')], [GROUPS.general(), rows('general')], [GROUPS.blocks(), rows('blocks')],

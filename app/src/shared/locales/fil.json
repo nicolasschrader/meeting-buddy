@@ -1391,5 +1391,52 @@
   "Simple list item": "Simpleng item ng listahan",
   "Small section title": "Maliit na pamagat ng seksyon",
   "Task added": "Naidagdag ang gawain",
-  "Text": "Teksto"
+  "Text": "Teksto",
+  "Add a task to this recording": "Magdagdag ng gawain sa recording na ito",
+  "Added at {time}": "Idinagdag sa {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "Sa oras nito, o 9:00 sa araw nito kapag walang oras.",
+  "Badge on the Dock icon": "Badge sa icon sa Dock",
+  "Briefing time": "Oras ng briefing",
+  "Close panel": "Isara ang panel",
+  "Counts the tasks due today, overdue ones included.": "Binibilang ang mga gawaing due ngayon, kasama ang mga overdue.",
+  "Daily briefing": "Araw-araw na briefing",
+  "Menu bar panel": "Panel ng menu bar",
+  "Next month": "Susunod na buwan",
+  "No open tasks": "Walang bukas na gawain",
+  "Nothing due today": "Walang due ngayon",
+  "Nothing found": "Walang nahanap",
+  "Nothing is recording": "Walang nire-record",
+  "Open a panel from the menu bar icon": "Magbukas ng panel mula sa icon sa menu bar",
+  "Open in main window": "Buksan sa pangunahing window",
+  "Open the panel with {keys}": "Buksan ang panel gamit ang {keys}",
+  "Previous month": "Nakaraang buwan",
+  "Recently edited": "Kamakailang na-edit",
+  "Search tasks, events and notes…": "Maghanap ng gawain, event at tala…",
+  "Task due": "May gawaing due",
+  "Tasks due": "May mga gawaing due",
+  "Tell me when a task is due": "Sabihan ako kapag due na ang isang gawain",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Ngayon, mga gawain at ang recording sa isang click. I-right-click ang icon para sa menu nito.",
+  "Works in any app.": "Gumagana sa kahit anong app.",
+  "Your day": "Ang araw mo",
+  "Your tasks and meetings for the day, once each morning.": "Ang mga gawain at meeting mo sa araw, isang beses tuwing umaga.",
+  "{count} events": {
+    "one": "{count} event",
+    "other": "{count} na event"
+  },
+  "{count} min left": {
+    "one": "{count} min na lang",
+    "other": "{count} min na lang"
+  },
+  "{count} overdue": {
+    "one": "{count} ang overdue",
+    "other": "{count} ang overdue"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} gawain ang due ngayon",
+    "other": "{count} na gawain ang due ngayon"
+  },
+  "{count} tasks due today": {
+    "one": "{count} gawain ang due ngayong araw",
+    "other": "{count} na gawain ang due ngayong araw"
+  }
 }

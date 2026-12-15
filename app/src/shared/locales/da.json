@@ -1400,5 +1400,52 @@
   "Simple list item": "Simpelt listepunkt",
   "Small section title": "Lille afsnitstitel",
   "Task added": "Opgaven er tilføjet",
-  "Text": "Tekst"
+  "Text": "Tekst",
+  "Add a task to this recording": "Tilføj en opgave til denne optagelse",
+  "Added at {time}": "Tilføjet ved {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "På sit tidspunkt, eller kl. 9:00 på sin dag, hvis den ikke har et tidspunkt.",
+  "Badge on the Dock icon": "Badge på Dock-symbolet",
+  "Briefing time": "Tidspunkt for briefing",
+  "Close panel": "Luk panelet",
+  "Counts the tasks due today, overdue ones included.": "Tæller opgaver med frist i dag, inklusive forfaldne.",
+  "Daily briefing": "Daglig briefing",
+  "Menu bar panel": "Menulinjepanel",
+  "Next month": "Næste måned",
+  "No open tasks": "Ingen åbne opgaver",
+  "Nothing due today": "Intet forfalder i dag",
+  "Nothing found": "Intet fundet",
+  "Nothing is recording": "Der optages ikke noget",
+  "Open a panel from the menu bar icon": "Åbn et panel fra menulinjesymbolet",
+  "Open in main window": "Åbn i hovedvinduet",
+  "Open the panel with {keys}": "Åbn panelet med {keys}",
+  "Previous month": "Forrige måned",
+  "Recently edited": "Senest redigeret",
+  "Search tasks, events and notes…": "Søg i opgaver, begivenheder og noter…",
+  "Task due": "Opgave forfalder",
+  "Tasks due": "Opgaver forfalder",
+  "Tell me when a task is due": "Giv besked, når en opgave forfalder",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "I dag, opgaver og optagelsen med ét klik. Højreklik på symbolet for dets menu.",
+  "Works in any app.": "Virker i alle apps.",
+  "Your day": "Din dag",
+  "Your tasks and meetings for the day, once each morning.": "Dagens opgaver og møder, én gang hver morgen.",
+  "{count} events": {
+    "one": "{count} begivenhed",
+    "other": "{count} begivenheder"
+  },
+  "{count} min left": {
+    "one": "{count} min. tilbage",
+    "other": "{count} min. tilbage"
+  },
+  "{count} overdue": {
+    "one": "{count} forfalden",
+    "other": "{count} forfaldne"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} opgave forfalder nu",
+    "other": "{count} opgaver forfalder nu"
+  },
+  "{count} tasks due today": {
+    "one": "{count} opgave forfalder i dag",
+    "other": "{count} opgaver forfalder i dag"
+  }
 }

@@ -1403,5 +1403,52 @@
   "Simple list item": "Απλό στοιχείο λίστας",
   "Small section title": "Μικρός τίτλος ενότητας",
   "Task added": "Η εργασία προστέθηκε",
-  "Text": "Κείμενο"
+  "Text": "Κείμενο",
+  "Add a task to this recording": "Προσθήκη εργασίας σε αυτή την εγγραφή",
+  "Added at {time}": "Προστέθηκε στο {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "Στην ώρα της, ή στις 9:00 την ημέρα της αν δεν έχει ώρα.",
+  "Badge on the Dock icon": "Σήμα στο εικονίδιο του Dock",
+  "Briefing time": "Ώρα ενημέρωσης",
+  "Close panel": "Κλείσιμο πάνελ",
+  "Counts the tasks due today, overdue ones included.": "Μετρά τις εργασίες που λήγουν σήμερα, μαζί με τις εκπρόθεσμες.",
+  "Daily briefing": "Ημερήσια ενημέρωση",
+  "Menu bar panel": "Πάνελ γραμμής μενού",
+  "Next month": "Επόμενος μήνας",
+  "No open tasks": "Καμία ανοιχτή εργασία",
+  "Nothing due today": "Τίποτα για σήμερα",
+  "Nothing found": "Δεν βρέθηκε τίποτα",
+  "Nothing is recording": "Δεν γίνεται εγγραφή",
+  "Open a panel from the menu bar icon": "Άνοιγμα πάνελ από το εικονίδιο της γραμμής μενού",
+  "Open in main window": "Άνοιγμα στο κύριο παράθυρο",
+  "Open the panel with {keys}": "Άνοιγμα του πάνελ με {keys}",
+  "Previous month": "Προηγούμενος μήνας",
+  "Recently edited": "Πρόσφατα επεξεργασμένες",
+  "Search tasks, events and notes…": "Αναζήτηση εργασιών, συμβάντων και σημειώσεων…",
+  "Task due": "Λήξη εργασίας",
+  "Tasks due": "Λήξη εργασιών",
+  "Tell me when a task is due": "Ειδοποίηση όταν λήγει μια εργασία",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Σήμερα, εργασίες και η εγγραφή με ένα κλικ. Δεξί κλικ στο εικονίδιο για το μενού του.",
+  "Works in any app.": "Λειτουργεί σε κάθε εφαρμογή.",
+  "Your day": "Η μέρα σας",
+  "Your tasks and meetings for the day, once each morning.": "Οι εργασίες και οι συναντήσεις της ημέρας, κάθε πρωί.",
+  "{count} events": {
+    "one": "{count} συμβάν",
+    "other": "{count} συμβάντα"
+  },
+  "{count} min left": {
+    "one": "απομένει {count} λεπτό",
+    "other": "απομένουν {count} λεπτά"
+  },
+  "{count} overdue": {
+    "one": "{count} εκπρόθεσμη",
+    "other": "{count} εκπρόθεσμες"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} εργασία λήγει τώρα",
+    "other": "{count} εργασίες λήγουν τώρα"
+  },
+  "{count} tasks due today": {
+    "one": "{count} εργασία λήγει σήμερα",
+    "other": "{count} εργασίες λήγουν σήμερα"
+  }
 }

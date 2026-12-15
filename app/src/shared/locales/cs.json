@@ -1457,5 +1457,62 @@
   "Simple list item": "Položka jednoduchého seznamu",
   "Small section title": "Malý nadpis oddílu",
   "Task added": "Úkol přidán",
-  "Text": "Text"
+  "Text": "Text",
+  "Add a task to this recording": "Přidat úkol k tomuto záznamu",
+  "Added at {time}": "Přidáno v {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "V určený čas, nebo v 9:00 v daný den, pokud čas nemá.",
+  "Badge on the Dock icon": "Odznak na ikoně v Docku",
+  "Briefing time": "Čas přehledu",
+  "Close panel": "Zavřít panel",
+  "Counts the tasks due today, overdue ones included.": "Počítá úkoly splatné dnes, včetně zpožděných.",
+  "Daily briefing": "Denní přehled",
+  "Menu bar panel": "Panel řádku nabídek",
+  "Next month": "Další měsíc",
+  "No open tasks": "Žádné otevřené úkoly",
+  "Nothing due today": "Dnes nic nekončí",
+  "Nothing found": "Nic nenalezeno",
+  "Nothing is recording": "Nic se nenahrává",
+  "Open a panel from the menu bar icon": "Otevírat panel z ikony v řádku nabídek",
+  "Open in main window": "Otevřít v hlavním okně",
+  "Open the panel with {keys}": "Otevřít panel zkratkou {keys}",
+  "Previous month": "Předchozí měsíc",
+  "Recently edited": "Nedávno upravené",
+  "Search tasks, events and notes…": "Hledat úkoly, události a poznámky…",
+  "Task due": "Termín úkolu",
+  "Tasks due": "Termíny úkolů",
+  "Tell me when a task is due": "Upozornit, když nastane termín úkolu",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Dnešek, úkoly a nahrávání jedním kliknutím. Pravým kliknutím na ikonu otevřete její nabídku.",
+  "Works in any app.": "Funguje v každé aplikaci.",
+  "Your day": "Váš den",
+  "Your tasks and meetings for the day, once each morning.": "Úkoly a schůzky na daný den, jednou každé ráno.",
+  "{count} events": {
+    "one": "{count} událost",
+    "few": "{count} události",
+    "many": "{count} události",
+    "other": "{count} událostí"
+  },
+  "{count} min left": {
+    "one": "zbývá {count} min",
+    "few": "zbývají {count} min",
+    "many": "zbývá {count} min",
+    "other": "zbývá {count} min"
+  },
+  "{count} overdue": {
+    "one": "{count} po termínu",
+    "few": "{count} po termínu",
+    "many": "{count} po termínu",
+    "other": "{count} po termínu"
+  },
+  "{count} tasks are due now": {
+    "one": "Nastal termín {count} úkolu",
+    "few": "Nastal termín {count} úkolů",
+    "many": "Nastal termín {count} úkolu",
+    "other": "Nastal termín {count} úkolů"
+  },
+  "{count} tasks due today": {
+    "one": "{count} úkol na dnes",
+    "few": "{count} úkoly na dnes",
+    "many": "{count} úkolu na dnes",
+    "other": "{count} úkolů na dnes"
+  }
 }

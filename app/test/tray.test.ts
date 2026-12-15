@@ -366,3 +366,38 @@ it('keeps the recording warning available when the pill is hidden, through pause
   state.recording({ t: 'warn', code: 'falling-behind' })
   expect(menu()[1]).toMatchObject({ label: warning, enabled: false })
 })
+
+it('with the panel on, a Mac click opens it and a right click pops up the menu; off, the menu is set as before', () => {
+  let on = true
+  const toggle = vi.fn()
+  const tray = createTray({ show: true, ...actions(), panel: { on: () => on, toggle } })
+  const icon = state.trays[0]
+  icon.getBounds = () => ({ x: 900, y: 0, width: 24, height: 24 })
+  icon.popUpContextMenu = vi.fn()
+  const handler = (event: string) => icon.on.mock.calls.find((c: unknown[]) => c[0] === event)[1]
+  expect(icon.setContextMenu).toHaveBeenLastCalledWith(null)
+  handler('click')()
+  expect(toggle).toHaveBeenCalledWith({ x: 900, y: 0, width: 24, height: 24 })
+  handler('right-click')()
+  expect(icon.popUpContextMenu.mock.lastCall[0].map((i: { label: string }) => i.label)).toContain('Open Meeting Buddy')
+  on = false; tray.refresh()
+  expect(icon.setContextMenu.mock.lastCall[0]).not.toBeNull()
+  handler('click')()
+  expect(toggle).toHaveBeenCalledTimes(1)
+})
+
+it('Windows: a left click opens the panel while it is on, Meeting Buddy itself while off; the menu stays on the right click', () => {
+  let on = true
+  const toggle = vi.fn(), d = actions()
+  createTray({ show: true, os: 'win32', ...d, panel: { on: () => on, toggle } })
+  const icon = state.trays[0]
+  icon.getBounds = () => ({ x: 1700, y: 1044, width: 24, height: 32 })
+  const click = icon.on.mock.calls.find((c: unknown[]) => c[0] === 'click')[1]
+  expect(icon.setContextMenu.mock.lastCall[0]).not.toBeNull()
+  click()
+  expect(toggle).toHaveBeenCalledOnce()
+  expect(d.open).not.toHaveBeenCalled()
+  on = false
+  click()
+  expect(d.open).toHaveBeenCalledOnce()
+})

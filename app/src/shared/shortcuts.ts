@@ -14,6 +14,8 @@ export type Shortcut = {
   editor?: true
   /** a Mac's only: elsewhere the same keys are taken (Ctrl+Shift+A is the agenda, Ctrl+Shift+R a reload) */
   macOnly?: true
+  /** works from any app, only once turned on in Settings: never in the shortcut list */
+  global?: true
 }
 
 export const SHORTCUTS: readonly Shortcut[] = [
@@ -38,6 +40,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'search', keys: '⌘K', group: 'general', label: () => t('Search and commands') },
   { id: 'copy-notes', keys: '⇧⌘C', group: 'general', label: () => t('Copy notes') },
   { id: 'shortcuts', keys: '⌘/', group: 'general', label: () => t('Keyboard shortcuts') },
+  { id: 'menu-panel', keys: '⌃⌥Space', group: 'general', global: true, label: () => t('Menu bar panel') },
   { id: 'block-task', keys: '⌥⌘1', group: 'blocks', editor: true, label: () => t('Task') },
   { id: 'block-meeting', keys: '⌥⌘2', group: 'blocks', editor: true, label: () => t('Meeting link') },
   { id: 'block-note', keys: '⌥⌘3', group: 'blocks', editor: true, label: () => t('Note link') },

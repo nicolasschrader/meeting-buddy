@@ -1429,5 +1429,57 @@
   "Simple list item": "Voce di elenco semplice",
   "Small section title": "Titolo di sezione piccolo",
   "Task added": "Attività aggiunta",
-  "Text": "Testo"
+  "Text": "Testo",
+  "Add a task to this recording": "Aggiungi un’attività a questa registrazione",
+  "Added at {time}": "Aggiunta a {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "All’ora prevista, o alle 9:00 del giorno se non ha un orario.",
+  "Badge on the Dock icon": "Badge sull’icona del Dock",
+  "Briefing time": "Orario del riepilogo",
+  "Close panel": "Chiudi pannello",
+  "Counts the tasks due today, overdue ones included.": "Conta le attività in scadenza oggi, comprese quelle in ritardo.",
+  "Daily briefing": "Riepilogo giornaliero",
+  "Menu bar panel": "Pannello della barra dei menu",
+  "Next month": "Mese successivo",
+  "No open tasks": "Nessuna attività aperta",
+  "Nothing due today": "Niente in scadenza oggi",
+  "Nothing found": "Nessun risultato",
+  "Nothing is recording": "Nessuna registrazione in corso",
+  "Open a panel from the menu bar icon": "Apri un pannello dall’icona della barra dei menu",
+  "Open in main window": "Apri nella finestra principale",
+  "Open the panel with {keys}": "Apri il pannello con {keys}",
+  "Previous month": "Mese precedente",
+  "Recently edited": "Modificate di recente",
+  "Search tasks, events and notes…": "Cerca attività, eventi e note…",
+  "Task due": "Attività in scadenza",
+  "Tasks due": "Attività in scadenza ora",
+  "Tell me when a task is due": "Avvisami quando scade un’attività",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Oggi, attività e registrazione con un clic. Fai clic destro sull’icona per il suo menu.",
+  "Works in any app.": "Funziona in qualsiasi app.",
+  "Your day": "La tua giornata",
+  "Your tasks and meetings for the day, once each morning.": "Le attività e le riunioni del giorno, una volta ogni mattina.",
+  "{count} events": {
+    "one": "{count} evento",
+    "many": "{count} eventi",
+    "other": "{count} eventi"
+  },
+  "{count} min left": {
+    "one": "manca {count} min",
+    "many": "mancano {count} min",
+    "other": "mancano {count} min"
+  },
+  "{count} overdue": {
+    "one": "{count} in ritardo",
+    "many": "{count} in ritardo",
+    "other": "{count} in ritardo"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} attività scade ora",
+    "many": "{count} attività scadono ora",
+    "other": "{count} attività scadono ora"
+  },
+  "{count} tasks due today": {
+    "one": "{count} attività in scadenza oggi",
+    "many": "{count} attività in scadenza oggi",
+    "other": "{count} attività in scadenza oggi"
+  }
 }

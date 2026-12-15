@@ -1462,5 +1462,62 @@
   "Simple list item": "Prosty element listy",
   "Small section title": "Mały tytuł sekcji",
   "Task added": "Dodano zadanie",
-  "Text": "Tekst"
+  "Text": "Tekst",
+  "Add a task to this recording": "Dodaj zadanie do tego nagrania",
+  "Added at {time}": "Dodano w {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "O wyznaczonej godzinie lub o 9:00 w danym dniu, jeśli nie ma godziny.",
+  "Badge on the Dock icon": "Plakietka na ikonie w Docku",
+  "Briefing time": "Godzina podsumowania",
+  "Close panel": "Zamknij panel",
+  "Counts the tasks due today, overdue ones included.": "Liczy zadania na dziś, łącznie z zaległymi.",
+  "Daily briefing": "Codzienne podsumowanie",
+  "Menu bar panel": "Panel paska menu",
+  "Next month": "Następny miesiąc",
+  "No open tasks": "Brak otwartych zadań",
+  "Nothing due today": "Nic na dziś",
+  "Nothing found": "Nic nie znaleziono",
+  "Nothing is recording": "Nic nie jest nagrywane",
+  "Open a panel from the menu bar icon": "Otwieraj panel z ikony na pasku menu",
+  "Open in main window": "Otwórz w głównym oknie",
+  "Open the panel with {keys}": "Otwórz panel skrótem {keys}",
+  "Previous month": "Poprzedni miesiąc",
+  "Recently edited": "Ostatnio edytowane",
+  "Search tasks, events and notes…": "Szukaj zadań, wydarzeń i notatek…",
+  "Task due": "Termin zadania",
+  "Tasks due": "Terminy zadań",
+  "Tell me when a task is due": "Powiadamiaj, gdy mija termin zadania",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Dziś, zadania i nagranie jednym kliknięciem. Kliknij ikonę prawym przyciskiem, aby otworzyć jej menu.",
+  "Works in any app.": "Działa w każdej aplikacji.",
+  "Your day": "Twój dzień",
+  "Your tasks and meetings for the day, once each morning.": "Zadania i spotkania na dziś, raz każdego ranka.",
+  "{count} events": {
+    "one": "{count} wydarzenie",
+    "few": "{count} wydarzenia",
+    "many": "{count} wydarzeń",
+    "other": "{count} wydarzenia"
+  },
+  "{count} min left": {
+    "one": "została {count} min",
+    "few": "zostały {count} min",
+    "many": "zostało {count} min",
+    "other": "zostało {count} min"
+  },
+  "{count} overdue": {
+    "one": "{count} zaległe",
+    "few": "{count} zaległe",
+    "many": "{count} zaległych",
+    "other": "{count} zaległego"
+  },
+  "{count} tasks are due now": {
+    "one": "Mija termin {count} zadania",
+    "few": "Mija termin {count} zadań",
+    "many": "Mija termin {count} zadań",
+    "other": "Mija termin {count} zadania"
+  },
+  "{count} tasks due today": {
+    "one": "{count} zadanie na dziś",
+    "few": "{count} zadania na dziś",
+    "many": "{count} zadań na dziś",
+    "other": "{count} zadania na dziś"
+  }
 }

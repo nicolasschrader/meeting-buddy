@@ -540,5 +540,25 @@
   "Notes": "Notes",
   "No notes yet": "No notes yet",
   "Start writing…": "Start writing…",
-  "Write down ideas, plans and anything that is not a meeting. Search and Ask Buddy find them too.": "Write down ideas, plans and anything that is not a meeting. Search and Ask Buddy find them too."
+  "Write down ideas, plans and anything that is not a meeting. Search and Ask Buddy find them too.": "Write down ideas, plans and anything that is not a meeting. Search and Ask Buddy find them too.",
+  "{count} events": {
+    "one": "{count} event",
+    "other": "{count} events"
+  },
+  "{count} min left": {
+    "one": "{count} min left",
+    "other": "{count} min left"
+  },
+  "{count} overdue": {
+    "one": "{count} overdue",
+    "other": "{count} overdue"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} task is due now",
+    "other": "{count} tasks are due now"
+  },
+  "{count} tasks due today": {
+    "one": "{count} task due today",
+    "other": "{count} tasks due today"
+  }
 }

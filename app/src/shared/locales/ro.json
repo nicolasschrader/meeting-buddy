@@ -1427,5 +1427,57 @@
   "Simple list item": "Element de listă simplu",
   "Small section title": "Titlu de secțiune mic",
   "Task added": "Sarcină adăugată",
-  "Text": "Text"
+  "Text": "Text",
+  "Add a task to this recording": "Adaugă o sarcină la această înregistrare",
+  "Added at {time}": "Adăugată la {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "La ora ei sau la 9:00 în ziua ei, dacă nu are oră.",
+  "Badge on the Dock icon": "Insignă pe pictograma din Dock",
+  "Briefing time": "Ora rezumatului",
+  "Close panel": "Închide panoul",
+  "Counts the tasks due today, overdue ones included.": "Numără sarcinile scadente azi, inclusiv cele întârziate.",
+  "Daily briefing": "Rezumat zilnic",
+  "Menu bar panel": "Panou din bara de meniu",
+  "Next month": "Luna următoare",
+  "No open tasks": "Nicio sarcină deschisă",
+  "Nothing due today": "Nimic scadent azi",
+  "Nothing found": "Nu s-a găsit nimic",
+  "Nothing is recording": "Nu se înregistrează nimic",
+  "Open a panel from the menu bar icon": "Deschide un panou din pictograma barei de meniu",
+  "Open in main window": "Deschide în fereastra principală",
+  "Open the panel with {keys}": "Deschide panoul cu {keys}",
+  "Previous month": "Luna anterioară",
+  "Recently edited": "Editate recent",
+  "Search tasks, events and notes…": "Caută sarcini, evenimente și notițe…",
+  "Task due": "Sarcină scadentă",
+  "Tasks due": "Sarcini scadente",
+  "Tell me when a task is due": "Anunță-mă când o sarcină devine scadentă",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Azi, sarcinile și înregistrarea dintr-un clic. Clic dreapta pe pictogramă pentru meniul ei.",
+  "Works in any app.": "Funcționează în orice aplicație.",
+  "Your day": "Ziua ta",
+  "Your tasks and meetings for the day, once each morning.": "Sarcinile și întâlnirile zilei, în fiecare dimineață.",
+  "{count} events": {
+    "one": "{count} eveniment",
+    "few": "{count} evenimente",
+    "other": "{count} de evenimente"
+  },
+  "{count} min left": {
+    "one": "{count} min rămas",
+    "few": "{count} min rămase",
+    "other": "{count} de min rămase"
+  },
+  "{count} overdue": {
+    "one": "{count} întârziată",
+    "few": "{count} întârziate",
+    "other": "{count} întârziate"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} sarcină e scadentă acum",
+    "few": "{count} sarcini sunt scadente acum",
+    "other": "{count} de sarcini sunt scadente acum"
+  },
+  "{count} tasks due today": {
+    "one": "{count} sarcină scadentă azi",
+    "few": "{count} sarcini scadente azi",
+    "other": "{count} de sarcini scadente azi"
+  }
 }

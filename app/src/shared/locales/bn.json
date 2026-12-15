@@ -1376,5 +1376,52 @@
   "Simple list item": "সাধারণ তালিকার আইটেম",
   "Small section title": "ছোট বিভাগ শিরোনাম",
   "Task added": "কাজ যোগ করা হয়েছে",
-  "Text": "লেখা"
+  "Text": "লেখা",
+  "Add a task to this recording": "এই রেকর্ডিংয়ে একটি টাস্ক যোগ করুন",
+  "Added at {time}": "{time}-এ যোগ করা হয়েছে",
+  "At its time, or at 9:00 on its day when it has no time.": "নির্ধারিত সময়ে, অথবা সময় না থাকলে সেই দিনের 9:00-এ।",
+  "Badge on the Dock icon": "Dock আইকনে ব্যাজ",
+  "Briefing time": "ব্রিফিংয়ের সময়",
+  "Close panel": "প্যানেল বন্ধ করুন",
+  "Counts the tasks due today, overdue ones included.": "আজকের বাকি টাস্ক গোনে, মেয়াদোত্তীর্ণগুলোসহ।",
+  "Daily briefing": "দৈনিক ব্রিফিং",
+  "Menu bar panel": "মেনু বার প্যানেল",
+  "Next month": "পরের মাস",
+  "No open tasks": "কোনো খোলা টাস্ক নেই",
+  "Nothing due today": "আজ কিছু বাকি নেই",
+  "Nothing found": "কিছু পাওয়া যায়নি",
+  "Nothing is recording": "কিছু রেকর্ড হচ্ছে না",
+  "Open a panel from the menu bar icon": "মেনু বার আইকন থেকে একটি প্যানেল খুলুন",
+  "Open in main window": "মূল উইন্ডোতে খুলুন",
+  "Open the panel with {keys}": "{keys} দিয়ে প্যানেল খুলুন",
+  "Previous month": "আগের মাস",
+  "Recently edited": "সম্প্রতি সম্পাদিত",
+  "Search tasks, events and notes…": "টাস্ক, ইভেন্ট ও নোট খুঁজুন…",
+  "Task due": "টাস্কের সময় হয়েছে",
+  "Tasks due": "টাস্কগুলোর সময় হয়েছে",
+  "Tell me when a task is due": "টাস্কের সময় হলে জানান",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "আজ, টাস্ক ও রেকর্ডিং এক ক্লিকে। মেনুর জন্য আইকনে রাইট-ক্লিক করুন।",
+  "Works in any app.": "যেকোনো অ্যাপে কাজ করে।",
+  "Your day": "আপনার দিন",
+  "Your tasks and meetings for the day, once each morning.": "দিনের টাস্ক ও মিটিং, প্রতি সকালে একবার।",
+  "{count} events": {
+    "one": "{count}টি ইভেন্ট",
+    "other": "{count}টি ইভেন্ট"
+  },
+  "{count} min left": {
+    "one": "{count} মিনিট বাকি",
+    "other": "{count} মিনিট বাকি"
+  },
+  "{count} overdue": {
+    "one": "{count}টি মেয়াদোত্তীর্ণ",
+    "other": "{count}টি মেয়াদোত্তীর্ণ"
+  },
+  "{count} tasks are due now": {
+    "one": "{count}টি টাস্কের সময় এখন",
+    "other": "{count}টি টাস্কের সময় এখন"
+  },
+  "{count} tasks due today": {
+    "one": "আজ {count}টি টাস্ক বাকি",
+    "other": "আজ {count}টি টাস্ক বাকি"
+  }
 }

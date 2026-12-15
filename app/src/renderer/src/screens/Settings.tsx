@@ -16,11 +16,11 @@ import { retryToast, toasts } from '../components/TrashToast'
 import { LoadingContent } from '../components/LoadingContent'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Check, ChevronDown, Copy, Download, FileText, Folder, Lock, Upload } from '../components/Icons'
-import type { RecordingIndicator, AppVisibility, CalendarStatus, AutoExportState, McpStatus, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
+import type { AlwaysThere, RecordingIndicator, AppVisibility, CalendarStatus, AutoExportState, McpStatus, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
 import { notesDownloadText, notesUpgradeSize } from '../notesSetup'
 import { PermissionRow } from '../components/PermissionRow'
 import { LOCALES, t } from '../../../shared/i18n'
-import { onMac, osWords } from '../keys'
+import { keysOf, onMac, osWords } from '../keys'
 import { applyLanguage } from '../i18n'
 import { flushOpenNotes } from '../noteAutosave'
 import { Jargon } from '../components/Jargon'
@@ -52,6 +52,19 @@ export function NextMeetingSetting({ visible, on, onChange }: { visible: boolean
   </div>
 }
 
+/** a Phase 6 switch (the menu bar panel, notifications for due tasks, the briefing, the badge) */
+function AlwaysThereToggle({ id, label, description, on, disabled, onChange, children }: { id: string; label: string; description?: string; on: boolean; disabled?: boolean; onChange(on: boolean): void; children?: ReactNode }) {
+  return <div className="settings-row" data-testid={`settings-${id}`}>
+    <div className="settings-row-copy">
+      <label htmlFor={`settings-${id}-toggle`} className="settings-label">{label}</label>
+      {description && <p id={`settings-${id}-description`} className="settings-description">{description}</p>}
+    </div>
+    {children}
+    <SettingsToggle id={`settings-${id}-toggle`} data-testid={`${id}-toggle`} role="switch" aria-checked={on} disabled={disabled} aria-describedby={description ? `settings-${id}-description` : undefined}
+      onClick={() => onChange(!on)} className="settings-toggle"><span className="settings-toggle-knob" /></SettingsToggle>
+  </div>
+}
+
 const THEMES = () => [['system', osWords({ mac: t('Match my Mac'), windows: t('Match Windows'), linux: t('Match my system') })], ['light', t('Light')], ['dark', t('Dark')]] as const
 
 /** Appearance: the three choices side by side, one click each; arrow keys move between them (a radio group) */
@@ -68,7 +81,8 @@ export function ThemeSwitch({ value, disabled, onChange }: { value: Theme; disab
   }
   return <div role="radiogroup" aria-labelledby="settings-theme-label" data-testid="settings-theme" data-value={value} className="settings-segmented">
     {themes.map(([v, label]) => <button key={v} type="button" role="radio" aria-checked={value === v} tabIndex={value === v ? 0 : -1} data-value={v}
-      data-testid={`settings-theme-${v}`} disabled={disabled} onKeyDown={key} onClick={() => { if (value !== v) onChange(v) }} className="ghost-btn">{label}</button>)}
+      // aria-disabled, not disabled: a disabled button loses focus mid-save, and the arrow keys with it
+      data-testid={`settings-theme-${v}`} aria-disabled={disabled || undefined} onKeyDown={key} onClick={() => { if (!disabled && value !== v) onChange(v) }} className="ghost-btn">{label}</button>)}
   </div>
 }
 // each computer's own words for starting at login and its icon's place: the menu bar, the notification area, the tray
@@ -141,6 +155,10 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
     void window.yogurt.settings.get().then(p => { setPrefs(p); setName(p.myName) })
   }, [])
   const general = useSettingSave('settings-save-retry', refreshGeneral)
+  const always = <K extends keyof AlwaysThere>(key: K, value: AlwaysThere[K]) => general.save(async () => {
+    await window.yogurt.settings.setAlwaysThere(key, value)
+    setPrefs(p => p && { ...p, [key]: value })
+  }, `${key}-retry`)
   const theme = (v: Theme) => general.save(async () => {
     await window.yogurt.settings.setTheme(v)
     setPrefs(p => p && { ...p, theme: v })
@@ -255,6 +273,12 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               await window.yogurt.settings.setShowNextMeeting(on)
               setPrefs(p => p && { ...p, showNextMeeting: on })
             }, 'settings-next-meeting-retry')} />
+            {/* Linux trays mostly show the menu on any click: the panel has no switch there */}
+            {prefs?.showInMenuBar && window.yogurt.platform !== 'linux' && <AlwaysThereToggle id="menu-panel" label={t('Open a panel from the menu bar icon')} on={prefs.menuPanel}
+              description={t('Today, tasks and the recording in one click. Right-click the icon for its menu.')}
+              onChange={on => void always('menuPanel', on)} />}
+            {prefs?.showInMenuBar && prefs.menuPanel && <AlwaysThereToggle id="panel-shortcut" label={t('Open the panel with {keys}', { keys: keysOf('menu-panel') })}
+              description={t('Works in any app.')} on={prefs.panelShortcut} onChange={on => void always('panelShortcut', on)} />}
             <div className="settings-row">
               <div className="settings-row-copy">
                 <label htmlFor="recording-indicator" className="settings-label">{t('Background recording indicator')}</label>
@@ -401,6 +425,15 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
                 onClick={() => { if (!prefs) return; const on = !prefs.recordingReminder; return general.save(async () => { await window.yogurt.settings.setRecordingReminder(on); setPrefs(p => p && { ...p, recordingReminder: on }) }, 'recording-reminder-retry') }}
                 className="settings-toggle"><span className="settings-toggle-knob" /></SettingsToggle>
             </div>
+            <AlwaysThereToggle id="due-tasks" label={t('Tell me when a task is due')} description={t('At its time, or at 9:00 on its day when it has no time.')}
+              on={prefs?.dueTaskNotifications ?? true} disabled={!prefs} onChange={on => void always('dueTaskNotifications', on)} />
+            <AlwaysThereToggle id="daily-briefing" label={t('Daily briefing')} description={t('Your tasks and meetings for the day, once each morning.')}
+              on={prefs?.dailyBriefing ?? false} disabled={!prefs} onChange={on => void always('dailyBriefing', on)}>
+              {prefs?.dailyBriefing && <input type="time" className="settings-time" data-testid="daily-briefing-time" aria-label={t('Briefing time')} value={prefs.dailyBriefingTime}
+                onChange={e => { if (/^\d\d:\d\d$/.test(e.target.value)) void always('dailyBriefingTime', e.target.value) }} />}
+            </AlwaysThereToggle>
+            {onMac() && <AlwaysThereToggle id="dock-badge" label={t('Badge on the Dock icon')}
+              description={t('Counts the tasks due today, overdue ones included.')} on={prefs?.dockBadge ?? true} disabled={!prefs} onChange={on => void always('dockBadge', on)} />}
           </LoadingContent></div>
           {permissions(['notifications'], t('System notifications'))}
         </>)}

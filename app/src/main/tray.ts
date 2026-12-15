@@ -47,6 +47,8 @@ export function createTray(d: { show: boolean; visible?: boolean; showNextMeetin
   os?: string
   /** Linux: whether a tray host is there to show the icon */
   host?: () => Promise<boolean>
+  /** the menu bar panel (menuPanel.ts): while on, a click opens it and a right click shows the menu */
+  panel?: { on(): boolean; toggle(bounds: Electron.Rectangle): void }
 }) {
   const os = d.os ?? 'darwin'
   let visible = d.visible !== false, hosted = true, iconName = ''
@@ -55,6 +57,7 @@ export function createTray(d: { show: boolean; visible?: boolean; showNextMeetin
   let clock: NodeJS.Timeout | undefined
   let boundary: NodeJS.Timeout | undefined
   let tray: Tray | undefined
+  let menu: Menu | undefined
   let items: TrayItem[] = []
   let events: CalEvent[] = []
   let fallingBehindId: string | undefined
@@ -118,7 +121,9 @@ export function createTray(d: { show: boolean; visible?: boolean; showNextMeetin
     const fallingBehind = !!m && fallingBehindId === m.id && d.recordingIndicatorVisible?.() === false
     items = trayItems(m ? { id: m.id, title: m.title, paused, fallingBehind } : null, showNextMeeting ? nextTrayEvent(events, at) : undefined, d.recent(), at, os, systemTrayTime)
     if (!tray) return
-    tray.setContextMenu(Menu.buildFromTemplate(template(items)))
+    menu = Menu.buildFromTemplate(template(items))
+    // a Mac shows a set menu on every click: with the panel on it pops up on a right click only
+    tray.setContextMenu(os === 'darwin' && d.panel?.on() ? null : menu)
     updateLook()
   }
   const setVisible = (on: boolean) => {
@@ -132,8 +137,13 @@ export function createTray(d: { show: boolean; visible?: boolean; showNextMeetin
       iconName = themedIcon(look(activeMeeting()).icon)
       tray = new Tray(image(iconName))
       tray.on('mouse-down', refresh)
-      // Windows: a left click opens Yogurt and a right click shows the menu (Linux trays mostly show the menu)
-      if (os !== 'darwin') tray.on('click', () => d.open())
+      const panel = () => { if (tray && d.panel?.on()) { d.panel.toggle(tray.getBounds()); return true } return false }
+      if (os === 'darwin') {
+        tray.on('click', panel)
+        tray.on('right-click', () => { if (!d.panel?.on()) return; refresh(); if (menu) tray?.popUpContextMenu(menu) })
+      }
+      // Windows: a left click opens the panel (Yogurt itself with the panel off) and a right click shows the menu (Linux trays mostly show the menu)
+      else tray.on('click', () => { if (!panel()) d.open() })
     }
     refresh()
   }

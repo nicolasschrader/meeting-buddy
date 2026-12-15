@@ -162,7 +162,8 @@ export const fakeNow = () => Date.now() + skew
  *   messyMeeting()                a finished meeting said the way people talk: um, uh, stutters, an mm-hmm mid-sentence (its id)
  *   prompts()                     what whisper and the notes model were given so far
  */
-export function installFakeHooks(h: { silence(ms: number | null): Promise<void>; signals(r: Reading): Promise<void>; advance(ms: number): Promise<void>; widget(): unknown; main(): unknown; go(route: string): void; crashCapture(): void; warn(code: string): void; bigMeeting(n: number): string; manyMeetings(o: number | { n: number; clean?: boolean }): void; calendarChanged(): void; tray(): string[]; trayClick(id: string): void; trayAccelerators(): Record<string, string | undefined>; permissions(): Promise<unknown>; notice(): unknown; noticeClick(): void; chatMeetings(): Promise<string[]>; messyMeeting(): string }) {
+export function installFakeHooks(h: { silence(ms: number | null): Promise<void>; signals(r: Reading): Promise<void>; advance(ms: number): Promise<void>; widget(): unknown; main(): unknown; go(route: string): void; crashCapture(): void; warn(code: string): void; bigMeeting(n: number): string; manyMeetings(o: number | { n: number; clean?: boolean }): void; calendarChanged(): void; tray(): string[]; trayClick(id: string): void; trayAccelerators(): Record<string, string | undefined>; permissions(): Promise<unknown>; notice(): unknown; noticeClick(): void; chatMeetings(): Promise<string[]>; messyMeeting(): string
+  panelOpen(tab?: unknown): void; panelBlur(): void; panel(): unknown; dueNotices(): unknown[]; dueBadge(): number; dueRefresh(): Promise<void> | undefined }) {
   // kept: hooks other modules added before these
   ;(globalThis as Record<string, unknown>).__fake__ = {
     ...((globalThis as Record<string, unknown>).__fake__ as object | undefined),
@@ -190,6 +191,12 @@ export function installFakeHooks(h: { silence(ms: number | null): Promise<void>;
     noticeClick: h.noticeClick,
     chatMeetings: h.chatMeetings,
     messyMeeting: h.messyMeeting,
+    panelOpen: h.panelOpen,
+    panelBlur: h.panelBlur,
+    panel: h.panel,
+    dueNotices: h.dueNotices,
+    dueBadge: h.dueBadge,
+    dueRefresh: h.dueRefresh,
     calendarEvents: (events: unknown[] | null) => { setFakeCalendar({ events }); h.calendarChanged() },
     calendarStatus: (status: string) => setFakeCalendar({ status }),
     micDevices: (list: FakeMic[] | null) => setFakeMics(list),

@@ -1376,5 +1376,52 @@
   "Simple list item": "Egyszerű listaelem",
   "Small section title": "Kis szakaszcím",
   "Task added": "Feladat hozzáadva",
-  "Text": "Szöveg"
+  "Text": "Szöveg",
+  "Add a task to this recording": "Feladat hozzáadása ehhez a felvételhez",
+  "Added at {time}": "Hozzáadva ekkor: {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "A megadott időben, vagy a napján 9:00-kor, ha nincs időpontja.",
+  "Badge on the Dock icon": "Jelvény a Dock ikonján",
+  "Briefing time": "Az összefoglaló ideje",
+  "Close panel": "Panel bezárása",
+  "Counts the tasks due today, overdue ones included.": "Megszámolja a ma esedékes feladatokat, a lejártakat is.",
+  "Daily briefing": "Napi összefoglaló",
+  "Menu bar panel": "Menüsor-panel",
+  "Next month": "Következő hónap",
+  "No open tasks": "Nincs nyitott feladat",
+  "Nothing due today": "Ma semmi sem esedékes",
+  "Nothing found": "Nincs találat",
+  "Nothing is recording": "Nincs folyamatban felvétel",
+  "Open a panel from the menu bar icon": "Panel megnyitása a menüsor ikonjáról",
+  "Open in main window": "Megnyitás a fő ablakban",
+  "Open the panel with {keys}": "A panel megnyitása ezzel: {keys}",
+  "Previous month": "Előző hónap",
+  "Recently edited": "Nemrég szerkesztett",
+  "Search tasks, events and notes…": "Feladatok, események és jegyzetek keresése…",
+  "Task due": "Esedékes feladat",
+  "Tasks due": "Esedékes feladatok",
+  "Tell me when a task is due": "Szólj, ha egy feladat esedékes",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Ma, feladatok és a felvétel egy kattintással. Jobb kattintás az ikonra a menüjéért.",
+  "Works in any app.": "Bármelyik appban működik.",
+  "Your day": "A napod",
+  "Your tasks and meetings for the day, once each morning.": "A nap feladatai és megbeszélései, minden reggel.",
+  "{count} events": {
+    "one": "{count} esemény",
+    "other": "{count} esemény"
+  },
+  "{count} min left": {
+    "one": "még {count} perc",
+    "other": "még {count} perc"
+  },
+  "{count} overdue": {
+    "one": "{count} lejárt",
+    "other": "{count} lejárt"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} feladat most esedékes",
+    "other": "{count} feladat most esedékes"
+  },
+  "{count} tasks due today": {
+    "one": "{count} feladat ma esedékes",
+    "other": "{count} feladat ma esedékes"
+  }
 }

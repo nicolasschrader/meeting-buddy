@@ -1426,5 +1426,57 @@
   "Simple list item": "Élément de liste simple",
   "Small section title": "Petit titre de section",
   "Task added": "Tâche ajoutée",
-  "Text": "Texte"
+  "Text": "Texte",
+  "Add a task to this recording": "Ajouter une tâche à cet enregistrement",
+  "Added at {time}": "Ajoutée à {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "À son heure, ou à 9:00 le jour prévu si elle n’a pas d’heure.",
+  "Badge on the Dock icon": "Pastille sur l’icône du Dock",
+  "Briefing time": "Heure du briefing",
+  "Close panel": "Fermer le panneau",
+  "Counts the tasks due today, overdue ones included.": "Compte les tâches dues aujourd’hui, y compris celles en retard.",
+  "Daily briefing": "Briefing quotidien",
+  "Menu bar panel": "Panneau de la barre des menus",
+  "Next month": "Mois suivant",
+  "No open tasks": "Aucune tâche ouverte",
+  "Nothing due today": "Rien à faire aujourd’hui",
+  "Nothing found": "Aucun résultat",
+  "Nothing is recording": "Aucun enregistrement en cours",
+  "Open a panel from the menu bar icon": "Ouvrir un panneau depuis l’icône de la barre des menus",
+  "Open in main window": "Ouvrir dans la fenêtre principale",
+  "Open the panel with {keys}": "Ouvrir le panneau avec {keys}",
+  "Previous month": "Mois précédent",
+  "Recently edited": "Modifiées récemment",
+  "Search tasks, events and notes…": "Rechercher des tâches, des événements et des notes…",
+  "Task due": "Tâche à faire",
+  "Tasks due": "Tâches à faire",
+  "Tell me when a task is due": "Me prévenir quand une tâche arrive à échéance",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Aujourd’hui, les tâches et l’enregistrement en un clic. Clic droit sur l’icône pour son menu.",
+  "Works in any app.": "Fonctionne dans toutes les apps.",
+  "Your day": "Votre journée",
+  "Your tasks and meetings for the day, once each morning.": "Vos tâches et réunions du jour, chaque matin.",
+  "{count} events": {
+    "one": "{count} événement",
+    "many": "{count} événements",
+    "other": "{count} événements"
+  },
+  "{count} min left": {
+    "one": "{count} min restante",
+    "many": "{count} min restantes",
+    "other": "{count} min restantes"
+  },
+  "{count} overdue": {
+    "one": "{count} en retard",
+    "many": "{count} en retard",
+    "other": "{count} en retard"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} tâche arrive à échéance",
+    "many": "{count} tâches arrivent à échéance",
+    "other": "{count} tâches arrivent à échéance"
+  },
+  "{count} tasks due today": {
+    "one": "{count} tâche pour aujourd’hui",
+    "many": "{count} tâches pour aujourd’hui",
+    "other": "{count} tâches pour aujourd’hui"
+  }
 }

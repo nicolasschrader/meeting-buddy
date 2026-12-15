@@ -1400,5 +1400,52 @@
   "Simple list item": "Einfacher Listenpunkt",
   "Small section title": "Kleiner Abschnittstitel",
   "Task added": "Aufgabe hinzugefügt",
-  "Text": "Text"
+  "Text": "Text",
+  "Add a task to this recording": "Aufgabe zu dieser Aufnahme hinzufügen",
+  "Added at {time}": "Hinzugefügt bei {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "Zu ihrer Uhrzeit, oder um 9:00 an ihrem Tag, wenn sie keine hat.",
+  "Badge on the Dock icon": "Kennzeichen am Dock-Symbol",
+  "Briefing time": "Uhrzeit des Briefings",
+  "Close panel": "Panel schließen",
+  "Counts the tasks due today, overdue ones included.": "Zählt die heute fälligen Aufgaben, überfällige eingeschlossen.",
+  "Daily briefing": "Tägliches Briefing",
+  "Menu bar panel": "Menüleisten-Panel",
+  "Next month": "Nächster Monat",
+  "No open tasks": "Keine offenen Aufgaben",
+  "Nothing due today": "Heute nichts fällig",
+  "Nothing found": "Nichts gefunden",
+  "Nothing is recording": "Keine laufende Aufnahme",
+  "Open a panel from the menu bar icon": "Panel über das Menüleistensymbol öffnen",
+  "Open in main window": "Im Hauptfenster öffnen",
+  "Open the panel with {keys}": "Panel mit {keys} öffnen",
+  "Previous month": "Vorheriger Monat",
+  "Recently edited": "Zuletzt bearbeitet",
+  "Search tasks, events and notes…": "Aufgaben, Termine und Notizen suchen …",
+  "Task due": "Aufgabe fällig",
+  "Tasks due": "Aufgaben fällig",
+  "Tell me when a task is due": "Benachrichtigen, wenn eine Aufgabe fällig ist",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Heute, Aufgaben und die Aufnahme mit einem Klick. Rechtsklick auf das Symbol zeigt sein Menü.",
+  "Works in any app.": "Funktioniert in jeder App.",
+  "Your day": "Dein Tag",
+  "Your tasks and meetings for the day, once each morning.": "Deine Aufgaben und Meetings des Tages, einmal jeden Morgen.",
+  "{count} events": {
+    "one": "{count} Termin",
+    "other": "{count} Termine"
+  },
+  "{count} min left": {
+    "one": "noch {count} Min.",
+    "other": "noch {count} Min."
+  },
+  "{count} overdue": {
+    "one": "{count} überfällig",
+    "other": "{count} überfällig"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} Aufgabe ist jetzt fällig",
+    "other": "{count} Aufgaben sind jetzt fällig"
+  },
+  "{count} tasks due today": {
+    "one": "{count} Aufgabe heute fällig",
+    "other": "{count} Aufgaben heute fällig"
+  }
 }

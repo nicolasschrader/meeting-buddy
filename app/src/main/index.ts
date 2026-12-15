@@ -29,19 +29,23 @@ import { closeAction, keepMainWindow } from './mainWindow'
 import { setDockVisible } from './dock'
 import { titleBarOverlay, windowChrome } from './windowChrome'
 import { x11Relaunch } from './display'
-import { isAppRoute } from '../shared/routes'
+import { canonicalRoute, isAppRoute } from '../shared/routes'
+import { accelerator } from '../shared/shortcuts'
+import { formatElapsed } from '../shared/wave'
+import { createMenuPanel } from './menuPanel'
+import { createDueNotifier, type DueMemory, type DueNotice } from './dueNotifier'
 import { resumesNote } from '../shared/agendaNote'
 import { relaunchOptions, stripAppImageEnv } from './relaunch'
 import { capabilities, micListHelper, platformOf, supportedKinds } from '../shared/platform'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell } from 'electron'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { logToFile } from './log'
-import { agentConfigSetting, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
+import { agentConfigSetting, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -173,6 +177,12 @@ let presentMain = (_foreground = false) => {}
 let launched = Promise.resolve()
 let updateMainMenu = () => {}
 let menuBar: ReturnType<typeof createTray> | undefined
+/** the menu bar panel and the due-task notifications (Phase 6), made with the menu bar icon */
+let menuPanel: ReturnType<typeof createMenuPanel> | undefined
+let dueNotifier: ReturnType<typeof createDueNotifier> | undefined
+let alwaysThereChanged = () => {}
+/** tasks changed: the main window and the panel read again, the badge and notifications follow */
+const tasksTouched = () => { win?.webContents.send('tasks:changed'); menuPanel?.send('tasks:changed'); void dueNotifier?.refresh() }
 /** test runs: no window on screen, never takes focus from what the person is doing */
 const BACKGROUND = process.env.YOGURT_BACKGROUND === '1'
 /** how this Yogurt started (#147): an AI app's start waits quietly, with no call watching, until the person opens it */
@@ -685,8 +695,13 @@ function startDetection(refreshCalendarLinks: () => void) {
   })
   recordingControls = { start: startNotes, pause: pauseRecording }
   ipcMain.handle('meetings:retry-stop-save', (_e, id: unknown) => isId(id) && retryStopSave(id))
+  // the menu bar panel: a click on the icon opens it (menuPanel.ts); off in Settings, the click shows the menu as before
+  const settingsPath = join(userDataDir(), 'settings.json')
+  const alwaysThere = () => alwaysThereSettings(loadSettings(settingsPath))
+  const panel = menuPanel = createMenuPanel({ os: process.platform, background: BACKGROUND, now, openExternal: openExternally })
   // the menu bar: open, new note or stop, quit; Yogurt stays there with its window closed
   const tray = createTray({
+    panel: { on: () => alwaysThere().menuPanel, toggle: (bounds) => panel.toggle(bounds) },
     show: !BACKGROUND, visible: visibility.showInMenuBar, showNextMeeting: preferences.showNextMeeting,
     recordingIndicatorVisible: () => recordingIndicator !== 'off',
     recordingIndicatorShown: widget.onScreen,
@@ -713,6 +728,90 @@ function startDetection(refreshCalendarLinks: () => void) {
   })
   refreshCalendarConsumers = () => { calendarRanges.clear(); signals.invalidateCalendar(); void tray.refreshCalendar() }
   menuBar = tray
+  /** what the panel's Now tab shows: the recording, its clock and its latest lines */
+  const panelNow = () => {
+    const m = activeMeeting()
+    if (!m) return null
+    return { id: m.id, title: m.title, startedAt: m.startedAt, elapsedMs: widget.elapsed(), paused: recordingPaused(m.id),
+      eventStart: m.eventStartedAt ?? null, eventEnd: m.eventEndedAt ?? null,
+      lines: (storeRef?.segments(m.id, { last: 4 }) ?? []).map((l) => ({ speaker: l.speaker, track: l.track, text: l.text, startMs: l.startMs })) }
+  }
+  ipcMain.handle('panel:now', panelNow)
+  ipcMain.handle('panel:take-tab', () => panel.takeTab() ?? null)
+  ipcMain.on('panel:close', () => panel.hide())
+  // ↗: the page in the main window, never anywhere the window may not go
+  ipcMain.handle('panel:open-in-main', (_e, r: unknown) => {
+    if (!isAppRoute(r)) return false
+    panel.hide()
+    goTo(canonicalRoute(r))
+    return true
+  })
+  // Assuming: the time into the recording goes in the task's body ("⏱ 12:03"), so no new column is needed
+  ipcMain.handle('panel:quick-task', (_e, raw: unknown) => {
+    const m = activeMeeting(), body = typeof raw === 'string' ? raw.trim().slice(0, 2000) : ''
+    if (!m || !body || !storeRef) return null
+    const at = widget.elapsed()
+    // stamped as it is made, so task.created (webhooks, the Local API) carries the time too
+    const task = storeRef.createTask({ meetingId: m.id, text: body, body: `⏱ ${formatElapsed(at)}` })
+    tasksTouched()
+    return task ?? null
+  })
+  // the panel's checkbox: ticked in the main window when there is one, so a note open there ticks its line and its autosave keeps it
+  // a main window that doesn't answer in time (hung, gone) leaves it to the app, so the panel's box never hangs
+  let tickRequest = 0
+  const ticked = new Map<number, () => void>()
+  ipcMain.on('panel:toggled-here', (e, request: unknown) => { if (e.sender === win?.webContents && typeof request === 'number') ticked.get(request)?.() })
+  ipcMain.handle('panel:toggle-task', async (_e, id: unknown, done: unknown) => {
+    const task = isId(id) && typeof done === 'boolean' ? storeRef?.task(id) : undefined
+    if (!task) return false
+    const here = !!win && !win.isDestroyed() && !win.webContents.isLoadingMainFrame() && !win.webContents.isCrashed()
+    const answered = here && await new Promise<boolean>((resolve) => {
+      const request = ++tickRequest
+      const timer = setTimeout(() => { ticked.delete(request); resolve(false) }, 3000)
+      ticked.set(request, () => { clearTimeout(timer); ticked.delete(request); resolve(true) })
+      win!.webContents.send('panel:toggle-here', request, { id: task.id, meetingId: task.meetingId, anchor: task.anchor }, done)
+    })
+    if (!answered) { storeRef!.setTaskDone(task.id, done as boolean); tasksTouched() }
+    return true
+  })
+  onMeetingChange(() => panel.send('panel:now-changed'))
+  // due tasks, the daily briefing and the Dock badge (dueNotifier.ts); test runs collect what would show
+  const dueFile = join(userDataDir(), 'due-notifications.json')
+  const notices: DueNotice[] = [], shownNotices = new Set<Notification>()
+  let badge = 0
+  dueNotifier = createDueNotifier({
+    store: storeRef!, settings: alwaysThere, now, me: () => loadSettings(settingsPath).myName?.trim() || macName(),
+    eventsToday: async () => (await eventsOn(now())).filter((e) => !e.declined).length,
+    notify: (n) => {
+      if (isFake() || BACKGROUND) { notices.push(n); return }
+      if (!Notification.isSupported()) return
+      const note = new Notification({ title: n.title, body: n.body })
+      // held until closed, or a click would find it collected
+      shownNotices.add(note)
+      // a notification macOS never reports closed is let go after a while
+      if (shownNotices.size > 20) shownNotices.delete(shownNotices.values().next().value!)
+      note.on('click', () => { shownNotices.delete(note); goTo(n.route) })
+      note.on('close', () => shownNotices.delete(note))
+      note.show()
+    },
+    badge: (count) => { badge = count; if (!isFake()) app.setBadgeCount(count) },
+    load: () => (existsSync(dueFile) ? JSON.parse(readFileSync(dueFile, 'utf8')) as DueMemory : { sent: {} }),
+    save: (m) => { writeFileSync(dueFile + '.tmp', JSON.stringify(m)); renameSync(dueFile + '.tmp', dueFile) },
+  })
+  void dueNotifier.refresh()
+  powerMonitor.on('resume', () => void dueNotifier?.refresh())
+  app.on('will-quit', () => dueNotifier?.stop())
+  // ⌃⌥Space opens the panel from any app, only when turned on in Settings
+  let panelKeys = false
+  const syncPanelShortcut = () => {
+    const s = alwaysThere(), on = s.panelShortcut && s.menuPanel && visibilityOf(loadSettings(settingsPath), platform).showInMenuBar && !isFake()
+    if (on === panelKeys) return
+    panelKeys = on
+    if (on && !globalShortcut.register(accelerator('menu-panel'), () => panel.toggle(null))) { panelKeys = false; console.warn('panel shortcut is taken by another app') }
+    if (!on) globalShortcut.unregister(accelerator('menu-panel'))
+  }
+  syncPanelShortcut()
+  alwaysThereChanged = () => { tray.refresh(); if (!alwaysThere().menuPanel || !tray.shown()) panel.hide(); syncPanelShortcut(); void dueNotifier?.refresh() }
   recordingIndicatorChanged = (value) => {
     recordingIndicator = value
     widget.visibilityChanged()
@@ -749,6 +848,12 @@ function startDetection(refreshCalendarLinks: () => void) {
       manyMeetings: (o) => (typeof o === 'number' ? manyMeetings(storeRef!, o) : manyMeetings(storeRef!, o.n, o.clean)),
       calendarChanged: () => refreshCalendarConsumers(),
       tray: () => tray.items(),
+      panelOpen: (tab) => panel.show(null, typeof tab === 'string' ? tab : undefined),
+      panelBlur: () => panel.hide(),
+      panel: () => ({ open: panel.isOpen(), bounds: panel.window()?.getBounds() ?? null }),
+      dueNotices: () => notices,
+      dueBadge: () => badge,
+      dueRefresh: () => dueNotifier?.refresh(),
       trayClick: (id) => tray.click(id as Parameters<typeof tray.click>[0]),
       trayAccelerators: () => tray.accelerators(),
       permissions: () => permissions.status(),
@@ -828,6 +933,7 @@ app.whenReady().then(() => {
     probeAgent: (provider, config) => probeAgent(provider, config),
     usedGranola,
     recordingIndicatorChanged: value => recordingIndicatorChanged(value),
+    alwaysThereChanged: () => alwaysThereChanged(),
     notchAvailable: () => !!displayNotch,
     file: join(userDataDir(), 'settings.json'), permissions, kinds: supportedKinds(caps), os: platform,
     ...(calendarLinks && caps.calendarLink ? { calendarLinked: () => calendarLinks.status() === 'granted' } : {}),
@@ -835,7 +941,7 @@ app.whenReady().then(() => {
     ask: askOnboarding,
     calendarConnected: async () => (await calendarList()).calendars.some(c => c.enabled),
     setLogin: (on) => { if (!isFake()) setLoginItem(on) },
-    setTrayVisible: (on) => menuBar?.setVisible(on),
+    setTrayVisible: (on) => { menuBar?.setVisible(on); alwaysThereChanged() },
     setShowNextMeeting: (on) => menuBar?.setShowNextMeeting(on),
     setDockVisible: (on) => setDockVisible(on, win),
     loginOn: (saved) => (isFake() ? !!saved : loginItemOn(saved)),
@@ -868,7 +974,7 @@ app.whenReady().then(() => {
   const store = openStore(join(userDataDir(), 'yogurt.db'))
   storeRef = store
   // typed task lines became tasks, or went: the Inbox, Today and the timeline read again
-  store.onTasksChanged = () => win?.webContents.send('tasks:changed')
+  store.onTasksChanged = tasksTouched
   store.markInterrupted()
   const settingsFile = join(userDataDir(), 'settings.json')
   initMeetings(store, () => loadSettings(settingsFile))
@@ -1131,7 +1237,7 @@ app.whenReady().then(() => {
       workspaceId: workspaces[0]?.folderId ?? null, agentMd: agentMdFor(store, id) || null, summary: summary == null ? null : plainMentions(stripAnchors(summary)), tasks: store.tasks({ meetingId: id }), timeline: store.timeline(1000, id) }
     appEvents.emit('summary.ready', payload)
     void webhooks.dispatch('summary.ready', payload, workspaces.map((w) => w.config.webhookUrl)).catch(() => {})
-    win?.webContents.send('tasks:changed')
+    tasksTouched()
   }
   onMeetingStopSaved((m) => {
     appEvents.emit('meeting.stopped', { meetingId: m.id, title: m.title })
@@ -1340,7 +1446,7 @@ app.whenReady().then(() => {
   hookShare({ store, window: () => win, includeRecordingCredit: () => includesRecordingCredit(loadSettings(settingsFile)), clean: () => readsClean(loadSettings(settingsFile)) })
   const foldersChanged = () => { win?.webContents.send('folders:changed'); folderSuggestions.refresh() }
   hookFolders({ store, changed: foldersChanged })
-  hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => win?.webContents.send('meetings:changed'), me,
+  hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => { win?.webContents.send('meetings:changed'); menuPanel?.send('tasks:changed'); void dueNotifier?.refresh() }, me,
     ...(isFake() ? { reminders: async () => 'fake-reminder' } : {}) })
   hookLinks({ store, changed: () => win?.webContents.send('meetings:changed') })
   // every meeting to one file and back; what an import adds shows up on home
@@ -1358,7 +1464,7 @@ app.whenReady().then(() => {
     credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => {
-    if (r === 'saved') { store.touchMeeting(id); announce(id); win?.webContents.send('meetings:changed'); win?.webContents.send('tasks:changed') }
+    if (r === 'saved') { store.touchMeeting(id); announce(id); win?.webContents.send('meetings:changed'); tasksTouched() }
     return r
   }
   const meetingActions: McpApp = {
@@ -1418,7 +1524,7 @@ app.whenReady().then(() => {
     if (side === 'mine') return notes.setMine(id, md, Number(revision))
     const r = notes.setEnhanced(id, md, Number(revision))
     // its tasks and timeline were read again (store.setNotes): Today and Timeline follow
-    if (r.status === 'saved') win?.webContents.send('tasks:changed')
+    if (r.status === 'saved') tasksTouched()
     return r
   }
   ipcMain.handle('notes:set-mine', (_e, id: unknown, md: unknown, revision: unknown) => saveEdit(id, 'mine', md, revision))

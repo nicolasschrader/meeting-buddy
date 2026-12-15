@@ -1420,5 +1420,57 @@
   "Simple list item": "פריט ברשימה פשוטה",
   "Small section title": "כותרת קטע קטנה",
   "Task added": "המשימה נוספה",
-  "Text": "טקסט"
+  "Text": "טקסט",
+  "Add a task to this recording": "הוספת משימה להקלטה הזו",
+  "Added at {time}": "נוספה ב-{time}",
+  "At its time, or at 9:00 on its day when it has no time.": "בשעה שלה, או ב-9:00 ביום שלה אם אין לה שעה.",
+  "Badge on the Dock icon": "תג על הסמל ב-Dock",
+  "Briefing time": "שעת הסיכום",
+  "Close panel": "סגירת הלוח",
+  "Counts the tasks due today, overdue ones included.": "סופר את המשימות להיום, כולל משימות באיחור.",
+  "Daily briefing": "סיכום יומי",
+  "Menu bar panel": "לוח בשורת התפריטים",
+  "Next month": "החודש הבא",
+  "No open tasks": "אין משימות פתוחות",
+  "Nothing due today": "אין משימות להיום",
+  "Nothing found": "לא נמצא דבר",
+  "Nothing is recording": "אין הקלטה פעילה",
+  "Open a panel from the menu bar icon": "פתיחת לוח מהסמל בשורת התפריטים",
+  "Open in main window": "פתיחה בחלון הראשי",
+  "Open the panel with {keys}": "פתיחת הלוח עם {keys}",
+  "Previous month": "החודש הקודם",
+  "Recently edited": "נערכו לאחרונה",
+  "Search tasks, events and notes…": "חיפוש משימות, אירועים והערות…",
+  "Task due": "משימה לביצוע",
+  "Tasks due": "משימות לביצוע",
+  "Tell me when a task is due": "להודיע לי כשמגיע מועד משימה",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "היום, המשימות וההקלטה בלחיצה אחת. לחיצה ימנית על הסמל פותחת את התפריט שלו.",
+  "Works in any app.": "עובד בכל אפליקציה.",
+  "Your day": "היום שלך",
+  "Your tasks and meetings for the day, once each morning.": "המשימות והפגישות של היום, פעם בכל בוקר.",
+  "{count} events": {
+    "one": "אירוע אחד",
+    "two": "{count} אירועים",
+    "other": "{count} אירועים"
+  },
+  "{count} min left": {
+    "one": "נותרה דקה אחת",
+    "two": "נותרו {count} דקות",
+    "other": "נותרו {count} דקות"
+  },
+  "{count} overdue": {
+    "one": "משימה אחת באיחור",
+    "two": "{count} באיחור",
+    "other": "{count} באיחור"
+  },
+  "{count} tasks are due now": {
+    "one": "משימה אחת לביצוע עכשיו",
+    "two": "{count} משימות לביצוע עכשיו",
+    "other": "{count} משימות לביצוע עכשיו"
+  },
+  "{count} tasks due today": {
+    "one": "משימה אחת להיום",
+    "two": "{count} משימות להיום",
+    "other": "{count} משימות להיום"
+  }
 }

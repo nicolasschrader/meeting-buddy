@@ -1400,5 +1400,52 @@
   "Simple list item": "Eenvoudig lijstitem",
   "Small section title": "Kleine sectietitel",
   "Task added": "Taak toegevoegd",
-  "Text": "Tekst"
+  "Text": "Tekst",
+  "Add a task to this recording": "Taak aan deze opname toevoegen",
+  "Added at {time}": "Toegevoegd op {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "Op het tijdstip, of om 9:00 op de dag als er geen tijd is.",
+  "Badge on the Dock icon": "Badge op het Dock-symbool",
+  "Briefing time": "Tijd van de briefing",
+  "Close panel": "Paneel sluiten",
+  "Counts the tasks due today, overdue ones included.": "Telt de taken die vandaag vervallen, inclusief achterstallige.",
+  "Daily briefing": "Dagelijkse briefing",
+  "Menu bar panel": "Menubalkpaneel",
+  "Next month": "Volgende maand",
+  "No open tasks": "Geen open taken",
+  "Nothing due today": "Niets vervalt vandaag",
+  "Nothing found": "Niets gevonden",
+  "Nothing is recording": "Er wordt niets opgenomen",
+  "Open a panel from the menu bar icon": "Een paneel openen vanuit het menubalksymbool",
+  "Open in main window": "Openen in hoofdvenster",
+  "Open the panel with {keys}": "Paneel openen met {keys}",
+  "Previous month": "Vorige maand",
+  "Recently edited": "Recent bewerkt",
+  "Search tasks, events and notes…": "Zoek taken, afspraken en notities…",
+  "Task due": "Taak vervalt",
+  "Tasks due": "Taken vervallen",
+  "Tell me when a task is due": "Meld het als een taak vervalt",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Vandaag, taken en de opname met één klik. Klik met rechts op het symbool voor het menu.",
+  "Works in any app.": "Werkt in elke app.",
+  "Your day": "Je dag",
+  "Your tasks and meetings for the day, once each morning.": "Je taken en meetings van de dag, elke ochtend.",
+  "{count} events": {
+    "one": "{count} afspraak",
+    "other": "{count} afspraken"
+  },
+  "{count} min left": {
+    "one": "nog {count} min",
+    "other": "nog {count} min"
+  },
+  "{count} overdue": {
+    "one": "{count} achterstallig",
+    "other": "{count} achterstallig"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} taak vervalt nu",
+    "other": "{count} taken vervallen nu"
+  },
+  "{count} tasks due today": {
+    "one": "{count} taak vervalt vandaag",
+    "other": "{count} taken vervallen vandaag"
+  }
 }

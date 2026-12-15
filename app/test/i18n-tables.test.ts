@@ -342,3 +342,23 @@ it('translates each active Ask wording in every locale', () => {
 it('removes the retired Ask waiting words from every locale', () => {
   for (const { id } of LOCALES) for (const key of ['Considering…', 'Working through it…']) expect(load(id)[key]).toBeUndefined()
 })
+
+it('translates the menu bar panel, due-task notifications, the briefing and the badge in every locale', () => {
+  const plain = ['Menu bar panel', 'Open in main window', 'Nothing is recording', 'Add a task to this recording', 'Added at {time}', 'Search tasks, events and notes…', 'Close panel',
+    'Open a panel from the menu bar icon', 'Open the panel with {keys}', 'Tell me when a task is due', 'Daily briefing', 'Briefing time', 'Badge on the Dock icon',
+    'Task due', 'Tasks due', 'Your day', 'Previous month', 'Next month', 'No open tasks', 'Nothing due today', 'Nothing found', 'Recently edited']
+  const counted = ['{count} events', '{count} min left', '{count} overdue', '{count} tasks are due now', '{count} tasks due today']
+  for (const key of [...plain, ...counted]) expect(keys).toContain(key)
+  for (const { id } of LOCALES) {
+    const table = load(id)
+    for (const key of counted) {
+      expect(table[key]).toBeDefined()
+      if (id !== 'en') expect(forms(table[key])).not.toContain(key)
+    }
+    if (id === 'en') continue
+    for (const key of plain) {
+      expect(table[key]).toBeTypeOf('string')
+      expect(table[key]).not.toBe(key)
+    }
+  }
+})

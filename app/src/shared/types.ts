@@ -429,7 +429,7 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string } & AlwaysThere>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -447,6 +447,8 @@ export type YogurtApi = {
     setAgentConfig(provider: AgentProviderId, patch: AgentProviderConfig): Promise<AgentProviderConfig>
     probeAgent(provider: AgentProviderId): Promise<AgentProbeResult>
     setRecordingReminder(on: boolean): Promise<void>
+    /** the menu bar panel, its shortcut, due-task notifications, the daily briefing (and its "HH:MM") and the Dock badge */
+    setAlwaysThere<K extends keyof AlwaysThere>(key: K, value: AlwaysThere[K]): Promise<void>
     setIncludeRecordingCredit(on: boolean): Promise<void>
     /** Clean or Verbatim, for the transcript on screen, its copy and the Markdown file */
     setCleanTranscript(on: boolean): Promise<void>
@@ -500,6 +502,27 @@ export type YogurtApi = {
     /** null while the main window is not ready for workspace actions */
     setOpen(open: boolean | null): void
     onToggle(cb: () => void): () => void
+  }
+  /** the menu bar panel (windows/MenuPanel.tsx) */
+  panel: {
+    /** the recording on now, for the Now tab; null while none */
+    now(): Promise<PanelNow | null>
+    onNowChanged(cb: () => void): () => void
+    /** a task on the recording, stamped with the time into it */
+    quickTask(text: string): Promise<MeetingTask | null>
+    /** ticks a task from the panel; the main window does it, so a note open there ticks its line (openNoteTasks.ts) */
+    toggleTask(taskId: string, done: boolean): Promise<boolean>
+    /** the main window: a tick from the panel to make here */
+    onToggleHere(cb: (task: { id: string; meetingId: string | null; anchor?: string }, done: boolean) => Promise<unknown> | void): () => void
+    /** the panel was hidden (blur, ↗, Esc): its clock stops reading */
+    onClosed(cb: () => void): () => void
+    /** shows a page in the main window and closes the panel; false for an address the window may not go to */
+    openInMain(route: string): Promise<boolean>
+    close(): void
+    /** the tab asked for as it opened, once */
+    takeTab(): Promise<string | null>
+    onOpened(cb: () => void): () => void
+    onTab(cb: (tab: string) => void): () => void
   }
   nav: {
     takeAsk(): Promise<boolean>
@@ -799,3 +822,9 @@ export type UpdateStatus = { version: string; available: boolean; on: boolean; s
   downloadPercent?: number
   /** after an error: what went wrong, in words for the person (updates.ts describeError) */
   errorMessage?: string }
+
+/** Phase 6 switches (Settings → General and Notifications) */
+export type AlwaysThere = { menuPanel: boolean; panelShortcut: boolean; dueTaskNotifications: boolean; dailyBriefing: boolean; dailyBriefingTime: string; dockBadge: boolean }
+/** the panel's Now tab: the recording on now */
+export type PanelNow = { id: string; title: string; startedAt: number; elapsedMs: number; paused: boolean; eventStart: number | null; eventEnd: number | null
+  lines: Array<{ speaker: string | null; track: 'me' | 'them'; text: string; startMs: number }> }

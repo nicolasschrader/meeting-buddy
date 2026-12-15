@@ -1376,5 +1376,52 @@
   "Simple list item": "Basit liste öğesi",
   "Small section title": "Küçük bölüm başlığı",
   "Task added": "Görev eklendi",
-  "Text": "Metin"
+  "Text": "Metin",
+  "Add a task to this recording": "Bu kayda görev ekle",
+  "Added at {time}": "{time} anında eklendi",
+  "At its time, or at 9:00 on its day when it has no time.": "Kendi saatinde ya da saati yoksa gününde 9:00'da.",
+  "Badge on the Dock icon": "Dock simgesinde rozet",
+  "Briefing time": "Özet saati",
+  "Close panel": "Paneli kapat",
+  "Counts the tasks due today, overdue ones included.": "Bugün süresi dolan görevleri, gecikenler dahil sayar.",
+  "Daily briefing": "Günlük özet",
+  "Menu bar panel": "Menü çubuğu paneli",
+  "Next month": "Sonraki ay",
+  "No open tasks": "Açık görev yok",
+  "Nothing due today": "Bugün süresi dolan yok",
+  "Nothing found": "Hiçbir şey bulunamadı",
+  "Nothing is recording": "Kayıt yapılmıyor",
+  "Open a panel from the menu bar icon": "Menü çubuğu simgesinden panel aç",
+  "Open in main window": "Ana pencerede aç",
+  "Open the panel with {keys}": "Paneli {keys} ile aç",
+  "Previous month": "Önceki ay",
+  "Recently edited": "Son düzenlenenler",
+  "Search tasks, events and notes…": "Görev, etkinlik ve not ara…",
+  "Task due": "Görevin süresi doldu",
+  "Tasks due": "Görevlerin süresi doldu",
+  "Tell me when a task is due": "Bir görevin süresi dolduğunda bildir",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Bugün, görevler ve kayıt tek tıkla. Menüsü için simgeye sağ tıklayın.",
+  "Works in any app.": "Her uygulamada çalışır.",
+  "Your day": "Gününüz",
+  "Your tasks and meetings for the day, once each morning.": "Günün görevleri ve toplantıları, her sabah bir kez.",
+  "{count} events": {
+    "one": "{count} etkinlik",
+    "other": "{count} etkinlik"
+  },
+  "{count} min left": {
+    "one": "{count} dk kaldı",
+    "other": "{count} dk kaldı"
+  },
+  "{count} overdue": {
+    "one": "{count} gecikmiş",
+    "other": "{count} gecikmiş"
+  },
+  "{count} tasks are due now": {
+    "one": "{count} görevin süresi şimdi doluyor",
+    "other": "{count} görevin süresi şimdi doluyor"
+  },
+  "{count} tasks due today": {
+    "one": "Bugün süresi dolan {count} görev",
+    "other": "Bugün süresi dolan {count} görev"
+  }
 }

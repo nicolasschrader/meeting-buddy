@@ -49,6 +49,17 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   showRecordingPill?: boolean
   /** the Dock icon; on unless turned off */
   showInDock?: boolean
+  /** a click on the menu bar icon opens the panel (menuPanel.ts); on unless turned off (off: the menu, as before) */
+  menuPanel?: boolean
+  /** ⌃⌥Space opens the panel from any app; off unless turned on */
+  panelShortcut?: boolean
+  /** a notification when a task falls due (dueNotifier.ts); on unless turned off */
+  dueTaskNotifications?: boolean
+  /** a notification with the day ahead at dailyBriefingTime ("08:30" when left out); off unless turned on */
+  dailyBriefing?: boolean
+  dailyBriefingTime?: string
+  /** the Dock icon counts today's and overdue tasks; on unless turned off */
+  dockBadge?: boolean
   /** Legacy notification registration fields; current access is read from macOS. */
   notificationsAsked?: boolean
   notificationsAskedFor?: string[]
@@ -166,6 +177,10 @@ export const includesRecordingCredit = (s: Settings): boolean => s.includeRecord
 /** "Tell speakers apart", in Settings → Beta: off unless the person turned it on */
 export const tellsSpeakersApart = (s: Settings): boolean => betaOn(s, 'tellSpeakersApart')
 export const recordingReminderOn = (s: Settings): boolean => s.recordingReminder !== false
+/** Phase 6's switches as the person sees them: the panel, due-task notifications and the badge on, the briefing off */
+export const alwaysThereSettings = (s: Settings) => ({ menuPanel: s.menuPanel !== false, panelShortcut: s.panelShortcut === true,
+  dueTaskNotifications: s.dueTaskNotifications !== false, dailyBriefing: s.dailyBriefing === true,
+  dailyBriefingTime: typeof s.dailyBriefingTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.dailyBriefingTime) ? s.dailyBriefingTime : '08:30', dockBadge: s.dockBadge !== false })
 /** Old recordings stay, even if their summaries are saved or rewritten after opting out. */
 export const keepsRecording = (s: Settings, endedAt: number | null): boolean =>
   s.keepRecordings !== false || typeof s.recordingsOffAt !== 'number' || !Number.isFinite(s.recordingsOffAt) || endedAt == null || endedAt <= s.recordingsOffAt

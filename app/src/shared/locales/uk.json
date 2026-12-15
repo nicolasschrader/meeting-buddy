@@ -1454,5 +1454,62 @@
   "Simple list item": "Пункт простого списку",
   "Small section title": "Малий заголовок розділу",
   "Task added": "Завдання додано",
-  "Text": "Текст"
+  "Text": "Текст",
+  "Add a task to this recording": "Додати завдання до цього запису",
+  "Added at {time}": "Додано на {time}",
+  "At its time, or at 9:00 on its day when it has no time.": "У призначений час або о 9:00 у призначений день, якщо часу немає.",
+  "Badge on the Dock icon": "Позначка на значку в Dock",
+  "Briefing time": "Час зведення",
+  "Close panel": "Закрити панель",
+  "Counts the tasks due today, overdue ones included.": "Рахує завдання на сьогодні, включно з простроченими.",
+  "Daily briefing": "Щоденне зведення",
+  "Menu bar panel": "Панель у рядку меню",
+  "Next month": "Наступний місяць",
+  "No open tasks": "Немає відкритих завдань",
+  "Nothing due today": "На сьогодні нічого",
+  "Nothing found": "Нічого не знайдено",
+  "Nothing is recording": "Нічого не записується",
+  "Open a panel from the menu bar icon": "Відкривати панель зі значка в рядку меню",
+  "Open in main window": "Відкрити в головному вікні",
+  "Open the panel with {keys}": "Відкрити панель поєднанням {keys}",
+  "Previous month": "Попередній місяць",
+  "Recently edited": "Нещодавно змінені",
+  "Search tasks, events and notes…": "Шукати завдання, події та нотатки…",
+  "Task due": "Термін завдання",
+  "Tasks due": "Терміни завдань",
+  "Tell me when a task is due": "Повідомляти, коли настає термін завдання",
+  "Today, tasks and the recording in one click. Right-click the icon for its menu.": "Сьогодні, завдання і запис в один клік. Клацніть значок правою кнопкою, щоб відкрити меню.",
+  "Works in any app.": "Працює в будь-якому застосунку.",
+  "Your day": "Ваш день",
+  "Your tasks and meetings for the day, once each morning.": "Завдання та зустрічі на день, щоранку.",
+  "{count} events": {
+    "one": "{count} подія",
+    "few": "{count} події",
+    "many": "{count} подій",
+    "other": "{count} події"
+  },
+  "{count} min left": {
+    "one": "залишилась {count} хв",
+    "few": "залишилось {count} хв",
+    "many": "залишилось {count} хв",
+    "other": "залишилось {count} хв"
+  },
+  "{count} overdue": {
+    "one": "{count} прострочене",
+    "few": "{count} прострочені",
+    "many": "{count} прострочених",
+    "other": "{count} простроченого"
+  },
+  "{count} tasks are due now": {
+    "one": "Настав термін {count} завдання",
+    "few": "Настав термін {count} завдань",
+    "many": "Настав термін {count} завдань",
+    "other": "Настав термін {count} завдання"
+  },
+  "{count} tasks due today": {
+    "one": "{count} завдання на сьогодні",
+    "few": "{count} завдання на сьогодні",
+    "many": "{count} завдань на сьогодні",
+    "other": "{count} завдання на сьогодні"
+  }
 }
