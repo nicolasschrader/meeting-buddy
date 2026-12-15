@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meeting Buddy v2 — UI & Motion Asset Preview</title>
+  <style>
+    :root {
+      --bg: #FFFFFF; --surface: #F7F7F8; --chrome: #EDEDF0; --ink: #111113; --muted: #6E6E77;
+      --line: rgba(17,17,19,0.08); --accent: #105FD9; --accent-soft: rgba(16,95,217,0.10);
+      --coral: #E5484D; --coral-soft: rgba(229,72,77,0.10);
+      --amber: #D97706; --amber-soft: rgba(217,119,6,0.12);
+      --green: #16A34A; --green-soft: rgba(22,163,74,0.11);
+      --shadow: 0 10px 30px rgba(17,17,19,0.08);
+    }
+    [data-theme="dark"] {
+      --bg: #121213; --surface: #1B1B1C; --chrome: #09090A; --ink: #F5F5F7; --muted: #9898A2;
+      --line: rgba(255,255,255,0.09); --accent: #3A81F6; --accent-soft: rgba(58,129,246,0.16);
+      --coral: #FF6369; --coral-soft: rgba(255,99,105,0.15);
+      --amber: #F59E0B; --amber-soft: rgba(245,158,11,0.16);
+      --green: #4ADE80; --green-soft: rgba(74,222,128,0.14);
+      --shadow: 0 14px 34px rgba(0,0,0,0.45);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background: var(--chrome); color: var(--ink); padding: 28px; transition: background .2s, color .2s; }
+    .shell { max-width: 980px; margin: 0 auto; background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 28px 32px 84px; position: relative; box-shadow: var(--shadow); }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform .15s, background .15s; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+    .strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 18px; }
+    .day { text-align: center; padding: 10px 6px; border-radius: 12px; cursor: pointer; border: 1px solid transparent; transition: background .15s, border-color .15s; }
+    .day.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .day .wd { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .day .num { font-size: 17px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .pill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-size: 13.5px; margin-bottom: 24px; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .chip.coral { background: var(--coral-soft); color: var(--coral); }
+    .chip.amber { background: var(--amber-soft); color: var(--amber); }
+    .chip.blue { background: var(--accent-soft); color: var(--accent); }
+    .chip.green { background: var(--green-soft); color: var(--green); }
+    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+    .card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: var(--bg); }
+    .card h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .row { display: flex; align-items: flex-start; gap: 12px; padding: 11px 10px; border-radius: 11px; transition: background .15s; }
+    .row:hover { background: var(--surface); }
+    .check { width: 18px; height: 18px; border-radius: 50%; border: 1.8px solid var(--accent); margin-top: 2px; cursor: pointer; flex: none; display: grid; place-items: center; }
+    .check.done { background: var(--accent); color: #fff; }
+    .title { font-weight: 600; font-size: 14.5px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .timeline { border-left: 1.5px solid var(--line); margin-left: 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .tl-item { position: relative; }
+    .tl-dot { position: absolute; left: -24px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+    .dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); box-shadow: var(--shadow); }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="top">
+      <div>
+        <h1>Today</h1>
+        <div class="sub">Meeting Buddy v2 · Woday-inspired layout + Otter Design Tokens</div>
+      </div>
+      <button class="btn" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? '' : 'dark'">Toggle Dark Mode</button>
+    </div>
+
+    <div class="strip">
+      <div class="day"><div class="wd">Mon</div><div class="num">09</div></div>
+      <div class="day"><div class="wd">Tue</div><div class="num">10</div></div>
+      <div class="day"><div class="wd">Wed</div><div class="num">11</div></div>
+      <div class="day active"><div class="wd">Thu</div><div class="num">12</div></div>
+      <div class="day"><div class="wd">Fri</div><div class="num">13</div></div>
+      <div class="day"><div class="wd">Sat</div><div class="num">14</div></div>
+      <div class="day"><div class="wd">Sun</div><div class="num">15</div></div>
+    </div>
+
+    <div class="pill">
+      <span>On Thursday you have</span>
+      <span class="chip coral">3 meetings</span>
+      <span class="chip amber">2 follow-ups</span>
+      <span>and</span>
+      <span class="chip blue">4 open tasks</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Meetings &amp; Action Items</h2>
+        <div class="row">
+          <div class="check" onclick="this.classList.toggle('done'); this.textContent = this.classList.contains('done') ? '✓' : ''"></div>
+          <div>
+            <div class="title">Design Review · Anna Becker</div>
+            <div class="meta"><span>10:00 – 10:45</span><span class="chip blue">Product Workspace</span><span class="chip green">DACI Framework</span></div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="check" onclick="this.classList.toggle('done'); this.textContent = this.classList.contains('done') ? '✓' : ''"></div>
+          <div>
+            <div class="title">Follow-up Mail an Anna bzgl. Kickoff schicken</div>
+            <div class="meta"><span class="chip amber">Email Draft</span><span>→ Apple Reminder · Otter Mail · Hermes Agent</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Notion-Style Timeline</h2>
+        <div class="timeline">
+          <div class="tl-item"><span class="tl-dot"></span><div class="title">Decision: Otter Design System</div><div class="sub">Heute · Design Review</div></div>
+          <div class="tl-item"><span class="tl-dot" style="background:var(--amber)"></span><div class="title">Follow-up: Apple Developer ID Signing</div><div class="sub">Morgen · Release Pipeline</div></div>
+          <div class="tl-item"><span class="tl-dot" style="background:var(--green)"></span><div class="title">Milestone: Local REST + SSE API live</div><div class="sub">Abgeschlossen · Agent Bus</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock">
+      <button class="btn btn-primary">+ Record Meeting</button>
+      <button class="btn">+ Quick Task</button>
+      <button class="btn">Pre-Meeting Brief</button>
+      <button class="btn">Send to Agent</button>
+    </div>
+  </div>
+</body>
+</html>
