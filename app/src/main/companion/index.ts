@@ -11,7 +11,7 @@ import { keyPairFromPrivate, generateKeyPair, type KeyPair } from './noise'
 import { ATTEMPTS, newCode, PAIR_MS, type PairCtx, type PairedPhone } from './pairing'
 import { createHandlers, type HandlerDeps } from './handlers'
 import { LIMITS, startServer, type Limits, type Listening, type Session } from './server'
-import { bonjourAdvertiser, type Advertiser } from './advertise'
+import { platformAdvertiser, type Advertiser } from './advertise'
 import type { CompanionStatus } from '../../shared/companion'
 import { iphoneModel } from './phoneModel'
 
@@ -51,7 +51,7 @@ export async function createCompanion(d: CompanionDeps) {
   const now = d.now ?? Date.now
   const limits: Limits = { ...LIMITS, ...d.limits }
   const file = join(d.userDataDir, 'companion.json')
-  const advertiser = d.advertiser ?? bonjourAdvertiser(d.log)
+  const advertiser = d.advertiser ?? platformAdvertiser(d.log)
 
   const device = (): Device | null => {
     const r = d.store.db.prepare('SELECT id, name, public_key, last_seen FROM companion_devices ORDER BY paired_at DESC LIMIT 1').get()

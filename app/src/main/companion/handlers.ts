@@ -246,9 +246,9 @@ export function createHandlers(d: HandlerDeps & { hello: (phoneModel?: unknown) 
     const ok = (b: object) => send({ id: reqId, type: 'ok', body: b })
     try {
       switch (msg.type) {
-        // tasks: true is a phone that knows `task` records and the toggleTask/addTask ops (records.ts). The iPhone app doesn't
-        // yet: its build that does sends it on hello and pull, decodes `task`, ticks and adds with its own UUID as taskId,
-        // and, seeing the other epoch, pulls from 0 as it does for any new epoch
+        // tasks: true is a phone that knows `task` records and the toggleTask/addTask ops (records.ts). The iPhone app sends it
+        // on hello and pull, decodes `task`, ticks and adds with its own UUID as taskId; an older build without it gets no
+        // tasks, and a phone that switches sees the other epoch and pulls from 0 as it does for any new epoch
         case 'hello': {
           if (body.schema !== 1) throw new RequestError('schema')
           return await ok({ ...d.hello(body.phoneModel), epoch: changesSince(d.store, Number.MAX_SAFE_INTEGER, 1, { tasks: body.tasks === true }).epoch })
