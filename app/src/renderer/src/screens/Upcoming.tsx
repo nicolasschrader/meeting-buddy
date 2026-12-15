@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight } from '../components/Icons'
 import { InlineError } from '../components/InlineError'
 import { CalendarOff, EventCard, TaskCard, dayItems } from '../components/calendar/CalendarItems'
@@ -13,6 +13,8 @@ const DAYS = 7
 /** The next days side by side: each day's meetings, tinted in their calendar's colour, and the tasks due that day */
 export function Upcoming() {
   const today = startOfDay(new Date(useDay()).getTime())
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer) }, [])
   const [offset, setOffset] = useState(0)
   const first = startOfDay(today, offset), days = Array.from({ length: DAYS }, (_, i) => startOfDay(first, i)), end = startOfDay(first, DAYS)
   const cal = useCalendarRange(first, end)
@@ -37,11 +39,12 @@ export function Upcoming() {
       <div className="upcoming-cols" data-testid="upcoming-days" data-loading={!cal.fresh || !tasks.tasks || undefined}>
         {days.map(day => {
           const isToday = day === today
+          const progress = Math.max(0, Math.min(1, (now - day) / (startOfDay(day, 1) - day)))
           const items = dayItems(onDay(cal.events ?? [], day), onDay(due.map(task => ({ ...task, start: task.dueAt!, end: task.dueAt! })), day))
           return <section key={day} className="upcoming-col" data-testid="upcoming-day" data-today={isToday || undefined} aria-label={new Date(day).toLocaleDateString(language(), { weekday: 'long', month: 'long', day: 'numeric' })}>
             <header>
               <h2>{isToday ? t('Today') : day === startOfDay(today, 1) ? t('Tomorrow') : new Date(day).toLocaleDateString(language(), { weekday: 'long' })}</h2>
-              <span>{new Date(day).toLocaleDateString(language(), { month: 'short', day: 'numeric' })}</span>
+              <span>{new Date(day).toLocaleDateString(language(), { month: 'short', day: 'numeric' })}<i aria-hidden="true" className="upcoming-progress" style={{ '--progress': `${progress * 100}%` } as CSSProperties} /></span>
             </header>
             <ul>{items.map(item => <li key={item.kind === 'event' ? `e:${item.event.id}` : `t:${item.task.id}`}>
               {item.kind === 'event' ? <EventCard event={item.event} /> : <TaskCard task={item.task} done={tasks.isDone(item.task)} toggle={tasks.toggle} />}

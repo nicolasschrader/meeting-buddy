@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUpRight, LineCalendar, LineChevronLeft, LineChevronRight, LineClose, LineEvents, LineNotes, LineSearch, LineTasks, LineToday } from '../components/Icons'
+import { ArrowUpRight, Clock, LineCalendar, LineChevronLeft, LineChevronRight, LineClose, LineEvents, LineNotes, LineSearch, LineTasks, LineToday } from '../components/Icons'
 import { QuickAddTask } from '../components/Tasks'
 import { TaskCard } from '../components/calendar/CalendarItems'
 import { useCalendarRange } from '../calendarData'
@@ -24,7 +24,7 @@ const open = (route: string) => void window.yogurt.panel.openInMain(route)
 const peekInMain = (target: PeekTarget) => open(target.kind === 'task' ? '/timeline' : target.kind === 'event' ? '/calendar' : routeOf(target))
 
 const TABS: Array<{ tab: PanelTab; label: () => string; Icon: typeof LineToday }> = [
-  { tab: 'now', label: () => t('Now'), Icon: LineEvents },
+  { tab: 'now', label: () => t('Now'), Icon: Clock },
   { tab: 'today', label: () => t('Today'), Icon: LineToday },
   { tab: 'calendar', label: () => t('Calendar'), Icon: LineCalendar },
   { tab: 'tasks', label: () => t('Tasks'), Icon: LineTasks },
@@ -61,13 +61,14 @@ function useNow(active: boolean) {
   return now
 }
 
-function Card({ title, subtitle, route, children, testId }: { title: string; subtitle?: string; route: string | null; children: ReactNode; testId: string }) {
+function Card({ title, subtitle, route, actions, children, testId }: { actions?: ReactNode; title: string; subtitle?: string; route: string | null; children: ReactNode; testId: string }) {
   return <section className="menu-panel-card" data-testid={testId}>
     <header className="menu-panel-head">
       <div className="menu-panel-head-copy" data-testid="panel-head">
         <h1 data-testid="panel-title">{title}</h1>
         {subtitle && <p data-testid="panel-subtitle">{subtitle}</p>}
       </div>
+      {actions}
       {route !== null && <button type="button" className="menu-panel-round" data-testid="panel-open-in-main" aria-label={t('Open in main window')} title={t('Open in main window')}
         onClick={() => open(route)}><ArrowUpRight size={15} aria-hidden="true" /></button>}
     </header>
@@ -96,7 +97,7 @@ function TaskList({ tasks }: { tasks: MeetingTask[] }) {
 function EventRow({ event }: { event: AgendaEvent | TodayBrief['events'][number] }) {
   const noteId = 'noteId' in event ? event.noteId : event.note?.id
   return <li><button type="button" className="menu-panel-row" data-testid="panel-event" onClick={() => open(noteId ? `/note/${noteId}` : '/calendar')}>
-    <span className="menu-panel-row-title">{event.title || t('Meeting')}</span>
+    <i className="menu-panel-dot" aria-hidden="true" /><span className="menu-panel-row-title">{event.title || t('Meeting')}</span>
     <span className="menu-panel-row-meta">{eventTimeRange(event.start, event.end)}</span>
   </button></li>
 }
@@ -151,6 +152,10 @@ function TodayTab() {
   const events = brief?.events ?? []
   return <Card testId="panel-today" title={t('Today')} subtitle={new Date().toLocaleDateString(language(), { weekday: 'long', month: 'long', day: 'numeric' })} route={tabRoute('today')}>
     {!brief ? <span className="loading-bar" data-testid="panel-loading" style={{ width: 160 }} /> : <>
+      <div className="menu-panel-brief">
+        <span className="buddy-chip buddy-tint" data-hue="blue"><LineEvents size={13} aria-hidden="true" />{t('{count} meetings', { count: events.length })}</span>
+        <span className="buddy-chip quiet"><LineTasks size={13} aria-hidden="true" />{t('{count} open tasks', { count: tasks.length })}</span>
+      </div>
       {events.length > 0 && <ul className="menu-panel-list" data-testid="panel-today-events">{events.map((e) => <EventRow key={e.id} event={e} />)}</ul>}
       <TaskList tasks={tasks} />
       {!events.length && !tasks.length && <p className="menu-panel-empty" data-testid="panel-empty">{t('Nothing due today')}</p>}
@@ -167,10 +172,14 @@ function CalendarTab() {
   const month = new Date(anchor).getMonth()
   const dayEvents = onDay(events ?? [], day)
   const dayTasks = (tasks ?? []).filter((x) => x.dueAt != null && x.dueAt >= day && x.dueAt < startOfDay(day, 1))
-  return <Card testId="panel-calendar" title={new Date(anchor).toLocaleDateString(language(), { month: 'long', year: 'numeric' })} route={tabRoute('calendar')}>
+  return <Card testId="panel-calendar" title={new Date(anchor).toLocaleDateString(language(), { month: 'long', year: 'numeric' })} route={tabRoute('calendar')} actions={
     <div className="menu-panel-month-nav" data-testid="panel-month-nav">
       <button type="button" className="menu-panel-round" data-testid="panel-month-prev" aria-label={t('Previous month')} onClick={() => setAnchor(stepAnchor('month', anchor, -1))}><LineChevronLeft size={14} aria-hidden="true" className="rtl:-scale-x-100" /></button>
       <button type="button" className="menu-panel-round" data-testid="panel-month-next" aria-label={t('Next month')} onClick={() => setAnchor(stepAnchor('month', anchor, 1))}><LineChevronRight size={14} aria-hidden="true" className="rtl:-scale-x-100" /></button>
+    </div>
+  }>
+    <div className="menu-panel-weekdays" aria-hidden="true">
+      {range.days.slice(0, 7).map(d => <span key={d}>{new Date(d).toLocaleDateString(language(), { weekday: 'narrow' })}</span>)}
     </div>
     <div className="menu-panel-month" role="grid" data-testid="panel-month">
       {range.days.map((d) => {
@@ -207,7 +216,7 @@ function NotesTab() {
   return <Card testId="panel-notes" title={t('Notes')} subtitle={t('Recently edited')} route={tabRoute('notes')}>
     {!cards ? <span className="loading-bar" data-testid="panel-loading" style={{ width: 160 }} /> : list.length ? <ul className="menu-panel-list" data-testid="panel-notes-list">
       {list.map((c) => <li key={c.id}><button type="button" className="menu-panel-row" data-testid="panel-note" onClick={() => open(`/note/${c.id}`)}>
-        <span className="menu-panel-row-title">{cardTitle(c)}</span>
+        <LineNotes size={16} aria-hidden="true" /><span className="menu-panel-row-title">{cardTitle(c)}</span>
         <span className="menu-panel-row-meta">{noteDateLabel(c.startedAt)}</span>
       </button></li>)}
     </ul> : <p className="menu-panel-empty" data-testid="panel-empty">{t('No notes yet')}</p>}
@@ -234,7 +243,7 @@ function SearchResults({ query }: { query: string }) {
       {found.events.length > 0 && <div className="menu-panel-group" data-testid="panel-found-events"><h2 data-testid="panel-group-title">{t('Calendar')}</h2><ul className="menu-panel-list">{found.events.map((e) => <EventRow key={e.id} event={e} />)}</ul></div>}
       {found.notes.length > 0 && <div className="menu-panel-group" data-testid="panel-found-notes"><h2 data-testid="panel-group-title">{t('Notes')}</h2><ul className="menu-panel-list">
         {found.notes.map((r) => <li key={r.meetingId}><button type="button" className="menu-panel-row" data-testid="panel-search-note" onClick={() => open(`/note/${r.meetingId}`)}>
-          <span className="menu-panel-row-title">{r.title || t('Untitled meeting')}</span>
+          <LineNotes size={16} aria-hidden="true" /><span className="menu-panel-row-title">{r.title || t('Untitled meeting')}</span>
           <span className="menu-panel-row-meta">{noteDateLabel(r.startedAt)}</span>
         </button></li>)}
       </ul></div>}
@@ -243,7 +252,7 @@ function SearchResults({ query }: { query: string }) {
 }
 
 /**
- * The menu bar panel (main/menuPanel.ts): tabs Now, Today, Calendar, Tasks and Notes under a search field. ↗ opens the
+ * The menu bar panel (main/menuPanel.ts): tabs Now, Today, Calendar, Tasks and Notes above a search field. ↗ opens the
  * page in the main window. Esc closes it. Agent features stay in Settings and never show here.
  */
 export function MenuPanel() {
@@ -273,7 +282,7 @@ export function MenuPanel() {
         <nav className="menu-panel-tabs" data-testid="panel-tabs" role="tablist" aria-label={t('Menu bar panel')}>
           {TABS.map(({ tab: id, label, Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`panel-tab-${id}`}
             data-live={id === 'now' && !!now || undefined} className="menu-panel-tab" onClick={() => { setTab(id); setQuery('') }}>
-            <Icon size={17} aria-hidden="true" /><span>{label()}</span>
+            <Icon size={16} aria-hidden="true" /><span>{label()}</span>
           </button>)}
         </nav>
         <button type="button" className="menu-panel-round menu-panel-close" data-testid="panel-close" aria-label={t('Close panel')} onClick={() => window.yogurt.panel.close()}><LineClose size={14} aria-hidden="true" /></button>

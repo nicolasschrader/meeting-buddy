@@ -10,6 +10,7 @@ import { TRASH_DAYS } from '../../../shared/trash'
 import { sectionFor, sections } from '../settingsSections'
 import { BETA_FEATURES } from '../../../shared/beta'
 import { ImportSettings } from '../components/GranolaImport'
+import { AppIcon } from '../components/Logo'
 import { AboutYogurt } from '../components/AboutYogurt'
 import { useSettingSave } from './settings/useSettingSave'
 import { AiApps, AssistantChanges } from './settings/AiApps'
@@ -289,6 +290,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('analytics', () => <Analytics />)}
         {page('trash', () => <Trash open={id => go?.(`/note/${id}`)} />)}
         {page('about', () => <>
+          <div className="settings-brand"><AppIcon className="size-14" />Meeting Buddy</div>
           <Updates />
           <AboutYogurt />
         </>)}

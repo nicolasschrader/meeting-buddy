@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { t } from '../../../shared/i18n'
+import { initials } from '../../../shared/people'
 import { routeOf } from '../../../shared/links'
 import type { Favorite, FavoriteKind } from '../../../shared/types'
 import { LineContacts, LineEvents, LineFavorites, LineNotes, LineTasks, Star } from '../components/Icons'
@@ -31,18 +32,18 @@ export function useFavorites() {
 export function Favorites({ go }: { go(route: string): void }) {
   const { list, failed, read } = useFavorites()
   return <div className="buddy-screen" data-testid="favorites-page">
-    <div className="buddy-scroll" tabIndex={-1}>
-      <header className="buddy-head"><h1>{t('Favorites')}</h1></header>
+    <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
+      <header className="buddy-head"><h1 className="favorites-title"><Star size={30} aria-hidden="true" />{t('Favorites')}</h1></header>
       {failed && !!list?.length && <InlineError testId="favorites-read-error" retry={read} />}
       <LoadingContent pending={!list && !failed} testId="favorites-loading">{!list?.length
         ? <LibraryEmpty testId="favorites-none" icon={<LineFavorites size={28} aria-hidden="true" />} title={t('Nothing starred yet')}
           description={t('Star a meeting, note, task or person to keep it here.')} retry={failed ? read : undefined} />
-        : <ul className="favorites-list" aria-label={t('Favorites')}>
+        : <ul className="notes-grid favorites-list" aria-label={t('Favorites')}>
           {list.map(f => {
             const Icon = ICONS[f.kind]
             return <li key={f.kind + f.id} className="favorite-row" data-testid="favorite-row" data-kind={f.kind}>
               <button type="button" className="favorite-open" data-testid="favorite-open" onClick={() => go(favoriteRoute(f))}>
-                <Icon size={16} aria-hidden="true" />
+                {f.kind === 'person' ? <span className="person-avatar large" aria-hidden="true">{initials(f.title)}</span> : <Icon size={18} aria-hidden="true" />}
                 <span className="favorite-title">{f.titleSource === 'generic' && !f.title.trim() ? t('Untitled') : f.title}</span>
                 {f.kind !== 'person' && <span className="favorite-when">{dayLabel(f.at)}</span>}
               </button>

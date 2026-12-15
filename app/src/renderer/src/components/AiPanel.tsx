@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AskConversation } from './AskConversation'
 import { InlineError } from './InlineError'
+import { ChevronDown } from './Icons'
 import { Logo } from './Logo'
 import { askHomeConversation } from '../../../shared/askPresentation'
 import { language, t } from '../../../shared/i18n'
@@ -98,16 +99,15 @@ export function AiPanel({ go }: { go: (route: string) => void }) {
   }, [attempt])
   useEffect(() => { void window.yogurt.settings.get().then(s => setModel(modelName(s))).catch(() => {}) }, [])
   return <div className="rail-ai" data-testid="ai-panel">
-    <div className="rail-ai-model">
-      <Logo size={18} />
-      {/* only the name here: the model is chosen in Settings */}
-      <button type="button" className="rail-ai-model-name" data-testid="ai-panel-model" title={t('Change the model in Settings')} onClick={() => go('/settings/ai')}>{model ?? '…'}</button>
-    </div>
     <ProposedChanges />
     {failed ? <InlineError testId="ai-panel-error"><span>{t("Couldn't load this conversation.")}</span>
       <button className="workspace-button" onClick={() => setAttempt(n => n + 1)}>{t('Try again')}</button>
     </InlineError>
-      : id && <AskConversation key={id} id={id} panel onSelect={setId} onDeleted={() => { setId(undefined); setAttempt(n => n + 1) }}
+      : id && <AskConversation key={id} id={id} panel onSelect={setId}
+        panelIntro={<div className="rail-ai-intro"><Logo size={60} />{t('Ask Buddy')}</div>}
+        modelChip={<button type="button" className="rail-ai-model-name" data-testid="ai-panel-model" title={t('Change the model in Settings')} onClick={() => go('/settings/ai')}>
+          <span className="truncate">{model ?? '…'}</span><ChevronDown size={12} aria-hidden="true" />
+        </button>} onDeleted={() => { setId(undefined); setAttempt(n => n + 1) }}
         onExpand={() => go(`/chat/${id}`)} onSource={s => go(`/note/${s.meetingId}`)} />}
   </div>
 }

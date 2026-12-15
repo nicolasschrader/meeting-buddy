@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronUp } from './Icons'
+import { ChevronDown, ChevronUp, Flag } from './Icons'
 import { TaskCheck } from './Tasks'
 import { dayLabel, timeOf } from '../dates'
 import { usePeek } from '../peek'
@@ -32,7 +32,7 @@ export function TaskTable({ tasks, sortBy, isDone, toggle }: { tasks: MeetingTas
             <button type="button" className="buddy-task-text" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
           </span></td>
           <td className="task-table-muted">{task.dueAt != null ? `${dayLabel(task.dueAt)}${task.hasDueTime ? ` ${timeOf(task.dueAt)}` : ''}` : task.dueDate ?? ''}</td>
-          <td>{!!task.priority && <span className="task-table-priority"><i className="buddy-priority-dot" data-priority={task.priority} aria-hidden="true" />{priorityLabel(task.priority)}</span>}</td>
+          <td>{!!task.priority && <span className="task-table-priority"><Flag size={14} className="buddy-priority-flag" data-priority={task.priority} aria-hidden="true" />{priorityLabel(task.priority)}</span>}</td>
           <td className="task-table-muted">{task.meetingKind !== 'day' && task.meetingId ? <button type="button" className="task-table-link" onClick={() => peek({ kind: task.meetingKind === 'note' ? 'note' : 'meeting', id: task.meetingId! })}>{task.meetingTitle || t('Meeting')}</button> : null}</td>
         </tr>
       })}</tbody>

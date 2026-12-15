@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Check, ChevronDown, LineFilter, LineOpenExternal } from './Icons'
+import { Clock, LineInbox, LineSparkle, LineToday, LineUpcoming, Check, ChevronDown, LineFilter, LineOpenExternal } from './Icons'
 import { InlineError } from './InlineError'
 import { QuickAddTask, TaskRow } from './Tasks'
 import { AiPanel } from './AiPanel'
@@ -11,6 +11,7 @@ import type { MeetingTask } from '../../../shared/types'
 const VIEW_KEY = 'workspace.railView'
 type View = 'inbox' | 'today' | 'upcoming' | 'overdue' | 'ai'
 const VIEWS: View[] = ['inbox', 'today', 'upcoming', 'overdue', 'ai']
+const viewIcons = { inbox: LineInbox, today: LineToday, upcoming: LineUpcoming, overdue: Clock, ai: LineSparkle }
 const viewLabel = (v: View) => ({ inbox: t('Inbox'), today: t('Today'), upcoming: t('Upcoming'), overdue: t('Overdue'), ai: t('Ask Buddy') })[v]
 const emptyText = (v: Exclude<View, 'inbox' | 'ai'>) => ({ today: t('Nothing is due today.'), upcoming: t('Nothing is due after today.'), overdue: t('Nothing is overdue.') })[v]
 /** a task's place by its date, against the local day */
@@ -37,10 +38,14 @@ export function InboxRail({ go, route }: { go: (route: string) => void; route: s
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={12} className="ask-menu-positioner">
-              <Menu.Popup className="menu-entry ask-actions-menu buddy-menu" aria-label={t('Lists')}>
-                {VIEWS.map(v => <Menu.Item key={v} data-testid={`rail-view-${v}`} onClick={() => pick(v)}>
-                  <Check size={14} aria-hidden="true" style={{ visibility: v === view ? 'visible' : 'hidden' }} />{viewLabel(v)}
-                </Menu.Item>)}
+              <Menu.Popup className="menu-entry ask-actions-menu buddy-menu rail-view-menu" aria-label={t('Lists')}>
+                {VIEWS.map(v => {
+                  const Icon = viewIcons[v]
+                  return <Menu.Item key={v} data-testid={`rail-view-${v}`} onClick={() => pick(v)}>
+                    <Icon size={16} aria-hidden="true" />{viewLabel(v)}
+                    {v === view && <Check size={14} aria-hidden="true" className="ms-auto" />}
+                  </Menu.Item>
+                })}
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>

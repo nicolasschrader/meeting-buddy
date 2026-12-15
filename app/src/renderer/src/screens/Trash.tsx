@@ -44,8 +44,8 @@ export function Trash({ open }: { open: (id: string) => void }) {
     const off = window.yogurt.meetings.onChange(reload)
     return () => { off(); sequence.current++ }
   }, [reload])
-  return <div data-testid="trash-page" className="native-folder">
-    <div className="native-library" ref={scroll}>
+  return <div data-testid="trash-page" className="settings-trash">
+    <div className="native-library trash-library" ref={scroll}>
       {(!!cards?.length || tasks.length > 0) && <button data-testid="trash-empty" data-settings-item className="workspace-button no-drag trash-empty" onClick={() => setEmptying(true)}>{t('Empty Trash')}</button>}
       <p className="trash-note">{t('Meetings, notes and tasks in the Trash are deleted for good after {count} days.', { count: TRASH_DAYS })}</p>
       {failed && !!cards?.length && <InlineError testId="meetings-read-error" retry={reload} />}
