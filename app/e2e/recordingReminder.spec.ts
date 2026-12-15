@@ -70,6 +70,7 @@ for (const theme of ['light', 'dark'] as const) test(`standard recording reminde
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
     await expect(toast).toHaveCount(0)
     await page.getByTestId('note-stop').click()
+    await expect(page.getByTestId('note-resume')).toBeEnabled({ timeout: 30_000 })
     await openFromCorner(page, 'settings-open', 'notifications')
     const notifications = page.getByTestId('settings-page-notifications')
     const toggle = notifications.getByRole('switch', { name: 'Remind me to tell others I’m recording', exact: true })

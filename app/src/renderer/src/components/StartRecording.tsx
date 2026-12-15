@@ -92,7 +92,7 @@ export function StartRecording({ folderId, onUploaded, onGone, emptyActions, tes
       <Menu.Trigger data-testid="recording-choices" disabled={starting} className="workspace-button primary recording-chevron no-drag" aria-label={t('More for “{name}”', { name: t('Record') })} title={t('More')}><ChevronDown size={13} aria-hidden="true" /></Menu.Trigger>
     </div>
     <Menu.Portal>
-      <Menu.Positioner anchor={root} side="bottom" align="end" sideOffset={8} className="ask-menu-positioner">
+      <Menu.Positioner anchor={root} side="top" align="center" sideOffset={8} className="ask-menu-positioner">
         <Menu.Popup className="menu-entry ask-actions-menu recording-menu" aria-label={t('Record')} onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation() }}>
           {choices.map(event => {
             const resume = resumesNote(event.note), title = event.title || t('Meeting')

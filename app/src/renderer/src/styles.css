@@ -83,14 +83,15 @@
 }
 
 /* The recorder keeps its own palette. The application wears the shell's reference palette under these names
-   (the rebuilt design tokens: Liquid Glass Light and Dark, Blue accent): --bg is its card, --chrome its window ground,
+   (the rebuilt design tokens: Liquid Glass Light and Dark, coral accent): --bg is its card, --chrome its window ground,
    --ink / --muted its ink and ink-2, --line its hairline, --control its search field, --card its inset, --float its dark overlay. */
 :root:not(.widget) {
   --bg: #FFFFFF;
   --chrome: #EBEBED;
   --card: #F7F7F8;
-  --accent: #017BFF;
-  --primary: #017BFF;
+  --accent: #E2483D;
+  --primary: #E2483D;
+  --priority-high: #B42318;
   /* Otter's card: the page's own white in light, a lift off it in the dark. */
   --surface: #FFFFFF;
   --row-hover: color-mix(in srgb, var(--ink) 4%, transparent);
@@ -135,6 +136,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not(.widget) {
     --bg: #1E1E21;
+    --priority-high: #FF91A4;
     --chrome: #141416;
     --card: #242428;
     --surface: #242428;

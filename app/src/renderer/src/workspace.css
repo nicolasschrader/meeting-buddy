@@ -177,6 +177,10 @@ button.workspace-search:active,.workspace-nav:active,.workspace-folder-toggle:ac
 .workspace-button.primary { background-color:var(--primary);border-color:transparent;color:var(--primary-ink); }
 .workspace-button.primary:hover:not(:disabled) { background-color:var(--primary-hover); }
 .workspace-button.primary:active:not(:disabled) { background-color:var(--primary-hover); }
+.recording-dock:not(:empty) { position:absolute;bottom:18px;inset-inline:0;margin-inline:auto;width:fit-content;max-width:calc(100% - 24px);z-index:20;padding:5px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--float);box-shadow:var(--shadow-pill); }
+.workspace-card:has(.recording-split) .native-library { padding-bottom:84px; }
+.workspace-sidebar-footer { position:relative; }
+.workspace-sidebar-footer .chrome-circle.record { position:absolute;inset-inline-end:var(--sidebar-inset);bottom:20px;width:38px;height:38px; }
 .recording-split { display:flex;min-width:0;max-width:min(100%,276px); }
 .recording-main { flex:0 1 auto;min-width:0; }
 .recording-main>svg { flex:none; }
@@ -210,8 +214,6 @@ button.workspace-search:active,.workspace-nav:active,.workspace-folder-toggle:ac
   .native-home[data-agenda-motion=true] { transition:grid-template-columns 200ms cubic-bezier(.22,1,.36,1),grid-template-rows 200ms cubic-bezier(.22,1,.36,1); }
 }
 .workspace-toolbar-actions { flex:none; }
-.workspace-toolbar-actions:has(.recording-split) { flex:0 1 auto;min-width:0;max-width:276px; }
-.workspace-toolbar:has(.recording-split) .workspace-breadcrumb { min-width:100px; }
 .workspace-toolbar-actions:empty { display:none; }
 .workspace-toolbar:has(.workspace-toolbar-actions:not(:empty)) { gap:16px;padding-inline-end:17px; }
 .workspace-toolbar:has(.workspace-toolbar-actions:not(:empty)) .workspace-breadcrumb { flex:1;overflow:hidden; }
@@ -825,10 +827,6 @@ pre.answer-word { display:block; }
 .workspace-card-page { position:relative;height:calc(100% + 52px);margin-top:-52px; }
 .workspace-toolbar-end { display:flex;align-items:center;justify-content:flex-end;gap:16px;flex:1 1 0; }
 .workspace-toolbar-end:has(.notes-download-status) { gap:10px; }
-/* once search is at its narrowest (its shrink weight makes it give way first), Record truncates its label rather than run the bar under the circles */
-.workspace-toolbar-end:has(.recording-split) { flex:1 1 0;min-width:0;gap:var(--bar-gap); }
-.workspace:has(.chrome-circle.record[data-live=false]) .workspace-toolbar:has(.recording-split) { --chrome-circles:122px; }
-@media (max-width:1039.98px) { .workspace:has(.chrome-circle.record[data-live=false]) .workspace-toolbar:has(.recording-split) { --chrome-circles:calc(22px + var(--bar-button) + var(--bar-gap)); } }
 .workspace[data-shell=card] { --bar-height:68px;--bar-start:100px;--bar-button:40px;--bar-gap:10px;--card-top:70px;--card-gap:14px;--card-radius:17px;--chrome-circles:172px;--chrome-end:var(--chrome-circles);
   --window-bar-min:calc(var(--bar-start) + var(--bar-button) + var(--bar-gap));--sidebar-inset:18px;--nav-inset:14px;--nav-active:color-mix(in srgb,var(--accent) 32%,transparent);--card-edge:color-mix(in srgb,var(--ink) 13%,transparent); }
 /* no rail toggle where the window has no room for the rail */
@@ -842,7 +840,7 @@ pre.answer-word { display:block; }
 /* one frame: the bar is the same ground as the sidebar and the gaps around the cards */
 :root:not([data-chrome=overlay]) .workspace[data-shell=card] { background:var(--chrome-glass); }
 /* a library page brings its own Record button with a menu; the circle steps aside for it */
-.workspace:has(.workspace-toolbar-end .recording-split) .chrome-circle.record:not([data-live=true]) { display:none; }
+.workspace:has(.recording-split) .chrome-circle.record:not([data-live=true]) { display:none; }
 .workspace[data-shell=card] .workspace-content { background:transparent; }
 :where(.workspace[data-shell=card]) .workspace-sidebar::after { background-color:transparent; }
 .workspace[data-shell=card] .workspace-window-bar { height:var(--bar-height); }
@@ -886,17 +884,15 @@ pre.answer-word { display:block; }
 .workspace-search-pill kbd { flex:none;padding:1px 6px;border:1px solid var(--sidebar-field-edge);border-radius:7px;font:11px/16px var(--font-sans);color:var(--muted); }
 @media (hover:hover) { .workspace[data-shell=card] .workspace-search-pill:hover { border-color:color-mix(in srgb,var(--ink) 18%,transparent);color:var(--ink); } }
 .workspace[data-shell=card] .workspace-search-pill:active { background:var(--control-pressed); }
-/* a narrow window (720px): search, Record and the AI download shrink to their icons (names kept for assistive tech), so the bar stays clear of the circles */
+/* a narrow window (720px): search and the AI download shrink to their icons (names kept for assistive tech), so the bar stays clear of the circles */
 @media (max-width:859.98px) {
   .workspace-search-pill { flex:none;justify-content:center;width:var(--bar-button,40px);height:var(--bar-button,40px);min-width:0;padding:0; }
   .workspace-search-pill>span,.workspace-search-pill kbd { display:none; }
-  .workspace[data-shell=card] .recording-label { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
-  .workspace[data-shell=card] .recording-main { gap:0; }
   .workspace[data-shell=card] .notes-download-status { flex:none;min-width:0;max-width:none; }
   .workspace[data-shell=card] .notes-download-trigger { width:44px;justify-content:center;padding:0; }
   .workspace[data-shell=card] .notes-download-trigger>.truncate { display:none; }
 }
-/* Record, Ask and the Inbox: the same three circles on every page, at the bar's end. */
+/* Inbox, Ask and the panel: the same three circles on every page, at the bar's end. */
 .workspace-chrome-actions { position:absolute;inset-block-start:0;inset-inline-end:var(--controls-end,0px);z-index:56;display:flex;align-items:center;gap:var(--bar-gap);height:var(--bar-height);padding-inline:10px 22px; }
 .workspace:dir(rtl) .workspace-chrome-actions { inset-inline-end:var(--window-bar-min);padding-inline:8px 0; }
 .chrome-circle { position:relative;display:grid;flex:none;place-items:center;width:var(--bar-button,40px);height:var(--bar-button,40px);border-radius:50%;-webkit-app-region:no-drag;transition:background-color var(--dur-micro) ease,color var(--dur-micro) ease,transform var(--dur-micro) var(--ease-out); }
@@ -904,7 +900,7 @@ pre.answer-word { display:block; }
 .chrome-circle:disabled { opacity:.55; }
 .chrome-circle:focus-visible { outline-offset:2px; }
 /* the open Inbox: its button wears the accent */
-.workspace[data-shell=card] .agenda-toggle[aria-expanded=true],.workspace[data-shell=card] .chrome-circle[aria-expanded=true],.workspace[data-shell=card] .chrome-circle[aria-expanded=true]:hover { border-color:transparent;background:var(--nav-active);color:var(--accent); }
+.workspace[data-shell=card] .agenda-toggle[aria-expanded=true],.workspace[data-shell=card] .chrome-circle[aria-pressed=true],.workspace[data-shell=card] .chrome-circle[aria-pressed=true]:hover { border-color:transparent;background:var(--nav-active);color:var(--accent); }
 .workspace[data-shell=card] .chrome-circle.record[data-live=true] { border-color:transparent;background:color-mix(in srgb,var(--status-live) 16%,transparent);color:var(--status-live); }
 .chrome-live-dot { position:relative;width:9px;height:9px;border-radius:50%;background:currentColor; }
 .chrome-live-dot::after { content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;opacity:0; }
@@ -926,7 +922,7 @@ pre.answer-word { display:block; }
 .workspace-nav-count { flex:none;margin-inline-start:auto;color:var(--sidebar-muted);font-size:12px;line-height:18px;font-weight:var(--weight-medium);font-variant-numeric:tabular-nums; }
 .workspace[data-shell=card] .workspace-nav[aria-current=page] { background:var(--sidebar-selected);color:var(--ink);font-weight:var(--weight-semibold); }
 .workspace[data-shell=card] .workspace-nav[aria-current=page]>svg { color:var(--accent); }
-/* A workspace that does things by itself: blue for linked calendars, violet for agent rules. */
+/* A workspace that does things by itself: coral for linked calendars, violet for agent rules. */
 .workspace-smart { display:flex;flex:none;align-items:center;gap:3px;margin-inline-start:auto;overflow:visible; }
 .workspace-smart>i { width:6px;height:6px;border-radius:50%;background:var(--accent); }
 .workspace-smart>i[data-kind=agent] { background:var(--hue-violet); }

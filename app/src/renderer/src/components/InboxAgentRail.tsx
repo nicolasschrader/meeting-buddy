@@ -22,11 +22,15 @@ function inView(task: MeetingTask, v: View, now = new Date()): boolean {
   return v === 'today' ? task.dueAt >= start && task.dueAt < end : v === 'upcoming' ? task.dueAt >= end : task.dueAt < start
 }
 
-/** The right-hand card's lists: what is still to do (the Inbox), or what is due today, later, or overdue; or Ask Buddy. */
-export function InboxRail({ go, route }: { go: (route: string) => void; route: string }) {
-  const inbox = useTaskList({ open: true, sync: route })
+export function useRailView() {
   const [view, setView] = useState<View>(() => { try { const v = window.localStorage.getItem(VIEW_KEY) as View; return VIEWS.includes(v) ? v : 'inbox' } catch { return 'inbox' } })
   const pick = (v: View) => { setView(v); try { window.localStorage.setItem(VIEW_KEY, v) } catch { /* Still works for this visit. */ } }
+  return { view, pick }
+}
+
+/** The right-hand card's lists: what is still to do (the Inbox), or what is due today, later, or overdue; or Ask Buddy. */
+export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailView> & { go: (route: string) => void; route: string }) {
+  const inbox = useTaskList({ open: true, sync: route })
   const tasks = inbox.tasks?.filter(task => inView(task, view))
   const count = view === 'ai' ? undefined : view === 'inbox' ? inbox.openCount : tasks?.filter(task => !inbox.isDone(task)).length
   return <section className="rail-section rail-inbox" data-testid="inbox-rail" data-view={view} aria-labelledby="rail-inbox-title">

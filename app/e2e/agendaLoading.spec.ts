@@ -139,7 +139,7 @@ test('the compact calendar keeps its original type and geometry with distinct se
     const week = page.locator('.agenda-week')
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      const fill = colorScheme === 'dark' ? 'rgb(1, 123, 255)' : 'rgb(1, 123, 255)', white = 'rgb(255, 255, 255)'
+      const fill = 'rgb(226, 72, 61)', white = 'rgb(255, 255, 255)'
       for (const id of ['new-note', 'recording-choices']) {
         const control = page.getByTestId(id)
         await expect(control).toHaveCSS('background-color', fill)

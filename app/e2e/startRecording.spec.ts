@@ -27,7 +27,7 @@ const stop = async (page: Page) => {
   await expect(page.getByTestId('note-state')).not.toHaveAttribute('data-state', 'recording')
 }
 
-test('a live event resumes the same note from the title bar and menu, keeping the edited-summary safeguard', async () => {
+test('a live event resumes the same note from the recording dock and menu, keeping the edited-summary safeguard', async () => {
   test.setTimeout(90_000)
   const { app, page } = await launch()
   try {
@@ -226,24 +226,23 @@ test('localized recording actions leave room for a long folder title at the smal
       await expect(page.locator('html')).toHaveAttribute('lang', locale)
       const action = page.getByTestId('start-recording')
       await expect(action).toBeVisible()
-      await expect.poll(async () => {
-        const heading = (await page.getByTestId('workspace-heading').boundingBox())!
-        const button = (await action.boundingBox())!
-        return locale === 'ar' ? heading.x - (button.x + button.width) : button.x - (heading.x + heading.width)
-      }).toBeGreaterThanOrEqual(12)
-      const split = (await page.locator('.recording-split').boundingBox())!
+      const { card, split } = await action.evaluate(button => ({
+        card: button.closest('.workspace-card')!.getBoundingClientRect().toJSON(),
+        split: button.closest('.recording-split')!.getBoundingClientRect().toJSON(),
+      }))
+      expect(split.x + split.width / 2).toBeCloseTo(card.x + card.width / 2, 0)
+      expect(card.y + card.height - split.y - split.height).toBeCloseTo(25, 0)
       expect(split.width).toBeLessThanOrEqual(276)
       expect(await action.locator('.recording-label').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
       await expect(action).toHaveAttribute('title', new RegExp(title.trim()))
-      const button = split
-      expect(button.x).toBeGreaterThanOrEqual(locale === 'ar' ? 132 : 0)
-      expect(button.x + button.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth))
+      expect(split.left).toBeGreaterThanOrEqual(card.left)
+      expect(split.right).toBeLessThanOrEqual(card.right)
       await expect(action).toBeEnabled()
     }
   } finally { await app.close() }
 })
 
-test('two live meetings open the title-bar menu; arrows, Enter and Escape choose or dismiss it', async () => {
+test('two live meetings open the recording dock menu; arrows, Enter and Escape choose or dismiss it', async () => {
   const { app, page } = await launch()
   try {
     const now = await page.evaluate(() => { const date = new Date(); date.setHours(12, 0, 0, 0); return +date })

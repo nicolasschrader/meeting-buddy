@@ -162,7 +162,7 @@ test('keeps update and AI download controls visible available in their respectiv
         const ai = document.querySelector('[data-testid="notes-setup-open"]')!.getBoundingClientRect()
         const action = document.querySelector('#workspace-actions button')!.getBoundingClientRect()
         const hidden = !!document.querySelector('.sidebar-collapsed')
-        return corner.width >= 28 && (hidden ? corner.right <= 0 : corner.top > ai.bottom) && ai.width >= 44 && ai.right <= action.left && action.right <= innerWidth
+        return corner.width >= 28 && (hidden ? corner.right <= 0 : corner.top > ai.bottom) && ai.width >= 44 && ai.bottom < action.top && action.right <= innerWidth
       })).toBe(true)
     }
     await page.emulateMedia({ reducedMotion: 'reduce' })

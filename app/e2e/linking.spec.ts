@@ -127,6 +127,13 @@ test('@ links a meeting and a person from a note; a chip opens it beside the pag
     await page.getByTestId('rail-view-inbox').click()
     await expect(page.getByTestId('inbox-rail').getByTestId('task-quick-add')).toBeVisible()
 
+    const inbox = page.getByTestId('chrome-inbox')
+    await expect(inbox).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('chrome-rail').press('Enter')
+    await expect(page.getByTestId('inbox-rail')).toHaveCount(0)
+    await inbox.press('Enter')
+    await expect(page.getByTestId('inbox-rail')).toHaveAttribute('data-view', 'inbox')
+
     // ↗ opens the meeting in full: its notes say what links to it, and that opens beside it
     await meetingChip.click()
     await page.getByTestId('peek-open').click()

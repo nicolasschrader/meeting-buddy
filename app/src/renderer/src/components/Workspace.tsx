@@ -8,7 +8,7 @@ import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SIDEBAR_WIDTH, useSidebarWidth } from '../sidebarWidth'
-import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, LineUpcoming, Mic, RailToggle, SidebarToggle } from './Icons'
+import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, LineUpcoming, Mic, RailToggle, SidebarToggle } from './Icons'
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import type { PeekTarget } from '../../../shared/links'
 import { t } from '../../../shared/i18n'
@@ -20,6 +20,7 @@ import { Announcements } from './Announcements'
 import { FinishSetup } from './FinishSetup'
 import { NotesSetup } from './NotesSetup'
 import { CornerMenu } from './CornerMenu'
+import { useRailView } from './InboxAgentRail'
 import { RightPanel } from './RightPanel'
 import { useBuddyCounts } from '../buddyData'
 import { useCalendarPages } from '../calendarData'
@@ -63,8 +64,8 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   }, [])
   // a peek opens the panel even when it was closed by hand
   const rail = (railWanted || !!peekTarget) && roomy
-  const toggleRail = () => {
-    const next = !rail
+  const lists = useRailView()
+  const setRail = (next: boolean) => {
     if (!next) closePeek?.()
     setRailWanted(next)
     try { window.localStorage.setItem(RAIL_KEY, String(next)) } catch { /* Still works for this visit. */ }
@@ -130,9 +131,9 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const links: Array<{ route: string; label: string; Icon: typeof LineNotes; testId: string; count?: number; countLabel?: string }> = [
     { route: '/today', label: t('Today'), Icon: LineToday, testId: 'nav-today', count: counts.today, countLabel: t('{count} meetings and open tasks today', { count: counts.today ?? 0 }) },
     ...(calendarPages ? [{ route: '/upcoming', label: t('Upcoming'), Icon: LineUpcoming, testId: 'nav-upcoming' }, { route: '/calendar', label: t('Calendar'), Icon: LineCalendar, testId: 'nav-calendar' }] : []),
-    { route: '', label: t('Meetings'), Icon: LineEvents, testId: 'nav-home' },
     { route: '/notes', label: t('Notes'), Icon: LineNotes, testId: 'nav-notes' },
-    { route: '/timeline', label: t('Timeline & Tasks'), Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },
+    { route: '/timeline', label: t('Tasks'), Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },
+    { route: '', label: t('Meetings'), Icon: LineEvents, testId: 'nav-home' },
     { route: '/people', label: t('People'), Icon: LineContacts, testId: 'nav-people' },
     { route: '/chat', label: t('Ask Buddy'), Icon: LineSparkle, testId: 'nav-chat' },
   ]
@@ -140,11 +141,19 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)
   const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route === '/favorites' ? t('Favorites') : route === '/search' ? t('Search meetings') : current?.label ?? t('Meetings')
   const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.testId}
-    data-sidebar="menu-button" aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
+    data-sidebar="menu-button" title={link.route === '/timeline' ? t('Timeline & Tasks') : undefined} aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
     <link.Icon size={18} aria-hidden="true" /><span>{link.label}</span>
     {!!link.count && <span className="workspace-nav-count" data-testid={`${link.testId}-count`} title={link.countLabel}>{link.count > 99 ? '99+' : link.count}</span>}
   </button>
   const askLabel = t('Ask Buddy'), recordLabel = live ? t('Open recording') : t('Quick record'), railLabel = rail ? t('Hide Inbox') : t('Show Inbox')
+
+  const recordButton = <Tooltip.Root>
+    <Tooltip.Trigger type="button" className="chrome-circle record no-drag" data-testid="chrome-record" data-live={live} data-paused={live && !!recording.paused} disabled={starting}
+      aria-label={recordLabel} delay={600} onClick={() => void quickRecord()}>
+      {live ? <i className="chrome-live-dot" aria-hidden="true" /> : <Mic size={17} aria-hidden="true" />}
+    </Tooltip.Trigger>
+    <ActionTooltipPopup label={recordLabel} />
+  </Tooltip.Root>
 
   return <div className={`workspace ${collapsed ? 'sidebar-collapsed' : ''}`} data-testid="workspace" data-shell="card" data-rail={rail} {...peek.buttonPathHandlers} data-sidebar-motion={sidebarMotion} data-peeking={peek.open} data-peek-motion={peek.pointerMotion}>
     <Sidebar.Gap className="workspace-sidebar-gap" transition={sidebarTransition} ref={sidebar.gap} style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}>
@@ -172,6 +181,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
           <div className="workspace-sidebar-footer">
             <Announcements covered={setupOpen || recording?.kind === 'recording'} />
             <FinishSetup onOpenChange={setSetupOpen} />
+            {roomy && recordButton}
             <CornerMenu visible={sidebarVisible} section={section} recording={recording?.kind === 'recording'} go={navigate} shortcuts={shortcuts} />
           </div>
         </div>
@@ -195,26 +205,27 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       <div className="workspace-toolbar-end">
         <NotesSetup go={go} />
         {returnToRecording && <RecordingReturn view={recording} go={go} />}
-        <div id="workspace-actions" className="workspace-toolbar-actions" />
         <div id="workspace-agenda-actions" className="workspace-toolbar-actions" />
       </div>
     </header>
     <div className="workspace-content" inert={covered} {...peek.edgeHandlers}>
       {/* The page keeps the box it always had; the card shows it from under the bar down, rounded. */}
-      <div className="workspace-card"><div className="workspace-card-page"><WorkspaceFolders value={folders}>{children}</WorkspaceFolders></div></div>
+      <div className="workspace-card"><div className="workspace-card-page"><WorkspaceFolders value={folders}>{children}</WorkspaceFolders></div>
+        <div id="workspace-actions" className="recording-dock" />
+      </div>
       <AudioUploadHost />
     </div>
     <div className="workspace-rail-gap" data-open={rail} inert={covered}>
-      {rail && <RightPanel go={go} route={route} peek={peekTarget} closePeek={() => closePeek?.()} />}
+      {rail && <RightPanel lists={lists} go={go} route={route} peek={peekTarget} closePeek={() => closePeek?.()} />}
     </div>
     <div className="workspace-chrome-actions" role="toolbar" aria-label={t('Quick actions')} inert={covered}>
-      <Tooltip.Root>
-        <Tooltip.Trigger type="button" className="chrome-circle record no-drag" data-testid="chrome-record" data-live={live} data-paused={live && !!recording.paused} disabled={starting}
-          aria-label={recordLabel} delay={600} onClick={() => void quickRecord()}>
-          {live ? <i className="chrome-live-dot" aria-hidden="true" /> : <Mic size={17} aria-hidden="true" />}
+      {roomy ? <Tooltip.Root>
+        <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-inbox" aria-label={t('Inbox')} aria-pressed={rail && !peekTarget && lists.view === 'inbox'} delay={600}
+          onClick={() => { closePeek?.(); lists.pick('inbox'); setRail(true) }}>
+          <LineInbox size={18} aria-hidden="true" />
         </Tooltip.Trigger>
-        <ActionTooltipPopup label={recordLabel} />
-      </Tooltip.Root>
+        <ActionTooltipPopup label={t('Inbox')} />
+      </Tooltip.Root> : recordButton}
       <Tooltip.Root>
         <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-ask" aria-label={askLabel} aria-keyshortcuts={onMac() ? 'Meta+J' : 'Control+J'} delay={600} onClick={() => askNow.current()}>
           <LineSparkle size={18} aria-hidden="true" />
@@ -222,7 +233,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         <ActionTooltipPopup label={`${askLabel} (${keys('⌘J')})`} />
       </Tooltip.Root>
       {roomy && <Tooltip.Root>
-        <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-rail" aria-label={railLabel} aria-expanded={rail} aria-controls="workspace-rail" delay={600} onClick={toggleRail}>
+        <Tooltip.Trigger type="button" className="chrome-circle no-drag" data-testid="chrome-rail" aria-label={railLabel} aria-expanded={rail} aria-controls="workspace-rail" delay={600} onClick={() => setRail(!rail)}>
           <RailToggle size={18} aria-hidden="true" />
         </Tooltip.Trigger>
         <ActionTooltipPopup label={railLabel} />

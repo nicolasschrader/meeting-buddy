@@ -25,10 +25,10 @@ it('keeps a flat face on bordered controls, including selected, paused and proce
 
 it('fills controls with the theme\'s accent under white ink, as Otter does', () => {
   const values = (token: string) => [...styles.matchAll(new RegExp('(?:^|[;{\\s])' + token + ':\\s*([^;]+);', 'g'))].map(match => match[1])
-  // the recorder keeps Otter's blues; the application's own palette sets the shell's Blue for both themes
-  expect(values('--primary')).toEqual(['#105FD9', '#3A81F6', '#017BFF'])
+  // the recorder keeps Otter's blues; the application's own palette sets the shell's coral for both themes
+  expect(values('--primary')).toEqual(['#105FD9', '#3A81F6', '#E2483D'])
   expect(values('--primary-ink')).toEqual(['#FFFFFF'])
-  expect(values('--accent')).toEqual(['#105FD9', '#3A81F6', '#017BFF'])
+  expect(values('--accent')).toEqual(['#105FD9', '#3A81F6', '#E2483D'])
   // The recording pill is dark in both themes, so its accent never follows the light theme's deep blue.
   expect(values('--pill-accent')).toEqual(['#51A2FF'])
 })

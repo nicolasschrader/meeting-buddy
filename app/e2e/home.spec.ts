@@ -119,7 +119,7 @@ test('a prepared calendar note keeps its notes without recording; Start recordin
   } finally { await app.close() }
 })
 
-test('agenda opens details on demand and the title bar records the current event', async () => {
+test('agenda opens details on demand and the recording dock records the current event', async () => {
   const { app, page } = await launch()
   try {
     // Keep past/current/upcoming fixture rows on one day even when CI runs at midnight.

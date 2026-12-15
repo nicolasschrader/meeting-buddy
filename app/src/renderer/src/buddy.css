@@ -409,9 +409,9 @@ button.notes-card:focus-visible { outline-offset:2px; }
 .buddy-card-empty { padding:10px 8px 4px;border-top:1px solid var(--buddy-hairline);color:var(--muted);font-size:13px;line-height:20px;text-wrap:pretty; }
 .buddy-card-body>.rail-link { justify-self:start; }
 .buddy-task-actions { display:flex;align-items:center;gap:4px; }
-/* priority rings (plan 3.3): red, amber, teal; grey for none. Blue stays the accent, never a priority */
+/* priority rings (plan 3.3): red, amber, teal; grey for none. */
 .buddy-check[data-priority]>span,.buddy-priority-dot { --priority:#C8C8C8; }
-.buddy-check[data-priority="1"]>span,.buddy-priority-dot[data-priority="1"] { --priority:#E2483D; }
+.buddy-check[data-priority="1"]>span,.buddy-priority-dot[data-priority="1"] { --priority:var(--priority-high); }
 .buddy-check[data-priority="2"]>span,.buddy-priority-dot[data-priority="2"] { --priority:#E6B547; }
 .buddy-check[data-priority="3"]>span,.buddy-priority-dot[data-priority="3"] { --priority:#2FA896; }
 .buddy-check[data-priority]>span { border-color:var(--priority); }
@@ -424,7 +424,7 @@ button.notes-card:focus-visible { outline-offset:2px; }
 .buddy-task-chip[data-set=true][data-hue=red] { background:color-mix(in srgb,#E2483D 14%,transparent);color:#C2382F; }
 .buddy-task-chip[data-set=true][data-priority] { background:color-mix(in srgb,var(--line) 70%,transparent);color:var(--ink); }
 .buddy-task-chip[data-set=true] svg { color:var(--muted); }
-.buddy-task-chip[data-set=true][data-priority="1"] svg { color:#E2483D; }
+.buddy-task-chip[data-set=true][data-priority="1"] svg { color:var(--priority-high); }
 .buddy-task-chip[data-set=true][data-priority="2"] svg { color:#E6B547; }
 .buddy-task-chip[data-set=true][data-priority="3"] svg { color:#2FA896; }
 .buddy-task-actions .buddy-task-chip { width:28px;height:28px;justify-content:center;padding:0;background:none;color:var(--muted);opacity:0; }
@@ -622,7 +622,7 @@ button.buddy-task-text:hover { text-decoration:underline;text-decoration-color:c
 .task-card-meta { display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--muted);font-size:12px;line-height:18px; }
 .task-card-date { display:inline-flex;align-items:center;gap:4px; }
 .task-card-date[data-overdue] { color:#E2483D; }
-.buddy-priority-flag[data-priority="1"] { color:#E2483D; }
+.buddy-priority-flag[data-priority="1"] { color:var(--priority-high); }
 .buddy-priority-flag[data-priority="2"] { color:#E6B547; }
 .buddy-priority-flag[data-priority="3"] { color:#2FA896; }
 .task-card-ghost { position:fixed;z-index:200;display:block;width:220px;padding:10px 12px;box-shadow:var(--shadow);pointer-events:none;rotate:2deg; }

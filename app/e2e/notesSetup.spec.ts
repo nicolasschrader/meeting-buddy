@@ -79,7 +79,7 @@ async function expectQuietLayout(page: Page, upgrading: boolean, failed: boolean
   await expect(popup).not.toContainText('Next,')
 }
 
-test('both AI stages live beside recording, open below, retry failures and disappear when ready', async () => {
+test('both AI stages stay in the toolbar, open below, retry failures and disappear when ready', async () => {
   const { app, page } = await launch()
   try {
     const trigger = page.getByTestId('notes-setup-open')
@@ -98,8 +98,9 @@ test('both AI stages live beside recording, open below, retry failures and disap
       const start = (await page.getByTestId('new-note').boundingBox())!
       const status = (await trigger.boundingBox())!
       expect(status.height).toBe(30)
-      expect(status.y + status.height / 2).toBe(start.y + start.height / 2)
-      expect(start.x - status.x - status.width).toBeCloseTo(10, 0)
+      const toolbar = (await page.getByTestId('nav-back').boundingBox())!
+      expect(status.y + status.height / 2).toBe(toolbar.y + toolbar.height / 2)
+      expect(start.y).toBeGreaterThan(toolbar.y + toolbar.height)
       expect(await trigger.evaluate(el => getComputedStyle(el).getPropertyValue('-webkit-app-region'))).toBe('no-drag')
       await expect(page.locator('.workspace-breadcrumb')).toHaveCSS('-webkit-app-region', 'drag')
       for (const control of ['nav-back', 'nav-forward', 'new-note']) {

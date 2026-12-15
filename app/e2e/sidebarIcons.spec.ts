@@ -56,7 +56,7 @@ for (const theme of ['light', 'dark'] as const) test(`sidebar icon scope and mot
     const muted = theme === 'dark' ? 'rgb(169, 169, 171)' : 'rgb(108, 108, 110)'
     const ink = theme === 'dark' ? 'rgb(243, 243, 244)' : 'rgb(27, 27, 29)'
     await expect(mark).toHaveCSS('fill', muted)
-    await expect(corner.getByTestId('corner-notice-dot')).toHaveCSS('background-color', 'rgb(1, 123, 255)')
+    await expect(corner.getByTestId('corner-notice-dot')).toHaveCSS('background-color', 'rgb(226, 72, 61)')
     await corner.hover()
     await expect(mark).toHaveCSS('fill', ink)
     await expect(page.getByRole('tooltip')).toHaveText('Help and settings')
