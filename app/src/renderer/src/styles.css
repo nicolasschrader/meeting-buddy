@@ -87,7 +87,7 @@
    --ink / --muted its ink and ink-2, --line its hairline, --control its search field, --card its inset, --float its dark overlay. */
 :root:not(.widget) {
   --bg: #FFFFFF;
-  --chrome: #ECECEE;
+  --chrome: #EBEBED;
   --card: #F7F7F8;
   --accent: #017BFF;
   --primary: #017BFF;
@@ -589,7 +589,7 @@ html.widget, html.dictation, .widget-pill[data-illustration] { --pill:#232326;--
 .bar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* a long list: days off screen skip layout and paint until they scroll near */
 .past-day { content-visibility: auto; contain-intrinsic-size: auto 320px; }
-.search-backdrop { background:var(--scrim); }
+.search-backdrop { background:transparent; }
 .search-panel { max-height:min(524px,80dvh);position:fixed;top:12vh;left:50%;translate:-50% 0;z-index:101;width:min(680px,calc(100vw - 32px));outline:none;box-shadow:var(--shadow-dialog);border-radius:16px;container:search-panel / inline-size; }
 .search-results { display:flex;flex-direction:column;min-height:0; }
 .search-results>ul { margin-inline:8px; }
@@ -701,7 +701,7 @@ html.widget, html.dictation, .widget-pill[data-illustration] { --pill:#232326;--
 .search-dropdown { display:flex;flex-direction:column;min-height:0;flex:0 1 auto;padding-top:4px; }
 .search-panel>.search-header { border-bottom:0; }
 /* dropped from the search pill, at its width: the field sits where the pill is */
-.search-panel[data-anchored] { translate:none;max-height:min(560px,calc(100dvh - 24px));border-radius:20px; }
+.search-panel[data-anchored] { translate:none;max-height:min(560px,calc(100dvh - 24px));border-radius:18px; }
 .search-panel[data-anchored] .search-header { margin:0; }
 .search-panel[data-anchored] .search-field { margin-inline:15px 12px;font-size:14px;line-height:20px;letter-spacing:0; }
 .search-panel[data-anchored] .search-field input,.search-panel[data-anchored] .search-input-highlight { padding:9px 0; }
@@ -1297,7 +1297,7 @@ html:not(.widget) button:focus-visible, html:not(.widget) input:focus-visible { 
     }
     :root.main-window .citation-edge { border-color:var(--floating-edge); }
     /* Otter's dialog backdrop: the page washed toward its own colour and softly out of focus. */
-    :root.main-window :is(.app-modal-backdrop,.search-backdrop) { backdrop-filter:blur(4px); }
+    :root.main-window .app-modal-backdrop { backdrop-filter:blur(4px); }
     :root.main-window .agenda-inspector-arrow {
       background:var(--floating-fill);
       border-color:var(--floating-edge);

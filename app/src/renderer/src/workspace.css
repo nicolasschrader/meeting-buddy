@@ -1,5 +1,5 @@
 /* Only chrome reveals the Mac's blurred backdrop; text and reading surfaces stay opaque. */
-.workspace { position:relative;isolation:isolate;display:flex;height:100%;overflow:hidden;--window-bar-min:124px;--sidebar-inset:10px;--nav-inset:11px;--workspace-footer-height:52px;--chrome-glass:color-mix(in srgb,var(--chrome) 85%,transparent);--sidebar-field:#F4F4F6;--sidebar-field-edge:var(--line);--sidebar-muted:var(--muted);--sidebar-selected:#E0E0E2;--reading-surface:linear-gradient(to bottom,transparent 52px,var(--bg) 52px);background:var(--chrome-glass); }
+.workspace { position:relative;isolation:isolate;display:flex;height:100%;overflow:hidden;--window-bar-min:124px;--sidebar-inset:10px;--nav-inset:11px;--workspace-footer-height:52px;--chrome-glass:color-mix(in srgb,var(--chrome) 85%,transparent);--sidebar-field:#F4F4F6;--sidebar-field-edge:var(--line);--sidebar-muted:var(--muted);--sidebar-selected:#D9D9DB;--reading-surface:linear-gradient(to bottom,transparent 52px,var(--bg) 52px);background:var(--chrome-glass); }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more) { .workspace { --chrome-glass:var(--chrome); } }
 /* 85% glass keeps a trace of the desktop without a light page behind the window washing the sidebar out; search is a filled field with a quiet edge. */
 @media (prefers-color-scheme:dark) { .workspace { --sidebar-field:#26262A;--sidebar-selected:#303035; } .workspace-sidebar { --row-hover:color-mix(in srgb,var(--ink) 8%,transparent);--control-pressed:color-mix(in srgb,var(--ink) 14%,transparent); } }
@@ -847,7 +847,8 @@ pre.answer-word { display:block; }
 :where(.workspace[data-shell=card]) .workspace-sidebar::after { background-color:transparent; }
 .workspace[data-shell=card] .workspace-window-bar { height:var(--bar-height); }
 .workspace[data-shell=card] .workspace-sidebar { inset-block-start:var(--bar-height); }
-/* depth is the card's edge on the ground, never a shadow */
+/* Soft edges separate both cards from the window ground. */
+.workspace[data-shell=card] :is(.workspace-card,.workspace-rail) { box-shadow:0 2px 12px #0000000D; }
 .workspace[data-shell=card] .workspace-card { inset-block:var(--card-top) var(--card-gap);inset-inline-end:var(--card-gap);border:1px solid var(--card-edge);border-radius:var(--card-radius);background:var(--bg);overflow:clip; }
 .workspace[data-shell=card][data-rail=true] .workspace-card { inset-inline-end:0; }
 .workspace[data-shell=card] .workspace-card-page { height:calc(100% + 53px);margin:-53px -1px -1px; }

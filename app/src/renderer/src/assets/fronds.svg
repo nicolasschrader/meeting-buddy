@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="leaf" x2="0" y2="1">
+      <stop stop-color="#0e2823"/><stop offset=".48" stop-color="#9ebfb3"/><stop offset=".5" stop-color="#537c70"/><stop offset="1" stop-color="#0b201f"/>
+    </linearGradient>
+    <path id="blade" fill="url(#leaf)" d="M390 218Q505 33 966 120Q689 316 390 218"/>
+  </defs>
+  <path fill="#101819" d="M0 0h900v260H0z"/>
+  <g opacity=".8"><use href="#blade" transform="rotate(-86 390 218)"/><use href="#blade" transform="rotate(-43 390 218)"/><use href="#blade" transform="rotate(43 390 218)"/></g>
+  <use href="#blade" transform="rotate(184 390 218)"/><use href="#blade" transform="rotate(220 390 218)"/>
+  <use href="#blade" transform="rotate(-18 390 218)"/><use href="#blade" transform="rotate(17 390 218)"/>
+</svg>

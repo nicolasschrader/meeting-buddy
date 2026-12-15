@@ -48,7 +48,7 @@
 .settings-name-field:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
 .settings-toggle { position:relative;flex:none;width:44px;height:20px;border:1px solid transparent;border-radius:12px;background:color-mix(in srgb,var(--ink) 16%,transparent);transition:background-color var(--dur-micro) ease,border-color var(--dur-micro) ease; }
 .settings-toggle:disabled:not([aria-busy=true]),.settings-toggle[aria-disabled=true] { opacity:.5;cursor:default; }
-.settings-toggle[aria-checked=true] { background:#34B759;border-color:transparent; }
+.settings-toggle[aria-checked=true] { background:#83AE51;border-color:transparent; }
 .settings-toggle:hover:not([aria-checked=true],:disabled,[aria-disabled=true]) { border-color:var(--muted); }
 .settings-toggle-knob { position:absolute;inset-block-start:1px;inset-inline-start:1px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform var(--dur-base) var(--ease-soft),width var(--dur-micro) var(--ease-out); }
 .settings-toggle[aria-checked=true] .settings-toggle-knob { background:#fff;box-shadow:0 1px 3px #0003,inset 0 0 0 .5px #0000000a;transform:translateX(24px); }

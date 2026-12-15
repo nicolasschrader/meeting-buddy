@@ -12,7 +12,7 @@ import { weekStartOf } from '../../../shared/searchQuery'
 import type { AgendaEvent, MeetingTask } from '../../../shared/types'
 
 const MODE_KEY = 'buddy.calendar.mode'
-const HOUR = 72
+const HOUR = 56
 /** a task with a time takes half an hour on the grid */
 const TASK_MINUTES = 30
 const readMode = (): CalendarMode => { try { const v = localStorage.getItem(MODE_KEY) as CalendarMode; return CALENDAR_MODES.includes(v) ? v : 'week' } catch { return 'week' } }
@@ -36,8 +36,8 @@ export function Calendar() {
       .map(task => ({ kind: 'task' as const, task, start: task.dueAt!, end: task.hasDueTime ? task.dueAt! + TASK_MINUTES * 60_000 : task.dueAt! })),
   ], [cal.events, tasks.tasks, range.from, range.to])
   const lang = language()
-  const title = mode === 'month' ? new Date(anchor).toLocaleDateString(lang, { month: 'long', year: 'numeric' })
-    : mode === 'day' ? new Date(anchor).toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric' })
+  const title = mode === 'month' ? new Date(anchor).toLocaleDateString(lang, { month: 'long' })
+    : mode === 'day' ? anchor === today ? t('Today') : new Date(anchor).toLocaleDateString(lang, { weekday: 'long' })
     : new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric' }).formatRange(range.from, range.to - 1)
   const showsToday = today >= range.from && today < range.to
   return <div className="buddy-screen" data-testid="calendar-page" data-mode={mode}>
@@ -45,7 +45,9 @@ export function Calendar() {
       <header className="buddy-head">
         <div className="min-w-0">
           <h1 data-testid="calendar-title">{title}</h1>
-          {mode !== 'month' && <p className="buddy-head-sub">{new Date(range.days[0]).getFullYear()} · {t('Week {week}', { week: isoWeek(range.days[Math.min(3, range.days.length - 1)]) })}</p>}
+          <p className="buddy-head-sub">{mode === 'week'
+            ? <>{new Date(range.days[0]).getFullYear()} · {t('Week {week}', { week: isoWeek(range.days[3]) })}</>
+            : new Date(anchor).toLocaleDateString(lang, mode === 'month' ? { year: 'numeric' } : { dateStyle: 'long' })}</p>
         </div>
         <div className="buddy-head-actions">
           <Segmented label={t('View')} layoutId="calendar-mode" value={mode} onChange={setMode} options={CALENDAR_MODES.map(m => ({ value: m, label: modeLabel(m) }))} />
@@ -85,10 +87,10 @@ function TimeGrid({ days, today, entries, isDone, toggle, ready }: GridProps & {
     if (ready) opened.current = key
   }, [days[0], days.length, ready])
   return <div className="cal-week" data-testid="calendar-grid" style={{ '--cols': days.length, '--hour': `${HOUR}px` } as CSSProperties}>
-    <div className="cal-week-head">
+    {days.length > 1 && <div className="cal-week-head">
       <span />
       {days.map(day => <div key={day} className="cal-col-head" data-today={day === today || undefined}>{dayHead(day, today)}</div>)}
-    </div>
+    </div>}
     <div className="cal-allday">
       <span className="cal-gutter-label">{t('All-day')}</span>
       {days.map(day => <div key={day} className="cal-allday-cell">

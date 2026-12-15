@@ -72,7 +72,8 @@ test('a proposed change waits on its card: Apply does exactly it, Reject leaves 
     const first = card.getByTestId('proposed-change').first()
     await expect(first).toHaveAttribute('data-status', 'pending')
     await expect(first).toContainText('Add to note')
-    await expect(first).toContainText(today)
+    await expect(first).toContainText('Today')
+    await expect(first).not.toContainText(today)
     await expect(first.getByTestId('proposed-text')).toContainText('- [ ] Call the printer')
     // nothing changed before Apply
     expect((await page.evaluate(() => window.yogurt.tasks.list({ done: false }))).map(t => t.text)).toEqual([])

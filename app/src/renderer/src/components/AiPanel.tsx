@@ -4,7 +4,8 @@ import { InlineError } from './InlineError'
 import { ChevronDown } from './Icons'
 import { Logo } from './Logo'
 import { askHomeConversation } from '../../../shared/askPresentation'
-import { language, t } from '../../../shared/i18n'
+import { dayLabel, timeOf } from '../dates'
+import { t } from '../../../shared/i18n'
 import type { AgentProviderConfig, AgentProviderId, NotesProvider, ProposedChange } from '../../../shared/types'
 import { osWords } from '../keys'
 
@@ -31,7 +32,7 @@ function details(p: ProposedChange): string[] {
   if (due === '') out.push(t('No date'))
   if (typeof due === 'string' && due) {
     const ms = /^\d{4}-\d{2}-\d{2}$/.test(due) ? new Date(`${due}T12:00:00`).getTime() : Date.parse(due)
-    if (Number.isFinite(ms)) out.push(new Intl.DateTimeFormat(language(), { month: 'short', day: 'numeric', ...(due.length > 10 ? { hour: 'numeric', minute: '2-digit' } : {}) }).format(ms))
+    if (Number.isFinite(ms)) out.push(due.length > 10 ? `${dayLabel(ms)} · ${timeOf(ms)}` : dayLabel(ms))
   }
   const priority = ({ none: t('No priority'), high: t('High'), medium: t('Medium'), low: t('Low') } as Record<string, string>)[String(p.args.priority)]
   if (priority) out.push(priority)
@@ -66,10 +67,11 @@ export function ProposedChanges() {
   return <section className="ai-proposals" data-testid="proposed-changes" aria-labelledby="ai-proposals-title">
     <h3 id="ai-proposals-title">{t('Proposed changes')}</h3>
     <ul>{list.map(p => {
+      const day = p.tool === 'append_to_note' && typeof p.args.date === 'string' ? Date.parse(`${p.args.date}T12:00:00`) : NaN
       const open = p.status === 'pending' || p.status === 'failed'
       return <li key={p.id} className="ai-proposal" data-testid="proposed-change" data-status={p.status}>
         <p className="ai-proposal-action">{action(p)}</p>
-        {p.subject && <p className="ai-proposal-subject">{p.subject}</p>}
+        {p.subject && <p className="ai-proposal-subject">{Number.isFinite(day) ? dayLabel(day) : p.subject}</p>}
         {p.target && <p className="ai-proposal-details" data-testid="proposed-target">{p.target}</p>}
         {p.tool === 'update_task' && clip(p.args.text) && <Written testId="proposed-text" lead="→ " text={String(p.args.text)} />}
         {p.tool === 'append_to_note' && clip(p.args.markdown) && <Written testId="proposed-text" text={String(p.args.markdown)} />}

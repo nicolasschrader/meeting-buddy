@@ -240,7 +240,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               setPrefs(p => p && { ...p, showNextMeeting: on })
             }, 'settings-next-meeting-retry')} />
             {/* Linux trays mostly show the menu on any click: the panel has no switch there */}
-            {prefs?.showInMenuBar && window.yogurt.platform !== 'linux' && <AlwaysThereToggle id="menu-panel" label={t('Open a panel from the menu bar icon')} on={prefs.menuPanel}
+            {prefs?.showInMenuBar && window.yogurt.os !== 'linux' && <AlwaysThereToggle id="menu-panel" label={onMac() ? t('Open a panel from the menu bar icon') : t('Quick actions')} on={prefs.menuPanel}
               description={t('Today, tasks and the recording in one click. Right-click the icon for its menu.')}
               onChange={on => void always('menuPanel', on)} />}
             {prefs?.showInMenuBar && prefs.menuPanel && <AlwaysThereToggle id="panel-shortcut" label={t('Open the panel with {keys}', { keys: keysOf('menu-panel') })}

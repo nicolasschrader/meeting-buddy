@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { NoteCover } from './NoteCover'
 import { Editor } from './Editor'
 import { Link, LineCalendar, LineClose, LineContacts, LineNotes, LineOpenExternal, LineTasks, MeetingFile, Mic } from './Icons'
 import { InlineError } from './InlineError'
@@ -53,6 +54,7 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
   }
   return <section className="peek" data-testid="peek" data-kind={target.kind} aria-labelledby="peek-title" onKeyDown={onKeyDown}>
     <header className="peek-head">
+      {target.kind === 'note' && <NoteCover id={target.id} />}
       <span className="peek-kind"><Icon size={14} aria-hidden="true" />{kindLabel}</span>
       <span className="peek-actions">
         {full && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-open" aria-label={t('Open in full')} title={t('Open in full')} onClick={() => { close(); go(full) }}><LineOpenExternal size={15} aria-hidden="true" /></button>}

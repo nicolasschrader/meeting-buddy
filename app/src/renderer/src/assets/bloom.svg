@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sky" cx=".68" cy=".1" r=".8">
+      <stop stop-color="#ffbf94"/><stop offset=".36" stop-color="#a03348"/><stop offset=".7" stop-color="#173347"/><stop offset="1" stop-color="#131522"/>
+    </radialGradient>
+    <linearGradient id="silk" x2=".28" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".25" stop-color="#ff946e"/><stop offset=".64" stop-color="#be3445"/><stop offset="1" stop-color="#371734"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="25"/></filter>
+    <filter id="wave"><feTurbulence baseFrequency=".009" numOctaves="3" seed="8"/><feDisplacementMap in="SourceGraphic" scale="42" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <path id="petal" d="M413 222Q402 62 690 -46Q617 150 413 222" fill="url(#silk)"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h900v260H0z"/>
+  <g filter="url(#soft)"><ellipse cx="93" cy="67" rx="136" ry="64" fill="#853f52"/><ellipse cx="206" cy="123" rx="80" ry="54" fill="#5a8996"/><ellipse cx="761" cy="221" rx="151" ry="77" fill="#481527"/></g>
+  <g filter="url(#wave)">
+    <use href="#petal" transform="rotate(-81 413 222)" opacity=".55"/>
+    <use href="#petal" transform="rotate(-50 413 222)" opacity=".8"/>
+    <use href="#petal" transform="rotate(-22 413 222)"/>
+    <use href="#petal"/><use href="#petal" transform="rotate(19 413 222)" opacity=".83"/>
+    <use href="#petal" transform="rotate(41 413 222)" opacity=".62"/>
+  </g>
+</svg>

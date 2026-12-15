@@ -1,4 +1,5 @@
 import { PreCallStatus, PreparedRecording, usePreCall } from '../components/PreparedRecording'
+import { NoteCover } from '../components/NoteCover'
 import { TasksCard } from '../components/TasksCard'
 import { useTaskList } from '../buddyData'
 import { InlineError, ReadError } from '../components/InlineError'
@@ -460,6 +461,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
       </div>
       <div className="note-layout relative flex min-w-0 flex-1 flex-col" data-tab-pointer={tabPointer}>
         <header className="note-header note-page-width">
+          {m.kind === 'note' && <NoteCover id={id} />}
           <Title id={id} title={m.title} editing={renaming} onEdit={setRenaming} />
           <div className="note-meta-row">
             <div className="note-metadata" data-testid="note-metadata">

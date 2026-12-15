@@ -65,7 +65,7 @@ export function SlashMenu({ blocks, line, keys, pick, close, label, owner }: {
   const id = useId()
   const [active, setActive] = useState(0)
   const menu = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ width: 270, height: 373 })
+  const [size, setSize] = useState({ width: 244, height: 373 })
   const ids = blocks.map((b) => b.id).join()
   useEffect(() => setActive(0), [ids])
   useLayoutEffect(() => {

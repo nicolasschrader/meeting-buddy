@@ -13,7 +13,8 @@ html.menu-panel-window, html.menu-panel-window body { height: 100%; margin: 0; o
 .menu-panel-card { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); overflow: hidden; }
 .menu-panel-head { display: flex; align-items: flex-start; gap: 8px; padding: 16px 15px 14px; }
 .menu-panel-head-copy { flex: 1; min-width: 0; }
-.menu-panel-head h1 { margin: 0; font-size: 28px; line-height: 33px; font-weight: 700; letter-spacing: -.6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--heading); }
+.menu-panel-head h1 { margin: 0; font-size: 24px; line-height: 29px; font-weight: 700; letter-spacing: -.6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--heading); }
+[data-testid=panel-calendar] .menu-panel-head h1 { font-size: 14px; line-height: 26px; text-align: center; letter-spacing: 0; }
 .menu-panel-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 .menu-panel-round { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); flex: none; border-radius: var(--radius-pill); background: var(--bg); color: var(--muted); }
 .menu-panel-round:hover { background: color-mix(in srgb, var(--ink) 8%, var(--card)); }

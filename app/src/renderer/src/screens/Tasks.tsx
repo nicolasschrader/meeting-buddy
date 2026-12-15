@@ -83,7 +83,7 @@ export function Tasks({ go }: { go: (route: string) => void }) {
       <header className="buddy-head">
         <div className="min-w-0">
           <h1 data-testid="tasks-heading">{t('Tasks')}</h1>
-          <p className="buddy-head-sub">{t('Tasks, decisions and milestones from your meetings.')}</p>
+          {pane !== 'tasks' && <p className="buddy-head-sub">{t('Tasks, decisions and milestones from your meetings.')}</p>}
         </div>
         <div className="buddy-head-actions">
           <Segmented label={t('View')} layoutId="tasks-pane" value={pane} onChange={setPane} options={[{ value: 'tasks', label: t('Tasks') }, { value: 'timeline', label: t('Timeline') }]} />

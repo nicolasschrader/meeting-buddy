@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { NoteCover } from '../components/NoteCover'
 import { t } from '../../../shared/i18n'
 import { initials } from '../../../shared/people'
 import { routeOf } from '../../../shared/links'
@@ -43,6 +44,7 @@ export function Favorites({ go }: { go(route: string): void }) {
             const Icon = ICONS[f.kind]
             return <li key={f.kind + f.id} className="favorite-row" data-testid="favorite-row" data-kind={f.kind}>
               <button type="button" className="favorite-open" data-testid="favorite-open" onClick={() => go(favoriteRoute(f))}>
+                {f.kind === 'note' && <NoteCover id={f.id} />}
                 {f.kind === 'person' ? <span className="person-avatar large" aria-hidden="true">{initials(f.title)}</span> : <Icon size={18} aria-hidden="true" />}
                 <span className="favorite-title">{f.titleSource === 'generic' && !f.title.trim() ? t('Untitled') : f.title}</span>
                 {f.kind !== 'person' && <span className="favorite-when">{dayLabel(f.at)}</span>}

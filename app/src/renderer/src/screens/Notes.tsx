@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LineNotes } from '../components/Icons'
+import { NoteCover } from '../components/NoteCover'
+import { LineNotes, Plus } from '../components/Icons'
 import { FolderGlyph } from '../components/FolderAppearance'
 import { ReadError } from '../components/InlineError'
 import { toasts } from '../components/TrashToast'
@@ -38,6 +39,7 @@ export function Notes({ open }: { open: (id: string) => void }) {
     <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
       <header className="buddy-head">
         <h1 data-testid="notes-heading">{t('Notes')}</h1>
+        {!!cards?.length && <div className="buddy-head-actions"><button type="button" className="ghost-btn workspace-icon" aria-label={t('New note')} disabled={creating} onClick={() => void create()}><Plus size={15} /></button></div>}
       </header>
       {!cards ? <div className="notes-grid" aria-busy="true" data-testid="notes-loading">
         {[0, 1, 2].map((i) => <div key={i} className="notes-card" aria-hidden="true"><span className="loading-bar" style={{ width: 120 }} /><span className="loading-bar" style={{ width: '90%' }} /></div>)}
@@ -49,7 +51,7 @@ export function Notes({ open }: { open: (id: string) => void }) {
         : <ul className="notes-grid" aria-label={t('Notes')}>
           {cards.map((card) => <li key={card.id}>
             <button type="button" className="notes-card" data-testid="notes-card" onClick={() => open(card.id)}>
-              <span className="notes-cover" aria-hidden="true" />
+              <NoteCover id={card.id} />
               <span className="notes-card-title"><span className="notes-card-icon" aria-hidden="true">{card.folders?.length ? '📂' : '📝'}</span><span>{cardTitle(card)}</span></span>
               <span className="notes-card-preview">{card.preview}</span>
               <span className="notes-card-chips">
