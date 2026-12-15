@@ -33,8 +33,8 @@ for (const platform of ['win32', 'linux']) {
       await expect(page.getByTestId('search')).toHaveCount(0)
       await page.keyboard.press('Control+Shift+S')
       await expect(page.getByTestId('sidebar-expand')).toBeVisible()
-      await page.keyboard.press('Control+2')
-      await expect(page.getByTestId('nav-chat')).toHaveAttribute('aria-current', 'page')
+      await page.keyboard.press('Control+6')
+      await expect(page.getByTestId('nav-notes')).toHaveAttribute('aria-current', 'page')
     } finally { await app.close() }
   })
 

@@ -12,7 +12,7 @@ import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEven
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import type { PeekTarget } from '../../../shared/links'
 import { t } from '../../../shared/i18n'
-import { command, keys, onMac } from '../keys'
+import { keys, onMac, shortcutOf } from '../keys'
 import { RecordingReturn } from './RecordingReturn'
 import { FoldersNav } from './FoldersNav'
 import { Announcements } from './Announcements'
@@ -114,7 +114,8 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       })
     }
     const key = (e: KeyboardEvent) => {
-      if (!command(e) || (onMac() && e.ctrlKey) || e.altKey || e.shiftKey || e.code !== 'KeyJ' || e.defaultPrevented) return
+      const id = shortcutOf(e)?.id
+      if ((id !== 'ask' && id !== 'ask-toggle') || e.defaultPrevented) return
       e.preventDefault()
       if (!e.repeat && !e.isComposing) ask()
     }

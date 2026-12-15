@@ -57,6 +57,11 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
     return p
   })()))
   ipcMain.handle('onboarding:intro-seen', () => { updateSettings(d.file, { introSeen: true }) })
+  ipcMain.handle('onboarding:shortcuts-hint', () => {
+    if (loadSettings(d.file).shortcutsHint !== 'due') return false
+    updateSettings(d.file, { shortcutsHint: 'seen' })
+    return true
+  })
   async function finishOnboarding() {
     const before = loadSettings(d.file)
     let enroll = false

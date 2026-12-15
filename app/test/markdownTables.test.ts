@@ -169,7 +169,8 @@ describe('Markdown tables in notes', () => {
   it('keeps the text around it, and marks inside cells', () => {
     const src = ['## Numbers', '', '| Who | Note |', '|:---|---:|', '| **Ana** | owns [the deck](https://x.co) |', '', 'After the table']
     const doc = mdToDoc(src.join('\n'), T)
-    expect(doc.content!.map(b => b.type)).toEqual(['heading', 'paragraph', 'table', 'paragraph', 'paragraph'])
+    // the blank line after the table ends it (docToMd writes one there), so no empty line of its own
+    expect(doc.content!.map(b => b.type)).toEqual(['heading', 'paragraph', 'table', 'paragraph'])
     const ana = doc.content![2].content![1].content![0].content![0].content![0]
     expect(ana).toEqual({ type: 'text', text: 'Ana', marks: [{ type: 'bold' }] })
     expect(docToMd(doc)).toBe(['## Numbers', '', '| Who | Note |', '| :--- | ---: |', '| **Ana** | owns [the deck](https://x.co) |', '', 'After the table'].join('\n'))

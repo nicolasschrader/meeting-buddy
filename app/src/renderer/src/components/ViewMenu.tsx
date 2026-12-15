@@ -8,7 +8,7 @@ const groupLabel = (v: TaskViewConfig['groupBy']) => ({ date: t('Date'), priorit
 const sortLabel = (v: TaskViewConfig['sortBy']) => ({ due: t('Due date'), priority: t('Priority'), title: t('Title'), created: t('Newest') })[v]
 export const showLabel = (v: TaskViewConfig['show']) => ({ open: t('To do'), done: t('Done'), email: t('Email'), reminder: t('Reminder'), all: t('All') })[v]
 
-/** The Tasks page's view settings, as Woday's: Layout, Group by, Sort, Show; and deleting the saved view shown */
+/** The Tasks page's view settings: Layout, Group by, Sort, Show; and deleting the saved view shown */
 export function ViewMenu({ view, change, remove }: { view: TaskViewConfig; change: (next: TaskViewConfig) => void; remove?: () => void }) {
   const section = <K extends keyof TaskViewConfig>(key: K, label: string, values: Array<TaskViewConfig[K]>, name: (v: TaskViewConfig[K]) => string) =>
     <Menu.Group>

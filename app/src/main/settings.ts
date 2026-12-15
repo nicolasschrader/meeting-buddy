@@ -12,6 +12,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   welcomed?: boolean
   /** Only a new profile gets this marker; it survives permission restarts until onboarding finishes or a reminder choice is made. */
   reminderOnboarding?: 'pending' | 'notifications'
+  /** the one-time note that ⌘1 … ⌘9 moved: due on a profile in use before that update, seen once shown or on a new one */
+  shortcutsHint?: 'due' | 'seen'
   /** Windows and Linux: private calendar addresses (iCal), sealed with the system's keychain where it has one (calendarLink) */
   calendarLinks?: Array<{ id: string; name: string; host: string; url: string }>
   granolaPromptHidden?: boolean
@@ -125,8 +127,13 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   webhookSecret?: string }
 
 /** A missing welcome flag is not a fresh install; a profile with either settings or notes is already in use. */
+export const profileInUse = (file: string) => existsSync(file) || existsSync(join(dirname(file), 'yogurt.db'))
 export function beginReminderOnboarding(file: string): void {
-  if (!existsSync(file) && !existsSync(join(dirname(file), 'yogurt.db'))) updateSettings(file, { reminderOnboarding: 'pending' })
+  if (!profileInUse(file)) updateSettings(file, { reminderOnboarding: 'pending' })
+}
+/** decided at launch, before anything writes the profile: whether it was in use before the shortcuts moved */
+export function beginShortcutsHint(file: string, inUse: boolean): void {
+  if (!loadSettings(file).shortcutsHint) updateSettings(file, { shortcutsHint: inUse ? 'due' : 'seen' })
 }
 
 /** "English only" unless Multi-language or another language was picked */

@@ -699,3 +699,15 @@ export const LineCalendar = icon('LineCalendar', [
 export const LineFilter = icon('LineFilter', [
   ['path', { d: 'M4.5 6.5h15M7.5 12h9M10.5 17.5h3', key: '0' }],
 ], LINE_STROKE_WIDTH)
+
+// Blocks (rebuilt design assets, assets/rebuilt/icons)
+export const LineText = icon('LineText', [['path', { d: 'M5.5 6.5V5h13v1.5M12 5v14M9.5 19h5', key: '0' }]], LINE_STROKE_WIDTH)
+export const LineHeading = icon('LineHeading', [['path', { d: 'M5.5 5.5v13M13.5 5.5v13M5.5 12h8M17 12.5l2-1.5v7.5', key: '0' }]], LINE_STROKE_WIDTH)
+export const LineBulletList = icon('LineBulletList', [['path', { d: 'M9.5 7h10M9.5 12h10M9.5 17h10M5 7h.01M5 12h.01M5 17h.01', key: '0' }]], LINE_STROKE_WIDTH)
+export const LineNumberedList = icon('LineNumberedList', [['path', { d: 'M10 7h9.5M10 12h9.5M10 17h9.5M4.5 5.5l1.25-.75V9M4.5 14.5c.3-.6.8-.9 1.4-.9.7 0 1.2.5 1.2 1.1 0 .9-2.6 2.1-2.6 3.3h2.7', key: '0' }]], LINE_STROKE_WIDTH)
+export const LineQuote = icon('LineQuote', [['path', { d: 'M5.5 5.5v13M9.5 8h9M9.5 12h9M9.5 16h6', key: '0' }]], LINE_STROKE_WIDTH)
+export const LineTable = icon('LineTable', [
+  ['rect', { x: '3.5', y: '4.5', width: '17', height: '15', rx: '3', key: '0' }],
+  ['path', { d: 'M3.5 10h17M3.5 14.75h17M12 10v9.5', key: '1' }],
+], LINE_STROKE_WIDTH)
+export const LineMore = icon('LineMore', [['path', { d: 'M6 12h.01M12 12h.01M18 12h.01', key: '0' }]], 2.5)

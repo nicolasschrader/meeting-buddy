@@ -2,20 +2,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { Extension, Mark } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
-import { TableKit } from '@tiptap/extension-table'
-import TaskList from '@tiptap/extension-task-list'
-import TaskItem from '@tiptap/extension-task-item'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { docToMd, mdToDoc, newAnchor } from '../../../shared/markdown'
 import { onNoteTick } from '../openNoteTasks'
 import { citationTargetIndex } from '../../../shared/citations'
 import { EditorToolbar } from './EditorToolbar'
 import { inkKey, StreamingInk } from '../streamingInk'
-import { tableNumbers } from '../tableNumbers'
 import { useReducedMotion } from '../motion'
 import { MentionMenu, mentionPlugin, type MentionQuery } from './MentionMenu'
+import { SlashMenu, matchBlocks, slashPlugin, type SlashQuery } from './SlashMenu'
+import { BlockBar } from './BlockBar'
+import { BAR, block, blocksHere, mentionContent, noteNodes, type Block } from '../blocks'
 import { usePeek } from '../peek'
 import { cardTitle } from '../screens/Notes'
 import { t } from '../../../shared/i18n'
@@ -80,7 +78,7 @@ export function Editor(p: {
   className?: string
   /** the note shown (a meeting or day id): a task ticked elsewhere ticks its line here */
   taskScope?: string
-  /** "@" links a person, meeting or note (My notes, notes, a day) */
+  /** "@" links a person, meeting or note (My notes, notes, a day); "/", the block bar, ⌥⌘1…⌥⌘7 and ⌘/ add blocks */
   mentions?: boolean
 }) {
   const inkId = useId()
@@ -97,32 +95,36 @@ export function Editor(p: {
   const [mention, setMention] = useState<MentionQuery | null>(null)
   const mentionKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null)
   const mentionDismissed = useRef<number | null>(null)
+  // a meeting or note link from the block bar asks the mention menu for that kind only
+  const [mentionKind, setMentionKind] = useState<{ kind: 'meeting' | 'note'; at: number }>()
+  const [slash, setSlash] = useState<SlashQuery | null>(null)
+  // More blocks (⌘/, the bar's ⋯): the menu where the caret or the button is
+  const [more, setMore] = useState<SlashQuery['line'] | null>(null)
+  const blockKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null)
+  const slashDismissed = useRef<number | null>(null)
+  const blockActions = useRef<{ run(b: Block): void; more(): void }>({ run: () => {}, more: () => {} })
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-        // underline has no Markdown; the rest round-trip through shared/markdown.ts (rich)
-        underline: false, codeBlock: { HTMLAttributes: { class: 'note-code-block' } },
-        // an empty paragraph added after a final list would read as an edit (a blank line in the Markdown)
-        trailingNode: false,
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https', protocols: ['meetingbuddy'] },
-      }),
+      ...noteNodes(),
       Placeholder.configure({ placeholder: p.placeholder ?? '' }),
-      // tables written into notes (an assistant's briefing, a pasted table) show as tables; no UI makes one yet
-      TableKit.extend({ addProseMirrorPlugins: () => [tableNumbers] }).configure({ table: { resizable: false } }),
-      TaskList.configure({ HTMLAttributes: { class: 'note-task-list' } }),
-      TaskItem.configure({ nested: true, HTMLAttributes: { class: 'note-task-item' } }),
       Mine,
       StreamingInk,
       TaskAnchors,
       ...(p.mentions ? [Extension.create({ name: 'mentions', addProseMirrorPlugins: () => [mentionPlugin(setMention, mentionKeys, mentionDismissed)] })] : []),
+      // above the heading's own ⌥⌘1…⌥⌘3, so the keys follow the bar (shared/shortcuts.ts)
+      ...(p.mentions ? [Extension.create({ name: 'blocks', priority: 1000,
+        addProseMirrorPlugins: () => [slashPlugin(setSlash, blockKeys, slashDismissed)],
+        addKeyboardShortcuts: () => ({
+          ...Object.fromEntries(BAR.map((id, i) => [`Mod-Alt-${i + 1}`, () => { blockActions.current.run(block(id)); return true }])),
+          'Mod-/': () => { blockActions.current.more(); return true },
+        }) })] : []),
     ],
     content: mdToDoc(p.markdown, { streaming: p.streaming, tables: true, rich: true }),
     editable: p.editable ?? true,
     shouldRerenderOnTransaction: false,
     editorProps: { attributes: {
       // notes are in the meeting's language, not the interface's: English notes read left to right in Arabic Yogurt
-      dir: 'auto', 'data-testid': p.testId, class: `note-prose outline-none ${p.className ?? ''}`, spellcheck: 'true',
+      dir: 'auto', 'data-testid': p.testId, ...(p.mentions ? { 'data-blocks': '' } : {}), class: `note-prose outline-none ${p.className ?? ''}`, spellcheck: 'true',
       role: 'textbox', 'aria-label': p.label, 'aria-multiline': 'true', 'aria-readonly': String(p.editable === false),
     },
     // a mention opens what it names beside the page, also where the text can't be edited (a link would navigate the window)
@@ -218,10 +220,31 @@ export function Editor(p: {
   const pickMention = (s: LinkSuggestion) => {
     if (!editor || !mention) return
     // the words link to it; a plain space after, so typing on is not part of the link
-    editor.chain().focus().insertContentAt({ from: mention.from, to: mention.to }, [
-      { type: 'text', text: cardTitle(s).trim() || t('Untitled'), marks: [{ type: 'link', attrs: { href: appUrl({ kind: s.kind, id: s.id }) } }] }, { type: 'text', text: ' ' }]).run()
-    setMention(null)
+    editor.chain().focus().insertContentAt({ from: mention.from, to: mention.to }, mentionContent(s, cardTitle(s).trim() || t('Untitled'))).run()
+    setMention(null); setMentionKind(undefined)
   }
+  /** a block where the caret is, if Markdown can keep it there; from "/": the typed "/…" goes */
+  const runBlock = (b: Block, typed?: { from: number; to: number }) => {
+    if (!editor || !editor.isEditable) return
+    if (typed) editor.chain().focus().deleteRange(typed).run()
+    if (!blocksHere(editor).some((x) => x.id === b.id)) return
+    b.run(editor)
+    // the menu this "@" opens lists only that kind; a later "@" lists everything
+    setMentionKind(b.id === 'meeting' || b.id === 'note' ? { kind: b.id, at: editor.state.selection.from - 1 } : undefined)
+    setSlash(null); setMore(null)
+  }
+  const caretLine = () => {
+    if (!editor) return null
+    const c = editor.view.coordsAtPos(editor.state.selection.from)
+    return { left: c.left, top: c.top, bottom: c.bottom }
+  }
+  blockActions.current = { run: (b) => runBlock(b), more: () => setMore((open) => open ? null : caretLine()) }
+  useEffect(() => {
+    if (!editor || !more) return
+    const shut = () => setMore(null)
+    editor.on('blur', shut); editor.on('update', shut)
+    return () => { editor.off('blur', shut); editor.off('update', shut) }
+  }, [editor, more])
 
   return <><div className="summary-surface" data-streaming={!!p.streaming}>
     <svg className="summary-ink-layer" aria-hidden="true">
@@ -232,8 +255,13 @@ export function Editor(p: {
     </svg>
     <EditorContent editor={editor} />
     <i className="summary-heading-bar" aria-hidden="true" hidden />
+    {editor && p.mentions && p.editable !== false && !p.streaming && <BlockBar editor={editor} run={(b) => runBlock(b)}
+      more={(button) => { const r = button.getBoundingClientRect(); setMore((open) => open ? null : { left: r.left, top: r.top, bottom: r.bottom }) }} />}
   </div>
     {editor && p.editable !== false && !p.streaming && <EditorToolbar editor={editor} />}
-    {mention && <MentionMenu query={mention} keys={mentionKeys} pick={pickMention} close={() => { mentionDismissed.current = mention.from; setMention(null) }} />}
+    {editor && mention && <MentionMenu query={mention} kind={mentionKind?.at === mention.from ? mentionKind.kind : undefined} keys={mentionKeys} pick={pickMention} owner={editor.view.dom} close={() => { mentionDismissed.current = mention.from; setMention(null); setMentionKind(undefined) }} />}
+    {editor && (slash || more) && !mention && <SlashMenu label={slash ? t('Blocks') : t('More blocks')} line={slash?.line ?? more!} keys={blockKeys} owner={editor.view.dom}
+      blocks={matchBlocks(blocksHere(editor), slash?.query ?? '')}
+      pick={(b) => runBlock(b, slash ?? undefined)} close={() => { if (slash) { slashDismissed.current = slash.from; setSlash(null) } else setMore(null); editor.view.focus() }} />}
   </>
 }

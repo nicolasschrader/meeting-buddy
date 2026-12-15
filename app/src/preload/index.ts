@@ -252,6 +252,7 @@ const api: YogurtApi = {
   onboarding: {
     plan: () => ipcRenderer.invoke('onboarding:plan'),
     introSeen: () => ipcRenderer.invoke('onboarding:intro-seen'),
+    shortcutsHint: () => ipcRenderer.invoke('onboarding:shortcuts-hint'),
     done: () => ipcRenderer.invoke('onboarding:done'),
     nudge: () => ipcRenderer.invoke('onboarding:nudge'),
     dismissNudge: () => ipcRenderer.invoke('onboarding:dismiss-nudge'),

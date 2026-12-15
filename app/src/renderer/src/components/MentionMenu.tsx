@@ -60,8 +60,17 @@ export function mentionPlugin(report: (q: MentionQuery | null) => void, keys: Mu
 
 const ICON = { person: LineContacts, note: LineNotes, meeting: MeetingFile }
 
+/** While a menu is open the editor says so, and which row is chosen: the caret stays in the text, so a screen reader hears it there. */
+export function useMenuOwner(owner: HTMLElement, list: string, active: string | undefined) {
+  useLayoutEffect(() => {
+    owner.setAttribute('aria-expanded', 'true'); owner.setAttribute('aria-controls', list)
+    if (active) owner.setAttribute('aria-activedescendant', active); else owner.removeAttribute('aria-activedescendant')
+  }, [owner, list, active])
+  useLayoutEffect(() => () => { for (const a of ['aria-expanded', 'aria-controls', 'aria-activedescendant']) owner.removeAttribute(a) }, [owner])
+}
+
 /** What "@" can link to: people, meetings and notes, for the words typed after it. */
-export function MentionMenu({ query, keys, pick, close }: { query: MentionQuery; keys: MutableRefObject<((e: KeyboardEvent) => boolean) | null>; pick: (s: LinkSuggestion) => void; close: () => void }) {
+export function MentionMenu({ query, kind, keys, pick, close, owner }: { query: MentionQuery; kind?: LinkSuggestion['kind']; keys: MutableRefObject<((e: KeyboardEvent) => boolean) | null>; pick: (s: LinkSuggestion) => void; close: () => void; owner: HTMLElement }) {
   const id = useId()
   const [items, setItems] = useState<LinkSuggestion[]>()
   const [active, setActive] = useState(0)
@@ -69,13 +78,16 @@ export function MentionMenu({ query, keys, pick, close }: { query: MentionQuery;
   const [size, setSize] = useState({ width: 300, height: 0 })
   useEffect(() => {
     let current = true
-    const timer = setTimeout(() => void window.yogurt.links.search(query.query.trim()).then((next) => { if (current) { setItems(next); setActive(0) } }, () => { if (current) setItems([]) }), 60)
+    const timer = setTimeout(() => void window.yogurt.links.search(query.query.trim()).then((next) => { if (current) { setItems(kind ? next.filter((s) => s.kind === kind) : next); setActive(0) } }, () => { if (current) setItems([]) }), 60)
     return () => { current = false; clearTimeout(timer) }
-  }, [query.query])
+  }, [query.query, kind])
   useLayoutEffect(() => { if (menu.current) setSize({ width: menu.current.offsetWidth, height: menu.current.scrollHeight }) }, [items])
+  useMenuOwner(owner, id, items?.length ? `${id}-${active}` : undefined)
   keys.current = (e) => {
+    // the input method's Escape ends its composition, not the menu
+    if (e.isComposing) return false
     if (e.key === 'Escape') { e.preventDefault(); close(); return true }
-    if (!items?.length || e.isComposing) return false
+    if (!items?.length) return false
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length); return true }
     if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(items[active]); return true }
     return false

@@ -56,7 +56,7 @@ it('uses the approved seven rows and appends the downloaded version nearest the 
     expect(trailing.map(node => isValidElement<{ className: string }>(node) ? node.props.className : node))
       .toEqual(link.props.href === cornerLinks.news ? ['corner-row-dot'] : [])
   }
-  expect(nodes(tree).filter(n => n.type === 'kbd').map(n => n.props.children)).toEqual(['⌘/', '⌘,', '⌘3'])
+  expect(nodes(tree).filter(n => n.type === 'kbd').map(n => n.props.children)).toEqual(['⌘/', '⌘,', '⌘8'])
   expect(links.map(n => n.props.href)).toEqual([
     'https://yogurt.so/updates', 'https://github.com/FrigadeHQ/yogurt', 'https://yogurt.so/discord',
     'https://github.com/FrigadeHQ/yogurt/issues/new',

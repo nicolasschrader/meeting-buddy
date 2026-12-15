@@ -16,8 +16,8 @@ test('a note made from Notes is typed in, listed under Notes and never under Mee
     // the sidebar: Notes sits between Meetings and Timeline & Tasks
     const order = await page.locator('nav .workspace-nav').evaluateAll(nav => nav.map(n => n.getAttribute('data-testid')))
     expect(order.slice(order.indexOf('nav-home'), order.indexOf('nav-home') + 3)).toEqual(['nav-home', 'nav-notes', 'nav-timeline'])
-    // ⌘4 opens Notes; a first visit says what belongs there and offers one action
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+4' : 'Control+4')
+    // ⌘6 opens Notes; a first visit says what belongs there and offers one action
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+6' : 'Control+6')
     await expect(page.getByTestId('notes-page')).toBeVisible()
     await expect(page.getByTestId('nav-notes')).toHaveAttribute('aria-current', 'page')
     await expect(page.getByTestId('notes-empty')).toContainText('No notes yet')

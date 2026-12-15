@@ -232,7 +232,7 @@ button.buddy-chip.buddy-tint:hover { background:color-mix(in srgb,var(--hue) cal
 .buddy-dock-pill>button.record[data-live=true]:hover:not(:disabled) { background:color-mix(in srgb,var(--status-live) 24%,var(--float)); }
 .buddy-dock-sep { flex:none;width:1px;height:18px;margin-inline:3px;background:var(--line); }
 @container buddy (max-width:440px) { .buddy-dock-pill>button:not(.record)>span { display:none; } }
-/* Notes: a card grid, as Woday's Notes page (icon, title, two lines, chips) */
+/* Notes: a card grid (icon, title, two lines, chips) */
 .notes-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:22px; }
 .notes-card { display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;height:100%;min-height:132px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:start;transition:border-color var(--dur-micro) ease,background-color var(--dur-micro) ease,transform var(--dur-micro) var(--ease-out); }
 button.notes-card:hover { border-color:color-mix(in srgb,var(--ink) 18%,var(--line));background:var(--surface,var(--bg)); }
@@ -437,6 +437,23 @@ button.notes-card:focus-visible { outline-offset:2px; }
 .mention-title { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .mention-detail { max-width:120px;overflow:hidden;color:var(--muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap; }
 .mention-empty { padding:6px 8px;color:var(--muted);font-size:12px;line-height:18px; }
+/* ---- blocks: "/" and More blocks (a dark menu), and the bar under a note ---- */
+.block-menu { position:fixed;z-index:120;width:280px;padding:6px;overflow-y:auto;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-dialog); }
+.block-menu-label { padding:4px 8px 6px;color:var(--muted);font-size:11px;line-height:14px;font-weight:var(--weight-medium); }
+.block-menu li { display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-radius:9px;cursor:default; }
+.block-menu li[aria-selected=true] { background:var(--selected); }
+.block-menu-tile { display:grid;place-items:center;flex:none;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;color:var(--ink); }
+.block-menu-copy { display:flex;flex-direction:column;min-width:0; }
+.block-menu-title { overflow:hidden;font-size:13px;line-height:17px;font-weight:var(--weight-semibold,600);text-overflow:ellipsis;white-space:nowrap; }
+.block-menu-subtitle { overflow:hidden;color:var(--muted);font-size:11.5px;line-height:15px;text-overflow:ellipsis;white-space:nowrap; }
+.block-menu-empty { padding:6px 8px;color:var(--muted);font-size:12px;line-height:18px; }
+/* only while the note is written in; above Today's own pill */
+.block-bar { position:sticky;bottom:16px;z-index:5;display:flex;gap:2px;width:max-content;margin:16px auto 0;padding:4px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--float);box-shadow:var(--shadow-pill);opacity:0;pointer-events:none;transition:opacity var(--dur-micro) var(--ease-out); }
+.summary-surface:focus-within>.block-bar { opacity:1;pointer-events:auto; }
+.block-bar button { display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--muted); }
+.block-bar button:hover:not(:disabled) { background:var(--control-hover);color:var(--ink); }
+.buddy-screen[data-dock=true] .block-bar { bottom:72px; }
+@media (prefers-reduced-motion:reduce) { .block-bar { transition:none; } }
 .linked-from { margin-top:28px;padding-top:14px;border-top:1px solid var(--line); }
 .linked-from-head { margin:0 0 6px;color:var(--muted);font-size:12px;line-height:18px;font-weight:var(--weight-medium); }
 .linked-from-row { display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 8px;border-radius:8px;color:var(--ink);font-size:13px;text-align:start; }

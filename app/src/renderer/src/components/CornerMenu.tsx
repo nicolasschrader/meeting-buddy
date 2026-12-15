@@ -8,6 +8,7 @@ import { Keyboard, Megaphone, MessageCircle, RotateCw, SidebarSettings as Settin
 import type { UpdateStatus } from '../../../shared/types'
 import { dirOf, language, t } from '../../../shared/i18n'
 import { keys } from '../keys'
+import { macKeys } from '../../../shared/shortcuts'
 import { cornerLinks, cornerRows, knownRelease, newerRelease, restartState } from './cornerMenuModel'
 
 const seenKey = 'yogurt.corner-menu.opened-release'
@@ -96,7 +97,7 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
     shortcuts: t('Keyboard shortcuts'), feedback: t('Send feedback'), settings: t('Settings'), trash: t('Trash'),
   }
   const glyphs = { news: Megaphone, shortcuts: Keyboard, feedback: MessageCircle, settings: Settings, trash: Trash2 }
-  const shortcutKeys = { shortcuts: '⌘/', settings: '⌘,', trash: '⌘3' }
+  const shortcutKeys = { shortcuts: macKeys('shortcuts'), settings: macKeys('settings'), trash: macKeys('trash') }
   const rowDot = <span className="corner-row-dot" aria-hidden="true" />
   return <DirectionProvider direction={dirOf(language())}>
     <div className="workspace-corner">

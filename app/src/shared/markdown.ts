@@ -220,6 +220,7 @@ export function mdToDoc(md: string, o: Opts = {}): PMNode {
       const rows = [tableRow(head, head.length, 'tableHeader', o, align)]
       lineIndex++
       while (lineIndex + 1 < lines.length && lines[lineIndex + 1].includes('|')) rows.push(tableRow(cells(lines[++lineIndex]), head.length, 'tableCell', o, align))
+      if (lineIndex + 1 < lines.length && !lines[lineIndex + 1].trim()) lineIndex++
       stack = []; content.push({ type: 'table', content: rows }); continue
     }
     // a blank line is an empty paragraph: what the person typed comes back as it was
@@ -347,7 +348,8 @@ export function docToMd(doc: PMNode): string {
     if (b.type === 'heading') lines.push(`${'#'.repeat(Number(b.attrs?.level ?? 2))} ${inlineMd(b.content)}`)
     else if (b.type === 'bulletList' || b.type === 'orderedList' || b.type === 'taskList') listMd(b, '', lines)
     else if (b.type === 'paragraph') lines.push(escapeStart(inlineMd(b.content)))
-    else if (b.type === 'table') tableMd(b, lines)
+    // a blank line ends the table, so a next line with a "|" in it is not one of its rows (mdToDoc skips it)
+    else if (b.type === 'table') { tableMd(b, lines); if (b !== doc.content!.at(-1)) lines.push('') }
     else if (b.type === 'horizontalRule') lines.push('---')
     else if (b.type === 'blockquote') lines.push(...docToMd({ type: 'doc', content: b.content }).split('\n').map((l) => (l ? `> ${l}` : '>')))
     else if (b.type === 'codeBlock') {

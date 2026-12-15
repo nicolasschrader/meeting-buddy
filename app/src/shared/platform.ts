@@ -68,7 +68,8 @@ export function shortcutLabel(mac: string, platform: string): string {
   if (PC_KEYS[mac]) return PC_KEYS[mac]
   const key = mac.replace(/[⌃⇧⌥⌘]/g, '')
   if (key === mac) return mac
-  const mods = [mac.includes('⌘') || mac.includes('⌃') ? 'Ctrl' : '', mac.includes('⇧') ? 'Shift' : '', mac.includes('⌥') ? 'Alt' : ''].filter(Boolean)
+  // ⌃⌘ is no pair there: it is Ctrl+Shift, as ⌃⌘S is
+  const mods = [mac.includes('⌘') || mac.includes('⌃') ? 'Ctrl' : '', mac.includes('⇧') || (mac.includes('⌘') && mac.includes('⌃')) ? 'Shift' : '', mac.includes('⌥') ? 'Alt' : ''].filter(Boolean)
   return [...mods, key].join('+')
 }
 

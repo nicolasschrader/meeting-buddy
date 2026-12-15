@@ -41,7 +41,7 @@ import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { logToFile } from './log'
-import { agentConfigSetting, beginReminderOnboarding, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
+import { agentConfigSetting, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -782,7 +782,10 @@ app.whenReady().then(() => {
     } catch (e) { console.warn('APP', 'desktop file not written', e) }
   }
   const askOnboarding = !isFake() || !!process.env.YOGURT_FAKE_PERMISSIONS
+  const inUse = profileInUse(join(userDataDir(), 'settings.json'))
   if (askOnboarding) beginReminderOnboarding(join(userDataDir(), 'settings.json'))
+  // test runs seed settings.json as if in use; only the hint's own test asks for it
+  if (!isFake() || process.env.YOGURT_FAKE_SHORTCUTS_HINT) beginShortcutsHint(join(userDataDir(), 'settings.json'), inUse)
   const settings = loadSettings(join(userDataDir(), 'settings.json'))
   // Repair conflicting saved choices before the first window or recording.
   const visible = migrateVisibility(join(userDataDir(), 'settings.json'), settings, platform)

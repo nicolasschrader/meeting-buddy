@@ -110,7 +110,12 @@ export function extractSummaryItems(md: string, o: { /** each task's line index 
 /** The "- [ ]" lines someone typed (My notes, a note, a day), at any depth: each a task of its own (source 'note') */
 export function extractNoteTasks(md: string): ExtractedTask[] {
   const tasks: ExtractedTask[] = []
+  // a fence's lines are code, never a task (and never get an anchor written in)
+  let fence: string | null = null
   for (const [index, line] of (md ?? '').replace(/\r\n?/g, '\n').split('\n').entries()) {
+    const f = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = null; continue }
+    if (f) { fence = f[1]; continue }
     const item = /^\s*[-*+]\s+(.*)$/.exec(line)
     if (!item) continue
     const { text: body, anchor } = splitAnchor(item[1])

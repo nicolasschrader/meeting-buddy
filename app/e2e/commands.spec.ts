@@ -235,8 +235,7 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
   const { app, page } = await launch()
   try {
     for (const [id, shortcut, key, screen] of [
-      ['chat', '⌘2', 'Meta+2', 'chat-page'], ['trash', '⌘3', 'Meta+3', 'trash-page'],
-      ['settings', '⌘,', 'Meta+,', 'settings'], ['meetings', '⌘1', 'Meta+1', 'home'],
+      ['trash', '⌘8', 'Meta+8', 'trash-page'], ['settings', '⌘,', 'Meta+,', 'settings'], ['meetings', '⌘4', 'Meta+4', 'home'],
     ]) {
       await page.keyboard.press('Meta+k')
       await page.getByTestId('search-input').fill(id)
@@ -248,9 +247,20 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
       await expect(page.getByTestId('search')).toHaveCount(0)
       await expect(page.getByTestId(screen)).toBeVisible()
     }
+    // Ask Buddy is taught as ⇧⌘A, which asks as ⌘J does
+    await page.keyboard.press('Meta+k')
+    await page.getByTestId('search-input').fill('chat')
+    await page.getByTestId('command-chat').hover()
+    await expect(page.getByTestId('command-chat').locator('.search-shortcut')).toHaveText('⇧⌘A')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('search')).toHaveCount(0)
+    await page.keyboard.press('Meta+Shift+a')
+    await expect(page.getByTestId('chat-page')).toBeVisible()
+    await page.keyboard.press('Meta+4')
+    await expect(page.getByTestId('home')).toBeVisible()
     await page.getByTestId('folder-create').click()
     await page.getByTestId('folder-name-input').fill('123')
-    await page.keyboard.press('Meta+2')
+    await page.keyboard.press('Meta+8')
     await expect(page.getByTestId('folder-name-input')).toHaveValue('123')
     await expect(page.getByTestId('home')).toBeVisible()
     await page.keyboard.press('Escape')
@@ -263,8 +273,8 @@ test('page shortcuts are taught in the palette, work there, and respect modal ed
     await page.evaluate(id => window.yogurt.nav.go(`/note/${id}`), id)
     await page.getByTestId('note-notes-tab').click()
     await page.getByTestId('note-mine').fill('Keep this draft when switching pages.')
-    await page.keyboard.press('Meta+2')
-    await expect(page.getByTestId('chat-page')).toBeVisible()
+    await page.keyboard.press('Meta+8')
+    await expect(page.getByTestId('trash-page')).toBeVisible()
     await expect.poll(() => page.evaluate(id => window.yogurt.notes.get(id).then(n => n.mine), id)).toBe('Keep this draft when switching pages.')
   } finally { await app.close() }
 })
@@ -762,8 +772,8 @@ test('returning to a note keeps its reading tab and scroll position', async () =
 test("a mouse's back and forward buttons move through pages like ⌘[ and ⌘]", async () => {
   const { app, page } = await launch()
   try {
-    await page.keyboard.press('Meta+2')
-    await expect(page.getByTestId('chat-page')).toBeVisible()
+    await page.keyboard.press('Meta+8')
+    await expect(page.getByTestId('trash-page')).toBeVisible()
     // the side buttons as Chromium gets them from the mouse (a Logitech's back and forward)
     const cdp = await page.context().newCDPSession(page)
     const side = async (button: 'back' | 'forward') => {
@@ -772,7 +782,7 @@ test("a mouse's back and forward buttons move through pages like ⌘[ and ⌘]",
     await side('back')
     await expect(page.getByTestId('home')).toBeVisible()
     await side('forward')
-    await expect(page.getByTestId('chat-page')).toBeVisible()
+    await expect(page.getByTestId('trash-page')).toBeVisible()
   } finally { await app.close() }
 })
 

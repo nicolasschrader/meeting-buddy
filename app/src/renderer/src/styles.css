@@ -125,6 +125,12 @@
   --shadow-pill: var(--glass-rim), 0 0 0 .5px #0000001F, 0 6px 18px -6px #00000038;
   --composer-line: #00000014;
   --composer-shadow: 0 12px 28px -18px #00000066;
+  /* tools over the content are dark in both themes (rebuilt tokens: bg-overlay, ink-on-overlay, hair-overlay) */
+  --overlay: #1E1E21;
+  --overlay-hover: #FFFFFF1A;
+  --overlay-ink: #F3F3F4;
+  --overlay-ink-2: #F3F3F49E;
+  --overlay-line: #FFFFFF1A;
 }
 @media (prefers-color-scheme: dark) {
   :root:not(.widget) {
@@ -134,6 +140,8 @@
     --surface: #242428;
     --row-hover: color-mix(in srgb, var(--ink) 5%, transparent);
     --float: #2A2A2E;
+    --overlay: #2A2A2E;
+    --overlay-hover: #FFFFFF14;
     --ink: #F3F3F4;
     --muted: #A9A9AB;
     --heading: #F3F3F4;
@@ -688,6 +696,18 @@ html.widget, html.dictation, .widget-pill[data-illustration] { --pill:#232326;--
 .modal-button:disabled { opacity:.55; }
 .search-row[aria-selected="true"] { background:var(--selected); }
 .search-mark { background: var(--accent-soft); color: var(--ink); border-radius: 3px; padding: 0 1px; }
+/* A dark tool over the content (⌘K's results, the blocks menu): the same parts, in the overlay's colours. */
+.overlay-dark { --float:var(--overlay);--ink:var(--overlay-ink);--heading:var(--overlay-ink);--muted:var(--overlay-ink-2);--written:var(--overlay-ink-2);--line:var(--overlay-line);--selected:var(--overlay-hover);--row-hover:var(--overlay-hover);--control:var(--overlay-hover);--accent-soft:color-mix(in srgb,var(--accent) 35%,var(--overlay));color-scheme:dark;background:var(--overlay);color:var(--ink); }
+.search-dropdown { display:flex;flex-direction:column;min-height:0;flex:0 1 auto;padding-top:4px; }
+.search-panel>.search-header { border-bottom:0; }
+/* dropped from the search pill, at its width: the field sits where the pill is */
+.search-panel[data-anchored] { translate:none;max-height:min(560px,calc(100dvh - 24px));border-radius:20px; }
+.search-panel[data-anchored] .search-header { margin:0; }
+.search-panel[data-anchored] .search-field { margin-inline:15px 12px;font-size:14px;line-height:20px;letter-spacing:0; }
+.search-panel[data-anchored] .search-field input,.search-panel[data-anchored] .search-input-highlight { padding:9px 0; }
+.search-panel[data-anchored] .search-footer { gap:12px; }
+.search-create .search-create-kind { color:var(--muted); }
+.search-create .search-create-detail { color:var(--muted);font-weight:var(--weight-regular,400); }
 @media (prefers-reduced-motion: reduce) {
   .bar-btn { transition:none; }
 }

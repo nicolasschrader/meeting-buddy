@@ -89,6 +89,15 @@ describe('typed task lines', () => {
     expect(after.map(t => t.text)).toContain('New one')
     expect(store.notes(m.id).mine.split('\n').every(l => MARK.test(l))).toBe(true)
   })
+  it('a "- [ ]" line in a code fence is code, from the editor and from a rewrite (API, MCP, import): no task, no anchor written in', () => {
+    const fenced = '```\n- [ ] npm run build ^tabc12345\n- [ ] not a task\n```\n~~~\n- [ ] tilde\n~~~\n- [ ] Real one'
+    expect(extractNoteTasks(fenced).map(t => t.text)).toEqual(['Real one'])
+    const store = newStore()
+    const m = store.createMeeting({ ...base, title: 'Sync', startedAt: Date.now() })
+    store.setNotes(m.id, { mine: fenced })
+    expect(store.tasks({ meetingId: m.id }).map(t => t.text)).toEqual(['Real one'])
+    expect(store.notes(m.id).mine.split('\n').slice(0, 7).join('\n')).toBe('```\n- [ ] npm run build ^tabc12345\n- [ ] not a task\n```\n~~~\n- [ ] tilde\n~~~')
+  })
   it('a deleted typed task stays deleted while its line is there', () => {
     const store = newStore()
     const m = store.createMeeting({ ...base, title: 'Sync', startedAt: Date.now() })

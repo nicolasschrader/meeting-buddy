@@ -16,8 +16,10 @@ import { RAIL_MIN_WIDTH, Workspace } from './components/Workspace'
 import { PeekContext } from './peek'
 import { People, Person } from './screens/People'
 import { personOfRoute, routeOf, type PeekTarget } from '../../shared/links'
-import { command, onMac } from './keys'
-import { TrashToast } from './components/TrashToast'
+import { shortcutOf } from './keys'
+import { useCalendarPages } from './calendarData'
+import { showShortcutsHint } from './shortcutsHint'
+import { TrashToast, toasts } from './components/TrashToast'
 import { Trash } from './screens/Trash'
 import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
@@ -33,7 +35,11 @@ import { AskRecordingWait, watchRecordingWait } from './askAvailability'
 import { useFolderRead } from './folders'
 import { useSearchRecents } from './useSearchRecents'
 import { canonicalRoute, isSettingsRoute } from '../../shared/routes'
+import { t } from '../../shared/i18n'
 import type { LibrarySource, MeetingSearch as SearchRequest, MeetingView, OnboardingPlan, SetupState } from '../../shared/types'
+
+/** pages whose new item (⌘N) is a task */
+const TASK_PAGES = ['/today', '/timeline', '/upcoming', '/calendar', '/people']
 
 export function App() {
   const [setupFailed, setSetupFailed] = useState(false)
@@ -151,9 +157,17 @@ export function App() {
   const openShortcuts = () => { setSearching(undefined); setShortcuts(true) }
   const [meetingSearch, setMeetingSearch] = useState<SearchRequest>({ text: '' })
   const searchScroll = useRef(0)
-  const [searching, setSearching] = useState<{ from: string }>()
+  // task: ⌃⌘T, ⌘N on a task page: what is typed becomes a task, with its date, time, priority and person read from it
+  const [searching, setSearching] = useState<{ from: string; task?: true }>()
   const searchOrigin = useRef('')
   const openSearch = () => setSearching({ from: routeRef.current })
+  const newTask = () => setSearching({ from: routeRef.current, task: true })
+  const newNote = async () => {
+    try { const id = await window.yogurt.notes.create(); setSearching(undefined); go(`/note/${id}`) }
+    catch { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
+  }
+  const calendarPages = useRef(false)
+  calendarPages.current = useCalendarPages()
   const dismissDialogs = useCallback(() => { setSearching(undefined); setShortcuts(false) }, [])
   const [indexSettings, setIndexSettings] = useState(false)
   const [settingsRevision, setSettingsRevision] = useState(0)
@@ -176,39 +190,47 @@ export function App() {
       back()
     }
     const onKey = (e: KeyboardEvent) => {
-      // a Mac's ⌃⌘S is Ctrl+Shift+S on Windows and Linux
-      const mac = onMac()
-      if (e.isComposing || !command(e) || e.altKey || (mac && e.shiftKey) || document.querySelector('dialog:modal, .app-modal[aria-modal="true"]')) return
-      if (mac ? e.ctrlKey : e.shiftKey) {
+      // every shortcut is in shared/shortcuts.ts; held keys must match exactly, so ⌥⌘1 (a block in a note) is never ⌘1
+      const shortcut = shortcutOf(e)
+      if (e.isComposing || !shortcut || document.querySelector('dialog:modal, .app-modal[aria-modal="true"]')) return
+      const id = shortcut.id
+      const handle = (run: () => void) => { e.preventDefault(); e.stopPropagation(); if (!e.repeat) run() }
+      // a Mac's ⌃⌘ is Ctrl+Shift on Windows and Linux
+      if (id === 'agenda' || id === 'sidebar' || id === 'new-task' || id === 'record') {
         if (document.querySelector('[aria-modal="true"]')) return
-        const agenda = e.code === 'KeyA' && document.getElementById('home-agenda-toggle')
-        if (agenda) {
-          e.preventDefault(); e.stopPropagation(); if (!e.repeat) agenda.click()
-          return
-        }
-        if (e.code === 'KeyS') {
-          e.preventDefault(); e.stopPropagation(); if (!e.repeat) toggleSidebar()
-        }
+        const agenda = id === 'agenda' && document.getElementById('home-agenda-toggle')
+        if (agenda) handle(() => agenda.click())
+        else if (id === 'sidebar') handle(() => toggleSidebar())
+        else if (id === 'new-task') handle(() => newTask())
+        else if (id === 'record') handle(() => {
+          // the same message the Start button gives when it can't start
+          const failed = () => toasts.add({ id: 'start-recording-message', data: { testId: 'start-recording-message' }, title: t("Yogurt couldn't start the notes. Try again in a moment.") })
+          void window.yogurt.meetings.start(null).then((r) => { if ('error' in r) failed() }, failed)
+        })
         return
       }
-      if (e.code === 'KeyK') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) setSearching((s) => s ? undefined : { from: routeRef.current }); return }
-      if (e.code === 'Slash') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) openShortcuts(); return }
-      const destinations: Record<string, string> = { Digit1: '', Digit2: '/chat', Digit3: '/trash', Digit4: '/notes', Comma: '/settings' }
-      if (e.code in destinations && !document.querySelector('[aria-modal="true"]:not([data-testid="search"], .settings-sheet)')) {
-        e.preventDefault(); e.stopPropagation()
+      if (id === 'search') return handle(() => setSearching((s) => s ? undefined : { from: routeRef.current }))
+      // in a note's editor ⌘/ is More blocks (Editor.tsx)
+      if (id === 'shortcuts') { if (!document.activeElement?.closest('[data-blocks]')) handle(openShortcuts); return }
+      if (shortcut.route !== undefined && !document.querySelector('[aria-modal="true"]:not([data-testid="search"], .settings-sheet)')) {
+        // Upcoming and Calendar are pages only with a calendar
+        if ((id === 'upcoming' || id === 'calendar') && !calendarPages.current) return
         // ⌘, over the open sheet leaves it as it is, as its item in the corner menu does
-        if (!e.repeat && !(e.code === 'Comma' && isSettingsRoute(routeRef.current))) { setSearching(undefined); go(destinations[e.code]) }
+        handle(() => { if (!(id === 'settings' && isSettingsRoute(routeRef.current))) { setSearching(undefined); go(shortcut.route!) } })
         return
       }
       if (document.querySelector('[aria-modal="true"]:not(.settings-sheet)')) return
-      if (e.code === 'KeyN') {
+      if (id === 'new-item' || id === 'new-note') {
         if (isSettingsRoute(routeRef.current)) return
-        const button = document.getElementById('folder-new-note')
-        if (button) { e.preventDefault(); if (!e.repeat) button.click() }
+        // ⌘N: what the page makes (a folder's note, a task on the task pages), else a note
+        const button = id === 'new-item' && document.getElementById('folder-new-note')
+        if (button) handle(() => button.click())
+        else if (id === 'new-item' && TASK_PAGES.includes(routeRef.current)) handle(newTask)
+        else handle(() => void newNote())
         return
       }
-      if (e.code === 'BracketLeft') { e.preventDefault(); back() }
-      if (e.code === 'BracketRight') { e.preventDefault(); forward() }
+      if (id === 'back') { e.preventDefault(); back() }
+      if (id === 'forward') { e.preventDefault(); forward() }
     }
     // a mouse's side buttons (a Logitech's back and forward) are buttons 3 and 4, and do what ⌘[ and ⌘] do
     const onMouse = (e: MouseEvent) => {
@@ -226,6 +248,9 @@ export function App() {
       window.removeEventListener('mouseup', onMouse, true)
     }
   }, [ready, holding])
+  // once, for someone who used the app before: ⌘2 and ⌘3 lead elsewhere now
+  const settled = ready && !holding
+  useEffect(() => { if (settled) void showShortcutsHint(openShortcuts) }, [settled])
   const open = (id: string) => { setSearching(undefined); go(`/note/${id}`) }
   // beside the page where the window has room for the panel, else in full; the page itself is never peeked
   const [peekTarget, setPeekTarget] = useState<PeekTarget>()
@@ -297,7 +322,7 @@ export function App() {
     {mac && <MacLaunch active={launching} />}
     <div data-testid="app-shell" inert={launching || undefined} className={starting ? 'app-shell flex h-full flex-col bg-bg' : `app-shell h-full text-ink ${ready ? 'bg-transparent' : 'bg-bg'}`}>
       <PeekContext.Provider value={peek}>{page}</PeekContext.Provider>
-      {inWorkspace && searching && <Search onSearchAll={searchAll} recent={searchRecents} inSettings={settings} folder={folder} folders={folders} onOpen={open} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(undefined)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={settings ? undefined : toggleSidebar} />}
+      {inWorkspace && searching && <Search key={searching.task ? 'task' : 'search'} task={searching.task} onSearchAll={searchAll} recent={searchRecents} inSettings={settings} folder={folder} folders={folders} onOpen={open} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(undefined)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={settings ? undefined : toggleSidebar} />}
       {inWorkspace && shortcuts && <Shortcuts onClose={() => setShortcuts(false)} />}
       {inWorkspace && <TrashToast go={go} />}
     </div>

@@ -3,27 +3,23 @@ import { Search, X } from './Icons'
 import { t } from '../../../shared/i18n'
 import { Modal, ModalClose } from './Modal'
 import { keys, onMac } from '../keys'
+import { shortcutsFor, type ShortcutGroup } from '../../../shared/shortcuts'
 
-export const appShortcuts = () => [
-  [t('Meetings'), '⌘1'], [t('Ask Buddy'), '⌘2'], [t('Trash'), '⌘3'], [t('Notes'), '⌘4'],
-  [t('Search and commands'), '⌘K'], [t('Show or hide Ask Buddy'), '⌘J'], [t('Settings'), '⌘,'],
-  [t('Back'), '⌘['], [t('Forward'), '⌘]'], [t('Copy notes'), '⇧⌘C'], [t('Keyboard shortcuts'), '⌘/'],
-].map(([label, mac]) => [label, keys(mac)] as const)
-
-const pc = (rows: readonly (readonly [string, string])[]) => rows.map(([label, mac]) => [label, keys(mac)] as const)
+const GROUPS: Record<ShortcutGroup, () => string> = {
+  go: () => t('Go to'), create: () => t('Create'), general: () => t('General'), blocks: () => t('Blocks'),
+  edit: () => t('Edit'), window: () => t('Window'), view: () => t('View'),
+}
 
 export function Shortcuts({ onClose }: { onClose(): void }) {
   const [query, setQuery] = useState('')
-  const groups = [
-    [t('General'), appShortcuts()],
-    [t('Folders'), pc([[t('New note'), '⌘N']])],
+  const listed = shortcutsFor(onMac() ? 'darwin' : 'other').filter(s => s.id !== 'agenda' || window.yogurt.capabilities.calendar)
+  const rows = (group: ShortcutGroup) => listed.filter(s => s.group === group).map(s => [s.label(), keys(s.keys)] as const)
+  const groups: (readonly [string, readonly (readonly [string, string])[]])[] = [
+    [GROUPS.go(), rows('go')], [GROUPS.create(), rows('create')], [GROUPS.general(), rows('general')], [GROUPS.blocks(), rows('blocks')],
     [t('Search and commands'), [[t('Navigate'), '↑ ↓'], [t('Select'), '↵'], [t('Close'), 'esc']]],
     [t('Transcript'), [[t('Navigate'), '↑ ↓ ↖ ↘'], [t('Play'), '↵ / ␣']]],
-    [t('Edit'), pc([[t('Undo'), '⌘Z'], [t('Redo'), '⇧⌘Z'], [t('Cut'), '⌘X'], [t('Copy'), '⌘C'], [t('Paste'), '⌘V'], [t('Paste and Match Style'), '⌥⇧⌘V'], [t('Select All'), '⌘A'], [t('Bold'), '⌘B'], [t('Italic'), '⌘I'], [t('Text formatting'), '⌥F10']])],
-    // Hide is the Mac's own
-    [t('Window'), pc([[t('Close Window'), '⌘W'], [t('Minimize'), '⌘M'], ...(onMac() ? [[t('Hide {app}', { app: 'Yogurt' }), '⌘H'], [t('Hide Others'), '⌥⌘H']] as const : []), [t('Quit {app}', { app: 'Yogurt' }), '⌘Q']])],
-    [t('View'), pc([[t('Toggle Sidebar'), '⌃⌘S'], ...(window.yogurt.capabilities.calendar ? [[t('Agenda'), '⌃⌘A']] as const : []), [t('Actual Size'), '⌘0'], [t('Zoom In'), '⌘+'], [t('Zoom Out'), '⌘−'], [t('Toggle Full Screen'), '⌃⌘F']])],
-  ] as const
+    [GROUPS.edit(), rows('edit')], [GROUPS.window(), rows('window')], [GROUPS.view(), rows('view')],
+  ]
   const words = query.trim().toLocaleLowerCase().split(/\s+/)
   const matching = groups.map(([group, rows]) => ({ group, rows: rows.filter(([label]) => words.every(word => `${group} ${label}`.toLocaleLowerCase().includes(word))) }))
   return <Modal testId="shortcuts-dialog" title={t('Keyboard shortcuts')} onCancel={onClose}>

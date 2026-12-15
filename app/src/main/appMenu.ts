@@ -1,6 +1,7 @@
 import { app, ipcMain, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { onLanguage, t } from '../shared/i18n'
 import { quitByUser } from './quitByUser'
+import { accelerator, shortcutKeys } from '../shared/shortcuts'
 
 /**
  * The Mac's menu bar for Yogurt: Electron's own menu, with every label in the interface language
@@ -19,11 +20,11 @@ export function appMenuTemplate(name = app.name, sidebar?: { open: boolean | nul
       { role: 'hideOthers', label: t('Hide Others') },
       { role: 'unhide', label: t('Show All') },
       { type: 'separator' },
-      { id: 'quit', label: t('Quit {app}', { app: name }), accelerator: 'Command+Q', click: () => quitByUser() },
+      { id: 'quit', label: t('Quit {app}', { app: name }), accelerator: accelerator('quit'), click: () => quitByUser() },
     ] },
     { label: t('File'), submenu: [
       // With no visible renderer, these app-local shortcuts only bring the retained window back.
-      ...(reopen ? ['N', 'J'].map(key => ({ id: `reopen-${key}`, label: t('Open Meeting Buddy'), accelerator: `Command+${key}`, visible: false, acceleratorWorksWhenHidden: true, click: reopen })) : []),
+      ...(reopen ? ['new-item', 'ask-toggle'].map(id => ({ id: `reopen-${accelerator(id).slice(-1)}`, label: t('Open Meeting Buddy'), accelerator: accelerator(id), visible: false, acceleratorWorksWhenHidden: true, click: reopen })) : []),
       { role: 'close', label: t('Close Window') },
     ] },
     { label: t('Edit'), submenu: [
@@ -38,7 +39,7 @@ export function appMenuTemplate(name = app.name, sidebar?: { open: boolean | nul
       { role: 'selectAll', label: t('Select All') },
     ] },
     { label: t('View'), submenu: [
-      { id: 'toggle-sidebar', label: sidebar?.open ? t('Hide Sidebar') : t('Show Sidebar'), accelerator: 'Control+Command+S', enabled: sidebar?.open != null, click: () => sidebar?.toggle() },
+      { id: 'toggle-sidebar', label: sidebar?.open ? t('Hide Sidebar') : t('Show Sidebar'), accelerator: accelerator('sidebar'), enabled: sidebar?.open != null, click: () => sidebar?.toggle() },
       { type: 'separator' },
       { role: 'reload', label: t('Reload') },
       { role: 'forceReload', label: t('Force Reload') },
@@ -66,8 +67,8 @@ export function appMenuTemplate(name = app.name, sidebar?: { open: boolean | nul
 function pcMenuTemplate(sidebar?: { open: boolean | null; toggle(): void }): MenuItemConstructorOptions[] {
   return [
     { label: t('File'), submenu: [
-      { role: 'close', label: t('Close Window'), accelerator: 'Ctrl+W' },
-      { id: 'quit', label: t('Quit {app}', { app: 'Meeting Buddy' }), accelerator: 'Ctrl+Q', click: () => quitByUser() },
+      { role: 'close', label: t('Close Window'), accelerator: shortcutKeys('close', 'win32') },
+      { id: 'quit', label: t('Quit {app}', { app: 'Meeting Buddy' }), accelerator: shortcutKeys('quit', 'win32'), click: () => quitByUser() },
     ] },
     { label: t('Edit'), submenu: [
       { role: 'undo', label: t('Undo') },
@@ -76,12 +77,12 @@ function pcMenuTemplate(sidebar?: { open: boolean | null; toggle(): void }): Men
       { role: 'cut', label: t('Cut') },
       { role: 'copy', label: t('Copy') },
       { role: 'paste', label: t('Paste') },
-      { role: 'pasteAndMatchStyle', label: t('Paste and Match Style'), accelerator: 'Ctrl+Shift+V' },
+      { role: 'pasteAndMatchStyle', label: t('Paste and Match Style'), accelerator: shortcutKeys('paste-plain', 'win32') },
       { role: 'delete', label: t('Delete') },
       { role: 'selectAll', label: t('Select All') },
     ] },
     { label: t('View'), submenu: [
-      { id: 'toggle-sidebar', label: sidebar?.open ? t('Hide Sidebar') : t('Show Sidebar'), accelerator: 'Ctrl+Shift+S', enabled: sidebar?.open != null, click: () => sidebar?.toggle() },
+      { id: 'toggle-sidebar', label: sidebar?.open ? t('Hide Sidebar') : t('Show Sidebar'), accelerator: shortcutKeys('sidebar', 'win32'), enabled: sidebar?.open != null, click: () => sidebar?.toggle() },
       { type: 'separator' },
       { role: 'reload', label: t('Reload') },
       { role: 'forceReload', label: t('Force Reload') },
@@ -94,7 +95,7 @@ function pcMenuTemplate(sidebar?: { open: boolean | null; toggle(): void }): Men
       { role: 'togglefullscreen', label: t('Toggle Full Screen') },
     ] },
     { label: t('Window'), submenu: [
-      { role: 'minimize', label: t('Minimize'), accelerator: 'Ctrl+M' },
+      { role: 'minimize', label: t('Minimize'), accelerator: shortcutKeys('minimize', 'win32') },
     ] },
   ]
 }

@@ -6,17 +6,20 @@ import { Dialog } from '@animate-ui/react/primitives/base-ui/dialog'
 import { MotionPopup } from './MotionPopup'
 import { motion } from '../motion'
 import { FolderGlyph } from './FolderAppearance'
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { Search as SearchIcon, AudioLines, CalendarDays, FileText, Folder as FolderIcon, Keyboard, LogIn, MessageCircle, Monitor, Moon, PanelLeft, Settings, Sun, Trash2, UserRound, X } from './Icons'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Search as SearchIcon, AudioLines, CalendarDays, FileText, LineTasks, Folder as FolderIcon, Keyboard, LogIn, MessageCircle, Monitor, Moon, PanelLeft, Settings, Sun, Trash2, UserRound, X } from './Icons'
 import type { MeetingSearch, SearchPerson, SearchResult, SnippetPart, Folder, Person } from '../../../shared/types'
 import { t, language } from '../../../shared/i18n'
-import { command, keys, osWords } from '../keys'
+import { command, keys, keysOf, onMac, osWords } from '../keys'
 import { markWords } from '../../../shared/highlight'
 import { dayLabel, timeOf } from '../dates'
 import { parseSearchQuery } from '../../../shared/searchQuery'
 import { completeSearchPerson, matchSearchPeople, removeSearchSpan, searchPersonKey, uniqueSearchPeople, type SearchPersonMatch } from '../../../shared/searchPeople'
 import { byMeetings, isSearchQuestion, searchPalette } from '../searchRanking'
 import { searchDateCommand, searchDateLabel, searchFilterEmptyMessage, searchFilterHighlights } from '../searchFilters'
+import { parseSmartInput, type SmartTask } from '../../../shared/smartInput'
+import { priorityLabel } from './TaskTable'
+import { toasts } from './TrashToast'
 
 /** typing settles this long before the search runs */
 const DEBOUNCE_MS = 120
@@ -42,10 +45,28 @@ function MeetingGroupRow({ name, email, count, hint }: { name: string; email?: s
   </>
 }
 
+/** the task a line would make, as its preview row says it: "Call Anna · Tomorrow 10:00 · High · @anna" */
+export function smartTaskDetails(task: SmartTask): string[] {
+  return [
+    ...(task.dueAt ? [task.hasDueTime ? `${dayLabel(task.dueAt)} ${timeOf(task.dueAt)}` : dayLabel(task.dueAt)] : []),
+    ...(task.priority ? [priorityLabel(task.priority)] : []),
+    ...(task.person ? [`@${task.person}`] : []),
+  ]
+}
+
+/** where the search pill is, when it is whole: the panel drops from it at its width (folded to an icon, it opens centred) */
+function pillRect() {
+  const r = document.querySelector('[data-testid="search-open"]')?.getBoundingClientRect()
+  return r && r.width >= 300 ? { top: r.top, left: r.left, width: r.width } : undefined
+}
+
 /**
  * ⌘K searches meetings and the app's destinations and actions. A folder scopes meeting results and new questions.
+ * A line with a date, a time, a priority or a person also offers itself as a task, in a row above the results that is
+ * never the one Return picks by itself; task (⌃⌘T) makes that row the whole of it.
  */
-export function Search({ onSearchAll, initial, recent, inSettings = false, folder, folders, onOpen, onNavigate, onSettingsChange, onShortcuts, onClose, sidebarCollapsed, onToggleSidebar }: {
+export function Search({ task = false, onSearchAll, initial, recent, inSettings = false, folder, folders, onOpen, onNavigate, onSettingsChange, onShortcuts, onClose, sidebarCollapsed, onToggleSidebar }: {
+  task?: boolean
   onSearchAll: (search: MeetingSearch) => void
   initial?: { query: string; people?: Person[] }
   recent?: SearchResult[]
@@ -53,6 +74,14 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
   sidebarCollapsed: boolean; onToggleSidebar?: () => void
 }) {
   const [open, setOpen] = useState(true)
+  const [anchor, setAnchor] = useState<ReturnType<typeof pillRect>>()
+  // measured before the first paint, so the panel never shows centred first
+  useLayoutEffect(() => {
+    const measure = () => setAnchor(pillRect())
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -146,13 +175,13 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     id: string; label: string; group: string; Icon: typeof Settings; run(): void | Promise<void>
     query?: string; synonyms?: string[]; shortcut?: string; folder?: Folder
   }[] = [
-    { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: keys('⌘1') },
-    { id: 'chat', synonyms: ['chat'], label: t('Ask Buddy'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keys('⌘2') },
-    { id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keys('⌘3') },
-    { id: 'settings', synonyms: ['preferences', 'prefs'], label: t('Settings'), group: t('Go to'), Icon: Settings, run: () => navigate('/settings'), shortcut: keys('⌘,') },
+    { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: keysOf('meetings') },
+    { id: 'chat', synonyms: ['chat'], label: t('Ask Buddy'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keysOf(onMac() ? 'ask' : 'ask-toggle') },
+    { id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keysOf('trash') },
+    { id: 'settings', synonyms: ['preferences', 'prefs'], label: t('Settings'), group: t('Go to'), Icon: Settings, run: () => navigate('/settings'), shortcut: keysOf('settings') },
     ...sectionCommands,
-    { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Go to'), Icon: Keyboard, run: onShortcuts, shortcut: keys('⌘/') },
-    ...(onToggleSidebar ? [{ id: 'sidebar', label: sidebarCollapsed ? t('Show Sidebar') : t('Hide Sidebar'), group: t('Go to'), synonyms: [t('View')], Icon: PanelLeft, run: onToggleSidebar, shortcut: keys('⌃⌘S') }] : []),
+    { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Go to'), Icon: Keyboard, run: onShortcuts, shortcut: keysOf('shortcuts') },
+    ...(onToggleSidebar ? [{ id: 'sidebar', label: sidebarCollapsed ? t('Show Sidebar') : t('Hide Sidebar'), group: t('Go to'), synonyms: [t('View')], Icon: PanelLeft, run: onToggleSidebar, shortcut: keysOf('sidebar') }] : []),
     ...[...folders ?? []].sort(byMeetings).map((f) => ({ id: `folder-${f.id}`, label: f.name, group: t('Folders'), synonyms: [t('Folders')], Icon: FolderIcon, folder: f, run: () => navigate(`/folder/${f.id}`) })),
     { id: 'theme-light', synonyms: ['theme', 'appearance', 'mode', 'light'], label: t('Light theme'), group: t('Appearance'), Icon: Sun, run: () => settingsAction(() => window.yogurt.settings.setTheme('light')) },
     { id: 'theme-dark', synonyms: ['theme', 'appearance', 'mode', 'dark'], label: t('Dark theme'), group: t('Appearance'), Icon: Moon, run: () => settingsAction(() => window.yogurt.settings.setTheme('dark')) },
@@ -177,9 +206,12 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     return matches
   }
   const palette = results ? rank(results, results.list) : rank(request, [])
-  const rows = palette.rows
+  const smart = parseSmartInput(q, { language: language() })
+  // the preview row: always for a new task; in search only when the line says more than words
+  const offer = !!smart.title && (task || smart.found)
+  const rows: (typeof palette.rows[number] | { kind: 'create' })[] = task ? (offer ? [{ kind: 'create' }] : []) : offer ? [{ kind: 'create' }, ...palette.rows] : palette.rows
   const count = rows.length
-  const activeIndex = active !== null && rows[active] ? active : palette.active
+  const activeIndex = active !== null && rows[active] ? active : task ? 0 : palette.active + (offer ? 1 : 0)
   const selected = rows[activeIndex]
   const firstScrollable = rows.findIndex(row => row.kind === 'person' || row.kind === 'meeting' ||
     row.kind === 'command' && (row.command.id.startsWith('folder-') || row.command.id === 'all-meetings'))
@@ -228,6 +260,21 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
       onNavigate(`/chat/${typeof sent === 'string' ? sent : id}`); setOpen(false)
     } catch { setError(true); setRunning(false) }
   }
+  const createTask = async () => {
+    if (running || !smart.title) return
+    setRunning(true); setError(false)
+    try {
+      // a person met before by that first name or address is the owner by their full name
+      const name = smart.person?.toLocaleLowerCase()
+      const known = name ? people.find(p => p.name?.toLocaleLowerCase().split(/\s+/)[0] === name || p.name?.toLocaleLowerCase() === name || p.email?.toLocaleLowerCase().split('@')[0] === name) : undefined
+      // tasks have no folder of their own: a #folder stays in its words
+      const made = await window.yogurt.tasks.create({ text: smart.folder ? `${smart.title} #${smart.folder}` : smart.title, ...(smart.person ? { owner: known?.name || smart.person } : {}) })
+      if (!made) throw new Error('not created')
+      if ((smart.dueAt || smart.priority) && !await window.yogurt.tasks.update(made.id, { ...(smart.dueAt ? { dueAt: smart.dueAt, hasDueTime: !!smart.hasDueTime } : {}), ...(smart.priority ? { priority: smart.priority } : {}) })) throw new Error('not saved')
+      toasts.add({ title: t('Task added'), data: { testId: 'smart-task-added' } })
+      setOpen(false)
+    } catch { setError(true); setRunning(false) }
+  }
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && command(e)) { e.preventDefault(); if (q.trim()) void ask(q.trim()); return }
@@ -246,12 +293,14 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     }
   }
   const activate = (row: typeof rows[number] | undefined) => {
-    if (row?.kind === 'meeting') onOpen(row.meeting.meetingId)
+    if (row?.kind === 'create') void createTask()
+    else if (row?.kind === 'meeting') onOpen(row.meeting.meetingId)
     else if (row?.kind === 'command') void runCommand(row.command)
     else if (row?.kind === 'person') pickPerson(row)
     else if (q.trim()) void ask(q.trim())
   }
   const enter = () => {
+    if (task) { void createTask(); return }
     if (queryFailed && q.trim()) { void ask(q.trim()); return }
     if (settled) { activate(selected); return }
     // Enter before the debounce finishes must act on the new query.
@@ -265,11 +314,11 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     }).catch(() => { if (mine === seq.current) setQueryFailed(true) })
   }
 
-  const enterAsks = queryFailed ? !!q.trim() : !!typed && !selected
+  const enterAsks = !task && (queryFailed ? !!q.trim() : !!typed && !selected)
   const groupHint = selected?.kind === 'person' ? { key: '⇥', label: t('Show meetings') }
     : selected?.kind === 'command' && selected.command.folder && !enterAsks
       ? { key: '↵', label: t('Open folder') } : undefined
-  const primaryHint = enterAsks || selected?.kind === 'ask' ? t('Ask')
+  const primaryHint = selected?.kind === 'create' ? t('Add task') : enterAsks || selected?.kind === 'ask' ? t('Ask')
     : selected?.kind === 'command' && selected.command.id === 'all-meetings' ? t('Search')
     : groupHint ? groupHint.label
     : selected?.kind === 'meeting' ? t('Open note')
@@ -279,6 +328,16 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
   const renderRow = (row: typeof rows[number], i: number) => {
     const previous = rows[i - 1]
     const returnKey = activeIndex === i && <kbd className="search-key search-return" aria-hidden="true">↵</kbd>
+    if (row.kind === 'create') return <Fragment key="create">
+      <li role="presentation" className="command-section">{t('New task')}</li>
+      <li id="search-create" data-testid="search-create" role="option" aria-selected={activeIndex === i} aria-disabled={running}
+        onMouseMove={(e) => hover(e, i)} onClick={() => void createTask()} className="search-row command-row search-create">
+        <LineTasks size={16} aria-hidden="true" />
+        <span className="command-label"><span className="search-create-kind">{t('Task')}:</span> <bdi>{smart.folder ? `${smart.title} #${smart.folder}` : smart.title}</bdi>
+          {smartTaskDetails(smart).map((part, n) => <span key={n} className="search-create-detail"> · {part}</span>)}</span>
+        {returnKey}
+      </li>
+    </Fragment>
     if (row.kind === 'ask') return <Fragment key="ask">
       <li role="presentation" className="command-section">{t('Ask')}</li>
       <li id="search-ask" data-testid="search-ask" role="option" aria-selected={activeIndex === i} aria-disabled={running}
@@ -342,7 +401,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
       <MotionPopup ref={popupRef} initialFocus={input} finalFocus={false} data-testid="search" role="dialog" aria-modal="true" aria-label={t('Search and commands')} onKeyDown={onKeyDown}
         // a click anywhere in the panel keeps typing, arrows and Esc in the search box
         onMouseDown={(e) => { if (e.target !== input.current) { e.preventDefault(); input.current?.focus() } }}
-        className="search-panel flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-float">
+        data-anchored={anchor ? '' : undefined} style={anchor} className="search-panel flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-float">
         <div className="search-header">
           <div className="search-field">
             <div ref={highlight} className="search-input-highlight" aria-hidden="true">
@@ -351,11 +410,11 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
             </div>
             <input
               data-testid="search-input" ref={input} autoFocus maxLength={200} value={q} onChange={(e) => { scrollSelection.current = true; setQ(e.target.value); setError(false) }} onScroll={syncHighlight}
-              placeholder={t('Ask, search, or open a meeting…')} aria-label={t('Search')} spellCheck={false}
-              role="combobox" aria-expanded="true" aria-controls="search-results" aria-activedescendant={selected?.kind === 'meeting' ? `search-${selected.meeting.meetingId}` : selected?.kind === 'command' ? `command-${selected.command.id}` : selected?.kind === 'person' ? `search-person-${encodeURIComponent(searchPersonKey(selected.person))}` : selected ? 'search-ask' : undefined}
+              placeholder={task ? t('New task, e.g. Call Anna tomorrow 10:00 !!') : t('Ask, search, or open a meeting…')} aria-label={t('Search')} spellCheck={false}
+              role="combobox" aria-expanded="true" aria-controls="search-results" aria-activedescendant={selected?.kind === 'create' ? 'search-create' : selected?.kind === 'meeting' ? `search-${selected.meeting.meetingId}` : selected?.kind === 'command' ? `command-${selected.command.id}` : selected?.kind === 'person' ? `search-person-${encodeURIComponent(searchPersonKey(selected.person))}` : selected ? 'search-ask' : undefined}
             />
           </div>
-          {(shown.scope || filtered) && <div className="search-filters">
+          {!task && (shown.scope || filtered) && <div className="search-filters">
             {shown.scope && <span data-testid="search-scope" className="search-filter">
               <FolderGlyph appearance={shown.scope} size={14} /><span className="truncate">{shown.scope.name}</span>
               <button data-testid="search-scope-clear" onClick={() => { setScope(undefined); input.current?.focus() }} aria-label={t('Search all meetings')} title={t('Search all meetings')}><X size={13} aria-hidden="true" /></button>
@@ -370,6 +429,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
             </span>}
           </div>}
         </div>
+        <div className="search-dropdown overlay-dark">
         {queryFailed && <InlineError testId="search-read-error"><span>{t("Couldn't load this content.")}</span>
           <div className="inline-error-actions">
             <button type="button" data-testid="search-retry" className="workspace-button" onClick={() => retry.current()}>{t('Try again')}</button>
@@ -381,10 +441,10 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
           <ul role="presentation" className="search-pinned">{rows.slice(0, topEnd).map(renderRow)}</ul>
           <ul role="presentation" className="search-scroll">
             {rows.slice(topEnd, end).map((row, index) => renderRow(row, topEnd + index))}
-            {results && filtered && !results.list.length && <li role="presentation" data-testid="search-filter-empty" className="px-5 py-8 text-center text-sm text-muted">
+            {!task && results && filtered && !results.list.length && <li role="presentation" data-testid="search-filter-empty" className="px-5 py-8 text-center text-sm text-muted">
               {searchFilterEmptyMessage(shown.people, dateLabel)}
             </li>}
-            {!queryFailed && results && !end && !filtered && (
+            {!task && !queryFailed && results && !end && !filtered && (
               <li role="presentation" data-testid="search-none" className="flex h-full items-center justify-center px-5 py-8 text-center text-sm text-muted">
                 {typed ? t('No matches') : shown.scope ? t('No meetings in this folder yet.') : t('No notes yet.')}
               </li>
@@ -405,6 +465,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
             : count > 1 && <span><kbd>↑↓</kbd>{t('Navigate')}</span>}
           <span><kbd>esc</kbd>{t('Close')}</span>
           <button className="ghost-btn workspace-icon" data-testid="search-shortcuts" onClick={onShortcuts} aria-label={t('Keyboard shortcuts')} title={`${t('Keyboard shortcuts')} ${keys('⌘/')}`}><Keyboard size={15} aria-hidden="true" /></button>
+        </div>
         </div>
       </MotionPopup>
     </Dialog.Portal>
