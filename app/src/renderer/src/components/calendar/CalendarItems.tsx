@@ -7,23 +7,15 @@ import { timeOf } from '../../dates'
 import { usePeek } from '../../peek'
 import { eventTimeRange } from '../../../../shared/dates'
 import { isAllDay } from '../../../../shared/calendarLayout'
-import { language, t } from '../../../../shared/i18n'
+import { t } from '../../../../shared/i18n'
 import type { AgendaEvent, CalendarStatus, MeetingTask } from '../../../../shared/types'
 
 /** an event in its calendar's colour: a light tint with a dot of the colour itself (grey for a calendar without one) */
 export const calendarTint = (event: AgendaEvent) => ({ '--cal': event.calendar?.color ?? 'var(--cal-none)' }) as CSSProperties
 
-/** "10:30" (no AM/PM): where a card has room for no more, its place in the hours says the rest */
-const clockOf = (ms: number) => {
-  const parts = new Intl.DateTimeFormat(language(), { hour: 'numeric', minute: '2-digit' }).formatToParts(ms)
-  const from = parts.findIndex(p => p.type === 'hour'), to = parts.findIndex(p => p.type === 'minute')
-  return from === -1 || to < from ? timeOf(ms) : parts.slice(from, to + 1).map(p => p.value).join('')
-}
-
 /**
  * A calendar event; a click opens it in the peek (Record, Prepare). A window too narrow for the peek opens its notes, or
- * (none yet) the same details in a popover beside the card. chip: its title only; grid: with its start time. In a day
- * column too narrow for a title (buddy.css) it shows its start alone; the title is in its tooltip and the peek
+ * (none yet) the same details in a popover beside the card. chip: its title only; grid: with its start time.
  */
 export function EventCard({ event, variant = 'card', style }: { event: AgendaEvent; variant?: 'card' | 'grid' | 'chip'; style?: CSSProperties }) {
   const peek = usePeek()
@@ -36,7 +28,6 @@ export function EventCard({ event, variant = 'card', style }: { event: AgendaEve
     <i className="cal-dot" aria-hidden="true" />
     <span className="cal-event-title">{event.title || t('Meeting')}</span>
     {!compact && <span className="cal-event-time">{variant === 'grid' ? timeOf(event.start) : eventTimeRange(event.start, event.end)}</span>}
-    {variant !== 'card' && <span className="cal-event-clock" aria-hidden="true">{clockOf(event.start)}</span>}
   </button>
   {open && <Popover.Root open onOpenChange={next => { if (!next) setOpen(false) }}>
     <Popover.Portal>
@@ -63,11 +54,11 @@ export function TaskCard({ task, done, toggle, compact = false, style }: { task:
 }
 
 /** No calendar to read: say so, and offer to connect one; the tasks still show */
-export function CalendarOff({ status }: { status?: CalendarStatus }) {
+export function CalendarOff({ status, reload }: { status?: CalendarStatus; reload: () => void }) {
   if (!status || status === 'granted') return null
   return <div className="cal-off" data-testid="cal-off" role="status">
     <span>{t('Calendar access is off')}</span>
-    <button type="button" className="workspace-button" onClick={() => void window.yogurt.calendar.connect()}>{t('Connect calendar')}</button>
+    <button type="button" className="workspace-button" onClick={() => void window.yogurt.calendar.connect().then(reload, reload)}>{t('Connect calendar')}</button>
   </div>
 }
 

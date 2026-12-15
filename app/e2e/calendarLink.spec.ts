@@ -19,19 +19,19 @@ function serve(): Promise<{ server: Server; base: string }> {
   return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ server, base: `http://127.0.0.1:${(server.address() as { port: number }).port}` })))
 }
 
-test('@everywhere on win32: the agenda sends you to Settings, a calendar link connects there, and its events show up', async () => {
+test('@everywhere on win32: a calendar link connects in Settings, and its events show up on Upcoming', async () => {
   const { server, base } = await serve()
   const profile = mkdtempSync(join(tmpdir(), 'yogurt-callink-'))
   const app = await electron.launch({ args: [main], env: { ...process.env, YOGURT_FAKE: '1', YOGURT_FAKE_PLATFORM: 'win32', YOGURT_USER_DATA: profile } })
   try {
     const page = await app.firstWindow()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('calendar-off')).toContainText('Connect a calendar to see your meetings.')
-    await page.getByTestId('calendar-off').getByRole('button').click()
+    // no calendar yet: no Upcoming either; Settings' calendars is where a link connects
+    await expect(page.getByTestId('nav-upcoming')).toHaveCount(0)
+    await openFromCorner(page, 'settings-open', 'calendar')
     const form = page.getByTestId('calendar-link-form')
     await expect(form).toBeVisible()
     await expect(page.getByTestId('calendar-link-add')).toContainText('Add a calendar by link')
-    await expect(form.getByTestId('calendar-link-input')).toBeFocused()
     await expect(page.getByText("Calendars from the Mac's Calendar app appear above automatically.", { exact: true })).toHaveCount(0)
     await expect(form.getByTestId('calendar-link-open')).toHaveAttribute('href', /calendar\.google\.com/)
     await form.getByTestId('calendar-link-provider-outlook').click()
@@ -60,7 +60,8 @@ test('@everywhere on win32: the agenda sends you to Settings, a calendar link co
     // the address is kept, but never as written in the settings file
     expect(readFileSync(join(profile, 'settings.json'), 'utf8')).not.toContain('/cal.ics')
     await page.getByTestId('settings-back').click()
-    await expect(page.getByTestId('event').filter({ hasText: 'Launch planning' })).toBeVisible()
+    await page.getByTestId('nav-upcoming').click()
+    await expect(page.getByTestId('cal-event').filter({ hasText: 'Launch planning' })).toBeVisible()
     // removed: no calendar, and the form is back
     await openFromCorner(page, 'settings-open', 'calendar')
     await page.getByTestId('calendar-link-remove').click()

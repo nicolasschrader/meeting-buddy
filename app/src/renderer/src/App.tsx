@@ -198,8 +198,7 @@ export function App() {
       // a Mac's ⌃⌘ is Ctrl+Shift on Windows and Linux
       if (id === 'agenda' || id === 'sidebar' || id === 'new-task' || id === 'record') {
         if (document.querySelector('[aria-modal="true"]')) return
-        const agenda = id === 'agenda' && document.getElementById('home-agenda-toggle')
-        if (agenda) handle(() => agenda.click())
+        if (id === 'agenda' && calendarPages.current) handle(() => { setSearching(undefined); go('/upcoming') })
         else if (id === 'sidebar') handle(() => toggleSidebar())
         else if (id === 'new-task') handle(() => newTask())
         else if (id === 'record') handle(() => {

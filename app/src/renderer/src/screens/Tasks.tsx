@@ -5,6 +5,7 @@ import { InlineError } from '../components/InlineError'
 import { QuickAddTask, Segmented, TaskRow } from '../components/Tasks'
 import { TaskBoard, type BoardColumn } from '../components/TaskBoard'
 import { TaskTable, priorityLabel } from '../components/TaskTable'
+import { RemindersButton } from '../components/RemindersSyncCard'
 import { ViewMenu } from '../components/ViewMenu'
 import { toasts } from '../components/TrashToast'
 import { TimelineRail } from './Timeline'
@@ -86,6 +87,7 @@ export function Tasks({ go }: { go: (route: string) => void }) {
           {pane !== 'tasks' && <p className="buddy-head-sub">{t('Tasks, decisions and milestones from your meetings.')}</p>}
         </div>
         <div className="buddy-head-actions">
+          <RemindersButton go={go} />
           <Segmented label={t('View')} layoutId="tasks-pane" value={pane} onChange={setPane} options={[{ value: 'tasks', label: t('Tasks') }, { value: 'timeline', label: t('Timeline') }]} />
           {pane === 'tasks' && <ViewMenu view={view} change={change} remove={remove} />}
         </div>

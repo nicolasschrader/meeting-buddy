@@ -107,6 +107,12 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   mic?: string
   /** Calendars excluded from Yogurt's agenda and meeting detection. Others stay visible. */
   hiddenCalendarIds?: string[]
+  /** People from the Mac's Contacts and a CRM (contacts/index.ts); the CRM token sealed with the system keychain, never sent to the window */
+  contacts?: import('./contacts/index').ContactsSettings
+  /** Apple Reminders sync (reminders/index.ts): off unless turned on; the list ("Meeting Buddy" when left out), when it last synced and why it last failed */
+  appleReminders?: import('./reminders/index').RemindersSettings
+  /** a colour of the person's own for a calendar (calendar id → "#RRGGBB"); the calendar's own when left out */
+  calendarColors?: Record<string, string>
   /** the Tasks page's saved views, as tabs */
   taskViews?: import('../shared/taskViews').SavedTaskView[]
   /** Hide events without a call link; off unless enabled. */

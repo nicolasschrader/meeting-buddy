@@ -215,7 +215,8 @@ export const REMINDER_SCRIPT = [
 ]
 
 export const osascript: ScriptRunner = (args, env) => new Promise((resolve, reject) => {
-  execFile('/usr/bin/osascript', args, { env: { ...process.env, ...env }, timeout: 30_000, windowsHide: true }, (err, stdout, stderr) => {
+  // maxBuffer: a whole address book or Reminders list comes back as one JSON answer
+  execFile('/usr/bin/osascript', args, { env: { ...process.env, ...env }, timeout: 30_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
     if (err) reject(new Error((stderr || err.message).trim())); else resolve(stdout.trim())
   })
 })

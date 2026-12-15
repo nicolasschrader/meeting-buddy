@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Person } from './store'
+import type { ContactSource } from '../shared/types'
 import { attendeeMembership, companyDomain, isRoom, personEmail, resolvedPersonName } from '../shared/people'
 import { searchPersonKey, uniqueSearchPeople } from '../shared/searchPeople'
 type PersonRow = { display_name: string | null; seen_names: string; first_seen: number; last_seen: number }
@@ -78,4 +79,40 @@ export function mergePeople(into: DatabaseSync, from: DatabaseSync) {
       phone = coalesce(phone, ?), notes_md = coalesce(notes_md, ?) WHERE email = ?`)
       .run(row.display_name, row.last_seen, row.company ?? null, row.role ?? null, row.phone ?? null, row.notes_md ?? null, personEmail(String(row.email)))
   }
+}
+
+/** a person from the Mac's Contacts or a CRM; one record per address */
+export type ContactRecord = { email: string; name: string; company?: string | null; role?: string | null; phone?: string | null; externalId?: string | null; externalUrl?: string | null }
+export type SyncedSource = Exclude<ContactSource, 'meeting'>
+export const contactSource = (v: unknown): ContactSource => (v === 'macos' || v === 'hubspot' || v === 'attio' ? v : 'meeting')
+const isCrm = (v: unknown) => v === 'hubspot' || v === 'attio'
+
+/**
+ * Contacts into people, by address. A name goes with the names seen (the person's own display name always wins);
+ * company, role and phone fill only what is empty; first and last seen, notes and favourites stay. A CRM's link outranks
+ * the Mac's: a Mac sync never takes a person's CRM record away. imported: new people; updated: known ones.
+ */
+export function upsertContacts(db: DatabaseSync, records: ContactRecord[], source: SyncedSource, at = Date.now()): { imported: number; updated: number } {
+  const get = db.prepare('SELECT seen_names, source FROM people WHERE email = ?')
+  const add = db.prepare('INSERT INTO people (email, display_name, seen_names, first_seen, last_seen) VALUES (?, NULL, ?, ?, ?)')
+  const fill = db.prepare('UPDATE people SET seen_names = ?, company = coalesce(company, ?), role = coalesce(role, ?), phone = coalesce(phone, ?) WHERE email = ?')
+  const link = db.prepare('UPDATE people SET source = ?, external_id = ?, external_url = ? WHERE email = ?')
+  let imported = 0, updated = 0
+  const seen = new Set<string>()
+  db.exec('SAVEPOINT contacts_upsert')
+  try {
+    for (const c of records) {
+      if (!c.email?.includes('@')) continue
+      const email = personEmail(c.email)
+      const old = get.get(email) as { seen_names: string; source: unknown } | undefined
+      if (!old) add.run(email, '[]', at, at)
+      const names = [...new Set([...(old ? JSON.parse(old.seen_names) as string[] : []), c.name.trim()].filter(Boolean))]
+      fill.run(JSON.stringify(names), c.company?.trim() || null, c.role?.trim() || null, c.phone?.trim() || null, email)
+      if (!(source === 'macos' && isCrm(old?.source))) link.run(source, c.externalId ?? null, c.externalUrl ?? null, email)
+      // a contact with two addresses counts once per address; the same address twice counts once
+      if (!seen.has(email)) { seen.add(email); if (old) updated++; else imported++ }
+    }
+    db.exec('RELEASE contacts_upsert')
+  } catch (e) { db.exec('ROLLBACK TO contacts_upsert; RELEASE contacts_upsert'); throw e }
+  return { imported, updated }
 }

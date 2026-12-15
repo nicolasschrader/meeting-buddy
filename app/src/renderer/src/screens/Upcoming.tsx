@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { ChevronLeft, ChevronRight } from '../components/Icons'
 import { InlineError } from '../components/InlineError'
 import { CalendarOff, EventCard, TaskCard, dayItems } from '../components/calendar/CalendarItems'
@@ -29,23 +30,25 @@ export function Upcoming() {
           <p className="buddy-head-sub" data-testid="upcoming-range">{range}</p>
         </div>
         <div className="buddy-head-actions">
+          <CalendarPicker />
           <button type="button" className="ghost-btn workspace-icon" data-testid="upcoming-earlier" aria-label={t('Earlier')} title={t('Earlier')} onClick={() => setOffset(o => o - DAYS)}><ChevronLeft size={15} className="rtl:-scale-x-100" /></button>
           <button type="button" className="workspace-button" data-testid="upcoming-today" disabled={offset === 0} onClick={() => setOffset(0)}>{t('Today')}</button>
           <button type="button" className="ghost-btn workspace-icon" data-testid="upcoming-later" aria-label={t('Later')} title={t('Later')} onClick={() => setOffset(o => o + DAYS)}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
-      <CalendarOff status={cal.status} />
+      <CalendarOff status={cal.status} reload={cal.reload} />
       {cal.failed && <InlineError testId="upcoming-read-error" className="mt-3" retry={cal.reload} />}
       <div className="upcoming-cols" data-testid="upcoming-days" data-loading={!cal.fresh || !tasks.tasks || undefined}>
         {days.map(day => {
           const isToday = day === today
           const progress = Math.max(0, Math.min(1, (now - day) / (startOfDay(day, 1) - day)))
           const items = dayItems(onDay(cal.events ?? [], day), onDay(due.map(task => ({ ...task, start: task.dueAt!, end: task.dueAt! })), day))
-          return <section key={day} className="upcoming-col" data-testid="upcoming-day" data-today={isToday || undefined} aria-label={new Date(day).toLocaleDateString(language(), { weekday: 'long', month: 'long', day: 'numeric' })}>
+          return <section key={day} className="upcoming-col" data-testid="upcoming-day" data-today={isToday || undefined} aria-current={isToday ? 'date' : undefined} aria-label={new Date(day).toLocaleDateString(language(), { weekday: 'long', month: 'long', day: 'numeric' })}>
             <header>
               <h2>{isToday ? t('Today') : day === startOfDay(today, 1) ? t('Tomorrow') : new Date(day).toLocaleDateString(language(), { weekday: 'long' })}</h2>
-              <span>{new Date(day).toLocaleDateString(language(), { month: 'short', day: 'numeric' })}<i aria-hidden="true" className="upcoming-progress" style={{ '--progress': `${progress * 100}%` } as CSSProperties} /></span>
+              <span>{new Date(day).toLocaleDateString(language(), { month: 'short', day: 'numeric' })}{isToday && <i aria-hidden="true" className="upcoming-progress" style={{ '--progress': `${progress * 100}%` } as CSSProperties} />}</span>
             </header>
+            {!items.length && cal.fresh && !cal.failed && tasks.tasks && <p className="upcoming-empty">{t('No events')}</p>}
             <ul>{items.map(item => <li key={item.kind === 'event' ? `e:${item.event.id}` : `t:${item.task.id}`}>
               {item.kind === 'event' ? <EventCard event={item.event} /> : <TaskCard task={item.task} done={tasks.isDone(item.task)} toggle={tasks.toggle} />}
             </li>)}</ul>

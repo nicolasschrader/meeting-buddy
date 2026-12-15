@@ -39,13 +39,14 @@ test('@everywhere the search palette follows appearance and transparency prefere
 for (const platform of ['win32', 'linux']) {
   // Linux reads names from calls through AT-SPI and Windows through UI Automation: nothing to ask for, so it reads as on
   const names = true
-  test(`@everywhere on ${platform}: the agenda, and Settings' calendars by calendar link (no calendar permission), and names from calls`, async () => {
+  test(`@everywhere on ${platform}: Settings' calendars by calendar link (no calendar permission), and names from calls`, async () => {
     const app = await launch({ YOGURT_FAKE_PLATFORM: platform })
     try {
       const page = await app.firstWindow()
       await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
       expect(await page.evaluate(() => window.yogurt.capabilities)).toEqual({ calendar: true, calendarLink: true, callNames: names, permissionPrompts: false, mediaPause: false })
-      await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()
+      // Upcoming and Calendar show only once a calendar link is connected
+      await expect(page.getByTestId('nav-upcoming')).toHaveCount(0)
       await openFromCorner(page, 'settings-open', 'recording')
       await expect(page.getByTestId('settings')).toBeVisible()
       await expect(page.getByTestId('permission-row')).toHaveCount(names ? 3 : 2)
@@ -77,13 +78,13 @@ for (const platform of ['win32', 'linux']) {
   })
 }
 
-test('@everywhere a Mac keeps the agenda and every permission', async () => {
+test('@everywhere a Mac keeps Upcoming and every permission', async () => {
   const app = await launch({ YOGURT_FAKE_PLATFORM: 'darwin' })
   try {
     const page = await app.firstWindow()
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(await page.evaluate(() => window.yogurt.capabilities)).toEqual({ calendar: true, calendarLink: false, callNames: true, permissionPrompts: true, mediaPause: true })
-    await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()
+    await expect(page.getByTestId('nav-upcoming')).toBeVisible()
     await openFromCorner(page, 'settings-open', 'recording')
     await expect(page.getByTestId('permission-row')).toHaveCount(3)
     await page.getByTestId('settings-nav-notifications').click()

@@ -2,6 +2,7 @@ import type { Access } from '../../../shared/types'
 import { PermissionRow } from './PermissionRow'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SettingsToggle } from './SettingsToggle'
+import { CalendarColor } from './calendar/CalendarPicker'
 import { Checkbox } from './Checkbox'
 import { ChevronDown } from './Icons'
 import { Loading } from './Loading'
@@ -53,6 +54,7 @@ export function CalendarSettings({ connect = false, access, onAccessChanged }: {
     void window.yogurt.calendar.list().then(setView, () => setView({ status: 'error', calendars: [], hideEventsWithoutCallLink: false }))
   }, [])
   useEffect(() => { reload(); window.addEventListener('focus', reload); return () => window.removeEventListener('focus', reload) }, [reload])
+  useEffect(() => window.yogurt.calendar.onChange(reload), [reload])
   const choose = async (id: string, enabled: boolean) => {
     if (pending.current.has(id)) return
     const previous = view?.calendars.find(c => c.id === id)?.enabled
@@ -111,12 +113,14 @@ export function CalendarSettings({ connect = false, access, onAccessChanged }: {
             <button className="workspace-button" onClick={reload}>{t('Try again')}</button>
           </div>}
           {!link && sys === 'granted' && !view.calendars.some((c) => !c.link) && <p className="settings-row settings-description">{t('No calendars found on this Mac.')}</p>}
-          {view.calendars.map((c) => <label key={c.id} data-testid="calendar-choice" className="settings-row settings-calendar-choice">
-            <span className="settings-calendar-dot" style={{ backgroundColor: c.color }} aria-hidden="true" />
-            <span className="settings-row-copy"><span className="settings-label">{c.name}</span><span className="settings-description block">{c.source}</span></span>
-            <Checkbox checked={c.enabled} disabled={busy || saving.has(c.id)} onChange={(e) => void choose(c.id, e.target.checked)} />
+          {view.calendars.map((c) => <div key={c.id} data-testid="calendar-choice" className="settings-row settings-calendar-choice">
+            <CalendarColor calendar={c} disabled={busy || saving.has(c.id)} onError={() => setError(true)} />
+            <label className="calendar-settings-label">
+              <span className="settings-row-copy"><span className="settings-label">{c.name}</span><span className="settings-description block">{c.source}</span></span>
+              <Checkbox checked={c.enabled} disabled={busy || saving.has(c.id)} onChange={(e) => void choose(c.id, e.target.checked)} />
+            </label>
             {c.link && <button type="button" data-testid="calendar-link-remove" className="workspace-button shrink-0" disabled={busy || saving.has(c.id)} onClick={(e) => { e.preventDefault(); void removeLink(c.id) }}>{t('Remove')}</button>}
-          </label>)}</>}</LoadingContent>
+          </div>)}</>}</LoadingContent>
         {view && view.status !== 'error' && <>
           <button ref={addButton} type="button" data-testid="calendar-link-add" className="settings-row settings-disclosure"
             aria-expanded={adding} aria-controls="settings-calendar-add" disabled={busy}

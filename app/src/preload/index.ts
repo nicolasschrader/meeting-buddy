@@ -7,7 +7,7 @@ import type { WidgetLayout } from '../shared/widgetMorph'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
-import type { AutoExportState, ChatView, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
+import type { AutoExportState, ChatView, ContactsStatus, RemindersStatus, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
 
 function onLevel(channel: 'widget:level' | 'dictation:level', cb: (packet: MeterPacket) => void) {
   const on = (_event: unknown, packet: MeterPacket) => cb(packet)
@@ -233,6 +233,7 @@ const api: YogurtApi = {
   calendar: {
     list: () => ipcRenderer.invoke('calendar:list'),
     setEnabled: (id, enabled) => ipcRenderer.invoke('calendar:set-enabled', id, enabled),
+    setColor: (id, color) => ipcRenderer.invoke('calendar:set-color', id, color),
     setHideWithoutLink: (hide) => ipcRenderer.invoke('calendar:set-hide-without-link', hide),
     onChange: (cb) => { ipcRenderer.on('calendar:changed', cb); return () => { ipcRenderer.off('calendar:changed', cb) } },
     comingUp: () => ipcRenderer.invoke('calendar:coming-up'),
@@ -478,6 +479,22 @@ const api: YogurtApi = {
   links: {
     backlinks: (kind, id) => ipcRenderer.invoke('links:backlinks', kind, id),
     search: (q) => ipcRenderer.invoke('links:search', q),
+  },
+  reminders: {
+    status: () => ipcRenderer.invoke('reminders:status'),
+    lists: () => ipcRenderer.invoke('reminders:lists'),
+    configure: (o) => ipcRenderer.invoke('reminders:configure', o),
+    syncNow: () => ipcRenderer.invoke('reminders:sync-now'),
+    onChange: (cb) => { const h = (_e: unknown, s: RemindersStatus) => cb(s); ipcRenderer.on('reminders:changed', h); return () => { ipcRenderer.off('reminders:changed', h) } },
+  },
+  contacts: {
+    status: () => ipcRenderer.invoke('contacts:status'),
+    syncMacContacts: () => ipcRenderer.invoke('contacts:sync-mac'),
+    configureCrm: (provider, token) => ipcRenderer.invoke('contacts:configure-crm', provider, token),
+    syncCrm: () => ipcRenderer.invoke('contacts:sync-crm'),
+    disconnectCrm: () => ipcRenderer.invoke('contacts:disconnect-crm'),
+    pushMeetingToCrm: (meetingId) => ipcRenderer.invoke('contacts:push-meeting', meetingId),
+    onChange: (cb) => { const h = (_e: unknown, s: ContactsStatus) => cb(s); ipcRenderer.on('contacts:changed', h); return () => { ipcRenderer.off('contacts:changed', h) } },
   },
   people: {
     list: () => ipcRenderer.invoke('people:list'),

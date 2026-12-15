@@ -26,7 +26,9 @@ test('calendar selection persists, filters matching copies, and keeps separate t
     const row = { id: 'work-copy', externalId: 'one-event', title: 'Lap Swim', calendarId: 'work', calendar: 'Work', calendarSource: 'Example account', start: at.toISOString(), end: new Date(+at + 3600000).toISOString() }
     await fake(app, 'calendarEvents', [row, { ...row, id: 'personal-copy', calendarId: 'personal', calendar: 'Personal' }, { ...row, id: 'next-slot', start: new Date(+at + 7200000).toISOString(), end: new Date(+at + 10800000).toISOString() }])
     await page.reload()
-    await expect(page.getByTestId('event')).toHaveCount(2)
+    const today = page.getByTestId('upcoming-day').first().getByTestId('cal-event')
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(today).toHaveCount(2)
     await openFromCorner(page, 'settings-open', 'calendar')
     const calendars = page.getByTestId('calendar-settings-toggle')
     await expect(calendars).toHaveAttribute('aria-expanded', 'false')
@@ -38,15 +40,15 @@ test('calendar selection persists, filters matching copies, and keeps separate t
     await calendars.click()
     await calendars.press('Enter')
     await expect(page.getByTestId('calendar-choice').filter({ hasText: 'Work' }).getByRole('checkbox')).not.toBeChecked()
-    await page.keyboard.press('ControlOrMeta+4')
-    await expect(page.getByTestId('event')).toHaveCount(1)
+    // Work hidden: its 10:00 copy gives way to Personal's, and its own noon slot goes
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(today).toHaveCount(1)
+    await expect(today).toContainText('10:00')
     await page.keyboard.press('Meta+[')
     await expect(calendars).toHaveAttribute('aria-expanded', 'true')
-    await page.keyboard.press('ControlOrMeta+4')
-    await page.getByTestId('event-details').click()
-    await expect(page.getByTestId('event-details-content')).toContainText('Personal')
+    await page.keyboard.press('ControlOrMeta+2')
     await page.reload()
-    await expect(page.getByTestId('event')).toHaveCount(1)
+    await expect(today).toHaveCount(1)
   } finally { await app.close() }
 })
 

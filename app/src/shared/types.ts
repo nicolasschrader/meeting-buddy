@@ -210,6 +210,28 @@ export type YogurtApi = {
     backlinks(kind: 'meeting' | 'person', id: string): Promise<Backlink[]>
     search(q: string): Promise<LinkSuggestion[]>
   }
+  /** tasks and Apple Reminders, both ways: off unless turned on; every two minutes while on */
+  reminders: {
+    status(): Promise<RemindersStatus>
+    /** the lists in Reminders to pick from */
+    lists(): Promise<RemindersLists>
+    /** on or off, or another list ("" is "Meeting Buddy"); on: syncs at once */
+    configure(o: { enabled?: boolean; listName?: string }): Promise<RemindersStatus>
+    syncNow(): Promise<RemindersStatus>
+    onChange(cb: (s: RemindersStatus) => void): () => void
+  }
+  /** people from the Mac's Contacts and from a CRM (HubSpot, Attio), listed with those met in meetings */
+  contacts: {
+    status(): Promise<ContactsStatus>
+    syncMacContacts(): Promise<ContactsSyncResult>
+    /** keeps the token sealed (never sent back) and syncs at once; a token the CRM refuses is not kept */
+    configureCrm(provider: 'hubspot' | 'attio', token: string): Promise<ContactsSyncResult>
+    syncCrm(): Promise<ContactsSyncResult>
+    disconnectCrm(): Promise<ContactsStatus>
+    /** the meeting's summary as a note on its attendees' CRM records */
+    pushMeetingToCrm(meetingId: string): Promise<CrmPushResult>
+    onChange(cb: (s: ContactsStatus) => void): () => void
+  }
   people: {
     list(): Promise<PersonCard[]>
     /** undefined: nobody with this address */
@@ -392,6 +414,8 @@ export type YogurtApi = {
     /** status: any calendar at all; systemStatus: the Mac's own calendars, apart from calendar links. link: a calendar link (removable) */
     list(): Promise<{ status: CalendarStatus; systemStatus?: CalendarStatus; calendars: (CalendarSource & { enabled: boolean; link?: boolean })[]; hideEventsWithoutCallLink: boolean }>
     setEnabled(id: string, enabled: boolean): Promise<boolean>
+    /** a colour of the person's own ("#RRGGBB") for a calendar, drawn everywhere its events are; null: the calendar's own again */
+    setColor(id: string, color: string | null): Promise<boolean>
     setHideWithoutLink(hide: boolean): Promise<boolean>
     onChange(cb: () => void): () => void
     comingUp(): Promise<{ status: CalendarStatus; events: CalEvent[] }>
@@ -846,8 +870,11 @@ export type Backlink = { id: string; title: string; kind: 'meeting' | 'note' | '
 /** what typing @ offers in a note */
 export type LinkSuggestion = { kind: 'meeting' | 'note' | 'person'; id: string; title: string; detail?: string; at?: number; titleSource?: 'generic'; preview?: string }
 /** someone met: an attendee (by the search's identity) or a task's owner with an address; no email, no page of their own */
-export type PersonCard = { email: string | null; name: string; company: string | null; role: string | null; domain: string | null; meetings: number; openTasks: number }
+/** source: where the person comes from (a contact synced from the Mac or a CRM, else a meeting); externalUrl: their CRM record */
+export type PersonCard = { email: string | null; name: string; company: string | null; role: string | null; domain: string | null; meetings: number; openTasks: number
+  source?: ContactSource; externalUrl?: string | null }
 export type PersonView = { email: string; name: string; company: string | null; role: string | null; phone: string | null; notes: string; domain: string | null; favoritedAt?: number
+  source?: ContactSource; externalUrl?: string | null
   meetings: Array<{ id: string; title: string; startedAt: number; kind: 'meeting' | 'note' | 'day' }>; tasks: MeetingTask[] }
 /** a person's own fields (people:update); blank clears */
 export type PersonPatch = { company?: string | null; role?: string | null; phone?: string | null; notes?: string | null }
@@ -892,3 +919,22 @@ export type AlwaysThere = { menuPanel: boolean; panelShortcut: boolean; dueTaskN
 /** the panel's Now tab: the recording on now */
 export type PanelNow = { id: string; title: string; startedAt: number; elapsedMs: number; paused: boolean; eventStart: number | null; eventEnd: number | null
   lines: Array<{ speaker: string | null; track: 'me' | 'them'; text: string; startMs: number }> }
+
+/** Apple Reminders sync, both ways (main/reminders). pulled: tasks whose words, date or priority came from Reminders */
+export type RemindersSyncResult = { created: number; updated: number; removed: number; imported: number; ticked: number; pulled: number; binned: number }
+/** supported: a Mac; lastError: why the last sync failed (null: it worked); last: what the last sync in this session did */
+export type RemindersStatus = { supported: boolean; enabled: boolean; listName: string; lastSyncAt: number | null; lastError: string | null; syncing: boolean; last?: RemindersSyncResult }
+export type RemindersLists = { ok: true; lists: string[] } | { ok: false; error: string; denied?: true }
+
+/** Contacts (main/contacts): where a person on the People page comes from */
+export type ContactSource = 'macos' | 'hubspot' | 'attio' | 'meeting'
+export type CrmProvider = 'none' | 'hubspot' | 'attio'
+/** The token is never sent to the window: connected says there is one. count: people the last sync brought */
+export type ContactsStatus = {
+  mac: { supported: boolean; lastSyncAt: number | null; count: number; lastError: string | null; permissionDenied: boolean }
+  crm: { provider: CrmProvider; connected: boolean; lastSyncAt: number | null; count: number; lastError: string | null }
+  syncing: boolean
+}
+/** imported: new people; updated: people known before; skipped: contacts without an email address */
+export type ContactsSyncResult = { ok: true; imported: number; updated: number; skipped: number } | { ok: false; error: string; permissionDenied?: true }
+export type CrmPushResult = { ok: true; pushed: number } | { ok: false; error: string }

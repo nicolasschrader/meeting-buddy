@@ -70,8 +70,14 @@ import { killStale, parakeetServerPath, vadModelPath, whisperServerPath } from '
 import { asrKillSwitch, needsWhisper } from './asr/parakeet'
 import { createRereads } from './asr/reread'
 import { openStore, type Store } from './store'
-import { calendars, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
+import { calendars, isHexColor, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createCalendarLinks } from './calendarLink'
+import { appleReminders, memoryReminders } from './reminders/apple'
+import { createRemindersSync } from './reminders/index'
+import { hookReminders } from './reminders/ipc'
+import { createContacts } from './contacts/index'
+import { hookContacts } from './contacts/ipc'
+import { readMacContacts } from './contacts/macos'
 import { getCalendar } from './calendarLink/get'
 import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
@@ -141,7 +147,7 @@ import { askSources } from './companion/handlers'
 import { hookCompanion } from './companion/ipc'
 import { companionWanted } from './companion/gate'
 import { copyFile, mkdir, rename } from 'node:fs/promises'
-import type { RecordingIndicator, NoteEdit, NoteEditResult, NoteSaveResult, StartResult } from '../shared/types'
+import type { ContactsStatus, RecordingIndicator, NoteEdit, NoteEditResult, NoteSaveResult, StartResult } from '../shared/types'
 
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
 protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
@@ -1490,6 +1496,21 @@ app.whenReady().then(() => {
   hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => { win?.webContents.send('meetings:changed'); menuPanel?.send('tasks:changed'); void dueNotifier?.refresh() }, me,
     ...(isFake() ? { reminders: async () => 'fake-reminder' } : {}) })
   hookLinks({ store, changed: () => win?.webContents.send('meetings:changed') })
+  // tasks and Apple Reminders both ways, off unless turned on; fake mode keeps its reminders in memory
+  const remindersSync = createRemindersSync({ store, settingsFile, backend: isFake() ? memoryReminders() : appleReminders(), supported: process.platform === 'darwin' || isFake(),
+    tick: tickTask, editNote, tasksChanged: tasksTouched, notify: (s) => { if (win && !win.isDestroyed()) win.webContents.send('reminders:changed', s) } })
+  hookReminders(remindersSync)
+  remindersSync.start()
+  app.on('will-quit', () => remindersSync.stop())
+  // people from the Mac's Contacts and a CRM; the CRM token only with a real keychain (no scrambled fallback), never sent back
+  const sendContacts = (status: ContactsStatus) => { if (win && !win.isDestroyed()) win.webContents.send('contacts:changed', status) }
+  const strictKeychain = () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
+  const contacts = createContacts({ store, settingsFile, macSupported: process.platform === 'darwin' && !isFake(),
+    readMac: () => readMacContacts(),
+    seal: (plain) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.encryptString(plain).toString('base64') },
+    open: (sealed) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) },
+    peopleChanged: () => sendContacts(contacts.status()), notify: sendContacts })
+  hookContacts(contacts)
   // every meeting to one file and back; what an import adds shows up on home
   /** a finished meeting's recordings as they were made, one per side: what AI apps are given and what the export folder gets */
   const recordingFiles = async (id: string) => {
@@ -1869,6 +1890,16 @@ app.whenReady().then(() => {
     const hidden = new Set(loadSettings(settingsFile).hiddenCalendarIds ?? [])
     if (enabled) hidden.delete(id); else hidden.add(id)
     updateSettings(settingsFile, { hiddenCalendarIds: [...hidden] })
+    refreshCalendarConsumers()
+    win?.webContents.send('calendar:changed')
+    return true
+  })
+  // a colour of the person's own for a calendar; null: its own colour again
+  ipcMain.handle('calendar:set-color', async (_e, id: unknown, color: unknown) => {
+    if (typeof id !== 'string' || id.length > 1024 || (color !== null && !isHexColor(color))) return false
+    if (!(await calendars()).some((c) => c.id === id)) return false
+    const { [id]: _was, ...picks } = loadSettings(settingsFile).calendarColors ?? {}
+    updateSettings(settingsFile, { calendarColors: color === null ? (Object.keys(picks).length ? picks : undefined) : { ...picks, [id]: color.toUpperCase() } })
     refreshCalendarConsumers()
     win?.webContents.send('calendar:changed')
     return true

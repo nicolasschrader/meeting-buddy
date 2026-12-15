@@ -134,17 +134,10 @@ test('@everywhere search returns focus with the same ring the opener had', async
   } finally { await app.close() }
 })
 
-test('a future date command opens Meetings on that agenda day and its week', async () => {
+test('a future date command opens Meetings at the top, from another page', async () => {
   const { app, page } = await launch()
   try {
     await page.clock.setFixedTime(new Date(2026, 10, 14, 12))
-    await app.evaluate(({ ipcMain }) => {
-      ipcMain.removeHandler('calendar:day')
-      ipcMain.handle('calendar:day', (_event, at: number) => ({ status: 'granted', events: [
-        { id: 'example', title: 'Example event', start: at, end: at + 60_000, attendees: [], url: null },
-      ] }))
-    })
-    await page.getByRole('button', { name: 'Hide Agenda' }).click()
     await openFromCorner(page, 'nav-trash')
     const jump = async () => {
       await page.keyboard.press('Meta+k')
@@ -158,22 +151,9 @@ test('a future date command opens Meetings on that agenda day and its week', asy
     }
     await jump()
     await expect(page.getByTestId('home')).toBeVisible()
-    const agenda = page.getByRole('complementary', { name: 'Agenda' })
-    await expect(agenda.locator('.agenda-month')).toHaveText('November 2028')
-    await expect(agenda.getByRole('button', { name: 'Saturday, November 11', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(agenda.locator('.agenda-week button').first()).toHaveAttribute('aria-label', 'Sunday, November 5')
-    await agenda.getByTestId('event-details').click()
-    await expect(agenda.getByTestId('event-details-content')).toBeVisible()
-    await jump()
-    await expect(agenda.getByTestId('event-details-content')).toHaveCount(0)
-    await agenda.getByRole('button', { name: 'Next day', exact: true }).click()
-    await expect(agenda.getByRole('button', { name: 'Sunday, November 12', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await jump()
-    await expect(agenda.getByRole('button', { name: 'Saturday, November 11', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    // Trash is a sheet over Meetings now; another page leaves Meetings for real
-    await page.getByTestId('nav-chat').click()
-    await page.getByTestId('nav-home').click()
-    await expect(page.getByRole('button', { name: 'Show Agenda' })).toBeVisible()
+    const library = page.locator('.native-home .native-library')
+    await expect.poll(() => library.evaluate(el => el.scrollTop)).toBe(0)
+    await expect(page.getByRole('complementary', { name: 'Agenda' })).toHaveCount(0)
   } finally { await app.close() }
 })
 

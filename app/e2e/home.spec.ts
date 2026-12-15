@@ -59,14 +59,6 @@ test('meeting rows show captured duration, excluding gaps, only after recording 
 test('a prepared calendar note keeps its notes without recording; Start recording reuses it; ⌘K finds its contents', async () => {
   const { app, page } = await launch()
   try {
-    const coming = page.getByTestId('coming-up')
-    const standup = coming.getByTestId('event').filter({ hasText: 'Team standup' })
-    await expect(standup).toBeVisible()
-    await expect(standup.locator('.agenda-people')).toHaveCount(0)
-    await selectUpcomingAgendaDay(page, 1)
-    await expect(coming.getByTestId('event').filter({ hasText: 'Design review' })).toBeVisible()
-    await page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true }).click()
-    await expect(standup).toBeVisible()
     await expect(page.getByTestId('past-empty')).toBeVisible()
 
     const id = await prepareCalendarNote(page, 'Team standup')
@@ -79,10 +71,10 @@ test('a prepared calendar note keeps its notes without recording; Start recordin
     await page.getByTestId('note-mine').click({ position: { x: 24, y: 12 } })
     await page.keyboard.type('Check the pricing page with Ann')
     await expect.poll(async () => (await page.evaluate((id) => window.yogurt.notes.get(id), id)).mine, { timeout: 5000 }).toContain('pricing')
+    // Home has no agenda now: the prepared note is a row of the meeting list
     await page.getByTestId('nav-home').click()
-    await standup.getByTestId('event-details').click()
-    await page.getByTestId('event-open').click()
-    expect(await routeOf(page)).toBe(`/note/${id}`)
+    await page.getByTestId('past-note').filter({ hasText: 'Team standup' }).click()
+    await expect.poll(() => routeOf(page)).toBe(`/note/${id}`)
     expect((await page.evaluate(() => window.yogurt.meetings.cards({ limit: 50 }))).filter((c) => c.state === 'recording')).toEqual([])
     await page.getByTestId('note-transcript-toggle').click()
     await page.getByTestId('note-start').click()
@@ -119,7 +111,7 @@ test('a prepared calendar note keeps its notes without recording; Start recordin
   } finally { await app.close() }
 })
 
-test('agenda opens details on demand and the recording dock records the current event', async () => {
+test('the recording dock records the current event, into its prepared note', async () => {
   const { app, page } = await launch()
   try {
     // Keep past/current/upcoming fixture rows on one day even when CI runs at midnight.
@@ -134,44 +126,22 @@ test('agenda opens details on demand and the recording dock records the current 
       { id: 'next', title: 'Later meeting', start: new Date(now + 600000).toISOString(), end: new Date(now + 900000).toISOString(), attendees: [] },
     ])
     await page.reload()
-    const event = (title: string) => page.getByTestId('event').filter({ hasText: title })
-    const details = page.getByTestId('event-details-content')
-    await expect(page.getByTestId('event')).toHaveCount(3)
-    await expect(details).toHaveCount(0)
-    await expect(page.getByTestId('event-prepare')).toHaveCount(0)
-    await expect(page.getByTestId('event-open')).toHaveCount(0)
-    await expect(page.getByTestId('event-start')).toHaveCount(0)
     await expect(page.getByTestId('new-note')).toHaveText('Take notes · Current meeting')
-    await event('Earlier meeting').getByTestId('event-details').click()
-    await expect(page.getByTestId('home')).toBeVisible()
-    await expect(details.getByRole('heading')).toHaveText('Earlier meeting')
-    await expect(details.getByTestId('event-open')).toHaveText('Prepare note')
-    await expect(details.getByTestId('event-open')).toBeVisible()
     expect(await page.evaluate(() => window.yogurt.meetings.cards({ limit: 50 }))).toEqual([])
-    await details.getByRole('button', { name: 'Close', exact: true }).click()
-
-    const earlier = await prepareCalendarNote(page, 'Earlier meeting')
-    await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'prepared')
-    await page.getByTestId('nav-home').click()
-    await event('Earlier meeting').getByTestId('event-details').focus()
-    await page.keyboard.press('Enter')
-    await details.getByRole('button', { name: 'Open note', exact: true }).click()
-    expect(await routeOf(page)).toBe(`/note/${earlier}`)
     const current = await prepareCalendarNote(page, 'Current meeting')
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'prepared')
     await page.getByTestId('nav-home').click()
     await page.getByTestId('new-note').click()
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
     expect(await routeOf(page)).toBe(`/note/${current}`)
+    // while it records, Home returns to that note rather than offering another start
     await page.getByTestId('nav-home').click()
-    await expect(page.getByTestId('event-start')).toHaveCount(0)
-    await expect(event('Current meeting').getByRole('img', { name: 'Recording', exact: true })).toBeVisible()
-    await event('Current meeting').getByTestId('event-details').click()
-    await details.getByRole('button', { name: 'Open note', exact: true }).click()
+    await expect(page.getByTestId('new-note')).toHaveCount(0)
+    await page.getByTestId('recording-return').click()
     expect(await routeOf(page)).toBe(`/note/${current}`)
     await page.getByTestId('note-stop').click()
     await page.getByTestId('nav-home').click()
-    await expect(page.getByTestId('event-start')).toHaveCount(0)
+    await expect(page.getByTestId('new-note')).toBeVisible()
   } finally { await app.close() }
 })
 
@@ -211,7 +181,7 @@ test('no meetings yet: plain words and one button', async () => {
   } finally { await app.close() }
 })
 
-for (const state of ['default', 'live', 'resume'] as const) test(`Home keeps the ${state} recording label when Agenda closes`, async ({}, testInfo) => {
+for (const state of ['default', 'live', 'resume'] as const) test(`Home shows the ${state} recording label at full width`, async ({}, testInfo) => {
   const { app, page } = await launch()
   try {
     const title = 'Quarterly planning with the customer success and product teams'
@@ -230,43 +200,24 @@ for (const state of ['default', 'live', 'resume'] as const) test(`Home keeps the
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
     await expect(page.getByTestId('past-note')).toHaveCount(6)
-    await expect(page.getByTestId('event').filter({ hasText: title })).toBeVisible()
     const button = page.getByTestId('new-note')
     const expected = state === 'live' ? `Take notes · ${title}` : state === 'resume' ? 'Resume recording' : 'Record'
-    for (const agenda of ['open', 'hidden'] as const) {
-      if (agenda === 'hidden') {
-        await page.getByRole('button', { name: 'Hide Agenda' }).click()
-        await page.mouse.move(720, 40)
-        await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeHidden()
-      }
-      await expect(button).toHaveText(expected)
-      await expect(button).toHaveAccessibleName(expected)
-      await expect(button).toHaveAttribute('title', expected)
-      if (state === 'live') expect(await button.locator('.recording-label').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
-      for (const theme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
-        await page.screenshot({ path: testInfo.outputPath(`home-record-${state}-agenda-${agenda}-${theme}.png`) })
-      }
+    await expect(button).toHaveText(expected)
+    await expect(button).toHaveAccessibleName(expected)
+    await expect(button).toHaveAttribute('title', expected)
+    if (state === 'live') expect(await button.locator('.recording-label').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+      await page.screenshot({ path: testInfo.outputPath(`home-record-${state}-${theme}.png`) })
     }
   } finally { await app.close() }
 })
 
-test('Home remembers a hidden Agenda after relaunch and keeps the recording menu available', async () => {
-  const env = { YOGURT_FAKE_CALENDAR: 'notDetermined' }
-  const first = await launch(env)
+test('Home keeps the recording menu without calendar access, and the Agenda shortcut opens Upcoming', async () => {
+  const { app, page } = await launch({ YOGURT_FAKE_CALENDAR: 'notDetermined' })
   try {
-    await expect(first.page.getByTestId('calendar-off')).toBeVisible()
-    const list = first.page.locator('.native-home .native-library')
-    const width = await list.evaluate(el => el.clientWidth)
-    await first.page.getByRole('button', { name: 'Hide Agenda' }).click()
-    await expect(first.page.getByRole('complementary', { name: 'Agenda' })).toHaveCount(0)
-    await expect.poll(() => list.evaluate(el => el.clientWidth)).toBeGreaterThan(width)
-  } finally { await first.app.close() }
-  const { app, page } = await launch(env, first.userData)
-  try {
-    const toggle = page.locator('#home-agenda-toggle')
-    await expect(toggle).toHaveAccessibleName('Show Agenda')
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('#home-agenda-toggle')).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Agenda' })).toHaveCount(0)
     const record = page.locator('#workspace-actions').getByTestId('new-note')
     await expect(record).toHaveAccessibleName('Record')
     await expect(record.locator('.recording-label')).toHaveText('Record')
@@ -274,38 +225,14 @@ test('Home remembers a hidden Agenda after relaunch and keeps the recording menu
     await page.getByTestId('recording-choices').click()
     await expect(page.getByTestId('recording-unattached')).toBeVisible()
     await page.keyboard.press('Escape')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await toggle.click()
-    const connect = page.getByTestId('calendar-off').getByRole('button')
-    await expect(connect).toBeVisible()
-    await connect.focus()
     const mac = await page.evaluate(() => window.yogurt.os === 'darwin')
-    await expect(toggle).toHaveAttribute('aria-keyshortcuts', mac ? 'Control+Meta+A' : 'Control+Shift+A')
     await page.keyboard.press(mac ? 'Control+Meta+a' : 'Control+Shift+a')
-    await expect(toggle).toBeFocused()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByTestId('calendar-off')).toHaveCount(0)
-
-    // With the left sidebar open, a 720px window puts Agenda below the list.
-    const win = await app.browserWindow(page)
-    await win.evaluate(w => w.setContentSize(720, 650))
-    const expand = page.getByTestId('sidebar-expand')
-    await expect(expand).toBeVisible()
-    await expand.click()
-    const list = page.locator('.native-home .native-library')
-    const height = await list.evaluate(el => el.clientHeight)
-    await toggle.click()
-    const agenda = page.getByRole('complementary', { name: 'Agenda' })
-    await expect(agenda).toBeVisible()
-    const above = (await list.boundingBox())!, below = (await agenda.boundingBox())!
-    expect(below.y).toBeCloseTo(above.y + above.height, 0)
-    expect(below.height).toBe(200)
-    await toggle.click()
-    await expect.poll(() => list.evaluate(el => el.clientHeight)).toBe(height)
+    await expect(page.getByTestId('upcoming-page')).toBeVisible()
+    await expect(page.getByTestId('cal-off')).toBeVisible()
   } finally { await app.close() }
 })
 
-test('meeting rows fill a laptop pane and stay centred in their own column through Agenda motion', async () => {
+test('meeting rows fill a laptop pane and stay centred in their own column', async () => {
   const { app, page } = await launch()
   try {
     await fake(app, 'manyMeetings', 2)
@@ -327,10 +254,8 @@ test('meeting rows fill a laptop pane and stay centred in their own column throu
         const rail = (width >= 1040 ? Math.round(Math.min(340, Math.max(272, width * .236)) + 27) : 0)
         await expect.poll(() => page.locator('.workspace-rail-gap').evaluate(el => el.getBoundingClientRect().width)).toBe(rail)
         const result = await row.evaluate(async card => {
-          const home = card.closest<HTMLElement>('.native-home')!
           const list = card.closest<HTMLElement>('.native-library')!
           const hover = card.closest('.native-meeting-row')!
-          const toggle = document.getElementById('home-agenda-toggle')!
           const heading = list.querySelector('.library-page-heading')!, day = list.querySelector('[data-testid="past-day"]')!
           let error = 0
           function measure() {
@@ -346,26 +271,14 @@ test('meeting rows fill a laptop pane and stay centred in their own column throu
               error = Math.max(error, Math.abs(box.left - row.left - 8), Math.abs(row.right - box.right - 8))
             }
           }
-          const listWidths = [list.getBoundingClientRect().width]
           measure()
-          for (const open of [false, true]) {
-            toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
-            // The 200 ms UI timer and the grid transition can finish on different frames.
-            do {
-              await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-              measure()
-            } while (home.dataset.agendaMotion === 'true' || home.getAnimations().length > 0)
-            if (toggle.getAttribute('aria-expanded') !== String(open)) throw new Error('Agenda did not toggle')
-            listWidths.push(list.getBoundingClientRect().width)
-          }
-          return { error, listWidths }
+          return { error, listWidths: [list.getBoundingClientRect().width] }
         })
         // clientWidth rounds fractional grid widths to whole pixels at intermediate frames.
         expect(result.error, `${direction}, ${width}px window / ${sidebar}px sidebar`).toBeLessThan(1)
         // the page is a card beside the sidebar: 18px from the window's edge once the sidebar is hidden, 14px from the far edge when no rail takes that side
         const pane = width - sidebar - rail - (sidebar ? 0 : 18) - (rail ? 0 : 14)
-        const agenda = pane <= 520 ? 0 : pane <= 700 ? 235 : 270
-        expect(result.listWidths).toEqual([pane - agenda, pane, pane - agenda])
+        expect(result.listWidths).toEqual([pane])
       }
     }
   } finally { await app.close() }
@@ -430,10 +343,9 @@ test('wide Home with both sidebars hidden in light and dark', async ({}, testInf
     await expect(page.getByTestId('past-note-folder').first()).toHaveText('Acme')
     await expect(page.locator('.library-load')).toHaveAttribute('data-loading-phase', 'ready')
     const sidebar = page.getByRole('complementary', { name: 'Main navigation' })
-    const agenda = page.getByRole('complementary', { name: 'Agenda' })
     const search = page.getByRole('button', { name: 'Search meetings', exact: true })
     await expect(sidebar).toBeVisible()
-    await expect(agenda.getByTestId('event').first()).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Agenda' })).toHaveCount(0)
     await expect(search).toBeHidden()
     await page.screenshot({ path: testInfo.outputPath('home-wide-1440-light-sidebars-open.png') })
     await page.getByTestId('sidebar-collapse').click()
@@ -446,9 +358,6 @@ test('wide Home with both sidebars hidden in light and dark', async ({}, testInf
     await expect(page.getByTestId('search-result').first()).toContainText('Budget review')
     await page.keyboard.press('Escape')
     await expect(search).toBeFocused()
-    await page.getByRole('button', { name: 'Hide Agenda' }).click()
-    await page.mouse.move(720, 40)
-    await expect(agenda).toBeHidden()
     await expect(search).toBeVisible()
     await expect(page.getByTestId('new-note')).toHaveText('Record')
     // the Inbox rail is the third side panel; rows reach their full measure once it is folded too
@@ -491,25 +400,26 @@ test('a wide folder page centres its heading and empty state on the same measure
   } finally { await app.close() }
 })
 
-test('calendar not asked yet: one button asks, then the meetings show', async () => {
+test('calendar not asked yet: one button on Upcoming asks, then the meetings show', async () => {
   const { app, page } = await launch({ YOGURT_FAKE_CALENDAR: 'notDetermined' })
   try {
-    const off = page.getByTestId('calendar-off')
+    await page.getByTestId('nav-upcoming').click()
+    const off = page.getByTestId('cal-off')
     await expect(off).toBeVisible()
     await expect(off.getByRole('button')).toHaveCount(1)
     await off.getByRole('button').click()
-    await expect(page.getByTestId('coming-up').getByTestId('event').filter({ hasText: 'Team standup' })).toBeVisible()
+    await expect(off).toHaveCount(0)
+    await expect(page.getByTestId('upcoming-day').first().getByTestId('cal-event').filter({ hasText: 'Team standup' })).toBeVisible()
   } finally { await app.close() }
 })
 
-test('calendar access turned off: the one button opens the Mac settings', async () => {
+test('calendar access turned off: the one button on Upcoming opens the Mac settings', async () => {
   const { app, page } = await launch({ YOGURT_FAKE_CALENDAR: 'denied' })
   try {
-    const off = page.getByTestId('calendar-off')
+    await page.getByTestId('nav-upcoming').click()
+    const off = page.getByTestId('cal-off')
     await expect(off).toBeVisible()
-    await page.getByRole('button', { name: 'Hide Agenda' }).click()
-    await page.getByRole('button', { name: 'Show Agenda' }).click()
-    await expect(off.getByRole('button')).toHaveAccessibleName('Open System Settings')
+    await expect(off.getByRole('button')).toHaveAccessibleName('Connect calendar')
     await expect(off.getByRole('button')).toHaveCount(1)
     await off.getByRole('button').click()
     await expect.poll(async () => (await fake<{ settingsOpened: number }>(app, 'main')).settingsOpened).toBe(1)
@@ -537,7 +447,6 @@ for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: theme === 'dark' ? 'reduce' : 'no-preference' })
       await expect(page.getByTestId('past-note').first()).toBeVisible()
       expect(await page.getByTestId('past-note').count()).toBeLessThan(61)
-      await page.getByRole('button', { name: 'Hide Agenda' }).click()
       if (theme === 'dark') await openFromCorner(page, 'nav-trash')
 
       const jump = async (query: string) => {
@@ -574,13 +483,10 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(heading).toHaveCSS('outline-style', 'none')
       await expect(library.getByText(/^No meetings on /)).toHaveCount(0)
-      const agenda = page.getByRole('complementary', { name: 'Agenda' })
-      await expect(agenda.getByRole('button', { name: 'Tuesday, November 12', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await page.getByTestId('home').screenshot({ path: testInfo.outputPath(`meeting-date-jump-${theme}.png`) })
 
       await jump('November 10, 2024')
       await expect(heading).toBeFocused()
-      await expect(agenda.getByRole('button', { name: 'Sunday, November 10', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await jump('November 11, 2023')
       const oldest = date(2 * (61 - rows.length)).toDateString()
       await expect(library.locator(`[data-row-heading="${oldest}"]`)).toBeFocused()
@@ -588,13 +494,11 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(library.getByText(/^No meetings on /)).toHaveCount(0)
 
       await jump('December 12')
-      await expect(agenda.getByRole('button', { name: 'Saturday, December 12', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await expect.poll(() => library.evaluate(el => el.scrollTop)).toBe(0)
       await expect(library.getByRole('heading', { name: 'Your meetings', exact: true })).toBeFocused()
 
       await library.focus()
       await jump('December 13')
-      await expect(agenda.getByRole('button', { name: 'Sunday, December 13', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await expect(library).toBeFocused()
       expect(await library.evaluate(el => el.scrollTop)).toBe(0)
     } finally { db.close(); await app.close() }
@@ -801,10 +705,9 @@ test('workspace navigation stays usable with the sidebar closed; nothing in it i
     await page.keyboard.press('Escape')
     await page.getByTestId('nav-home').click()
     await expect(page.getByTestId('past-note')).toHaveCount(4)
-    await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()
     await page.reload()
     await expect(page.getByTestId('home')).toBeVisible()
-    await expect(page.getByRole('complementary', { name: 'Agenda' })).toBeVisible()
+    await expect(page.getByTestId('past-note')).toHaveCount(4)
   } finally { await app.close() }
 })
 
@@ -922,7 +825,7 @@ test('agenda detail cards support keyboard entry, dismissal and return focus wit
   } finally { await app.close() }
 })
 
-test('each agenda day shows only its own meetings, once, even when a meeting is on two calendars', async () => {
+test('each Upcoming day shows only its own meetings, once, even when a meeting is on two calendars', async () => {
   const { app, page } = await launch()
   try {
     const day = (offset: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + offset); d.setHours(hour, 0, 0, 0); return d }
@@ -937,25 +840,14 @@ test('each agenda day shows only its own meetings, once, even when a meeting is 
       on(2, 9, 'Vendor call'), on(2, 9, 'Vendor call', 'Shared'), on(2, 11, 'Dedupe review'), on(2, 11, 'Dedupe review', 'Shared'),
     ])
     await page.reload()
-    const titles = page.getByTestId('coming-up').locator('.agenda-title')
-    const expectDay = async (list: string[]) => {
-      await expect(titles).toHaveText(list)
-      // and it stays that way: no rows from another day linger once the list settles
-      await page.waitForTimeout(300)
-      await expect(titles).toHaveText(list)
-    }
-    const today = ['Standup', 'Speed round'], tomorrow = ['Swimming', 'Standup', 'Lunch'], after = ['Vendor call', 'Dedupe review']
-    await expectDay(today)
-    await selectUpcomingAgendaDay(page, 1)
-    await expectDay(tomorrow)
-    await selectUpcomingAgendaDay(page, 2)
-    await expectDay(after)
-    await selectUpcomingAgendaDay(page, 1)
-    await expectDay(tomorrow)
-    await page.locator('.agenda-header').getByRole('button', { name: 'Today', exact: true }).click()
-    await expectDay(today)
-    // a day picked on the week strip (tomorrow is on it unless today is Saturday)
-    const strip = page.getByRole('button', { name: day(1, 12).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), exact: true })
-    if (await strip.count()) { await strip.click(); await expectDay(tomorrow) }
+    await page.getByTestId('nav-upcoming').click()
+    const titles = (offset: number) => page.getByTestId('upcoming-day').nth(offset).locator('.cal-event-title')
+    await expect(titles(0)).toHaveText(['Standup', 'Speed round'])
+    await expect(titles(1)).toHaveText(['Swimming', 'Standup', 'Lunch'])
+    await expect(titles(2)).toHaveText(['Vendor call', 'Dedupe review'])
+    // and it stays that way: no rows from another day linger once the list settles
+    await page.waitForTimeout(300)
+    await expect(titles(0)).toHaveText(['Standup', 'Speed round'])
+    await expect(titles(1)).toHaveText(['Swimming', 'Standup', 'Lunch'])
   } finally { await app.close() }
 })

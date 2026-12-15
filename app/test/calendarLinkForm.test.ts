@@ -93,7 +93,7 @@ it('uses the same keyboard dismissal in setup while keeping its existing extra a
 })
 it.each([false,true])('restores Add focus after collapse and retains the mounted form (link platform %s)',async link=>{
  const view={status:'granted',calendars:[{id:'work',name:'Work',source:'Calendar',enabled:true}],hideEventsWithoutCallLink:false}
- vi.stubGlobal('window',{yogurt:{capabilities:{calendarLink:link},calendar:{list:async()=>view}},addEventListener:vi.fn(),removeEventListener:vi.fn()})
+ vi.stubGlobal('window',{yogurt:{capabilities:{calendarLink:link},calendar:{list:async()=>view,onChange:()=>()=>{}}},addEventListener:vi.fn(),removeEventListener:vi.fn()})
  const h=harness(CalendarSettings);await Promise.resolve();h.run()
  h.get('calendar-link-add').props.onClick();h.run();expect(h.get('calendar-link-add').props['aria-expanded']).toBe(true)
  expect(h.type(CalendarLinkForm).props.autoFocus).toBe(true)
@@ -110,7 +110,7 @@ it.each([false,true])('restores Add focus after collapse and retains the mounted
 })
 it.each(['win32', 'linux'])('keeps focus on Meetings when an empty calendar form appears in Settings on %s', async platform => {
  const view = { status: 'notDetermined', calendars: [], hideEventsWithoutCallLink: false }
- vi.stubGlobal('window', { yogurt: { capabilities: capabilities(platform), calendar: { list: async () => view } }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+ vi.stubGlobal('window', { yogurt: { capabilities: capabilities(platform), calendar: { list: async () => view, onChange: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
  let connect = false
  const settings = harness(() => CalendarSettings({ connect }))
  await Promise.resolve()
@@ -140,7 +140,7 @@ it('translates the shorter instruction, validation and privacy line in all local
 it.each([false,true])('keeps per-calendar controls without a bulk disconnect (link-only %s)',async link=>{
  const view={status:'granted',calendars:[{id:'link:sample',name:'Team calendar',source:'calendar.example.com',enabled:true,link:true}],hideEventsWithoutCallLink:false}
  const setEnabled=vi.fn(async()=>true),removeLink=vi.fn(async()=>true)
- vi.stubGlobal('window',{yogurt:{capabilities:{calendarLink:link},calendar:{list:async()=>view,setEnabled,removeLink}},addEventListener:vi.fn(),removeEventListener:vi.fn()})
+ vi.stubGlobal('window',{yogurt:{capabilities:{calendarLink:link},calendar:{list:async()=>view,setEnabled,removeLink,onChange:()=>()=>{}}},addEventListener:vi.fn(),removeEventListener:vi.fn()})
  const h=harness(CalendarSettings);await Promise.resolve();h.run()
  expect(h.get('calendar-disconnect')).toBeUndefined();expect(h.get('calendar-disconnect-all')).toBeUndefined()
  expect(h.all().some(e=>e.props.children==='Add a calendar by link')).toBe(true)
@@ -156,7 +156,7 @@ it('keeps other calendars enabled while one saves and rolls back only the failed
  const view={status:'granted',calendars:['Work','Community'].map((name,i)=>({id:String(i),name,source:'Calendar',enabled:true})),hideEventsWithoutCallLink:false}
  const setEnabled=vi.fn((id:string)=>id==='0'?new Promise<boolean>((_,no)=>{reject=no}):Promise.resolve(true))
  const list=vi.fn(async()=>view)
- vi.stubGlobal('window',{yogurt:{capabilities:{},calendar:{list,setEnabled}},addEventListener:vi.fn(),removeEventListener:vi.fn()})
+ vi.stubGlobal('window',{yogurt:{capabilities:{},calendar:{list,setEnabled,onChange:()=>()=>{}}},addEventListener:vi.fn(),removeEventListener:vi.fn()})
  const h=harness(CalendarSettings);await Promise.resolve();h.run()
  const choices=()=>h.all().filter(e=>e.type===Checkbox)
  choices()[0].props.onChange({target:{checked:false}});h.run()

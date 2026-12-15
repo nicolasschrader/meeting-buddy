@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { ChevronLeft, ChevronRight } from '../components/Icons'
 import { InlineError } from '../components/InlineError'
 import { Segmented } from '../components/Tasks'
@@ -50,13 +51,14 @@ export function Calendar() {
             : new Date(anchor).toLocaleDateString(lang, mode === 'month' ? { year: 'numeric' } : { dateStyle: 'long' })}</p>
         </div>
         <div className="buddy-head-actions">
+          <CalendarPicker />
           <Segmented label={t('View')} layoutId="calendar-mode" value={mode} onChange={setMode} options={CALENDAR_MODES.map(m => ({ value: m, label: modeLabel(m) }))} />
           <button type="button" className="ghost-btn workspace-icon" data-testid="calendar-earlier" aria-label={t('Earlier')} title={t('Earlier')} onClick={() => setAnchor(a => stepAnchor(mode, a, -1))}><ChevronLeft size={15} className="rtl:-scale-x-100" /></button>
           <button type="button" className="workspace-button" data-testid="calendar-today" disabled={showsToday && (mode !== 'day' || anchor === today)} onClick={() => setAnchor(today)}>{t('Today')}</button>
           <button type="button" className="ghost-btn workspace-icon" data-testid="calendar-later" aria-label={t('Later')} title={t('Later')} onClick={() => setAnchor(a => stepAnchor(mode, a, 1))}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
-      <CalendarOff status={cal.status} />
+      <CalendarOff status={cal.status} reload={cal.reload} />
       {cal.failed && <InlineError testId="calendar-read-error" className="mt-3" retry={cal.reload} />}
       {mode === 'month'
         ? <MonthGrid days={range.days} month={new Date(anchor).getMonth()} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} openDay={day => { setAnchor(day); setMode('day') }} />
@@ -101,11 +103,9 @@ function TimeGrid({ days, today, entries, isDone, toggle, ready }: GridProps & {
     <div className="cal-hours-scroll" ref={scroller}><div className="cal-hours">
       <div className="cal-gutter" aria-hidden="true">{Array.from({ length: 23 }, (_, h) => <span key={h} style={{ top: (h + 1) * HOUR }}>{timeOf(new Date(2000, 0, 1, h + 1).getTime())}</span>)}</div>
       {days.map(day => <div key={day} className="cal-day" data-testid="calendar-day" data-today={day === today || undefined}>
-        {placed[days.indexOf(day)].map((p, i) => {
-          // side by side, each over the free lanes to its right; three or more in a week, or in a narrow column (buddy.css), they
-          // stack a little offset, a later start on top
+        {placed[days.indexOf(day)].map(p => {
           const height = p.height * HOUR / 60 - 2
-          const style = { top: p.top * HOUR / 60, height, '--lane': p.lane, '--lanes': p.lanes, '--span': p.span, '--depth': p.depth, '--stack': p.lanes >= 3 && days.length > 1 ? 1 : 0, zIndex: i + 1 } as CSSProperties
+          const style = { top: p.top * HOUR / 60, height, '--lane': p.lane, '--lanes': p.lanes, '--span': p.span } as CSSProperties
           const e = p.item
           return e.kind === 'event' ? <EventCard key={`e:${e.event.id}`} event={e.event} variant={height < 38 ? 'chip' : 'grid'} style={style} />
             : <TaskCard key={`t:${e.task.id}`} task={e.task} done={isDone(e.task)} toggle={toggle} style={style} />

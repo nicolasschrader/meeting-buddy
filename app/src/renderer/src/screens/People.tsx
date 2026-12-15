@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FavoriteToggle } from './Favorites'
-import { LineContacts } from '../components/Icons'
+import { ContactsConnect } from '../components/ContactsConnect'
+import { ExternalLink, LineContacts } from '../components/Icons'
 import { ReadError } from '../components/InlineError'
 import { PersonDetails, useRead } from '../components/Peek'
 import { toasts } from '../components/TrashToast'
@@ -9,6 +10,17 @@ import { routeOf } from '../../../shared/links'
 import { initials } from '../../../shared/people'
 import { t } from '../../../shared/i18n'
 import type { PersonCard, PersonPatch, PersonView } from '../../../shared/types'
+
+function SourceChip({ source }: Pick<PersonCard, 'source'>) {
+  if (!source || source === 'meeting') return null
+  return <span className="buddy-chip buddy-tint">{({ macos: 'Contacts', hubspot: 'HubSpot', attio: 'Attio' })[source]}</span>
+}
+
+function RecordLink({ person }: { person: PersonCard | PersonView }) {
+  if (!person.externalUrl) return null
+  return <a className="ghost-btn person-record" href={person.externalUrl} target="_blank" rel="noopener noreferrer"
+    aria-label={`Open ${person.name} in CRM`} title="Open in CRM"><ExternalLink size={14} /></a>
+}
 
 /** Everyone met: attendees and task owners as cards, most meetings first; a card with an address opens that person's page */
 export function People({ go }: { go: (route: string) => void }) {
@@ -22,26 +34,33 @@ export function People({ go }: { go: (route: string) => void }) {
   useEffect(() => {
     load()
     const off = window.yogurt.meetings.onChange(load)
-    return () => { seq.current++; off() }
+    const offContacts = window.yogurt.contacts.onChange(load)
+    return () => { seq.current++; off(); offContacts() }
   }, [load])
   if (failed && !people) return <ReadError testId="people-read-error" retry={load} />
   const nameless = people?.some((p) => !p.email)
   return <div className="buddy-screen notes-screen" data-testid="people-page">
     <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
-      <header className="buddy-head"><h1 data-testid="people-heading">{t('People')}</h1></header>
+      <header className="buddy-head"><h1 data-testid="people-heading">{t('People')}</h1>
+        <div className="buddy-head-actions"><ContactsConnect /></div>
+      </header>
       {!people ? <div className="notes-grid" aria-busy="true" data-testid="people-loading">
         {[0, 1, 2].map((i) => <div key={i} className="notes-card" aria-hidden="true"><span className="loading-bar" style={{ width: 120 }} /><span className="loading-bar" style={{ width: '60%' }} /></div>)}
       </div>
         : !people.length ? <LibraryEmpty testId="people-empty" icon={<LineContacts size={24} aria-hidden="true" />} title={t('No people yet')}
-          description={t('The people in your meetings show up here, with what you have open with them.')} />
+          description={t('The people in your meetings show up here, with what you have open with them.')}><ContactsConnect empty /></LibraryEmpty>
         : <ul className="notes-grid people-grid" aria-label={t('People')}>
           {people.map((p, i) => {
+            const subtitle = [p.role, p.company ?? p.domain].filter(Boolean).join(' · ')
             const body = <>
               <span className="person-avatar" aria-hidden="true">{initials(p.name)}</span>
               <span className="person-card-text">
                 <span className="notes-card-title">{p.name}</span>
-                <span className="person-card-sub">{[p.role, p.company ?? p.domain].filter(Boolean).join(' · ') || p.email || t('No email address')}</span>
+                <span className="person-card-sub">{subtitle || (p.email
+                  ? <>{p.email.slice(0, p.email.indexOf('@') + 1)}<wbr />{p.email.slice(p.email.indexOf('@') + 1)}</>
+                  : t('No email address'))}</span>
                 <span className="notes-card-chips">
+                  <SourceChip source={p.source} />
                   <span className="buddy-chip quiet">{t('{count} meetings', { count: p.meetings })}</span>
                   {!!p.openTasks && <span className="buddy-chip quiet">{t('{count} open tasks', { count: p.openTasks })}</span>}
                 </span>
@@ -50,6 +69,7 @@ export function People({ go }: { go: (route: string) => void }) {
             return <li key={p.email ?? `name:${p.name}:${i}`}>
               {p.email ? <button type="button" className="notes-card person-card" data-testid="person-card" onClick={() => go(routeOf({ kind: 'person', id: p.email! }))}>{body}</button>
                 : <div className="notes-card person-card" data-testid="person-card" data-linkable="false">{body}</div>}
+              <RecordLink person={p} />
             </li>
           })}
         </ul>}
@@ -74,6 +94,7 @@ export function Person({ email, go }: { email: string; go: (route: string) => vo
       <header className="buddy-head person-head">
         <span className="person-avatar large" aria-hidden="true">{initials(person.name)}</span>
         <span><h1 data-testid="person-name">{person.name}</h1><span className="person-card-sub">{person.email}</span></span>
+        <SourceChip source={person.source} /><RecordLink person={person} />
         <FavoriteToggle kind="person" id={person.email} on={person.favoritedAt != null} onChange={read.retry} testId="person-favorite" />
       </header>
       <div className="person-fields">

@@ -231,7 +231,8 @@ test('localized recording actions leave room for a long folder title at the smal
         split: button.closest('.recording-split')!.getBoundingClientRect().toJSON(),
       }))
       expect(split.x + split.width / 2).toBeCloseTo(card.x + card.width / 2, 0)
-      expect(card.y + card.height - split.y - split.height).toBeCloseTo(25, 0)
+      // the pill is the dock now, 18px up from the card's edge, plus the card's own 1px border
+      expect(card.y + card.height - split.y - split.height).toBeCloseTo(19, 0)
       expect(split.width).toBeLessThanOrEqual(276)
       expect(await action.locator('.recording-label').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
       await expect(action).toHaveAttribute('title', new RegExp(title.trim()))

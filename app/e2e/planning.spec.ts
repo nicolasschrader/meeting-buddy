@@ -181,9 +181,9 @@ test('Upcoming and Calendar show a week of 30 events in their calendars’ colou
     expect(Date.now() - started).toBeLessThan(3000)
     await expect(page.getByTestId('calendar-now')).toHaveCount(1)
     const [boxA, boxB] = [(await grid.getByTestId('cal-event').filter({ hasText: 'Overlap A' }).boundingBox())!, (await grid.getByTestId('cal-event').filter({ hasText: 'Overlap B' }).boundingBox())!]
-    // a day column this narrow stacks the overlap, the later start a step further in and on top, each card wide enough to read
-    expect(boxB.x - boxA.x).toBeGreaterThan(4)
-    expect(boxB.width).toBeGreaterThan(60)
+    // the overlap shares its day column side by side, each in its own lane of equal width, the later start lower
+    expect(boxB.x).toBeGreaterThanOrEqual(boxA.x + boxA.width)
+    expect(Math.abs(boxB.width - boxA.width)).toBeLessThan(1)
     expect(boxB.y).toBeGreaterThan(boxA.y)
     // a week away and back is read again without delay (the range is kept), and still smooth: no frame over 200 ms while it renders
     const longest = await page.evaluate(async () => {
@@ -224,12 +224,12 @@ test('Upcoming and Calendar show a week of 30 events in their calendars’ colou
     await page.getByTestId('nav-calendar').click()
     await expect(grid.getByTestId('cal-event').filter({ hasText: 'Overlap A' })).not.toHaveAttribute('data-noted', 'true')
 
-    // a week at 1100 with the Inbox open: day columns too narrow for a title show the start instead
+    // a week at 1100 with the Inbox open: narrow day columns keep the title, its full text in the tooltip
     await size(app, 1100)
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1100)
     const tight = grid.getByTestId('cal-event').filter({ hasText: 'Meeting 1' }).first()
-    await expect(tight.locator('.cal-event-clock')).toBeVisible()
-    await expect(tight.locator('.cal-event-title')).toBeHidden()
+    await expect(tight.locator('.cal-event-clock')).toHaveCount(0)
+    await expect(tight.locator('.cal-event-title')).toBeVisible()
     await expect(tight).toHaveAttribute('title', /Meeting 1/)
     await size(app, 1440)
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440)

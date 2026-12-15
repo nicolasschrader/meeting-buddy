@@ -5,7 +5,7 @@ import { eventIds, type CalEvent } from './calendar'
 import { matchSearchPeople, uniqueSearchPeople } from '../shared/searchPeople'
 import { oneEdit, parseSearchQuery, searchWords, type SearchOptions } from '../shared/searchQuery'
 import { echoConfidence } from './asr/echo'
-import { backfillPeople, rememberPeople, resolvePeople, searchPeopleIndex } from './people'
+import { backfillPeople, contactSource, rememberPeople, resolvePeople, searchPeopleIndex, upsertContacts, type ContactRecord, type SyncedSource } from './people'
 import { attendeeMembership, companyDomain, isRoom, matchingOwnEmail, normalizedEmail, personEmail, sameAttendeeMembership } from '../shared/people'
 import type { MeetingSearch, SearchResult } from '../shared/types'
 import type { FolderSuggestionRecord } from '../shared/folderSuggestion'
@@ -505,6 +505,10 @@ ${NOTES_INDEX}
     // (deleted = 1) with the time it went there, so every build, older ones too, already leaves it out and never purges it
     this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS meeting_tasks_anchor ON meeting_tasks(meeting_id, anchor) WHERE anchor IS NOT NULL;
       CREATE INDEX IF NOT EXISTS meeting_tasks_due ON meeting_tasks(due_at) WHERE done = 0`)
+    // Apple Reminders sync (reminders/sync.ts): which reminder is which task, and both as last synced. No foreign key and no
+    // trigger: a task row deleted for good leaves its row here, so the sync removes its reminder instead of importing it
+    this.db.exec(`CREATE TABLE IF NOT EXISTS reminder_links (task_id TEXT PRIMARY KEY, reminder_id TEXT NOT NULL UNIQUE, list TEXT NOT NULL,
+      task_state TEXT NOT NULL, reminder_state TEXT NOT NULL, synced_at INTEGER NOT NULL)`)
     // after the task columns: its task triggers name them
     companionTables(this.db)
     // tasks hidden while typing that a quit never purged (a crash)
@@ -524,7 +528,8 @@ ${NOTES_INDEX}
     }
     // Everything linkable: a person's own fields, and the links a note's mentions make (its backlinks are a lookup by target)
     const peopleCols = (this.db.prepare('PRAGMA table_info(people)').all() as Row[]).map((r) => String(r.name))
-    for (const [name, type] of [['company', 'TEXT'], ['role', 'TEXT'], ['phone', 'TEXT'], ['notes_md', 'TEXT'], ['favorited_at', 'INTEGER']]) {
+    // source, external_id, external_url: a contact synced from the Mac's Contacts or a CRM (contacts/), null for one only met
+    for (const [name, type] of [['company', 'TEXT'], ['role', 'TEXT'], ['phone', 'TEXT'], ['notes_md', 'TEXT'], ['favorited_at', 'INTEGER'], ['source', 'TEXT'], ['external_id', 'TEXT'], ['external_url', 'TEXT']]) {
       if (!peopleCols.includes(name)) this.db.exec(`ALTER TABLE people ADD COLUMN ${name} ${type}`)
     }
     this.db.exec(`CREATE TABLE IF NOT EXISTS meeting_links (
@@ -964,7 +969,7 @@ ${NOTES_INDEX}
   // ---------- people ----------
   /** Everyone met (attendees, by the search's identity) and every task owner with an address, most meetings first */
   peopleList(): PersonCard[] {
-    const fields = new Map((this.db.prepare('SELECT email, company, role FROM people').all() as Row[]).map((r) => [String(r.email), r]))
+    const fields = new Map((this.db.prepare('SELECT email, company, role, source, external_url FROM people').all() as Row[]).map((r) => [String(r.email), r]))
     // open tasks with someone, as their page counts them: theirs by address, and those of the meetings they were at
     const open = this.tasks({ done: false }), together = new Map<string, Set<string>>()
     const add = (email: string, id: string) => { if (!together.has(email)) together.set(email, new Set()); together.get(email)!.add(id) }
@@ -977,12 +982,17 @@ ${NOTES_INDEX}
     }
     const card = (p: Person, meetings: number): PersonCard => {
       const email = p.email?.trim() ? personEmail(p.email) : null, f = email ? fields.get(email) : undefined
-      return { email, name: p.name.trim() || email || '', company: f?.company == null ? null : String(f.company), role: f?.role == null ? null : String(f.role), domain: companyDomain(p) || null, meetings, openTasks: email ? together.get(email)?.size ?? 0 : 0 }
+      return { email, name: p.name.trim() || email || '', company: f?.company == null ? null : String(f.company), role: f?.role == null ? null : String(f.role), domain: companyDomain(p) || null, meetings, openTasks: email ? together.get(email)?.size ?? 0 : 0,
+        source: contactSource(f?.source), externalUrl: f?.external_url == null ? null : String(f.external_url) }
     }
     const out = Array.from(searchPeopleIndex(this.db).meetingCounts, ([p, n]) => card(p, n))
     const listed = new Set(out.map((p) => p.email).filter(Boolean))
     const owners = (this.db.prepare('SELECT DISTINCT lower(email) AS email, owner FROM meeting_tasks WHERE email IS NOT NULL AND deleted = 0 AND trashed_at IS NULL').all() as Row[])
     for (const r of owners) if (!listed.has(String(r.email))) { listed.add(String(r.email)); out.push(card(resolvePeople(this.db, [{ name: r.owner == null ? '' : String(r.owner), email: String(r.email) }])[0], 0)) }
+    // contacts from the Mac or a CRM not met yet, by name (only synced ones: an attendee of a trashed meeting stays out)
+    const contacts = (this.db.prepare('SELECT email FROM people WHERE source IS NOT NULL').all() as Row[]).filter((r) => !listed.has(String(r.email)))
+      .map((r) => card(resolvePeople(this.db, [{ name: '', email: String(r.email) }])[0], 0)).sort((a, b) => a.name.localeCompare(b.name))
+    out.push(...contacts)
     return out.filter((p) => !isRoom(p))
   }
   /** One person by address: their fields, their meetings and notes together, and the open tasks they own or that came from those meetings */
@@ -997,6 +1007,7 @@ ${NOTES_INDEX}
     const tasks = this.tasks({ done: false }).filter((t) => (t.email && personEmail(t.email) === key) || (t.meetingId && together.has(t.meetingId)))
     const text = (v: unknown) => v == null ? null : String(v)
     return { email: key, name, company: text(row?.company), role: text(row?.role), phone: text(row?.phone), notes: text(row?.notes_md) ?? '', domain: companyDomain({ name, email: key }) || null,
+      source: contactSource(row?.source), externalUrl: text(row?.external_url),
       ...(row?.favorited_at == null ? {} : { favoritedAt: Number(row.favorited_at) }),
       meetings: met.map((m) => ({ id: m.id, title: m.title, startedAt: m.startedAt, kind: m.kind ?? 'meeting' })), tasks }
   }
@@ -1013,6 +1024,8 @@ ${NOTES_INDEX}
     }
     return true
   }
+  /** People from the Mac's Contacts or a CRM: new ones added, known ones filled in where empty (contacts/) */
+  upsertContacts(records: ContactRecord[], source: SyncedSource) { return upsertContacts(this.db, records, source) }
   /** Told when typed task lines made, changed or removed tasks (index.ts tells the window) */
   onTasksChanged: () => void = () => {}
 

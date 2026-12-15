@@ -3,6 +3,7 @@ import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { ModelsSettings } from '../components/ModelsSettings'
 import { NotesProviderSettings } from '../components/NotesProviderSettings'
 import { LocalApiSettings } from '../components/LocalApiSettings'
+import { ContactsConnect } from '../components/ContactsConnect'
 import { ConnectionsV2Settings } from '../components/ConnectionsV2Settings'
 import { AgentStatusOverview, AgentsSettings } from './Agents'
 import type { SettingsSection } from '../../../shared/routes'
@@ -422,6 +423,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('dictation', () => <DictationSettings />)}
         {page('connections', () => <>
           <AgentStatusOverview />
+          <ContactsConnect settings />
           <ConnectionsV2Settings />
 
           {onMac() && <PhoneSettings />}

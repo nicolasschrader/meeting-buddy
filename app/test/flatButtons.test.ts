@@ -38,7 +38,9 @@ it('keeps the recording primary a flat fill, with its divider', () => {
   expect(primary.length).toBeGreaterThan(0)
   for (const [, selector, declarations] of primary) expect(declarations, selector).not.toMatch(/box-shadow\s*:(?!\s*none\b)|gradient\(/)
   expect(styles).toMatch(/\.workspace-button\.primary \{[^}]*background-color:var\(--primary\);border-color:transparent;/)
-  expect(styles).toMatch(/\.primary\.recording-chevron \{[^}]*border-inline-start:1px solid #FFFFFF26;/)
+  // one pill: the chevron's divider is the primary's own ink, faded
+  expect(styles).toMatch(/\.primary\.recording-chevron \{[^}]*border-inline-start:1px solid color-mix\(in srgb,var\(--primary-ink\) 32%,transparent\);/)
+  expect(styles).toMatch(/\.recording-split \.workspace-button\.primary \{[^}]*border-radius:var\(--radius-pill\);/)
 })
 
 it('sizes the note header and its loading placeholders from the standard button height', () => {

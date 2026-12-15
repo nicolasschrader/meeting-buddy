@@ -106,10 +106,11 @@ test('both AI stages stay in the toolbar, open below, retry failures and disappe
       for (const control of ['nav-back', 'nav-forward', 'new-note']) {
         await expect(page.getByTestId(control)).toHaveCSS('-webkit-app-region', 'no-drag')
       }
-      // The middle of the flexible breadcrumb must not fall inside any no-drag rectangle.
+      // The middle of the flexible breadcrumb's free part, past Back and Forward, must not fall inside any no-drag rectangle.
       expect(await page.locator('.workspace-breadcrumb').evaluate(el => {
-        const box = el.getBoundingClientRect()
-        const x = box.x + box.width / 2, y = box.y + box.height / 2
+        const box = el.getBoundingClientRect(), history = el.querySelector('.workspace-history')!.getBoundingClientRect()
+        if (box.right - history.right < 8) return false
+        const x = (history.right + box.right) / 2, y = box.y + box.height / 2
         return [...document.querySelectorAll('.workspace *')].every(other => {
           if (getComputedStyle(other).getPropertyValue('-webkit-app-region') !== 'no-drag') return true
           const rect = other.getBoundingClientRect()

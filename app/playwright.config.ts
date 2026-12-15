@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
-import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, mkdtempSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 if (existsSync(join(homedir(), '.yogurt-no-local-e2e'))) {
@@ -17,9 +17,15 @@ process.env.YOGURT_SYSTEM_LANGUAGES ??= 'en-US'
 const toNoon = 12 - new Date().getUTCHours()
 process.env.TZ ??= `Etc/GMT${toNoon > 0 ? '-' : '+'}${Math.abs(toNoon)}`
 
+// Every temporary folder of the run (each app's profile, backups, exports) goes under one root, removed by
+// e2e/teardown.ts: a failed or forgetful spec no longer leaves its folders in $TMPDIR. Made once; the workers and the app
+// inherit it. Short, as sockets are made in the app's profile and macOS allows 104 bytes for a socket's path.
+process.env.YOGURT_E2E_TMP ??= mkdtempSync(join(tmpdir(), 'y'))
+process.env.TMPDIR = process.env.TMP = process.env.TEMP = process.env.YOGURT_E2E_TMP
+
 // CI machines are slower: a test that only passes on its second try is reported as flaky, not hidden
 export default defineConfig({
-  testDir: 'e2e', timeout: 60_000, retries: process.env.CI ? 1 : 0,
+  testDir: 'e2e', globalTeardown: './e2e/teardown.ts', timeout: 60_000, retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['dot']] : 'list',
   testIgnore: process.env.CI ? ['**/zz-*.spec.ts', '**/zz-fixtures/**'] : [],
 })

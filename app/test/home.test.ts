@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readAgendaOpen, saveAgendaOpen } from '../src/renderer/src/agenda'
 import { Home } from '../src/renderer/src/screens/Home'
 import { pickNext } from '../src/shared/comingUp'
 import { loadUpTo } from '../src/renderer/src/paging'
@@ -103,25 +102,18 @@ describe('Go to a meeting day', () => {
   })
 })
 
-describe('Home Agenda', () => {
+describe('Home layout', () => {
   afterEach(() => vi.unstubAllGlobals())
-  it('starts shown and restores the chosen layout when Home remounts', () => {
-    const stored = new Map<string, string>()
+  it('fills the pane with the meeting list, with or without a calendar, and leaves Agenda to Upcoming', () => {
     const capabilities = { calendar: true }
-    vi.stubGlobal('window', {
-      yogurt: { capabilities }, matchMedia: () => ({ matches: true }),
-      localStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) },
-    })
+    vi.stubGlobal('window', { yogurt: { capabilities }, matchMedia: () => ({ matches: true }) })
     const render = () => renderToStaticMarkup(createElement(Home, { open() {}, openSearch() {} }))
-    expect(readAgendaOpen()).toBe(true)
-    expect(render()).toContain('class="native-agenda"')
-    saveAgendaOpen(false)
-    expect(render()).toContain('class="home-agenda-panel" inert=""')
-    expect(render()).not.toContain('class="native-agenda"')
-    saveAgendaOpen(true)
-    expect(render()).toContain('class="native-agenda"')
-    capabilities.calendar = false
-    expect(render()).toContain('native-home no-agenda')
-    expect(render()).not.toContain('id="home-agenda"')
+    for (const calendar of [true, false]) {
+      capabilities.calendar = calendar
+      const html = render()
+      expect(html).toContain('<div data-testid="home" class="native-home">')
+      expect(html).toContain('class="native-library"')
+      expect(html).not.toMatch(/home-agenda|native-agenda|no-agenda|data-agenda-open/)
+    }
   })
 })

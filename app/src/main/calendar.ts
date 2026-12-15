@@ -10,7 +10,8 @@ import { normalizedEmail } from '../shared/people'
 
 /** One meeting on the calendar, times in ms */
 export type CalEvent = { id: string; title: string; start: number; end: number; attendees: Person[]; url: string | null; calendar?: CalendarSource; aliases?: string[]; ownEmail?: string | null; declined?: boolean; solo?: boolean }
-export type CalendarSource = { id: string; name: string; source: string; color?: string }
+/** color: the one events are drawn in (the person's own pick when customColor); ownColor: the calendar's own, under a pick */
+export type CalendarSource = { id: string; name: string; source: string; color?: string; ownColor?: string; customColor?: true }
 export { eventIds, matchesEvent } from '../shared/calendarIdentity'
 /** error: the Mac helper failed, so Yogurt can't tell (not the same as access turned off). unsupported: no calendar on this computer (Windows, Linux) */
 export type CalendarStatus = 'granted' | 'denied' | 'notDetermined' | 'error' | 'unsupported'
@@ -106,21 +107,48 @@ const LINK = /https?:\/\/(?:[\w-]+\.)?(?:zoom\.us|zoomgov\.com|meet\.google\.com
 export const meetingLink = (text: string | undefined | null): string | null => text?.match(LINK)?.[0] ?? null
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
-let calendarSelection = (): Pick<Settings, 'hiddenCalendarIds' | 'hideEventsWithoutCallLink'> => ({})
+let calendarSelection = (): Pick<Settings, 'hiddenCalendarIds' | 'hideEventsWithoutCallLink' | 'calendarColors'> => ({})
 let rememberOwnEmail = (_email: string) => {}
 export const setCalendarOwnEmail = (remember: typeof rememberOwnEmail) => { rememberOwnEmail = remember }
 export const setCalendarSelection = (read: typeof calendarSelection) => { calendarSelection = read }
 
+export const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
+/** each calendar's own colour as last listed: events carry their calendar's colour without listing the calendars again */
+const ownColors = new Map<string, string>()
+/** the calendars were listed once: until then events would come without their calendar's colour (Today or the tray read first at launch) */
+let colorsListed = false
+/** the person's pick for a calendar, else its own colour */
+export function withCalendarColor(c: CalendarSource, picks: Record<string, string> = calendarSelection().calendarColors ?? {}): CalendarSource {
+  const { color, ownColor: _own, customColor: _custom, ...rest } = c
+  const pick = picks[c.id]
+  if (!isHexColor(pick)) return { ...rest, ...(color ? { color } : {}) }
+  return { ...rest, color: pick, ...(color ? { ownColor: color } : {}), customColor: true }
+}
+/** events in their calendar's colour (the person's pick first); a calendar with neither stays without one */
+export function colorEvents(events: CalEvent[]): CalEvent[] {
+  const picks = calendarSelection().calendarColors ?? {}
+  return events.map((e) => {
+    if (!e.calendar) return e
+    const color = isHexColor(picks[e.calendar.id]) ? picks[e.calendar.id] : ownColors.get(e.calendar.id)
+    return color ? { ...e, calendar: { ...e.calendar, color } } : e
+  })
+}
+
 export async function calendars(): Promise<CalendarSource[]> {
   if (await refreshCalendarStatus() !== 'granted') return []
+  const own = (list: CalendarSource[]) => {
+    colorsListed = true
+    for (const c of list) if (isHexColor(c.color)) ownColors.set(c.id, c.color); else ownColors.delete(c.id)
+    return list.map((c) => withCalendarColor(c))
+  }
   const linked = links ? await links.calendars() : []
-  if ((links && !alongside) || macStatus !== 'granted') return linked
+  if ((links && !alongside) || macStatus !== 'granted') return own(linked)
   try {
     const raw = await helper(['calendars'])
     if (!Array.isArray(raw)) throw new Error('Invalid calendars')
-    return [...raw.flatMap((r) => r && typeof r === 'object' && str(r.id) && str(r.name)
-      ? [{ id: r.id as string, name: r.name as string, source: str(r.source) ?? '', ...(typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? { color: r.color } : {}) }] : []), ...linked]
-  } catch { status = 'error'; return linked }
+    return own([...raw.flatMap((r) => r && typeof r === 'object' && str(r.id) && str(r.name)
+      ? [{ id: r.id as string, name: r.name as string, source: str(r.source) ?? '', ...(isHexColor(r.color) ? { color: r.color } : {}) }] : []), ...linked])
+  } catch { status = 'error'; return own(linked) }
 }
 
 export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
@@ -191,7 +219,8 @@ export async function upcoming(fromMs: number, toMs: number, keep?: 'link-event'
             : selection.hideEventsWithoutCallLink === true && !event.url && keep !== 'link-event' && !keep?.(event) ? 'hidden-no-link' : null)
       }
     }
-    const events = parseEvents(raw, selection.hiddenCalendarIds)
+    if (!colorsListed) await calendars().catch(() => [])
+    const events = colorEvents(parseEvents(raw, selection.hiddenCalendarIds))
     if (keep === 'link-event' || selection.hideEventsWithoutCallLink !== true) return events
     return events.filter(event => event.url !== null || keep?.(event))
   } catch { status = 'error'; return [] }

@@ -205,7 +205,6 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       <div className="workspace-toolbar-end">
         <NotesSetup go={go} />
         {returnToRecording && <RecordingReturn view={recording} go={go} />}
-        <div id="workspace-agenda-actions" className="workspace-toolbar-actions" />
       </div>
     </header>
     <div className="workspace-content" inert={covered} {...peek.edgeHandlers}>
