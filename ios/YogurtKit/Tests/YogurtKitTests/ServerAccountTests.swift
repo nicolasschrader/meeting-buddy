@@ -105,3 +105,72 @@ private let mini = URL(string: "http://192.168.178.120:8787")!
         #expect(state.credentials == ServerCredentials(baseURL: mini, accessToken: "t", orgId: "o1"))
     }
 }
+
+@Suite struct ServerPkceTests {
+    @Test func theChallengeIsTheSha256OfTheVerifier() {
+        // expected value from `printf %s <verifier> | openssl dgst -sha256 -binary | base64`, made url-safe
+        let pkce = ServerPkce(verifier: "dBjftJeZ4CVP-mJ92K1aDBo-v1d3T6mQ_7Ga1KaPE6Q", state: "s")
+        #expect(pkce.challenge == "dJ1LjOxKP-Tw7G52LMMx-vGKUL4wjXTIbutX44d9y60")
+    }
+
+    @Test func freshValuesAreUrlSafeAndFitTheServersRules() {
+        let a = ServerPkce(), b = ServerPkce()
+        let urlSafe = { (s: String) in s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } }
+        for s in [a.verifier, a.challenge, a.state] {
+            #expect(s.count == 43)
+            #expect(urlSafe(s), "\(s)")
+        }
+        #expect(a.verifier != b.verifier)
+        #expect(a.state != b.state)
+    }
+
+    @Test func authorizeCarriesTheChallengeStateAndRedirect() throws {
+        let pkce = ServerPkce(verifier: "dBjftJeZ4CVP-mJ92K1aDBo-v1d3T6mQ_7Ga1KaPE6Q", state: "st-1")
+        let url = pkce.authorizeURL(baseURL: mini, provider: "google")
+        let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        #expect(parts.host == "192.168.178.120")
+        #expect(parts.path == "/api/auth/desktop/authorize")
+        let query = Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        #expect(query == ["response_type": "code", "code_challenge": pkce.challenge, "code_challenge_method": "S256",
+                          "state": "st-1", "redirect_uri": "yogurt://auth-callback", "provider": "google"])
+        let plain = try #require(URLComponents(url: pkce.authorizeURL(baseURL: mini), resolvingAgainstBaseURL: false))
+        #expect(plain.queryItems?.contains { $0.name == "provider" } == false)
+    }
+
+    @Test func theCallbackGivesTheCodeOnlyForItsOwnState() throws {
+        let ok = URL(string: "yogurt://auth-callback?code=abc_123&state=st-1")!
+        #expect(try ServerPkce.parseCallbackURL(ok, expectedState: "st-1") == "abc_123")
+        #expect(throws: ServerSyncError.http(status: 400, code: "state_mismatch")) {
+            try ServerPkce.parseCallbackURL(ok, expectedState: "other")
+        }
+        #expect(throws: ServerSyncError.http(status: 400, code: "missing_code")) {
+            try ServerPkce.parseCallbackURL(URL(string: "yogurt://auth-callback?state=st-1")!, expectedState: "st-1")
+        }
+        #expect(throws: ServerSyncError.http(status: 400, code: "invalid_callback")) {
+            try ServerPkce.parseCallbackURL(URL(string: "yogurt://recording?code=abc&state=st-1")!, expectedState: "st-1")
+        }
+        #expect(throws: ServerSyncError.http(status: 400, code: "access_denied")) {
+            try ServerPkce.parseCallbackURL(URL(string: "yogurt://auth-callback?error=access_denied&state=st-1")!, expectedState: "st-1")
+        }
+    }
+
+    @Test func theCodeAndVerifierAreExchangedForASessionEmailAndOrgs() async throws {
+        let server = OneAnswer(200, #"{"token":"sess-xyz","access_token":"sess-xyz","token_type":"Bearer","user":{"id":"u1","email":"nico@example.com","name":"Nico"},"orgs":[{"id":"o1","name":"Home","slug":"home","createdAt":"2026-12-01T00:00:00.000Z","role":"admin"}]}"#)
+        let grant = try await ServerAccount.exchangePkceCode(baseURL: mini, code: "abc", verifier: "v".padding(toLength: 43, withPad: "v", startingAt: 0), transport: server)
+        #expect(grant == ServerPkceGrant(token: "sess-xyz", email: "nico@example.com", orgs: [ServerOrg(id: "o1", name: "Home", slug: "home", role: "admin")]))
+        let request = try #require(server.last)
+        #expect(request.url?.absoluteString == "http://192.168.178.120:8787/api/auth/desktop/token")
+        #expect(request.httpMethod == "POST")
+        let raw = try #require(request.httpBody)
+        let body = try #require(try JSONSerialization.jsonObject(with: raw) as? [String: String])
+        #expect(body == ["grant_type": "authorization_code", "code": "abc", "code_verifier": String(repeating: "v", count: 43),
+                         "redirect_uri": "yogurt://auth-callback"])
+    }
+
+    @Test func aSpentCodeCarriesTheServersError() async throws {
+        let server = OneAnswer(400, #"{"error":"invalid_grant","message":"Unknown, used or expired code"}"#)
+        await #expect(throws: ServerSyncError.http(status: 400, code: "invalid_grant")) {
+            try await ServerAccount.exchangePkceCode(baseURL: mini, code: "old", verifier: "v", transport: server)
+        }
+    }
+}

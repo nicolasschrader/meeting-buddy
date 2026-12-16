@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import YogurtKit
 
@@ -281,6 +282,7 @@ struct TeamServerView: View {
     @State private var message: String?
     @State private var failed = false
     @State private var busy = false
+    @State private var web = WebSignIn()
 
     var body: some View {
         List {
@@ -317,10 +319,38 @@ struct TeamServerView: View {
         .navigationTitle(S.teamServer)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .task { if let account { try? await loadOrgs(account) } }
+        .task {
+            if let account { try? await loadOrgs(account) }
+            // quietly, so a server that offers Google shows its button right away
+            else if info == nil, let url = ServerAddress.parse(address) {
+                info = try? await ServerSyncClient.fetchServerInfo(baseURL: url, transport: Self.transport)
+            }
+        }
+        .onChange(of: address) { _, _ in info = nil }
     }
 
     @ViewBuilder private var signIn: some View {
+        if !address.isEmpty {
+            Section {
+                if info?.auth.providers.contains("google") == true {
+                    Button { run { try await browserSignIn(provider: "google") } } label: {
+                        Text(S.continueWithGoogle).font(.body.weight(.semibold)).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(busy)
+                    .accessibilityIdentifier("team-server-google")
+                }
+                if info?.auth.pkce != false {
+                    Button { run { try await browserSignIn(provider: nil) } } label: {
+                        Label(S.signInInBrowser, systemImage: "safari")
+                    }
+                    .disabled(busy)
+                    .accessibilityIdentifier("team-server-browser")
+                }
+            } header: { header(S.signIn) }
+            .listRowBackground(Theme.card)
+        }
         Section {
             TextField(S.email, text: $email)
                 .keyboardType(.emailAddress)
@@ -332,7 +362,7 @@ struct TeamServerView: View {
                 .disabled(busy || address.isEmpty || email.isEmpty || password.isEmpty)
             Button(S.createAccount) { run { try await signIn(create: true) } }
                 .disabled(busy || address.isEmpty || email.isEmpty || password.isEmpty)
-        } header: { header(S.signIn) }
+        } header: { header(address.isEmpty ? S.signIn : S.signInWithEmail) }
         .listRowBackground(Theme.card)
         Section {
             SecureField(S.sessionToken, text: $token)
@@ -410,6 +440,27 @@ struct TeamServerView: View {
         try await connect(url, token: token, email: email)
     }
 
+    /// Google or the server's own sign-in page in a browser sheet, then the code it hands back for a session.
+    private func browserSignIn(provider: String?) async throws {
+        let url = try baseURL()
+        if info == nil { info = try await ServerSyncClient.fetchServerInfo(baseURL: url, transport: Self.transport) }
+        guard info?.auth.pkce == true else { throw TeamServerFailure.noBrowserSignIn }
+        let pkce = ServerPkce()
+        let callback: URL
+        do {
+            callback = try await web.start(pkce.authorizeURL(baseURL: url, provider: provider))
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return
+        }
+        let code = try ServerPkce.parseCallbackURL(callback, expectedState: pkce.state)
+        let grant = try await ServerAccount.exchangePkceCode(baseURL: url, code: code, verifier: pkce.verifier, transport: Self.transport)
+        var state = ServerAccountState(baseURL: url, accessToken: grant.token, email: grant.email)
+        if grant.orgs.count == 1 { state.orgId = grant.orgs[0].id; state.orgName = grant.orgs[0].name }
+        try Self.keychain.save(state)
+        orgs = grant.orgs
+        account = state
+    }
+
     private func connect(_ url: URL, token: String, email: String?) async throws {
         let found = try await ServerAccount.orgs(baseURL: url, token: token, transport: Self.transport)
         var state = ServerAccountState(baseURL: url, accessToken: token, email: email)
@@ -454,7 +505,6 @@ struct TeamServerView: View {
         try? FileManager.default.removeItem(at: Self.outboxURL)
         account = nil
         orgs = []
-        info = nil
         message = nil
     }
 
@@ -464,7 +514,7 @@ struct TeamServerView: View {
     }
 
     private static func text(for error: Error) -> String {
-        if error is TeamServerFailure { return S.serverAddressInvalid }
+        if let error = error as? TeamServerFailure { return error == .address ? S.serverAddressInvalid : S.noBrowserSignIn }
         guard let error = error as? ServerSyncError else { return S.serverFailed(String(describing: type(of: error))) }
         switch error {
         case .network: return S.serverUnreachable
@@ -477,4 +527,39 @@ struct TeamServerView: View {
     }
 }
 
-private enum TeamServerFailure: Error { case address }
+private enum TeamServerFailure: Error { case address, noBrowserSignIn }
+
+/// Shows a sign-in page in a browser sheet and hands back the `yogurt://auth-callback` URL the server redirects to.
+/// Ephemeral, like the cookieless transport: a Safari cookie would sign the next person back in after Disconnect.
+@MainActor final class WebSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private var session: ASWebAuthenticationSession?
+    private var waiting: CheckedContinuation<URL, Error>?
+
+    func start(_ url: URL) async throws -> URL {
+        session?.cancel()
+        return try await withCheckedThrowingContinuation { continuation in
+            waiting = continuation
+            // the framework may call this off the main thread: hop over, and resume exactly once there
+            let session = ASWebAuthenticationSession(url: url, callback: .customScheme("yogurt")) { @Sendable callback, error in
+                Task { @MainActor in self.finish(callback, error) }
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = true
+            self.session = session
+            if !session.start() { finish(nil, ASWebAuthenticationSessionError(.presentationContextInvalid)) }
+        }
+    }
+
+    private func finish(_ callback: URL?, _ error: Error?) {
+        guard let waiting else { return }
+        self.waiting = nil
+        session = nil
+        if let callback { waiting.resume(returning: callback) } else { waiting.resume(throwing: error ?? CancellationError()) }
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        // a button in this app was just tapped, so it has a scene
+        return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor(windowScene: scenes[0])
+    }
+}

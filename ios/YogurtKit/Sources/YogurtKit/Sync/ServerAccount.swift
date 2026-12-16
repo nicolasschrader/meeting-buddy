@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 
@@ -88,6 +89,91 @@ public enum ServerAccount {
         if let token = response.value(forHTTPHeaderField: "set-auth-token"), !token.isEmpty { return token }
         // better-auth answers a sign-up for a taken email (or one waiting for verification) with token null
         throw ServerSyncError.http(status: response.statusCode, code: "no_session")
+    }
+}
+
+/// One app sign-in in the browser (OAuth 2.0 authorization code + S256 PKCE, server routes/pkce.ts): the verifier
+/// stays on this iPhone, only its SHA-256 goes to the browser.
+public struct ServerPkce: Sendable, Equatable {
+    /// The server accepts a code only for its apps' registered schemes; this one is in Info.plist.
+    public static let iosRedirectURI = "yogurt://auth-callback"
+
+    public let verifier: String
+    public let challenge: String
+    public let state: String
+
+    public init() { self.init(verifier: Self.random(), state: Self.random()) }
+
+    init(verifier: String, state: String) {
+        self.verifier = verifier
+        self.state = state
+        // RFC 7636: SHA-256 of the verifier's ASCII text, like the server's createHash(...).update(verifier, 'ascii')
+        challenge = Self.base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
+    }
+
+    /// 32 random bytes: 43 base64url characters, the shortest verifier the server takes.
+    private static func random() -> String {
+        base64url(Data(SymmetricKey(size: .bits256).withUnsafeBytes { Array($0) }))
+    }
+
+    static func base64url(_ data: Data) -> String {
+        data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    /// `GET /api/auth/desktop/authorize`: a sign-in page, then a redirect to `redirectURI?code=…&state=…`.
+    public func authorizeURL(baseURL: URL, provider: String? = nil, redirectURI: String = Self.iosRedirectURI) -> URL {
+        var parts = URLComponents(url: baseURL.appending(path: "api/auth/desktop/authorize"), resolvingAgainstBaseURL: false)!
+        parts.queryItems = [
+            URLQueryItem(name: "response_type", value: "code"),
+            URLQueryItem(name: "code_challenge", value: challenge),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
+            URLQueryItem(name: "state", value: state),
+            URLQueryItem(name: "redirect_uri", value: redirectURI),
+        ] + (provider.map { [URLQueryItem(name: "provider", value: $0)] } ?? [])
+        return parts.url!
+    }
+
+    /// The code from the browser's redirect, once its state is the one this sign-in sent.
+    public static func parseCallbackURL(_ url: URL, expectedState: String) throws -> String {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              "\(parts.scheme ?? "")://\(parts.host ?? "")" == iosRedirectURI else { throw ServerSyncError.http(status: 400, code: "invalid_callback") }
+        let query = parts.queryItems ?? []
+        func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
+        if let error = value("error") { throw ServerSyncError.http(status: 400, code: error) }
+        guard value("state") == expectedState else { throw ServerSyncError.http(status: 400, code: "state_mismatch") }
+        guard let code = value("code"), !code.isEmpty else { throw ServerSyncError.http(status: 400, code: "missing_code") }
+        return code
+    }
+}
+
+/// What `POST /api/auth/desktop/token` gives for a code: a session token, who it is, and their orgs.
+public struct ServerPkceGrant: Sendable, Equatable {
+    public let token: String
+    public let email: String?
+    public let orgs: [ServerOrg]
+}
+
+extension ServerAccount {
+    /// `POST /api/auth/desktop/token`. A code is good for one attempt only, right or wrong.
+    public static func exchangePkceCode(baseURL: URL, code: String, verifier: String, redirectURI: String = ServerPkce.iosRedirectURI,
+                                        transport: any ServerHTTPTransport) async throws -> ServerPkceGrant {
+        struct Answer: Decodable {
+            struct User: Decodable { let email: String? }
+            let token: String
+            let user: User?
+            let orgs: [ServerOrg]?
+        }
+        var request = URLRequest(url: baseURL.appending(path: "api/auth/desktop/token"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONEncoder().encode(["grant_type": "authorization_code", "code": code, "code_verifier": verifier,
+                                                     "redirect_uri": redirectURI])
+        let (data, status) = try await ServerSyncClient.perform(request, with: transport)
+        guard (200..<300).contains(status) else { throw ServerSyncClient.httpError(status, data) }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data), !answer.token.isEmpty else { throw ServerSyncError.invalidResponse }
+        return ServerPkceGrant(token: answer.token, email: answer.user?.email, orgs: answer.orgs ?? [])
     }
 }
 
