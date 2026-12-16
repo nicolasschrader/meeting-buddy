@@ -189,6 +189,28 @@ enum S {
     static let sampleOn = String(localized: "You're looking at sample meetings. Unpair to remove them.")
     static func codeDigits(_ n: Int) -> String { String(localized: "\(n) of 6 digits") }
 
+    // Team server: an optional self-hosted Meeting Buddy server, beside the computer
+    static let teamServer = String(localized: "Team server")
+    static let teamServerFooter = String(localized: "Optional. Sync with your own Meeting Buddy server. Syncing with your computer works without it.")
+    static let serverAddress = String(localized: "Server address")
+    static let checkServer = String(localized: "Check server")
+    static let email = String(localized: "Email")
+    static let password = String(localized: "Password")
+    static let signIn = String(localized: "Sign in")
+    static let createAccount = String(localized: "Create account")
+    static let sessionToken = String(localized: "Session token")
+    static let team = String(localized: "Team")
+    static let noTeam = String(localized: "No team on this server yet. Create one in Meeting Buddy on your computer.")
+    static let disconnect = String(localized: "Disconnect")
+    static func signedInAs(_ email: String) -> String { String(localized: "Signed in as \(email)") }
+    static func serverSynced(_ n: Int, _ total: Int) -> String { String(localized: "Synced: \(n) sent, \(total) received.") }
+    static let serverUnreachable = String(localized: "Couldn't reach the server. Check the address and that this iPhone is on the same network.")
+    static let notAServer = String(localized: "This isn't a Meeting Buddy server.")
+    static let serverAddressInvalid = String(localized: "Use https://, or http:// only for an address on your own network.")
+    static let wrongPassword = String(localized: "Wrong email or password.")
+    static let signInEnded = String(localized: "Your sign-in has ended. Sign in again.")
+    static func serverFailed(_ code: String) -> String { String(localized: "That didn't work (\(code)). Try again.") }
+
     // Lock
     static let locked = String(localized: "Meeting Buddy is locked")
     static let unlock = String(localized: "Unlock")

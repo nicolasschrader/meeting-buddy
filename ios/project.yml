@@ -98,6 +98,9 @@ targets:
         NSLocalNetworkUsageDescription: Meeting Buddy finds your computer on this Wi-Fi to keep your meetings in sync. Nothing goes through the internet.
         NSBonjourServices:
           - _yogurt._tcp
+        # http:// to a team server on this network (a Mac mini at 192.168.x.x or mac.local); the internet stays https only
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSMicrophoneUsageDescription: Meeting Buddy records your meetings so it can write the transcript and notes.
         NSSpeechRecognitionUsageDescription: Meeting Buddy turns your recordings into a transcript on this iPhone.
         NSFaceIDUsageDescription: Meeting Buddy can ask for Face ID before showing your meetings.

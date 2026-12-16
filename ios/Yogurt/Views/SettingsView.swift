@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var space: Int64?
     @State private var access: [Permission: Permission.Access] = [:]
     @State private var lockAvailable = LockController.available
+    @State private var teamServer: ServerAccountState?
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
@@ -25,6 +26,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 computer(status, name: name)
+                teamServerRow
                 spokenLanguage
                 permissions
                 Section {
@@ -132,6 +134,25 @@ struct SettingsView: View {
         }
         .listRowBackground(Theme.card)
         .listRowSeparator(.hidden)
+    }
+
+    /// The optional team server, on a page of its own: the computer sync above works the same without it.
+    private var teamServerRow: some View {
+        Section {
+            NavigationLink { TeamServerView() } label: {
+                HStack(spacing: 12) {
+                    rowLabel(S.teamServer, icon: "server.rack")
+                    Spacer()
+                    Text(teamServer.map { $0.orgName ?? $0.baseURL.host() ?? "" } ?? S.accessOff)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityIdentifier("settings-team-server")
+        }
+        .listRowBackground(Theme.card)
+        // again on the way back from the team server page
+        .onAppear { teamServer = ServerAccountKeychain().load() }
     }
 
     /// Where the app comes from: it's open source under the MIT licence, built on Yogurt by Frigade.
@@ -243,3 +264,217 @@ struct SettingsView: View {
 
     private func isError(_ s: ConnectionStatus) -> Bool { if case .error = s { true } else { false } }
 }
+
+/// Sign in to a self-hosted Meeting Buddy server, pick a team, and sync with it. It sits beside the computer sync
+/// (Bonjour on this Wi-Fi), which keeps working without it.
+struct TeamServerView: View {
+    private static let keychain = ServerAccountKeychain()
+    private static let transport = URLSessionServerTransport.cookieless()
+    private static let outboxURL = URL.applicationSupportDirectory.appending(path: "server-outbox.json")
+    @AppStorage("teamServerAddress") private var address = ""
+    @State private var account = TeamServerView.keychain.load()
+    @State private var email = ""
+    @State private var password = ""
+    @State private var token = ""
+    @State private var info: ServerInfo?
+    @State private var orgs: [ServerOrg] = []
+    @State private var message: String?
+    @State private var failed = false
+    @State private var busy = false
+
+    var body: some View {
+        List {
+            Section {
+                TextField(S.serverAddress, text: $address, prompt: Text(verbatim: "http://192.168.178.120:8787"))
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .disabled(account != nil)
+                    .accessibilityIdentifier("team-server-address")
+                Button(S.checkServer) { run { try await check() } }
+                    .disabled(busy || address.isEmpty)
+                if let info {
+                    Text(verbatim: "\(info.app) \(info.version)").font(.footnote).foregroundStyle(Theme.muted)
+                }
+            } header: { header(S.serverAddress) } footer: { Text(S.teamServerFooter) }
+            .listRowBackground(Theme.card)
+            if let account { signedIn(account) } else { signIn }
+            if let message {
+                Section {
+                    Text(message).font(.footnote).foregroundStyle(failed ? Theme.danger : Theme.muted)
+                        .accessibilityIdentifier("team-server-message")
+                }
+                .listRowBackground(Theme.card)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(20)
+        .environment(\.defaultMinListRowHeight, 50)
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+        .tint(Theme.accent)
+        .navigationTitle(S.teamServer)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .task { if let account { try? await loadOrgs(account) } }
+    }
+
+    @ViewBuilder private var signIn: some View {
+        Section {
+            TextField(S.email, text: $email)
+                .keyboardType(.emailAddress)
+                .textContentType(.username)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            SecureField(S.password, text: $password).textContentType(.password)
+            Button(S.signIn) { run { try await signIn(create: false) } }
+                .disabled(busy || address.isEmpty || email.isEmpty || password.isEmpty)
+            Button(S.createAccount) { run { try await signIn(create: true) } }
+                .disabled(busy || address.isEmpty || email.isEmpty || password.isEmpty)
+        } header: { header(S.signIn) }
+        .listRowBackground(Theme.card)
+        Section {
+            SecureField(S.sessionToken, text: $token)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(S.connect) {
+                run {
+                    try await connect(try baseURL(), token: token.trimmingCharacters(in: .whitespacesAndNewlines), email: nil)
+                    token = ""
+                }
+            }
+            .disabled(busy || address.isEmpty || token.isEmpty)
+        } header: { header(S.sessionToken) }
+        .listRowBackground(Theme.card)
+    }
+
+    @ViewBuilder private func signedIn(_ account: ServerAccountState) -> some View {
+        Section {
+            if let email = account.email { Text(S.signedInAs(email)).foregroundStyle(Theme.ink) }
+            if !orgs.isEmpty {
+                Picker(S.team, selection: Binding(get: { account.orgId }, set: pick)) {
+                    ForEach(orgs) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                }
+            } else if let name = account.orgName {
+                LabeledContent(S.team, value: name)
+            } else {
+                Text(S.noTeam).font(.footnote).foregroundStyle(Theme.muted)
+            }
+            Button { run { try await syncNow() } } label: {
+                HStack {
+                    Text(S.syncNow)
+                    Spacer()
+                    if busy { ProgressView().controlSize(.small) }
+                }
+            }
+            .disabled(busy || account.orgId == nil)
+            .accessibilityIdentifier("team-server-sync")
+            Button(S.disconnect, role: .destructive, action: disconnect)
+        } header: { header(S.teamServer) }
+        .listRowBackground(Theme.card)
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title).font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.6).foregroundStyle(Theme.muted)
+    }
+
+    // MARK: Actions
+
+    private func run(_ op: @escaping @MainActor () async throws -> Void) {
+        busy = true
+        message = nil
+        Task {
+            do { try await op() } catch { show(error) }
+            busy = false
+        }
+    }
+
+    private func baseURL() throws -> URL {
+        guard let url = ServerAddress.parse(address) else { throw TeamServerFailure.address }
+        return url
+    }
+
+    private func check() async throws {
+        info = try await ServerSyncClient.fetchServerInfo(baseURL: try baseURL(), transport: Self.transport)
+    }
+
+    private func signIn(create: Bool) async throws {
+        let url = try baseURL()
+        // a wrong address says so before a password goes anywhere
+        info = try await ServerSyncClient.fetchServerInfo(baseURL: url, transport: Self.transport)
+        let token = create
+            ? try await ServerAccount.signUp(baseURL: url, email: email, password: password, transport: Self.transport)
+            : try await ServerAccount.signIn(baseURL: url, email: email, password: password, transport: Self.transport)
+        password = ""
+        try await connect(url, token: token, email: email)
+    }
+
+    private func connect(_ url: URL, token: String, email: String?) async throws {
+        let found = try await ServerAccount.orgs(baseURL: url, token: token, transport: Self.transport)
+        var state = ServerAccountState(baseURL: url, accessToken: token, email: email)
+        if found.count == 1 { state.orgId = found[0].id; state.orgName = found[0].name }
+        try Self.keychain.save(state)
+        orgs = found
+        account = state
+    }
+
+    private func loadOrgs(_ account: ServerAccountState) async throws {
+        orgs = try await ServerAccount.orgs(baseURL: account.baseURL, token: account.accessToken, transport: Self.transport)
+    }
+
+    private func pick(_ orgId: String?) {
+        guard var state = account, let org = orgs.first(where: { $0.id == orgId }) else { return }
+        state.orgId = org.id
+        state.orgName = org.name
+        try? Self.keychain.save(state)
+        account = state
+    }
+
+    /// Sends what waits in the outbox, then reads what the server has.
+    private func syncNow() async throws {
+        guard let credentials = account?.credentials else { return }
+        let outbox = try ServerSyncOutbox(fileURL: Self.outboxURL)
+        let client = ServerSyncClient(credentials: credentials, outbox: outbox, transport: Self.transport)
+        let sent = try await client.pushOutbox().count
+        // the cursor isn't kept: nothing merges pulled changes into Store yet, and a saved cursor would skip them later
+        var received = 0
+        for _ in 0..<50 {
+            let page = try await client.pull(limit: 1000)
+            received += page.changes.count
+            if !page.more { break }
+        }
+        failed = false
+        message = S.serverSynced(sent, received)
+    }
+
+    private func disconnect() {
+        Self.keychain.delete()
+        // unsent changes belong to this account's team, not to whichever one comes next
+        try? FileManager.default.removeItem(at: Self.outboxURL)
+        account = nil
+        orgs = []
+        info = nil
+        message = nil
+    }
+
+    private func show(_ error: Error) {
+        failed = true
+        message = Self.text(for: error)
+    }
+
+    private static func text(for error: Error) -> String {
+        if error is TeamServerFailure { return S.serverAddressInvalid }
+        guard let error = error as? ServerSyncError else { return S.serverFailed(String(describing: type(of: error))) }
+        switch error {
+        case .network: return S.serverUnreachable
+        case .notAMeetingBuddyServer, .invalidResponse: return S.notAServer
+        case .http(401, "INVALID_EMAIL_OR_PASSWORD"): return S.wrongPassword
+        case .http(401, _): return S.signInEnded
+        case .http(let status, let code): return S.serverFailed(code ?? "HTTP \(status)")
+        case .pushInterrupted(_, let cause): return text(for: cause)
+        }
+    }
+}
+
+private enum TeamServerFailure: Error { case address }

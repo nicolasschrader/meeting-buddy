@@ -233,7 +233,7 @@ public actor ServerSyncClient {
         return try await Self.perform(request, with: transport)
     }
 
-    private static func perform(_ request: URLRequest, with transport: any ServerHTTPTransport) async throws -> (Data, Int) {
+    static func perform(_ request: URLRequest, with transport: any ServerHTTPTransport) async throws -> (Data, Int) {
         do {
             let (data, response) = try await transport.send(request)
             return (data, response.statusCode)
@@ -263,8 +263,10 @@ public actor ServerSyncClient {
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw ServerSyncError.invalidResponse }
     }
 
-    private static func httpError(_ status: Int, _ data: Data) -> ServerSyncError {
-        struct Envelope: Decodable { let error: String }
-        return .http(status: status, code: (try? JSONDecoder().decode(Envelope.self, from: data))?.error)
+    /// Meeting Buddy routes answer `{error}`, better-auth (`/api/auth`) answers `{message, code}`.
+    static func httpError(_ status: Int, _ data: Data) -> ServerSyncError {
+        struct Envelope: Decodable { let error: String?; let code: String? }
+        let envelope = try? JSONDecoder().decode(Envelope.self, from: data)
+        return .http(status: status, code: envelope?.error ?? envelope?.code)
     }
 }
