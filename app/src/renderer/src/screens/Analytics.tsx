@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { language, t } from '../../../shared/i18n'
-import type { Analytics as Numbers } from '../../../shared/types'
+import type { Analytics as Numbers, TimeSummary } from '../../../shared/types'
 import { InlineError } from '../components/InlineError'
 import { LoadingContent } from '../components/LoadingContent'
 
@@ -15,7 +15,10 @@ export function Analytics() {
   const [a, setA] = useState<Numbers>()
   const [failed, setFailed] = useState(false)
   const load = useCallback(() => { setFailed(false); void window.yogurt.analytics.get(WEEKS).then(setA, () => setFailed(true)) }, [])
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+    return window.yogurt.time.onChange(load)
+  }, [load])
   const most = Math.max(1, ...(a?.weeks.map(w => w.meetings) ?? []))
   const talk = a ? a.talk.meMs + a.talk.themMs : 0
   const stat = (testId: string, label: string, value: string) => <div className="analytics-stat" data-testid={testId}>
@@ -31,6 +34,7 @@ export function Analytics() {
     {failed && <InlineError testId="analytics-error" retry={load} />}
     <LoadingContent pending={!a && !failed} testId="analytics-loading">{a && <>
       <p className="settings-description">{t('The last {count} weeks.', { count: WEEKS })}</p>
+      <Tracking from={a.from} to={a.to} />
       <h2 className="settings-section-heading">{t('Meetings')}</h2>
       <div className="analytics-stats">
         {stat('analytics-meetings', t('Meetings'), String(a.meetings))}
@@ -58,4 +62,57 @@ export function Analytics() {
       {table('analytics-person', a.people)}
     </>}</LoadingContent>
   </div>
+}
+
+const duration = (minutes: number) => {
+  const m = Math.round(Math.abs(minutes))
+  return (minutes < 0 ? '−' : '') + (m >= 60 ? Math.floor(m / 60) + 'h ' : '') + (m % 60 || m < 60 ? m % 60 + 'm' : '')
+}
+
+function Tracking({ from, to }: { from: number; to: number }) {
+  const [summary, setSummary] = useState<TimeSummary | null>()
+  const [error, setError] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const load = useCallback(() => {
+    setError(false)
+    void window.yogurt.time.summary({ from, to }).then(setSummary, () => setError(true))
+  }, [from, to])
+  useEffect(load, [load])
+  const download = async () => {
+    setExporting(true)
+    try {
+      const csv = await window.yogurt.time.exportCsv({ from, to })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      a.download = 'meeting-buddy-time-entries.csv'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch { setError(true) }
+    finally { setExporting(false) }
+  }
+  const breakdown = (label: string, rows: Array<{ name: string | null; plannedMinutes: number; trackedMinutes: number }>) =>
+    rows.length > 0 && <details className="time-breakdown">
+      <summary>{label}</summary>
+      <ul className="settings-group">{rows.map((row, i) => <li className="settings-row" key={i}>
+        <span className="settings-row-copy truncate">{row.name || t('No workspace')}</span>
+        <span>{t('Planned')} {duration(row.plannedMinutes)} · {t('Actual')} {duration(row.trackedMinutes)}</span>
+      </li>)}</ul>
+    </details>
+  const delta = summary ? summary.trackedMinutes - summary.plannedMinutes : 0
+  return <section className="tracking">
+    <div className="time-options"><h2 className="settings-section-heading">{t('Time tracking · Plan vs. actual')}</h2>
+      <button className="workspace-button" disabled={exporting || !summary} onClick={download}>{t('Export CSV')}</button></div>
+    {(error || summary === null) && <InlineError testId="tracking-error" retry={load} />}
+    {summary && <>
+      <div className="analytics-stats">
+        {[[t('Planned'), duration(summary.plannedMinutes)], [t('Tracked (timer)'), duration(summary.timerMinutes)],
+          [t('Meetings'), duration(summary.meetingMinutes)], [t('Total actual'), duration(summary.trackedMinutes)]].map(([label, value]) =>
+          <div className="analytics-stat" key={label}><p>{label}</p><span className="analytics-value">{value}</span></div>)}
+      </div>
+      <p className="settings-description">{t('Actual')} − {t('Planned')} · {delta > 0 ? '+' : ''}{duration(delta)}
+        {summary.plannedMinutes > 0 && <> · {share(summary.trackedMinutes, summary.plannedMinutes)}</>}</p>
+      {breakdown(t('By workspace'), summary.byWorkspace)}
+      {breakdown(t('By day'), summary.byDay.map(row => ({ ...row, name: new Date(row.day + 'T12:00').toLocaleDateString(language(), { dateStyle: 'medium' }) })))}
+    </>}
+  </section>
 }

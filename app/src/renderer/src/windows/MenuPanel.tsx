@@ -1,3 +1,4 @@
+import { TaskTimer } from '../components/TaskTimer'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUpRight, Clock, LineCalendar, LineChevronLeft, LineChevronRight, LineClose, LineEvents, LineNotes, LineSearch, LineTasks, LineToday } from '../components/Icons'
 import { QuickAddTask } from '../components/Tasks'
@@ -90,7 +91,7 @@ function TaskList({ tasks }: { tasks: MeetingTask[] }) {
       .catch(() => setPending(({ [task.id]: _gone, ...rest }) => rest))
   }
   return <ul className="menu-panel-list" data-testid="panel-task-list">
-    {tasks.map((task) => <li key={task.id} data-testid="panel-task"><TaskCard task={task} done={pending[task.id] ?? task.done} toggle={toggle} /></li>)}
+    {tasks.map((task) => <li key={task.id} data-testid="panel-task"><TaskCard task={task} done={pending[task.id] ?? task.done} toggle={toggle} /><TaskTimer task={task} /></li>)}
   </ul>
 }
 
@@ -287,6 +288,7 @@ export function MenuPanel() {
         </nav>
         <button type="button" className="menu-panel-round menu-panel-close" data-testid="panel-close" aria-label={t('Close panel')} onClick={() => window.yogurt.panel.close()}><LineClose size={14} aria-hidden="true" /></button>
       </div>
+      <TaskTimer />
       <label className="menu-panel-search" data-testid="panel-search-field">
         <LineSearch size={15} aria-hidden="true" />
         <input ref={search} data-testid="panel-search" type="search" value={query} placeholder={t('Search tasks, events and notes…')} aria-label={t('Search')}

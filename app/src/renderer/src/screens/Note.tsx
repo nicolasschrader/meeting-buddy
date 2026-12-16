@@ -1,3 +1,4 @@
+import { RecordingLeaseBanner, MeetingVisibility } from '../components/RecordingLeaseBanner'
 import { PreCallStatus, PreparedRecording, usePreCall } from '../components/PreparedRecording'
 import { NoteCover } from '../components/NoteCover'
 import { TasksCard } from '../components/TasksCard'
@@ -462,9 +463,11 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
       <div className="note-layout relative flex min-w-0 flex-1 flex-col" data-tab-pointer={tabPointer}>
         <header className="note-header note-page-width">
           {m.kind === 'note' && <NoteCover id={id} />}
+          <RecordingLeaseBanner meeting={m} />
           <Title id={id} title={m.title} editing={renaming} onEdit={setRenaming} />
           <div className="note-meta-row">
             <div className="note-metadata" data-testid="note-metadata">
+              {!trashed && <MeetingVisibility key={id} meeting={m} />}
               <NoteDate m={m} />
               <People m={m} />
               <FolderChip meetingId={id} onNew={() => setNamingFolder(true)} suggestion={folderSuggestion} />

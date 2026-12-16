@@ -803,3 +803,51 @@ button.buddy-task-text:hover { text-decoration:underline;text-decoration-color:c
 .people-grid>li { position:relative; }
 .person-record { width:28px;height:28px;padding:0;color:var(--muted); }
 .people-grid .person-record { position:absolute;inset-block-start:9px;inset-inline-end:9px; }
+
+/* Task planning and tracking */
+.time-form, .task-shelf, .tracking, .task-clock, .cal-task[data-block] { font-variant-numeric:tabular-nums; }
+.time-form { display:grid;gap:12px;font-size:13px;min-width:0; }
+.time-form label,.time-options,.task-shelf>div,.task-clock { display:flex;align-items:center;gap:8px; }
+.time-options,.time-form label { flex-wrap:wrap; }
+.time-form :is(input:not([type=checkbox]),select) { min-width:0;max-width:100%;padding:7px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px; }
+.time-form label :is(input:not([type=checkbox]),select) { margin-inline-start:auto; }
+.time-form input[type=number] { width:82px; }
+.time-form input[type=checkbox] { accent-color:var(--accent);appearance:auto; }
+.time-form .time-options { justify-content:flex-end; }
+.time-options [aria-pressed=true],.task-clock[data-running=true],.task-shelf button:hover { color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface)); }
+.time-form summary,.task-shelf summary,.time-breakdown summary { cursor:pointer;font-size:13px;font-weight:var(--weight-medium); }
+.google-settings { padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface); }
+.google-settings form { margin-top:10px; }
+.google-settings .time-options { justify-content:flex-start; }
+.tracking .time-options { justify-content:space-between;margin:20px 0 12px; }
+.tracking .settings-section-heading { margin:0; }
+.tracking>.settings-description,.time-breakdown { margin-top:10px; }
+.time-breakdown ul { max-height:240px;overflow:auto;font-size:12px; }
+.task-shelf { color:var(--muted);margin-top:8px; }
+.task-shelf>div { overflow-x:auto;padding-block:6px; }
+.task-shelf button { max-width:225px;flex:none;cursor:grab; }
+.task-shelf small { color:var(--muted); }
+.block-target { position:absolute;z-index:10;inset-inline:0;pointer-events:none;border-top:2px solid var(--accent);color:var(--accent);font-size:12px;background:var(--surface); }
+.cal-day>.cal-task[data-block] { border-inline-start:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface));align-items:center;border-radius:6px;padding-inline-end:4px; }
+.cal-task[data-block] .cal-task-text { display:flex;align-items:center;gap:4px; }
+.cal-task[data-block] small { margin-inline-start:auto;white-space:nowrap; }
+.cal-task[data-block] small b { color:var(--accent); }
+.task-clock { flex:none;gap:4px;font-size:12px;border-radius:16px;position:relative; }
+.task-clock[data-running=true] { padding-inline-start:9px; }
+.task-clock button { display:grid;place-items:center;min-width:26px;height:26px;border-radius:14px; }
+.task-clock button:hover { background:var(--line); }
+.task-clock[data-running=false] { color:var(--muted); }
+@media (hover:hover) { :is(.buddy-task,.task-table tr,.menu-panel-list li):not(:hover,:focus-within) .task-clock[data-running=false] { opacity:0; } }
+.timer-pill>span { max-width:clamp(64px,10vw,160px);color:var(--ink); }
+.timer-idle { position:absolute;inset-inline-end:0;top:calc(100% + 6px);display:grid;gap:5px;width:180px;padding:12px;border-radius:12px;background:var(--surface);box-shadow:0 6px 24px #0002;border:1px solid var(--line);z-index:10; }
+.timer-idle strong { text-align:center;color:var(--ink); }
+.menu-panel .timer-pill>span { flex:1;max-width:none; }
+.app-modal:has(>.time-form) { width:min(390px,calc(100vw - 40px)); }
+.app-modal>.time-form { padding:0 20px 20px; }
+.app-modal>.time-form .time-options { justify-content:space-between; }
+.app-modal>.time-form .time-options:last-child { justify-content:flex-end; }
+.cal-task[data-tall] .cal-task-text { display:grid;gap:2px; }
+.cal-task[data-tall] small { margin:0; }
+.rail-inbox .buddy-task:has(.task-clock[data-running=true]) .buddy-task-body { padding-inline-end:78px; }
+.rail-inbox .buddy-task:not(:hover,:focus-within) .task-clock[data-running=true] { position:absolute;inset-inline-end:0; }
+.menu-panel-list li:has(>.task-clock) { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center; }

@@ -8,7 +8,7 @@ vi.mock('react', async original => ({ ...await original<typeof import('react')>(
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); setLanguage('en') })
 
 it('shows the saved switch only with calendar access and at least one calendar', async () => {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) })
+  vi.stubGlobal('window', { yogurt: { googleCalendar: {} }, matchMedia: () => ({ matches: true }) })
   const react = await vi.importActual<typeof import('react')>('react')
   for (const status of ['granted', 'denied', 'notDetermined', 'unsupported', 'error'] as const) {
     for (const count of [0, 1]) for (const hide of [false, true]) {

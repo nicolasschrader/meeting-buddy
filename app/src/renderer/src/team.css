@@ -1,0 +1,25 @@
+.team-card { min-width:0; display:flex; flex-direction:column; gap:13px; padding:16px; font-size:13px; color:var(--ink); overflow-wrap:anywhere; }
+.team-card label, .team-line { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.team-line > span:not(.team-pill) { flex:1 1 120px; color:var(--muted); font-size:12px; }
+.team-card input:not([type=checkbox]), .team-card select, .team-card button, .team-proposal button {
+  min-width:0; max-width:100%; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font-size:13px;
+}
+.team-card input:not([type=checkbox]), .team-card label select { flex:1 1 145px; user-select:text; }
+.team-card input[type=checkbox] { appearance:auto; accent-color:color-mix(in srgb,var(--accent) 64%,var(--ink)); }
+.team-card button { align-self:flex-start; font-weight:500; }
+.team-card button.team-primary { background:var(--accent); color:white; border-color:transparent; }
+.team-card button:hover, .team-proposal button:hover, button.team-pill:hover { border-color:color-mix(in srgb,var(--accent) 64%,var(--ink)); }
+.team-card :disabled, .team-proposal :disabled { opacity:.55; }
+.app-modal:has(.team-card) { width:min(440px, calc(100vw - 32px)); }
+.app-modal .team-card { max-height:60vh; overflow:auto; padding:8px 20px 20px; }
+.team-card summary { cursor:pointer; color:color-mix(in srgb,var(--accent) 64%,var(--ink)); }
+.team-card summary + form { margin-top:10px; }
+.team-divider { border-top:1px solid var(--line); padding-top:12px; }
+.team-card [role=alert], .team-proposal [role=alert] { color:var(--danger); }
+.team-section { font-size:11px; font-weight:600; padding:8px 10px 3px; color:var(--muted); }
+.team-pill { background:var(--bg); border:1px solid var(--line); border-radius:20px; font-size:12px; color:var(--muted); padding:3px 8px; white-space:nowrap; }
+.team-pill[data-on=true], .team-proposal { background:color-mix(in srgb,var(--accent) 8%,transparent); color:color-mix(in srgb,var(--accent) 64%,var(--ink)); }
+.team-proposal { padding:7px; border-radius:8px; font-size:12px; overflow-wrap:anywhere; }
+.team-proposal .team-line { gap:4px; margin-top:5px; }
+.team-proposal button { padding:3px 6px; font-size:12px; }
+.team-lease { margin:8px 0; padding:9px 13px; border-inline-start:3px solid #ec7966; border-radius:6px; background:color-mix(in srgb,#ec7966 12%,transparent); color:var(--ink); font-size:13px; overflow-wrap:anywhere; }

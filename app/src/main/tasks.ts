@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
-import type { EmailDraft, MeetingTask, ReminderResult, TaskKind, TimelineKind, TodayBrief, WebhookDelivery } from '../shared/types'
+import type { EmailDraft, MeetingTask, ReminderResult, TaskKind, TaskScheduleResult, TimelineKind, TodayBrief, WebhookDelivery } from '../shared/types'
 import { eventIds } from '../shared/calendarIdentity'
 import type { CalEvent } from './calendar'
-import type { Meeting, Person } from './store'
+import type { Meeting, Person, Store } from './store'
 import { splitAnchor, stripAnchors } from '../shared/markdown'
 import { plainMentions } from '../shared/links'
 import { dateParsers } from '../shared/searchQuery'
@@ -337,5 +337,72 @@ export function todayBrief(store: BriefStore, events: CalEvent[], at: number, ow
     dueTasks: store.dueTasks(start, end),
     overdueByDay: overdueByDay(store, at, Date.now(), me),
     pastByAttendee,
+  }
+}
+
+/** a block a task may be planned in: whole minutes in UTC ms, end after start, at most a day; tz an IANA zone */
+export function cleanBlock(raw: unknown): { start: number; end: number; tz: string | null; syncToGoogle?: boolean; calendarId?: string } | undefined {
+  const o = raw && typeof raw === 'object' ? raw as Record<string, unknown> : undefined
+  if (!o || typeof o.start !== 'number' || typeof o.end !== 'number' || !Number.isSafeInteger(o.start) || !Number.isSafeInteger(o.end)) return undefined
+  if (o.end <= o.start || o.end - o.start > 86_400_000 || o.start < 0) return undefined
+  let tz: string | null = null
+  if (o.tz !== undefined) {
+    if (typeof o.tz !== 'string' || o.tz.length > 64) return undefined
+    try { tz = new Intl.DateTimeFormat('en-US', { timeZone: o.tz }).resolvedOptions().timeZone } catch { return undefined }
+  }
+  if (o.syncToGoogle !== undefined && typeof o.syncToGoogle !== 'boolean') return undefined
+  if (o.calendarId !== undefined && (typeof o.calendarId !== 'string' || !o.calendarId || o.calendarId.length > 1024)) return undefined
+  return { start: o.start, end: o.end, tz, ...(o.syncToGoogle === undefined ? {} : { syncToGoogle: o.syncToGoogle }), ...(o.calendarId === undefined ? {} : { calendarId: o.calendarId as string }) }
+}
+
+/** what scheduling needs of Google Calendar (googleCalendar/index.ts) */
+export type BlockMirror = { status(): { connected: boolean }; canWrite(): boolean
+  pushBlock(task: MeetingTask, calendarId?: string): Promise<{ eventId: string; calendarId: string }>; removeBlock(calendarId: string, eventId: string): Promise<void> }
+type ScheduleStore = Pick<Store, 'task' | 'setTaskSchedule' | 'setTaskGoogleEvent'>
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300)
+
+/**
+ * Plans a task in a block, saved here first. The block goes to Google Calendar when syncToGoogle says so, and when
+ * it is left out and the task already has a Google block (that block moves with it). syncToGoogle false on a task with
+ * a block there unlinks it: the Google event stays as it is and no longer moves the task.
+ */
+export async function scheduleTask(store: ScheduleStore, google: BlockMirror | undefined, id: string, block: NonNullable<ReturnType<typeof cleanBlock>>): Promise<TaskScheduleResult> {
+  const before = store.task(id)
+  if (!before) return { task: null, google: 'skipped' }
+  store.setTaskSchedule(id, { start: block.start, end: block.end, tz: block.tz })
+  const toGoogle = block.syncToGoogle ?? !!before.googleEventId
+  if (!toGoogle) {
+    if (before.googleEventId) store.setTaskGoogleEvent(id, null)
+    return { task: store.task(id) ?? null, google: 'skipped' }
+  }
+  if (!google?.status().connected) return { task: store.task(id) ?? null, google: 'not-connected' }
+  if (!google.canWrite()) return { task: store.task(id) ?? null, google: 'read-only' }
+  try {
+    store.setTaskGoogleEvent(id, await google.pushBlock(store.task(id)!, block.calendarId))
+    return { task: store.task(id) ?? null, google: 'synced' }
+  } catch (e) {
+    return { task: store.task(id) ?? null, google: 'failed', error: reason(e) }
+  }
+}
+
+/**
+ * Takes a task out of its block. Its Google event is always unlinked (it never moves the task again), and deleted
+ * there with removeFromGoogle.
+ */
+export async function unscheduleTask(store: ScheduleStore, google: BlockMirror | undefined, id: string, o: { removeFromGoogle?: boolean } = {}): Promise<TaskScheduleResult> {
+  const before = store.task(id)
+  if (!before) return { task: null, google: 'skipped' }
+  store.setTaskSchedule(id, null)
+  const link = before.googleEventId && before.googleCalendarId ? { eventId: before.googleEventId, calendarId: before.googleCalendarId } : null
+  if (link) store.setTaskGoogleEvent(id, null)
+  const task = store.task(id) ?? null
+  if (!link || !o.removeFromGoogle) return { task, google: 'skipped' }
+  if (!google?.status().connected) return { task, google: 'not-connected' }
+  if (!google.canWrite()) return { task, google: 'read-only' }
+  try {
+    await google.removeBlock(link.calendarId, link.eventId)
+    return { task, google: 'removed' }
+  } catch (e) {
+    return { task, google: 'failed', error: reason(e) }
   }
 }

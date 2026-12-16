@@ -1,0 +1,93 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+/**
+ * Team sync's tables, columns and triggers (Store's constructor calls this; idempotent on every open).
+ *
+ * The outbox is filled by triggers, so every way a meeting, note, task or folder is written (the window, a summary,
+ * MCP, the Local API, the phone) is caught. Every trigger is off unless a team server is connected and bound to an
+ * org (sync_state), and while pulled records are applied (applying = 1), so solo use never writes a row here.
+ * Private meetings never enqueue anything: the triggers check visibility, and engine.ts checks again before it sends.
+ *
+ * A queue row with payload_json NULL is "open": its payload is built from the live row when it is sent. Once built
+ * (or written as a tombstone) it is frozen with its mutation_id, so a retry replays exactly what was sent before.
+ */
+const ON = '(SELECT org_id IS NOT NULL AND session_sealed IS NOT NULL AND applying = 0 FROM sync_state WHERE id = 1)'
+const NOW = "CAST(unixepoch('subsec') * 1000 AS INTEGER)"
+const open = (type: string, id: string) => `NOT EXISTS (SELECT 1 FROM sync_queue q WHERE q.entity_type = '${type}' AND q.entity_id = ${id} AND q.payload_json IS NULL)`
+/** an open row for the entity, unless one is already waiting */
+const enqueue = (type: string, id: string, when = '1') =>
+  `INSERT INTO sync_queue (entity_type, entity_id, created_at) SELECT '${type}', ${id}, ${NOW} WHERE ${when} AND ${open(type, id)};`
+/** a deletion of something the server already has: frozen at once, the row it was built from is gone */
+const tombstone = (type: string, id: string, payload: string, baseVersion: string) =>
+  `DELETE FROM sync_queue WHERE entity_type = '${type}' AND entity_id = ${id} AND payload_json IS NULL;
+   INSERT INTO sync_queue (mutation_id, entity_type, entity_id, payload_json, base_version, created_at) VALUES (lower(hex(randomblob(16))), '${type}', ${id}, ${payload}, ${baseVersion}, ${NOW});`
+const sharedMeeting = (id: string) => `EXISTS (SELECT 1 FROM meetings m WHERE m.id = ${id} AND m.visibility = 'shared')`
+const changed = (cols: string[]) => `(${cols.map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' OR ')})`
+
+// Columns added late (trashed_at, icon, color) are never compared as OLD.x: tests make an older database by dropping
+// them, which SQLite refuses while a trigger reads them. Their triggers fire on UPDATE OF alone
+const MEETING_COLS = ['title', 'started_at', 'ended_at', 'attendees', 'visibility', 'ical_uid', 'recurrence_start_utc']
+const TASK_COLS = ['meeting_id', 'text', 'owner', 'email', 'due_at', 'has_due_time', 'priority', 'done', 'deleted', 'trashed_at', 'estimated_minutes', 'scheduled_start', 'scheduled_end', 'scheduled_tz', 'google_event_id']
+const FOLDER_COLS = ['name', 'is_shared', 'audio_sync_enabled', 'audio_retention_days']
+
+const TRIGGERS = `
+  CREATE TRIGGER sync_meetings_ai AFTER INSERT ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
+  CREATE TRIGGER sync_meetings_au AFTER UPDATE OF ${MEETING_COLS.join(', ')} ON meetings
+    WHEN (NEW.visibility = 'shared' OR (OLD.visibility = 'shared' AND NEW.version IS NOT NULL)) AND ${changed(MEETING_COLS)} AND ${ON} BEGIN
+    ${enqueue('meeting', 'NEW.id')}
+    ${enqueue('note', "NEW.id || ':mine'", `OLD.visibility != 'shared' AND NEW.visibility = 'shared' AND EXISTS (SELECT 1 FROM notes n WHERE n.meeting_id = NEW.id AND n.mine != '')`)}
+    ${enqueue('note', "NEW.id || ':summary'", `OLD.visibility != 'shared' AND NEW.visibility = 'shared' AND EXISTS (SELECT 1 FROM notes n WHERE n.meeting_id = NEW.id AND n.enhanced IS NOT NULL)`)}
+    INSERT INTO sync_queue (entity_type, entity_id, created_at) SELECT 'task', t.id, ${NOW} FROM meeting_tasks t
+      WHERE OLD.visibility != 'shared' AND NEW.visibility = 'shared' AND t.meeting_id = NEW.id AND t.trashed_at IS NULL AND ${open('task', 't.id')};
+  END;
+  CREATE TRIGGER sync_meetings_trash_au AFTER UPDATE OF trashed_at ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
+  CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND ${ON} BEGIN
+    ${tombstone('meeting', 'OLD.id', "json_object('type', 'meeting', 'id', COALESCE(OLD.canonical_server_id, OLD.id), 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
+  END;
+  CREATE TRIGGER sync_notes_ai AFTER INSERT ON notes WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN
+    ${enqueue('note', "NEW.meeting_id || ':mine'", "NEW.mine != ''")}
+    ${enqueue('note', "NEW.meeting_id || ':summary'", 'NEW.enhanced IS NOT NULL')}
+  END;
+  CREATE TRIGGER sync_notes_au AFTER UPDATE OF mine, enhanced ON notes WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN
+    ${enqueue('note', "NEW.meeting_id || ':mine'", 'OLD.mine IS NOT NEW.mine')}
+    ${enqueue('note', "NEW.meeting_id || ':summary'", 'OLD.enhanced IS NOT NEW.enhanced')}
+  END;
+  CREATE TRIGGER sync_tasks_ai AFTER INSERT ON meeting_tasks WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN ${enqueue('task', 'NEW.id')} END;
+  CREATE TRIGGER sync_tasks_au AFTER UPDATE OF ${TASK_COLS.join(', ')} ON meeting_tasks
+    WHEN ${ON} AND (${sharedMeeting('NEW.meeting_id')} OR NEW.version IS NOT NULL) AND ${changed(TASK_COLS)} BEGIN ${enqueue('task', 'NEW.id')} END;
+  CREATE TRIGGER sync_tasks_ad AFTER DELETE ON meeting_tasks WHEN OLD.version IS NOT NULL AND ${ON} BEGIN
+    ${tombstone('task', 'OLD.id', "json_object('type', 'task', 'id', OLD.id, 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
+  END;
+  CREATE TRIGGER sync_folders_au AFTER UPDATE OF ${FOLDER_COLS.join(', ')} ON folders
+    WHEN ${ON} AND (NEW.is_shared = 1 OR OLD.is_shared = 1) AND ${changed(FOLDER_COLS)} BEGIN ${enqueue('folder', 'NEW.id')} END;
+  CREATE TRIGGER sync_folders_look_au AFTER UPDATE OF icon, color ON folders WHEN NEW.is_shared = 1 AND ${ON} BEGIN ${enqueue('folder', 'NEW.id')} END;
+  CREATE TRIGGER sync_folders_ad AFTER DELETE ON folders WHEN OLD.is_shared = 1 AND ${ON} BEGIN
+    ${tombstone('folder', 'OLD.id', "json_object('type', 'folder', 'id', OLD.id, 'data', json_object('deleted', json('true')))", 'NULL')}
+  END;
+  CREATE TRIGGER sync_folder_meetings_ai AFTER INSERT ON folder_meetings WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN ${enqueue('meeting', 'NEW.meeting_id')} END;
+  CREATE TRIGGER sync_folder_meetings_ad AFTER DELETE ON folder_meetings WHEN ${ON} AND ${sharedMeeting('OLD.meeting_id')} BEGIN ${enqueue('meeting', 'OLD.meeting_id')} END;`
+
+const columnsOf = (db: DatabaseSync, table: string) => new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((r) => String(r.name)))
+function addColumns(db: DatabaseSync, table: string, cols: Array<[string, string]>) {
+  const have = columnsOf(db, table)
+  for (const [name, type] of cols) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
+}
+
+export function teamSyncTables(db: DatabaseSync) {
+  addColumns(db, 'meetings', [['version', 'INTEGER'], ['visibility', "TEXT NOT NULL DEFAULT 'private'"], ['ical_uid', 'TEXT'], ['recurrence_start_utc', 'TEXT'], ['canonical_server_id', 'TEXT'], ['server_owner_id', 'TEXT']])
+  // the server versions a meeting's own notes and its summary apart
+  addColumns(db, 'notes', [['mine_version', 'INTEGER'], ['summary_version', 'INTEGER']])
+  addColumns(db, 'meeting_tasks', [['version', 'INTEGER'], ['assignment_status', "TEXT NOT NULL DEFAULT 'none'"], ['assigned_by', 'TEXT']])
+  addColumns(db, 'folders', [['is_shared', 'INTEGER NOT NULL DEFAULT 0'], ['audio_sync_enabled', 'INTEGER NOT NULL DEFAULT 0'], ['audio_retention_days', 'INTEGER NOT NULL DEFAULT 30']])
+  // no foreign key to meetings: these belong to this Mac's connection, never to a meeting (backup.ts leaves them out)
+  db.exec(`CREATE TABLE IF NOT EXISTS sync_queue (seq INTEGER PRIMARY KEY AUTOINCREMENT, mutation_id TEXT UNIQUE, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL,
+      payload_json TEXT, base_version INTEGER, attempts INTEGER NOT NULL DEFAULT 0, next_retry_at INTEGER, quarantined_reason TEXT, created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS sync_queue_entity ON sync_queue(entity_type, entity_id);
+    CREATE TABLE IF NOT EXISTS sync_state (id INTEGER PRIMARY KEY CHECK (id = 1), server_url TEXT, org_id TEXT, cursor INTEGER NOT NULL DEFAULT 0, epoch TEXT,
+      last_synced_at INTEGER, session_sealed TEXT, user_id TEXT, user_email TEXT, user_name TEXT, bound_key TEXT, applying INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS meetings_canonical ON meetings(canonical_server_id) WHERE canonical_server_id IS NOT NULL;
+    UPDATE sync_state SET applying = 0 WHERE applying != 0;`)
+  // made again on every open, so a database from before gets the current set
+  for (const r of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'").all() as Array<{ name: string }>) db.exec(`DROP TRIGGER "${String(r.name)}"`)
+  db.exec(TRIGGERS)
+}

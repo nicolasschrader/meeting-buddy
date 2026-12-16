@@ -1,4 +1,5 @@
 import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
+import { csvCell } from './csv'
 import { randomUUID } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, delimiter, extname, join } from 'node:path'
@@ -41,11 +42,7 @@ export function readMarkdownNote(name: string, raw: string): { title: string; bo
 }
 
 /** a cell as a spreadsheet reads it: quoted when it must be, and never a formula */
-const cell = (v: string | number | null | undefined) => {
-  let s = v == null ? '' : String(v)
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
+const cell = csvCell
 const iso = (at: number | null | undefined, time = true) => at == null ? '' : time ? new Date(at).toISOString() : localDay(at)
 const localDay = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 

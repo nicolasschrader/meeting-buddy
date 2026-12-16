@@ -612,6 +612,79 @@ export type YogurtApi = {
     erase(taskIds?: string[]): Promise<number>
     /** asks where to save, then writes every task as CSV */
     exportCsv(): Promise<{ ok: true; tasks: number } | { ok: false; error: 'cancelled' | 'failed' }>
+    /** minutes it should take (1 to 1440); null clears it. null back: no such task or a bad number */
+    setEstimate(taskId: string, minutes: number | null): Promise<MeetingTask | null>
+    /** plans it in a block (end after start, at most 24 h); syncToGoogle also writes the "Busy" event to Google Calendar */
+    schedule(taskId: string, block: TaskScheduleInput): Promise<TaskScheduleResult>
+    /** takes it out of its block; removeFromGoogle also deletes the Google Calendar event */
+    unschedule(taskId: string, o?: { removeFromGoogle?: boolean }): Promise<TaskScheduleResult>
+  }
+  /** Time tracking: one running timer at a time, an entry for every recording, plan vs. actual */
+  time: {
+    /** the running timer, null when none */
+    active(): Promise<ActiveTimer | null>
+    /** stops a running timer first (where it went idle, if it did), then starts this one; null: an unknown task, meeting or workspace */
+    start(o?: { taskId?: string; meetingId?: string; workspaceId?: string; label?: string }): Promise<TimeEntry | null>
+    /** the running timer when left out; trimIdle: it ends when the Mac went idle (idleSince), not now. null: nothing running there */
+    stop(entryId?: string, o?: { trimIdle?: boolean }): Promise<TimeEntry | null>
+    /** entries overlapping from–to (UTC ms), the latest first */
+    list(filter?: TimeListFilter): Promise<TimeEntry[]>
+    /** null: a bad range (to after from, at most 400 days) */
+    summary(range: { from: number; to: number }): Promise<TimeSummary | null>
+    delete(entryId: string): Promise<boolean>
+    /** RFC 4180 CSV (CRLF): date, source (timer | meeting | plan | calendar), label, workspace, planned_min, tracked_min; planned as summary counts it */
+    exportCsv(range?: { from?: number; to?: number }): Promise<string>
+    /** a timer started, stopped or went idle, or an entry changed */
+    onChange(cb: () => void): () => void
+  }
+  /** Google Calendar (OAuth, calendar scopes only): its calendars and events join calendar.list/range/day */
+  googleCalendar: {
+    status(): Promise<GoogleCalendarStatus>
+    /** the OAuth client of a Google Cloud "Desktop app"; the secret is sealed and never returned */
+    configure(o: { clientId: string; clientSecret?: string }): Promise<GoogleCalendarStatus>
+    /** opens Google's consent page in the browser and waits for it (5 min); write: also asks to add and change events */
+    connect(o?: { write?: boolean }): Promise<GoogleCalendarStatus>
+    disconnect(): Promise<GoogleCalendarStatus>
+    syncNow(): Promise<GoogleCalendarStatus>
+    onChange(cb: (status: GoogleCalendarStatus) => void): () => void
+  }
+  /** Team sync with a Meeting Buddy server; nothing reaches the network until connect* is called */
+  team: {
+    status(): Promise<TeamStatus>
+    /** the server's capability handshake, without signing in or saving anything */
+    probeServer(url: string): Promise<TeamResult<TeamServerInfo>>
+    /** opens the server's sign-in in the browser (OAuth 2.0 + PKCE S256), back through meetingbuddy://auth-callback; waits up to 5 min */
+    connectPkce(o: { serverUrl: string; provider?: string }): Promise<TeamStatus>
+    /** a better-auth session token (not an mb_pat_ token: those are for agents) */
+    connectWithToken(o: { serverUrl: string; token: string; orgId?: string }): Promise<TeamStatus>
+    /** signs out here: the session, the outbox and the event stream go; every meeting, note and task stays on this Mac */
+    disconnect(): Promise<TeamStatus>
+    selectOrg(orgId: string): Promise<TeamStatus>
+    createOrg(o: { name: string; slug: string }): Promise<TeamStatus>
+    syncNow(): Promise<TeamStatus>
+    listFolders(): Promise<TeamResult<TeamFolder[]>>
+    /** a local folder (its id) made a team folder, or back; its meetings stay private until each is shared */
+    setFolderSharing(folderId: string, o: { isShared?: boolean; audioSyncEnabled?: boolean; audioRetentionDays?: number }): Promise<TeamResult<Folder>>
+    listFolderMembers(folderId: string): Promise<TeamResult<TeamFolderMember[]>>
+    addFolderMember(folderId: string, email: string, role: TeamRole): Promise<TeamResult<TeamFolderMember>>
+    updateFolderMemberRole(folderId: string, userId: string, role: TeamRole): Promise<TeamResult<TeamFolderMember>>
+    removeFolderMember(folderId: string, userId: string): Promise<TeamResult<true>>
+    /** private (the default): never leaves this Mac. shared: it, its notes and its tasks sync to the team */
+    setMeetingVisibility(meetingId: string, visibility: 'private' | 'shared'): Promise<TeamResult<'private' | 'shared'>>
+    /** the team's recordings now, someone else's included ("Ana is already recording") */
+    activeLeases(): Promise<TeamLease[]>
+    /** held: this Mac records it (heartbeat every 15 s until released); taken: someone else already does */
+    acquireLease(key: TeamLeaseKey & { meetingId?: string }): Promise<TeamResult<{ held: true; lease: TeamLease } | { held: false; holder: { userId: string; name: string; meetingId: string | null; expiresAt: string } }>>
+    releaseLease(key: TeamLeaseKey): Promise<TeamResult<true>>
+    decideTaskAssignment(taskId: string, decision: 'accept' | 'decline'): Promise<TeamResult<MeetingTask>>
+    listTokens(): Promise<TeamResult<TeamToken[]>>
+    /** token: the secret, shown this once */
+    createToken(o: { name: string; scopes: TeamScope[]; expiresInDays?: number }): Promise<TeamResult<{ token: string; pat: TeamToken }>>
+    revokeToken(tokenId: string): Promise<TeamResult<true>>
+    /** the recording to the server's storage (S3/R2), only for a shared meeting in a folder with audio sync on */
+    uploadMeetingAudio(meetingId: string): Promise<TeamResult<{ objectKey: string }>>
+    onChange(cb: (event: TeamEvent) => void): () => void
+    onLeaseChange(cb: (leases: TeamLease[]) => void): () => void
   }
   /** starred meetings, notes, tasks and people */
   favorites: {
@@ -848,7 +921,68 @@ export type MeetingTask = { id: string; meetingId: string | null; text: string; 
   /** starred: on the Favorites page */
   favoritedAt?: number
   /** in the Trash since then (only tasks:trashed lists these) */
-  trashedAt?: number }
+  trashedAt?: number
+  /** timeblocking: minutes it should take; the block it is planned in (UTC ms) and that block's IANA zone */
+  estimatedMinutes?: number; scheduledStart?: number; scheduledEnd?: number; scheduledTz?: string
+  /** the Google Calendar event mirroring its block ("Busy", extendedProperties.private.meetingBuddyTaskId = id) */
+  googleEventId?: string; googleCalendarId?: string
+  /** a team task (teamSync): proposed to this person by assignedBy (a server user id), then accepted or declined */
+  assignmentStatus?: 'proposed' | 'accepted' | 'declined'; assignedBy?: string }
+/** tasks.schedule: the block, in UTC ms; syncToGoogle: mirror it as a "Busy" event (calendarId: the primary one when left out) */
+export type TaskScheduleInput = { start: number; end: number; tz?: string; syncToGoogle?: boolean; calendarId?: string }
+/**
+ * tasks.schedule / tasks.unschedule. task: as saved here (null: no such task or a bad block, nothing saved).
+ * google: what happened in Google Calendar; the local change stands even when it is 'failed' (error says why)
+ */
+export type TaskScheduleResult = { task: MeetingTask | null
+  google: 'synced' | 'removed' | 'skipped' | 'not-connected' | 'read-only' | 'failed'; error?: string }
+/** One stretch of tracked time. timer: started and stopped by hand; meeting: a recording, made when it stops. endedAt null: running */
+export type TimeEntry = { id: string; taskId: string | null; meetingId: string | null; workspaceId: string | null; label: string | null
+  startedAt: number; endedAt: number | null; source: 'timer' | 'meeting'; note: string | null; createdAt: number; updatedAt: number }
+/** the running timer; idleSince: the Mac went idle, asleep or quiet since then (stop with trimIdle to end it there) */
+export type ActiveTimer = TimeEntry & { idleSince?: number }
+export type TimeTotals = { plannedMinutes: number; trackedMinutes: number; timerMinutes: number; meetingMinutes: number }
+/** Plan vs. actual between from and to (UTC ms). day: local "YYYY-MM-DD". workspaceId null: in no workspace */
+export type TimeSummary = TimeTotals & { from: number; to: number
+  byDay: Array<TimeTotals & { day: string }>
+  byWorkspace: Array<TimeTotals & { workspaceId: string | null; name: string | null }>
+  byTask: Array<TimeTotals & { taskId: string; text: string; estimatedMinutes: number | null }> }
+export type TimeListFilter = { from?: number; to?: number; taskId?: string; workspaceId?: string }
+/** Team sync (main/teamSync): a self-hosted or hosted Meeting Buddy server, off until a person connects one */
+export type TeamRole = 'admin' | 'editor' | 'viewer'
+export type TeamScope = 'meetings:read' | 'meetings:write' | 'tasks:read' | 'tasks:write' | 'time:read'
+/** GET /v1/server/info: what the server offers, read before any team feature is shown */
+export type TeamServerInfo = { app: string; version: string; mode: 'hosted' | 'self-hosted'
+  features: { teamFolders: boolean; googleCalendar: boolean; recordingLeases: boolean; audioStorage: boolean; agentApi: boolean }
+  auth: { pkce: boolean; providers: string[] } }
+export type TeamOrg = { id: string; name: string; slug: string; createdAt: string; role?: TeamRole }
+/** a folder on the server as the signed-in person sees it (myRole) */
+export type TeamFolder = { id: string; orgId: string; name: string; icon: string | null; color: string | null; isShared: boolean; audioSyncEnabled: boolean
+  audioRetentionDays: number; myRole: TeamRole; createdAt: string; updatedAt: string; deletedAt: string | null }
+export type TeamFolderMember = { folderId: string; userId: string; role: TeamRole; addedAt: string; email?: string; name?: string }
+/** a recording lease: holderName is recording this calendar occurrence (keyed by iCal UID and its start, ISO UTC) until expiresAt */
+export type TeamLeaseKey = { icalUid: string; recurrenceStartUtc: string }
+export type TeamLease = TeamLeaseKey & { orgId: string; meetingId: string | null; holderUserId: string; holderName: string; expiresAt: string; updatedAt: string }
+/** a personal access token for agents; its secret is only ever in createToken's answer */
+export type TeamToken = { id: string; orgId: string; userId: string; name: string; scopes: TeamScope[]; expiresAt: string | null; lastUsedAt: string | null
+  revokedAt: string | null; createdAt: string }
+/**
+ * connected: signed in to serverUrl (a session sealed in the keychain); orgId: the team this Mac syncs with (null: choose
+ * or create one). pending: local changes waiting to go up; quarantined: ones the server refused (they stay on this Mac).
+ * live: the event stream is open. error: the last thing that went wrong, as a code (unauthorized, network, no_keychain, …)
+ */
+export type TeamStatus = { connected: boolean; serverUrl: string | null; server: TeamServerInfo | null
+  user: { id: string; email: string; name: string } | null; orgs: TeamOrg[]; orgId: string | null
+  syncing: boolean; signingIn: boolean; live: boolean; lastSyncedAt: number | null; pending: number; quarantined: number; error: string | null }
+/** what team:changed carries: the status, or a server event as applied here */
+export type TeamEvent = { type: 'status'; status: TeamStatus }
+  | { type: 'task.updated' | 'task.proposed'; taskId: string; task: MeetingTask | null }
+  | { type: 'meeting.updated'; meetingId: string }
+  | { type: 'conflict'; noteId: string; title: string }
+export type TeamResult<T> = { ok: true; value: T } | { ok: false; error: string }
+/** Settings › Calendars › Google Calendar; tokens never leave the main process */
+export type GoogleCalendarStatus = { connected: boolean; email?: string; hasClientId: boolean; writeEnabled: boolean
+  lastSyncAt?: number; lastError?: string; calendarsCount: number; syncing?: boolean }
 /** What can be starred; a note is a meeting row of its own kind */
 /** Settings › Analytics (main/analytics.ts); ms: recorded time. talk: who spoke, by the transcript's lines */
 export type Analytics = { from: number; to: number; meetings: number; ms: number; withoutNotes: number

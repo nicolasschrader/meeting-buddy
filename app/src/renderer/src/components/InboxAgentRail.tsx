@@ -1,3 +1,4 @@
+import { useTeam } from '../team'
 import { useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { Clock, LineInbox, LineSparkle, LineToday, LineUpcoming, Check, ChevronDown, LineFilter, LineOpenExternal } from './Icons'
@@ -32,6 +33,10 @@ export function useRailView() {
 export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailView> & { go: (route: string) => void; route: string }) {
   const inbox = useTaskList({ open: true, sync: route })
   const tasks = inbox.tasks?.filter(task => inView(task, view))
+  const team = useTeam()
+  if (team?.connected && view === 'inbox') {
+    tasks?.sort((a, b) => Number(b.assignmentStatus === 'proposed') - Number(a.assignmentStatus === 'proposed'))
+  }
   const count = view === 'ai' ? undefined : view === 'inbox' ? inbox.openCount : tasks?.filter(task => !inbox.isDone(task)).length
   return <section className="rail-section rail-inbox" data-testid="inbox-rail" data-view={view} aria-labelledby="rail-inbox-title">
     <Menu.Root modal={false}>

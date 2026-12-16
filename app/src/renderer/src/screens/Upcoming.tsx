@@ -1,3 +1,4 @@
+import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { ChevronLeft, ChevronRight } from '../components/Icons'
@@ -36,6 +37,7 @@ export function Upcoming() {
           <button type="button" className="ghost-btn workspace-icon" data-testid="upcoming-later" aria-label={t('Later')} title={t('Later')} onClick={() => setOffset(o => o + DAYS)}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
+      <RecordingLeaseBanner events={cal.events} />
       <CalendarOff status={cal.status} reload={cal.reload} />
       {cal.failed && <InlineError testId="upcoming-read-error" className="mt-3" retry={cal.reload} />}
       <div className="upcoming-cols" data-testid="upcoming-days" data-loading={!cal.fresh || !tasks.tasks || undefined}>

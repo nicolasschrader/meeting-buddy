@@ -1,3 +1,4 @@
+import { TeamServerSettings } from '../components/TeamServerSettings'
 import { DictationSettings } from '../components/DictationSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { ModelsSettings } from '../components/ModelsSettings'
@@ -422,6 +423,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         </>)}
         {page('dictation', () => <DictationSettings />)}
         {page('connections', () => <>
+          <TeamServerSettings />
           <AgentStatusOverview />
           <ContactsConnect settings />
           <ConnectionsV2Settings />

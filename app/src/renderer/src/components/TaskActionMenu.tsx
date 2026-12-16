@@ -1,3 +1,4 @@
+import { TimeBlock } from './TimeBlock'
 import { useRef, useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { Bell, Check, Clock, Copy, Ellipsis, MeetingFile, Pencil, Star, Trash2 } from './Icons'
@@ -25,6 +26,7 @@ export async function sendTaskToAgent(task: MeetingTask, go: (route: string) => 
 
 /** What can be done with a task: waiting on someone, a reminder, a follow-up email, its meeting, or deleting it (agents are handed tasks in Settings only). */
 export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: string) => void }) {
+  const [planning, setPlanning] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<EmailDraft>()
@@ -71,7 +73,8 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="ask-menu-positioner">
-          <Menu.Popup className="menu-entry ask-actions-menu buddy-menu" aria-label={t('Task actions')} finalFocus={preview || deleting ? false : button}>
+          <Menu.Popup className="menu-entry ask-actions-menu buddy-menu" aria-label={t('Task actions')} finalFocus={preview || deleting || planning ? false : button}>
+            <Menu.Item onClick={() => setPlanning(true)}><Clock size={14} />{t('Plan time')}</Menu.Item>
             {!task.done && <Menu.Item data-testid="task-waiting" onClick={wait}><Clock size={14} aria-hidden="true" />{task.waitingSince == null ? t('Mark waiting') : t('No longer waiting')}</Menu.Item>}
             {window.yogurt.platform === 'darwin' && <Menu.Item data-testid="task-reminder" onClick={remind}>
               {task.reminderId ? <Check size={14} aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}{task.reminderId ? t('Create another reminder') : t('Create Apple Reminder')}
@@ -86,6 +89,7 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
+    {planning && <TimeBlock task={task} close={() => { setPlanning(false); button.current?.focus() }} />}
     {deleting && <Modal testId="task-delete-confirm" role="alertdialog" title={t('Delete this task?')} description={t('“{task}” moves to the Trash.', { task: task.text })}
       busy={busy} onCancel={() => { setDeleting(false); button.current?.focus({ preventScroll: true }) }}>
       <div className="modal-actions">

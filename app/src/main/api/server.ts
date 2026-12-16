@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { isMine } from '../../shared/micVoice'
 import { clock, iso, speakerName, type SaveOutcome, type ToolRun } from '../mcp/server'
 import type { Meeting, Store } from '../store'
+import type { TimeEntry, TimeSummary } from '../../shared/types'
 import { appEvents, type AppEventBus } from '../events'
 
 /**
@@ -22,7 +23,7 @@ const MAX_BODY = 1024 * 1024
 /** the routes with no meeting id */
 /** a task as it leaves: without its line's hidden id */
 const withoutAnchor = <T extends { anchor?: string }>({ anchor: _, ...t }: T) => t
-const TOP = new Set(['health', 'meetings', 'search', 'folders', 'events', 'tasks', 'timeline'])
+const TOP = new Set(['health', 'meetings', 'search', 'folders', 'events', 'tasks', 'timeline', 'time-entries', 'time-summary'])
 /** a comment line on the event stream this often, so proxies and clients know it is alive */
 export const SSE_HEARTBEAT_MS = 25_000
 /** the last change to a meeting, as meetingsSince orders them */
@@ -53,6 +54,11 @@ export type LocalApiDeps = {
    * Without it those routes answer 404.
    */
   run?(tool: string, args: Record<string, unknown>): Promise<ToolRun>
+  /** time tracking (timeTracking.ts) behind /time-entries and /time-summary; without it those answer 404 */
+  time?: {
+    list(f: { from?: number; to?: number; workspaceId?: string }): TimeEntry[]
+    summary(range: { from: number; to: number }): Promise<TimeSummary> | TimeSummary
+  }
 }
 
 class HttpError extends Error {
@@ -98,6 +104,8 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
     if (!f) throw new HttpError(404, `No folder ${JSON.stringify(want)}`)
     return f
   }
+  /** a date alone is that local day's midnight, as the app shows days; else milliseconds or an ISO time */
+  const dayOrTime = (v: string | null, name: string) => { const m = v && /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : sinceOf(v, name) }
   const writable = () => { if (!d.allowWrites()) throw new HttpError(403, 'Writing is off. Turn on "Allow changes" in Meeting Buddy: Settings → Connections → Local API.') }
   const saved = (id: string, r: SaveOutcome) => {
     if (r === 'busy') throw new HttpError(409, 'The summary is being written right now. Try again once it is done.')
@@ -177,6 +185,20 @@ export function createLocalApiHandler(d: LocalApiDeps): (req: IncomingMessage, r
       if (q.get('folder') != null && !q.get('folder')!.trim()) throw new HttpError(400, 'folder must be a folder id or name')
       return { tasks: d.store.tasks({ meetingId, ...(done == null ? {} : { done: done === 'true' }), ...(from == null ? {} : { from }), ...(to == null ? {} : { to }),
         ...(priority == null ? {} : { priority: Number(priority) as 0 | 1 | 2 | 3 }), ...(q.get('folder') ? { folderId: folderOf(q.get('folder'))!.id } : {}), ...(person ? { person } : {}) }).map(withoutAnchor) }
+    },
+    'time-entries': (q) => {
+      if (!d.time) throw new HttpError(404, 'Not found')
+      const from = dayOrTime(q.get('from'), 'from'), to = dayOrTime(q.get('to'), 'to'), folder = folderOf(q.get('workspace'))
+      return { entries: d.time.list({ ...(from == null ? {} : { from }), ...(to == null ? {} : { to }), ...(folder ? { workspaceId: folder.id } : {}) })
+        .map((e) => ({ ...e, startedAt: iso(e.startedAt), endedAt: iso(e.endedAt), createdAt: iso(e.createdAt), updatedAt: iso(e.updatedAt) })) }
+    },
+    'time-summary': async (q) => {
+      if (!d.time) throw new HttpError(404, 'Not found')
+      const from = dayOrTime(q.get('from'), 'from'), to = dayOrTime(q.get('to'), 'to')
+      if (from == null || to == null || to <= from) throw new HttpError(400, 'time-summary needs from and to, to after from')
+      if (to - from > 400 * 86_400_000) throw new HttpError(400, 'time-summary reads at most 400 days at once')
+      const s = await d.time.summary({ from, to })
+      return { ...s, from: iso(s.from), to: iso(s.to) }
     },
     timeline: (q) => {
       const limit = q.get('limit') ? limitOf(q.get('limit')) : 100

@@ -1,3 +1,4 @@
+import { TaskTimer } from './TaskTimer'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Flag } from './Icons'
 import { TaskCheck } from './Tasks'
@@ -30,6 +31,7 @@ export function TaskTable({ tasks, sortBy, isDone, toggle }: { tasks: MeetingTas
           <td><span className="task-table-title">
             <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => toggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
             <button type="button" className="buddy-task-text" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
+            <TaskTimer task={task} />
           </span></td>
           <td className="task-table-muted">{task.dueAt != null ? `${dayLabel(task.dueAt)}${task.hasDueTime ? ` ${timeOf(task.dueAt)}` : ''}` : task.dueDate ?? ''}</td>
           <td>{!!task.priority && <span className="task-table-priority"><Flag size={14} className="buddy-priority-flag" data-priority={task.priority} aria-hidden="true" />{priorityLabel(task.priority)}</span>}</td>

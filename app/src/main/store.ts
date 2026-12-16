@@ -15,6 +15,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
+import { googleCalendarTables } from './googleCalendar/sync'
+import { teamSyncTables } from './teamSync/schema'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
 import { mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, setLineByAnchor, splitAnchor, stripAnchors, taskLineBody, type PMNode } from '../shared/markdown'
 import type { Backlink, Favorite, FavoriteKind, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TaskPriority, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
@@ -66,6 +68,8 @@ export type Meeting = {
   favoritedAt?: number
   /** 'note': a note of its own, out of the meeting lists until it records; a meeting otherwise */
   kind?: MeetingKind
+  /** shared with the connected team (teamSync); a meeting is private, on this Mac only, unless set */
+  visibility?: 'shared'
 }
 export type MeetingKind = 'meeting' | 'note' | 'day'
 /** speaker: 'me' on the mic; on the other side the name the call app showed talking (callNames), null for Them */
@@ -97,6 +101,7 @@ const toMeeting = (r: Row): Meeting => ({
   ...(r.event_title == null ? {} : { eventTitle: String(r.event_title) }),
   ...(r.event_calendar_name == null ? {} : { eventCalendarName: String(r.event_calendar_name) }),
   ...(r.event_calendar_source == null ? {} : { eventCalendarSource: String(r.event_calendar_source) }),
+  ...(r.visibility === 'shared' ? { visibility: 'shared' as const } : {}),
   ...(r.event_calendar_id == null ? {} : { eventCalendarId: String(r.event_calendar_id) }),
   ...(r.updated_at == null ? {} : { updatedAt: Number(r.updated_at) }),
   ...(r.template_id == null ? {} : { templateId: String(r.template_id) }),
@@ -121,9 +126,12 @@ const CJK_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 /** A named group of meetings; a meeting can be in several. count: how many meetings are in it */
 export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start; none when empty */ latestAt?: number
   /** Smart Workspace settings, when the folder has any */
-  workspace?: WorkspaceConfig }
+  workspace?: WorkspaceConfig
+  /** a team folder (teamSync), and whether its meetings' recordings go to the team server's storage */
+  isShared?: true; audioSyncEnabled?: true }
 const toFolder = (r: Row): Folder => ({ id: String(r.id), name: String(r.name), createdAt: Number(r.created_at), count: Number(r.count ?? 0), ...folderAppearance(r.icon, r.color),
-  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }), ...(r.workspace == null ? {} : { workspace: readWorkspace(r.workspace) }) })
+  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }), ...(r.workspace == null ? {} : { workspace: readWorkspace(r.workspace) }),
+  ...(Number(r.is_shared ?? 0) === 1 ? { isShared: true as const } : {}), ...(Number(r.audio_sync_enabled ?? 0) === 1 ? { audioSyncEnabled: true as const } : {}) })
 /** A workspace config from the window or the database, cleaned; undefined when it isn't one */
 export function cleanWorkspace(v: unknown): WorkspaceConfig | undefined {
   if (!v || typeof v !== 'object') return undefined
@@ -147,7 +155,12 @@ const toTask = (r: Row): MeetingTask => ({ id: String(r.id), meetingId: r.meetin
   ...(r.due_at == null ? {} : { dueAt: Number(r.due_at) }), ...(Number(r.has_due_time ?? 0) === 1 ? { hasDueTime: true as const } : {}),
   ...([1, 2, 3].includes(Number(r.priority)) ? { priority: Number(r.priority) as 1 | 2 | 3 } : {}), ...(r.body == null ? {} : { body: String(r.body) }),
   ...(r.waiting_since == null ? {} : { waitingSince: Number(r.waiting_since) }),
-  ...(r.favorited_at == null ? {} : { favoritedAt: Number(r.favorited_at) }), ...(r.binned_at == null ? {} : { trashedAt: Number(r.binned_at) }) })
+  ...(r.favorited_at == null ? {} : { favoritedAt: Number(r.favorited_at) }), ...(r.binned_at == null ? {} : { trashedAt: Number(r.binned_at) }),
+  ...(r.estimated_minutes == null ? {} : { estimatedMinutes: Number(r.estimated_minutes) }),
+  ...(r.scheduled_start == null || r.scheduled_end == null ? {} : { scheduledStart: Number(r.scheduled_start), scheduledEnd: Number(r.scheduled_end), ...(r.scheduled_tz == null ? {} : { scheduledTz: String(r.scheduled_tz) }) }),
+  ...(r.google_event_id == null ? {} : { googleEventId: String(r.google_event_id), ...(r.google_calendar_id == null ? {} : { googleCalendarId: String(r.google_calendar_id) }) }),
+  ...(r.assignment_status === 'proposed' || r.assignment_status === 'accepted' || r.assignment_status === 'declined'
+    ? { assignmentStatus: r.assignment_status, ...(r.assigned_by == null ? {} : { assignedBy: String(r.assigned_by) }) } : {}) })
 /** what a task event says of a change: completed on an open→done flip; updated on another change a reader sees (never its place, box or side) */
 const taskChange = (was: MeetingTask, now: MeetingTask): 'task.completed' | 'task.updated' | undefined =>
   !was.done && now.done ? 'task.completed'
@@ -498,7 +511,9 @@ ${NOTES_INDEX}
     if (dayIndex && !String(dayIndex.sql).includes("kind = 'day'")) this.db.exec("DROP INDEX meetings_day; UPDATE meetings SET day_key = NULL WHERE kind != 'day'")
     this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS meetings_day ON meetings(day_key) WHERE kind = 'day'")
     for (const [name, type] of [['anchor', 'TEXT'], ['side', 'TEXT'], ['due_at', 'INTEGER'], ['has_due_time', 'INTEGER NOT NULL DEFAULT 0'], ['priority', 'INTEGER NOT NULL DEFAULT 0'],
-      ['body', 'TEXT'], ['waiting_since', 'INTEGER'], ['favorited_at', 'INTEGER'], ['trashed_at', 'INTEGER'], ['binned_at', 'INTEGER']]) {
+      ['body', 'TEXT'], ['waiting_since', 'INTEGER'], ['favorited_at', 'INTEGER'], ['trashed_at', 'INTEGER'], ['binned_at', 'INTEGER'],
+      // timeblocking: an estimate, the block it is planned in (UTC ms, its IANA zone) and the Google Calendar event that mirrors it
+      ['estimated_minutes', 'INTEGER'], ['scheduled_start', 'INTEGER'], ['scheduled_end', 'INTEGER'], ['scheduled_tz', 'TEXT'], ['google_event_id', 'TEXT'], ['google_calendar_id', 'TEXT']]) {
       if (!taskCols.includes(name)) this.db.exec(`ALTER TABLE meeting_tasks ADD COLUMN ${name} ${type}`)
     }
     // trashed_at marks a line taken out while typing (hidden, purged on settle); binned_at is the Trash: a tombstone
@@ -509,6 +524,17 @@ ${NOTES_INDEX}
     // trigger: a task row deleted for good leaves its row here, so the sync removes its reminder instead of importing it
     this.db.exec(`CREATE TABLE IF NOT EXISTS reminder_links (task_id TEXT PRIMARY KEY, reminder_id TEXT NOT NULL UNIQUE, list TEXT NOT NULL,
       task_state TEXT NOT NULL, reminder_state TEXT NOT NULL, synced_at INTEGER NOT NULL)`)
+    // time tracking (timeTracking.ts): append-only entries, at most one running timer, one entry per recorded meeting.
+    // No foreign key to meetings: an entry outlives its meeting and is carried by backups on its own (backup.ts)
+    this.db.exec(`CREATE TABLE IF NOT EXISTS time_entries (id TEXT PRIMARY KEY, task_id TEXT, meeting_id TEXT, workspace_id TEXT, label TEXT,
+        started_at INTEGER NOT NULL, ended_at INTEGER, source TEXT NOT NULL CHECK(source IN ('timer','meeting')), note TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE UNIQUE INDEX IF NOT EXISTS time_entries_running ON time_entries(source) WHERE source = 'timer' AND ended_at IS NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS time_entries_meeting ON time_entries(meeting_id) WHERE source = 'meeting';
+      CREATE INDEX IF NOT EXISTS time_entries_started ON time_entries(started_at);
+      CREATE INDEX IF NOT EXISTS meeting_tasks_scheduled ON meeting_tasks(scheduled_start) WHERE scheduled_start IS NOT NULL;`)
+    googleCalendarTables(this.db)
+    // team sync (teamSync/schema.ts): its outbox, its state and the sync columns; after the task and folder columns, its triggers name them
+    teamSyncTables(this.db)
     // after the task columns: its task triggers name them
     companionTables(this.db)
     // tasks hidden while typing that a quit never purged (a crash)
@@ -1516,6 +1542,30 @@ ${NOTES_INDEX}
     })
     this.tellTasks([task])
     return this.task(id)
+  }
+  /** minutes the task is expected to take; null clears it. undefined: no such task */
+  setTaskEstimate(id: string, minutes: number | null): MeetingTask | undefined {
+    if (!this.task(id)) return undefined
+    this.db.prepare('UPDATE meeting_tasks SET estimated_minutes = ?, updated_at = ? WHERE id = ?').run(minutes, Date.now(), id)
+    return this.task(id)
+  }
+  /** the block the task is planned in (UTC ms, its IANA zone); null clears it. Never touches Google: googleCalendar/ does that */
+  setTaskSchedule(id: string, block: { start: number; end: number; tz?: string | null } | null): MeetingTask | undefined {
+    if (!this.task(id)) return undefined
+    this.db.prepare('UPDATE meeting_tasks SET scheduled_start = ?, scheduled_end = ?, scheduled_tz = ?, updated_at = ? WHERE id = ?')
+      .run(block?.start ?? null, block?.end ?? null, block?.tz ?? null, Date.now(), id)
+    return this.task(id)
+  }
+  /** the Google Calendar event that mirrors the task's block; null unlinks it */
+  setTaskGoogleEvent(id: string, link: { eventId: string; calendarId: string } | null) {
+    this.db.prepare('UPDATE meeting_tasks SET google_event_id = ?, google_calendar_id = ? WHERE id = ?').run(link?.eventId ?? null, link?.calendarId ?? null, id)
+  }
+  /** open or done tasks with a block overlapping [from, to), earliest first */
+  scheduledTasks(from: number, to: number): MeetingTask[] {
+    return (this.db.prepare(`SELECT ${TASK_COLS} FROM meeting_tasks t LEFT JOIN meetings m ON m.id = t.meeting_id
+      WHERE t.deleted = 0 AND t.trashed_at IS NULL AND (t.meeting_id IS NULL OR m.trashed_at IS NULL)
+        AND t.scheduled_start IS NOT NULL AND t.scheduled_end IS NOT NULL AND t.scheduled_start < ? AND t.scheduled_end > ?
+      ORDER BY t.scheduled_start, t.id`).all(to, from) as Row[]).map(toTask)
   }
   /** Due on that local day; the number moved */
   moveTasksToDay(ids: string[], dayKey: string): number {

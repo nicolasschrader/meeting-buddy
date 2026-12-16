@@ -1,3 +1,6 @@
+import { TimeBlock } from './TimeBlock'
+import { result, useTeam, useTeamAction } from '../team'
+import { TaskTimer } from '../components/TaskTimer'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { motion as m } from 'motion/react'
 import { Menu } from '@base-ui/react/menu'
@@ -119,6 +122,7 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
     <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => onToggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
     <div className="buddy-task-body">
       <button type="button" className="buddy-task-text" data-testid="task-peek" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
+      {task.assignmentStatus === 'proposed' && <Proposal task={task} />}
       <div className="buddy-task-meta">
         {task.owner && <span className="buddy-chip quiet"><UserRound size={12} /><span>{task.owner}</span></span>}
         {task.dueDate && task.dueAt == null && <span className="buddy-chip buddy-tint" data-hue="amber"><Clock size={12} /><span>{task.dueDate}</span></span>}
@@ -130,7 +134,7 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
         </button>}
       </div>
     </div>
-    <div className="buddy-task-actions"><TaskChips task={task} set={false} />{action}<TaskActionMenu task={task} go={go} /></div>
+    <div className="buddy-task-actions"><TaskTimer task={task} /><TaskChips task={task} set={false} />{action}<TaskActionMenu task={task} go={go} /></div>
   </li>
 }
 
@@ -183,4 +187,26 @@ export function QuickAddTask({ meetingId, autoFocus = false, onAdded, children, 
     {failed && <p role="alert" className="buddy-error mt-1.5">{t("Yogurt couldn't add the task. Try again.")}</p>}
     {children}
   </form>
+}
+
+function Proposal({ task }: { task: MeetingTask }) {
+  const team = useTeam()
+  const { busy, error, run } = useTeamAction()
+  const [planning, setPlanning] = useState(false)
+  const [decided, setDecided] = useState(false)
+  if (!team?.connected || decided) return null
+  const decide = (choice: 'accept' | 'decline') => run(async () => {
+    await result(window.yogurt.team.decideTaskAssignment(task.id, choice))
+    setDecided(true)
+  })
+  return <div className="team-proposal">
+    <div><strong>Proposed</strong>{task.assignedBy && ' from ' + task.assignedBy}</div>
+    <div className="team-line">
+      <button disabled={busy} onClick={() => void decide('accept')}>Accept</button>
+      <button disabled={busy} onClick={() => void decide('decline')}>Decline</button>
+      <button disabled={busy} onClick={() => setPlanning(true)}>Reschedule</button>
+    </div>
+    {planning && <TimeBlock task={task} close={() => setPlanning(false)} />}
+    {error && <span role="alert">{error}</span>}
+  </div>
 }

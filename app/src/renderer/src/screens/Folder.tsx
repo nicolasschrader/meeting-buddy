@@ -1,3 +1,4 @@
+import { FolderShare } from '../components/FolderShareDialog'
 import { InlineError } from '../components/InlineError'
 import { CalendarDays, FileText, Folder as FolderIcon, Plus, Settings } from '../components/Icons'
 import { TasksCard } from '../components/TasksCard'
@@ -65,6 +66,7 @@ export function Folder({ folder, open, onUploaded, go }: { folder: FolderRow; op
       <div className="library-page-heading flex-wrap">
         <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3"><button className="folder-heading-icon" data-testid="folder-heading-icon" aria-label={t('Change icon')} title={t('Change icon')} onClick={() => setAppearance(true)} data-folder-color={folder.color}><FolderGlyph appearance={folder} size={24} /></button><FolderTitle folder={folder} /></div>
         <div className="flex flex-wrap items-center gap-2">
+          <FolderShare folder={folder} />
           <button id="folder-new-note" disabled={creating} aria-keyshortcuts={onMac() ? 'Meta+N' : 'Control+N'} title={`${t('New note')} (${keys('⌘N')})`} className="workspace-button" onClick={() => void newNote()}>{t('New note')}</button>
           <button ref={headerAdd} aria-haspopup="dialog" className="workspace-button" onClick={e => add(e.currentTarget)}><Plus size={14} aria-hidden="true" />{t('Add meetings')}</button>
           <button data-testid="folder-workspace" aria-haspopup="dialog" className="workspace-button" title={t('Workspace settings')} onClick={() => setWorkspace(true)}><Settings size={14} aria-hidden="true" />{t('Workspace')}</button>

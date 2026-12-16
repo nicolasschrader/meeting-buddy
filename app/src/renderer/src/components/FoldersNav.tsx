@@ -1,3 +1,4 @@
+import { useTeam } from '../team'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { Loading } from './Loading'
@@ -33,7 +34,11 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
   const dragging = useRef(false)
   const group = useRef<HTMLDivElement>(null)
   const focusAfterChange = useRef<{ id: string; created: boolean } | null>(null)
+  const team = useTeam()
+  const split = team?.connected && team.server?.features.teamFolders
+  const shared = new Set(folders?.filter(f => f.isShared).map(f => f.id))
   const ids = order ? [...order.filter(id => folders?.some(f => f.id === id)), ...(folders ?? []).filter(f => !order.includes(f.id)).map(f => f.id)] : (folders ?? []).map(f => f.id)
+  if (split) ids.sort((a, b) => Number(shared.has(a)) - Number(shared.has(b)))
   const latest = useRef(ids)
   latest.current = ids
   useEffect(() => { if (!dragging.current && !busy) setOrder(undefined) }, [folders])
@@ -63,6 +68,13 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
     next.splice(at, 1); next.splice(at + step, 0, id)
     void save(next)
   }
+  const rows = (list: string[]) => list.map((id, i) => {
+    const s = folders!.find(f => f.id === id)!
+    return <FolderItem key={s.id} folder={s} current={route === `/folder/${s.id}`} go={go}
+      constraints={group} reorderable={!busy && list.length > 1} onDragStart={() => { dragging.current = true }} onDragEnd={() => void save(latest.current)}
+      moveUp={!busy && i > 0 ? () => move(id, -1) : undefined} moveDown={!busy && i < list.length - 1 ? () => move(id, 1) : undefined}
+      onAppearance={() => setAppearance(s)} onRename={() => setNaming({ folder: s })} onDelete={() => setDeleting(s)} />
+  })
   const foldersLabel = t('Folders')
   const newFolderLabel = t('New folder')
   const newFolder = () => setNaming({})
@@ -89,16 +101,15 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
         <LoadingContent pending={!folders} skeleton={<Loading layout="folders" testId="folders-loading" />}>
           {/* Measure reorder positions within the list so resizing either edge never scales or slides the rows. */}
           <Reorder.Group as="div" ref={group} axis="y" layoutRoot layout="position" values={ids} className="workspace-folder-list" data-testid="folder-reorder-list"
-            onReorder={next => { latest.current = next; setOrder(next) }}>
+            onReorder={next => { if (!split || next.every((id, i) => shared.has(id) === shared.has(ids[i]))) { latest.current = next; setOrder(next) } }}>
             {folders?.length === 0 ? <button type="button" data-testid="folder-create" className="workspace-nav text-muted" onClick={newFolder}>
               <FolderPlus size={16} aria-hidden="true" /><span>{newFolderLabel}</span>
-            </button> : ids.map((id, i) => {
-              const s = folders!.find(f => f.id === id)!
-              return <FolderItem key={s.id} folder={s} current={route === `/folder/${s.id}`} go={go}
-                constraints={group} reorderable={!busy && ids.length > 1} onDragStart={() => { dragging.current = true }} onDragEnd={() => void save(latest.current)}
-                moveUp={!busy && i > 0 ? () => move(id, -1) : undefined} moveDown={!busy && i < ids.length - 1 ? () => move(id, 1) : undefined}
-                onAppearance={() => setAppearance(s)} onRename={() => setNaming({ folder: s })} onDelete={() => setDeleting(s)} />
-            })}
+            </button> : split ? <>
+              <div className="team-section">Private</div>
+              {rows(ids.filter(id => !shared.has(id)))}
+              <div className="team-section">Team</div>
+              {rows(ids.filter(id => shared.has(id)))}
+            </> : rows(ids)}
           </Reorder.Group>
         </LoadingContent>
       </div>

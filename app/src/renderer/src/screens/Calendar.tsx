@@ -1,3 +1,6 @@
+import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
+import { schedule, taskDragType, TaskShelf } from '../components/TimeBlock'
+import { toasts } from '../components/TrashToast'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { ChevronLeft, ChevronRight } from '../components/Icons'
@@ -21,7 +24,7 @@ const modeLabel = (m: CalendarMode) => ({ day: t('Day'), week: t('Week'), month:
 
 type Entry = { kind: 'event'; event: AgendaEvent; start: number; end: number } | { kind: 'task'; task: MeetingTask; start: number; end: number }
 
-/** Day, week or month, read only: your calendar's events and the tasks due, with a line at the time now */
+/** Day, week or month: your calendar's events and the tasks due, with a line at the time now */
 export function Calendar() {
   const today = startOfDay(new Date(useDay()).getTime())
   const [mode, setModeNow] = useState(readMode)
@@ -31,10 +34,12 @@ export function Calendar() {
   const range = useMemo(() => calendarRange(mode, anchor, weekStartOf(new Intl.DateTimeFormat().resolvedOptions().locale)), [mode, anchor])
   const cal = useCalendarRange(range.from, range.to)
   const tasks = useTaskList({ open: true })
+  const unscheduled = (tasks.tasks ?? []).filter(task => task.scheduledStart == null && !tasks.isDone(task))
   const entries = useMemo<Entry[]>(() => [
-    ...(cal.events ?? []).map(event => ({ kind: 'event' as const, event, start: event.start, end: event.end })),
-    ...(tasks.tasks ?? []).filter(task => task.dueAt != null && task.dueAt >= range.from && task.dueAt < range.to)
-      .map(task => ({ kind: 'task' as const, task, start: task.dueAt!, end: task.hasDueTime ? task.dueAt! + TASK_MINUTES * 60_000 : task.dueAt! })),
+    ...(cal.events ?? []).filter(event => !event.taskId || !tasks.tasks?.some(task => task.id === event.taskId && task.scheduledStart != null)).map(event => ({ kind: 'event' as const, event, start: event.start, end: event.end })),
+    ...(tasks.tasks ?? []).filter(task => task.scheduledStart != null && task.scheduledEnd != null
+      ? task.scheduledStart < range.to && task.scheduledEnd > range.from : task.dueAt != null && task.dueAt >= range.from && task.dueAt < range.to)
+      .map(task => ({ kind: 'task' as const, task, start: task.scheduledStart ?? task.dueAt!, end: task.scheduledEnd ?? (task.hasDueTime ? task.dueAt! + TASK_MINUTES * 60_000 : task.dueAt!) })),
   ], [cal.events, tasks.tasks, range.from, range.to])
   const lang = language()
   const title = mode === 'month' ? new Date(anchor).toLocaleDateString(lang, { month: 'long' })
@@ -58,11 +63,13 @@ export function Calendar() {
           <button type="button" className="ghost-btn workspace-icon" data-testid="calendar-later" aria-label={t('Later')} title={t('Later')} onClick={() => setAnchor(a => stepAnchor(mode, a, 1))}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
+      <RecordingLeaseBanner events={cal.events} />
+      {mode !== 'month' && <TaskShelf tasks={unscheduled} />}
       <CalendarOff status={cal.status} reload={cal.reload} />
       {cal.failed && <InlineError testId="calendar-read-error" className="mt-3" retry={cal.reload} />}
       {mode === 'month'
         ? <MonthGrid days={range.days} month={new Date(anchor).getMonth()} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} openDay={day => { setAnchor(day); setMode('day') }} />
-        : <TimeGrid days={range.days} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} ready={cal.fresh} />}
+        : <TimeGrid unscheduled={unscheduled} days={range.days} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} ready={cal.fresh} />}
     </div>
   </div>
 }
@@ -75,9 +82,12 @@ function dayHead(day: number, today: number) {
 }
 
 /** ready: the range's events are in (until then the hours open where they would, without an event to snap to) */
-function TimeGrid({ days, today, entries, isDone, toggle, ready }: GridProps & { ready: boolean }) {
+function TimeGrid({ unscheduled, days, today, entries, isDone, toggle, ready }: GridProps & { ready: boolean; unscheduled: MeetingTask[] }) {
+  const [target, setTarget] = useState<{ day: number; minute: number }>()
+  const slot = (e: React.DragEvent<HTMLDivElement>) => Math.min(95, Math.max(0, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) * 4 / HOUR))) * 15
+  const at = (day: number, minute: number) => new Date(day).setHours(0, minute, 0, 0)
   const scroller = useRef<HTMLDivElement>(null)
-  const allDay = (e: Entry) => e.kind === 'event' ? isAllDay(e) : !e.task.hasDueTime
+  const allDay = (e: Entry) => e.kind === 'event' ? isAllDay(e) : e.task.scheduledStart == null && !e.task.hasDueTime
   const placed = days.map(day => layoutDay(onDay(entries.filter(e => !allDay(e)), day), day))
   // opens at the morning, or an hour before now on today; at the top of an event on then, once the events are in
   const opened = useRef<string>(undefined)
@@ -102,7 +112,20 @@ function TimeGrid({ days, today, entries, isDone, toggle, ready }: GridProps & {
     </div>
     <div className="cal-hours-scroll" ref={scroller}><div className="cal-hours">
       <div className="cal-gutter" aria-hidden="true">{Array.from({ length: 23 }, (_, h) => <span key={h} style={{ top: (h + 1) * HOUR }}>{timeOf(new Date(2000, 0, 1, h + 1).getTime())}</span>)}</div>
-      {days.map(day => <div key={day} className="cal-day" data-testid="calendar-day" data-today={day === today || undefined}>
+      {days.map(day => <div key={day} className="cal-day" data-testid="calendar-day"
+        onDragOver={e => {
+          if (!e.dataTransfer.types.includes(taskDragType)) return
+          e.preventDefault()
+          setTarget({ day, minute: slot(e) })
+        }}
+        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(undefined) }}
+        onDrop={e => {
+          e.preventDefault()
+          setTarget(undefined)
+          const task = unscheduled.find(item => item.id === e.dataTransfer.getData(taskDragType))
+          if (task) void schedule(task, at(day, slot(e))).catch(() => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
+        }} data-today={day === today || undefined}>
+        {target?.day === day && <div className="block-target" style={{ top: target.minute * HOUR / 60 }}>{timeOf(at(day, target.minute))}</div>}
         {placed[days.indexOf(day)].map(p => {
           const height = p.height * HOUR / 60 - 2
           const style = { top: p.top * HOUR / 60, height, '--lane': p.lane, '--lanes': p.lanes, '--span': p.span } as CSSProperties

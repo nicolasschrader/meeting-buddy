@@ -1,3 +1,4 @@
+import { TaskTimer } from '../components/TaskTimer'
 import { WorkspaceFolders } from '../folders'
 import { AudioUploadHost } from './AudioUpload'
 import { toasts } from './TrashToast'
@@ -203,6 +204,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         <LineSearch className="flex-none" size={17} aria-hidden="true" /><span>{t('Search, or create anything…')}</span><kbd>{keys('⌘K')}</kbd>
       </button>
       <div className="workspace-toolbar-end">
+        <TaskTimer />
         <NotesSetup go={go} />
         {returnToRecording && <RecordingReturn view={recording} go={go} />}
       </div>

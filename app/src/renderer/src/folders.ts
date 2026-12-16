@@ -26,9 +26,10 @@ export function useFolderRead(meetingId?: string | null) {
       void (meetingId ? window.yogurt.folders.of(meetingId) : window.yogurt.folders.list()).then((list) => { if (mine === seq) { setFolders(list); setFailed(false) } }, () => { if (mine === seq) setFailed(true) })
     }
     load()
+    window.addEventListener('team-folder-changed', load)
     const offFolders = window.yogurt.folders.onChange(load)
     const offMeetings = window.yogurt.meetings.onChange(load)
-    return () => { seq++; offFolders(); offMeetings() }
+    return () => { seq++; window.removeEventListener('team-folder-changed', load); offFolders(); offMeetings() }
   }, [meetingId, attempt])
   return { folders, failed, retry: () => setAttempt(n => n + 1) }
 }

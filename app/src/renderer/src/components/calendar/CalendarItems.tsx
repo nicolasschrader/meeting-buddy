@@ -1,3 +1,4 @@
+import { TimeBlock } from '../TimeBlock'
 import { useRef, useState, type CSSProperties } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { EventPeek } from '../Peek'
@@ -45,11 +46,14 @@ export function EventCard({ event, variant = 'card', style }: { event: AgendaEve
 /** A task due that day: its ring ticks it, its words open it */
 export function TaskCard({ task, done, toggle, compact = false, style }: { task: MeetingTask; done: boolean; toggle: (task: MeetingTask, done: boolean) => void; compact?: boolean; style?: CSSProperties }) {
   const peek = usePeek()
-  return <div className="cal-task" data-testid="cal-task" data-done={done} data-compact={compact || undefined} style={style}>
+  const [editing, setEditing] = useState(false)
+  const block = style && task.scheduledStart != null && task.scheduledEnd != null
+  return <div data-block={block || undefined} data-tall={block && Number(style?.height) >= 38 || undefined} className="cal-task" data-testid="cal-task" data-done={done} data-compact={compact || undefined} style={style}>
     <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => toggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
-    <button type="button" className="cal-task-text" title={task.text} onClick={() => peek({ kind: 'task', id: task.id })}>
-      <span>{task.text}</span>{!compact && task.hasDueTime && task.dueAt != null && <small>{timeOf(task.dueAt)}</small>}
+    <button type="button" className="cal-task-text" title={task.text} onClick={() => block ? setEditing(true) : peek({ kind: 'task', id: task.id })}>
+      <span>{task.text}</span>{block ? <small>{Math.round((task.scheduledEnd! - task.scheduledStart!) / 60000)}m {task.googleEventId && <b title="Google Calendar">G</b>}</small> : !compact && task.hasDueTime && task.dueAt != null && <small>{timeOf(task.dueAt)}</small>}
     </button>
+    {editing && <TimeBlock task={task} close={() => setEditing(false)} />}
   </div>
 }
 

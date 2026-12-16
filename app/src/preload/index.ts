@@ -7,7 +7,7 @@ import type { WidgetLayout } from '../shared/widgetMorph'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
-import type { AutoExportState, ChatView, ContactsStatus, RemindersStatus, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
+import type { AutoExportState, ChatView, ContactsStatus, GoogleCalendarStatus, RemindersStatus, TeamEvent, TeamLease, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
 
 function onLevel(channel: 'widget:level' | 'dictation:level', cb: (packet: MeterPacket) => void) {
   const on = (_event: unknown, packet: MeterPacket) => cb(packet)
@@ -525,6 +525,54 @@ const api: YogurtApi = {
     restore: (taskId) => ipcRenderer.invoke('tasks:restore', taskId),
     erase: (taskIds) => ipcRenderer.invoke('tasks:erase', taskIds),
     exportCsv: () => ipcRenderer.invoke('tasks:export-csv'),
+    setEstimate: (taskId, minutes) => ipcRenderer.invoke('tasks:set-estimate', taskId, minutes),
+    schedule: (taskId, block) => ipcRenderer.invoke('tasks:schedule', taskId, block),
+    unschedule: (taskId, o) => ipcRenderer.invoke('tasks:unschedule', taskId, o),
+  },
+  time: {
+    active: () => ipcRenderer.invoke('time:active'),
+    start: (o) => ipcRenderer.invoke('time:start', o),
+    stop: (entryId, o) => ipcRenderer.invoke('time:stop', entryId, o),
+    list: (filter) => ipcRenderer.invoke('time:list', filter),
+    summary: (range) => ipcRenderer.invoke('time:summary', range),
+    delete: (entryId) => ipcRenderer.invoke('time:delete', entryId),
+    exportCsv: (range) => ipcRenderer.invoke('time:export-csv', range),
+    onChange: (cb) => { const on = () => cb(); ipcRenderer.on('time:changed', on); return () => { ipcRenderer.removeListener('time:changed', on) } },
+  },
+  googleCalendar: {
+    status: () => ipcRenderer.invoke('google-calendar:status'),
+    configure: (o) => ipcRenderer.invoke('google-calendar:configure', o),
+    connect: (o) => ipcRenderer.invoke('google-calendar:connect', o),
+    disconnect: () => ipcRenderer.invoke('google-calendar:disconnect'),
+    syncNow: () => ipcRenderer.invoke('google-calendar:sync-now'),
+    onChange: (cb) => { const h = (_e: unknown, s: GoogleCalendarStatus) => cb(s); ipcRenderer.on('google-calendar:changed', h); return () => { ipcRenderer.off('google-calendar:changed', h) } },
+  },
+  team: {
+    status: () => ipcRenderer.invoke('team:status'),
+    probeServer: (url) => ipcRenderer.invoke('team:probe-server', url),
+    connectPkce: (o) => ipcRenderer.invoke('team:connect-pkce', o),
+    connectWithToken: (o) => ipcRenderer.invoke('team:connect-token', o),
+    disconnect: () => ipcRenderer.invoke('team:disconnect'),
+    selectOrg: (orgId) => ipcRenderer.invoke('team:select-org', orgId),
+    createOrg: (o) => ipcRenderer.invoke('team:create-org', o),
+    syncNow: () => ipcRenderer.invoke('team:sync-now'),
+    listFolders: () => ipcRenderer.invoke('team:list-folders'),
+    setFolderSharing: (folderId, o) => ipcRenderer.invoke('team:set-folder-sharing', folderId, o),
+    listFolderMembers: (folderId) => ipcRenderer.invoke('team:list-folder-members', folderId),
+    addFolderMember: (folderId, email, role) => ipcRenderer.invoke('team:add-folder-member', folderId, email, role),
+    updateFolderMemberRole: (folderId, userId, role) => ipcRenderer.invoke('team:update-folder-member-role', folderId, userId, role),
+    removeFolderMember: (folderId, userId) => ipcRenderer.invoke('team:remove-folder-member', folderId, userId),
+    setMeetingVisibility: (meetingId, visibility) => ipcRenderer.invoke('team:set-meeting-visibility', meetingId, visibility),
+    activeLeases: () => ipcRenderer.invoke('team:active-leases'),
+    acquireLease: (key) => ipcRenderer.invoke('team:acquire-lease', key),
+    releaseLease: (key) => ipcRenderer.invoke('team:release-lease', key),
+    decideTaskAssignment: (taskId, decision) => ipcRenderer.invoke('team:decide-task-assignment', taskId, decision),
+    listTokens: () => ipcRenderer.invoke('team:list-tokens'),
+    createToken: (o) => ipcRenderer.invoke('team:create-token', o),
+    revokeToken: (tokenId) => ipcRenderer.invoke('team:revoke-token', tokenId),
+    uploadMeetingAudio: (meetingId) => ipcRenderer.invoke('team:upload-meeting-audio', meetingId),
+    onChange: (cb) => { const h = (_e: unknown, e: TeamEvent) => cb(e); ipcRenderer.on('team:changed', h); return () => { ipcRenderer.off('team:changed', h) } },
+    onLeaseChange: (cb) => { const h = (_e: unknown, l: TeamLease[]) => cb(l); ipcRenderer.on('team:lease-changed', h); return () => { ipcRenderer.off('team:lease-changed', h) } },
   },
   favorites: {
     list: () => ipcRenderer.invoke('favorites:list'),

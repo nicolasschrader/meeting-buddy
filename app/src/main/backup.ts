@@ -177,6 +177,9 @@ export async function exportBackup(o: { db: DatabaseSync; meetingsDir: string; o
     // the iPhone pairing and what it has fetched belong to this Mac: never in a backup (triggers first, they write the log)
     for (const r of snap.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'companion\\_%' ESCAPE '\\'").all() as Row[]) snap.exec(`DROP TRIGGER "${String(r.name)}"`)
     snap.exec('DROP TABLE IF EXISTS companion_changes; DROP TABLE IF EXISTS companion_devices; DROP TABLE IF EXISTS companion_meta')
+    // so does the team connection (its session, outbox and cursor): a backup restored elsewhere never signs in or sends anything
+    for (const r of snap.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'").all() as Row[]) snap.exec(`DROP TRIGGER "${String(r.name)}"`)
+    snap.exec('DROP TABLE IF EXISTS sync_queue; DROP TABLE IF EXISTS sync_state')
     if (columns(snap, 'meetings').some((c) => c.name === 'trashed_at')) snap.prepare('DELETE FROM meetings WHERE trashed_at IS NOT NULL').run()
     // a task line taken out while typing is hidden until the editor lets go: not yet a task, never in a backup (tasks in the Trash are, with their time there)
     if (tables(snap).has('meeting_tasks') && columns(snap, 'meeting_tasks').some((c) => c.name === 'trashed_at')) snap.prepare('DELETE FROM meeting_tasks WHERE trashed_at IS NOT NULL').run()

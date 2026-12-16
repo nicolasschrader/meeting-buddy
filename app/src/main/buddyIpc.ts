@@ -12,7 +12,7 @@ import { isId, text } from './ipcArgs'
 import { openDraft, otterStatus } from './otterConnector'
 import { loadSettings, updateSettings } from './settings'
 import type { Store } from './store'
-import { createReminder, draftEmail, noonOf, taskDispatchPayload, todayBrief, type ScriptRunner } from './tasks'
+import { cleanBlock, createReminder, draftEmail, noonOf, scheduleTask, taskDispatchPayload, todayBrief, unscheduleTask, type BlockMirror, type ScriptRunner } from './tasks'
 import { isWebhookUrl, type Webhooks } from './webhooks'
 
 /** The custom templates from settings, cleaned */
@@ -49,6 +49,8 @@ export function hookBuddy(d: {
   reminders?: ScriptRunner
   /** the person's name: rollover keeps the tasks owned by it */
   me?(): string
+  /** Google Calendar, where a task's block can be mirrored (googleCalendar/) */
+  google?(): BlockMirror | undefined
 }) {
   const { store } = d
   const meeting = (id: unknown): id is string => isId(id) && !!store.meeting(id)
@@ -112,6 +114,27 @@ export function hookBuddy(d: {
     const t = store.updateTask(id as string, patch)
     tasksChanged()
     return t ?? null
+  })
+  // timeblocking: an estimate, and the block a task is planned in (mirrored to Google Calendar when asked)
+  ipcMain.handle('tasks:set-estimate', (_e, id: unknown, minutes: unknown) => {
+    if (!taskOf(id) || (minutes !== null && !(Number.isInteger(minutes) && (minutes as number) >= 1 && (minutes as number) <= 1440))) return null
+    const t = store.setTaskEstimate(id as string, minutes as number | null)
+    tasksChanged()
+    return t ?? null
+  })
+  ipcMain.handle('tasks:schedule', async (_e, id: unknown, raw: unknown) => {
+    const block = cleanBlock(raw)
+    if (!taskOf(id) || !block) return { task: null, google: 'skipped' }
+    const r = await scheduleTask(store, d.google?.(), id as string, block)
+    tasksChanged()
+    return r
+  })
+  ipcMain.handle('tasks:unschedule', async (_e, id: unknown, raw?: unknown) => {
+    if (!taskOf(id)) return { task: null, google: 'skipped' }
+    const o = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+    const r = await unscheduleTask(store, d.google?.(), id as string, { removeFromGoogle: o.removeFromGoogle === true })
+    tasksChanged()
+    return r
   })
   // the Tasks page's saved views live with the settings: nothing in the database changes
   // a hand-edited settings file may hold anything here

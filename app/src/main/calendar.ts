@@ -9,7 +9,11 @@ import { noteOwnEmail } from './vocab'
 import { normalizedEmail } from '../shared/people'
 
 /** One meeting on the calendar, times in ms */
-export type CalEvent = { id: string; title: string; start: number; end: number; attendees: Person[]; url: string | null; calendar?: CalendarSource; aliases?: string[]; ownEmail?: string | null; declined?: boolean; solo?: boolean }
+export type CalEvent = { id: string; title: string; start: number; end: number; attendees: Person[]; url: string | null; calendar?: CalendarSource; aliases?: string[]; ownEmail?: string | null; declined?: boolean; solo?: boolean
+  /** Google Calendar: the event's iCalUID, and for one occurrence of a series the start it has in the series (UTC ms) */
+  icalUid?: string; recurrenceStartUtc?: number
+  /** a task's timeblock (extendedProperties.private.meetingBuddyTaskId): the task, so it is neither planned nor shown twice */
+  taskId?: string }
 /** color: the one events are drawn in (the person's own pick when customColor); ownColor: the calendar's own, under a pick */
 export type CalendarSource = { id: string; name: string; source: string; color?: string; ownColor?: string; customColor?: true }
 export { eventIds, matchesEvent } from '../shared/calendarIdentity'
@@ -82,13 +86,19 @@ export const setCalendarLinkSource = (s: CalendarLinkSource | null, o: { alongsi
   links = s; alongside = !!s && !!o.alongside
   if (s && !alongside) status = s.status()
 }
+/** Google Calendar (googleCalendar/), read from its local copy: next to the Mac's own calendars and the links, on every computer */
+let google: CalendarLinkSource | null = null
+export const setGoogleCalendarSource = (s: CalendarLinkSource | null) => { google = s }
+const googleOn = () => google?.status() === 'granted'
+/** the links' status, or granted when Google is connected */
+const linkStatus = (l: CalendarLinkSource): CalendarStatus => (googleOn() ? 'granted' : l.status())
 /** the Mac's own calendar access, apart from any links (Settings shows both) */
 export const systemCalendarStatus = (): CalendarStatus => (links && !alongside ? 'unsupported' : macStatus)
-/** with links alongside, a connected link is a calendar even while the Mac's own one isn't allowed */
-const overall = (mac: CalendarStatus): CalendarStatus => (links && mac !== 'granted' && links.status() === 'granted' ? 'granted' : mac)
+/** with links alongside, a connected link (or Google) is a calendar even while the Mac's own one isn't allowed */
+const overall = (mac: CalendarStatus): CalendarStatus => (mac !== 'granted' && ((links && links.status() === 'granted') || googleOn()) ? 'granted' : mac)
 
 export async function refreshCalendarStatus(): Promise<CalendarStatus> {
-  if (links && !alongside) return status = links.status()
+  if (links && !alongside) return status = linkStatus(links)
   if (!supported) macStatus = 'unsupported'
   else try { macStatus = asStatus(await helper(['calendar-status'])) } catch { macStatus = 'error' }
   return status = overall(macStatus)
@@ -96,7 +106,7 @@ export async function refreshCalendarStatus(): Promise<CalendarStatus> {
 /** Asks once with the system's own prompt */
 export async function requestCalendarAccess(): Promise<CalendarStatus> {
   // a link has no prompt: it is connected when one is pasted (Settings or the first run)
-  if (links && !alongside) return status = links.status()
+  if (links && !alongside) return status = linkStatus(links)
   if (!supported) macStatus = 'unsupported'
   else try { macStatus = asStatus(await helper(['calendar-auth'])) } catch { macStatus = 'error' }
   return status = overall(macStatus)
@@ -141,7 +151,7 @@ export async function calendars(): Promise<CalendarSource[]> {
     for (const c of list) if (isHexColor(c.color)) ownColors.set(c.id, c.color); else ownColors.delete(c.id)
     return list.map((c) => withCalendarColor(c))
   }
-  const linked = links ? await links.calendars() : []
+  const linked = [...(links ? await links.calendars() : []), ...(googleOn() ? await google!.calendars().catch(() => []) : [])]
   if ((links && !alongside) || macStatus !== 'granted') return own(linked)
   try {
     const raw = await helper(['calendars'])
@@ -174,6 +184,8 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
       id, ...(ownEmail ? { ownEmail } : {}), ...(r.declined === true ? { declined: true } : {}), ...(r.solo === true ? { solo: true } : {}), title: str(r.title) ?? '', start, end, attendees,
       url: meetingLink(str(r.url)) ?? meetingLink(str(r.conference)) ?? meetingLink(str(r.location)) ?? meetingLink(str(r.notes)),
       ...(calendarId ? { calendar: { id: calendarId, name: str(r.calendar) ?? '', source: str(r.calendarSource) ?? '' } } : {}),
+      ...(str(r.icalUid) ? { icalUid: r.icalUid as string } : {}), ...(typeof r.recurrenceStartUtc === 'number' ? { recurrenceStartUtc: r.recurrenceStartUtc } : {}),
+      ...(str(r.taskId) ? { taskId: r.taskId as string } : {}),
     })
     groups.set(key, copies)
   }
@@ -207,7 +219,8 @@ export async function upcoming(fromMs: number, toMs: number, keep?: 'link-event'
     }) : []
     if (alongside && macStatus === 'error' && links?.status() === 'granted') unavailable?.push(t('Calendar'))
     const selection = calendarSelection()
-    const linked = links ? await links.events(fromMs, toMs, unavailable, selection.hiddenCalendarIds) : []
+    const linked = [...(links ? await links.events(fromMs, toMs, unavailable, selection.hiddenCalendarIds) : []),
+      ...(googleOn() ? await google!.events(fromMs, toMs, unavailable, selection.hiddenCalendarIds).catch(() => []) : [])]
     const raw = [...linked, ...(Array.isArray(mac) ? mac : [])]
     if (diagnostics) {
       const now = Date.now()

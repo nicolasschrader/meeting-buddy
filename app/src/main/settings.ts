@@ -111,6 +111,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   contacts?: import('./contacts/index').ContactsSettings
   /** Apple Reminders sync (reminders/index.ts): off unless turned on; the list ("Meeting Buddy" when left out), when it last synced and why it last failed */
   appleReminders?: import('./reminders/index').RemindersSettings
+  /** Google Calendar (googleCalendar/): its OAuth client, and the tokens sealed with the system keychain, never sent to the window */
+  googleCalendar?: import('./googleCalendar/index').GoogleCalendarSettings
   /** a colour of the person's own for a calendar (calendar id → "#RRGGBB"); the calendar's own when left out */
   calendarColors?: Record<string, string>
   /** the Tasks page's saved views, as tabs */

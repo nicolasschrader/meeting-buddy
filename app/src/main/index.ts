@@ -70,7 +70,14 @@ import { killStale, parakeetServerPath, vadModelPath, whisperServerPath } from '
 import { asrKillSwitch, needsWhisper } from './asr/parakeet'
 import { createRereads } from './asr/reread'
 import { openStore, type Store } from './store'
-import { calendars, isHexColor, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
+import { calendars, isHexColor, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, setGoogleCalendarSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
+import { createGoogleCalendar } from './googleCalendar'
+import { hookGoogleCalendar } from './googleCalendar/ipc'
+import { isAuthCallback } from './teamSync/client'
+import { createTeamSync } from './teamSync/engine'
+import { hookTeamSync } from './teamSync/ipc'
+import { createTimeTracking, TICK_MS } from './timeTracking'
+import { hookTime } from './timeTrackingIpc'
 import { createCalendarLinks } from './calendarLink'
 import { appleReminders, memoryReminders } from './reminders/apple'
 import { createRemindersSync } from './reminders/index'
@@ -146,7 +153,7 @@ import { createCompanion, type Companion } from './companion'
 import { askSources } from './companion/handlers'
 import { hookCompanion } from './companion/ipc'
 import { companionWanted } from './companion/gate'
-import { copyFile, mkdir, rename } from 'node:fs/promises'
+import { copyFile, mkdir, rename, stat } from 'node:fs/promises'
 import type { ContactsStatus, RecordingIndicator, NoteEdit, NoteEditResult, NoteSaveResult, StartResult } from '../shared/types'
 
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
@@ -239,7 +246,7 @@ const parentName = () => { if (process.platform !== 'linux') return undefined; t
 // an AI app's yogurt-mcp or the login item starting Yogurt while it was still opening (--hidden) brings no window forward
 app.on('second-instance', (_e, argv) => {
   const link = deepLinkIn(argv)
-  if (link) { deepLinks.receive(link); return }
+  if (link) { receiveLink(link); return }
   if (!app.isReady()) return
   const why: StartReason = startReason({ argv, env: {} })
   console.info('APP', `started again by=${why} args=${startArgs(argv)}`)
@@ -256,8 +263,11 @@ const deepLinks = createDeepLinks({
   },
   open: (r) => goTo(r),
 })
+/** team sign-in's meetingbuddy://auth-callback goes to team sync only (never logged, never opened as a page); set once it runs */
+let teamAuthCallback: ((url: string) => void) | undefined
+const receiveLink = (url: string) => { if (isAuthCallback(url)) teamAuthCallback?.(url); else deepLinks.receive(url) }
 // the Mac hands an address over this way, also as the app starts: registered before ready so the first one isn't lost
-app.on('open-url', (e, url) => { e.preventDefault(); deepLinks.receive(url) })
+app.on('open-url', (e, url) => { e.preventDefault(); receiveLink(url) })
 
 /** Links open in the user's browser, never inside the app window. */
 function openExternally(url: string) {
@@ -1010,6 +1020,26 @@ app.whenReady().then(() => {
   store.markInterrupted()
   const settingsFile = join(userDataDir(), 'settings.json')
   initMeetings(store, () => loadSettings(settingsFile))
+  // Google Calendar over OAuth, next to the Mac's calendars and the links; nothing is requested until the person connects
+  // tokens only ever under the system keychain: without one (Linux with no secret service) Google is not connected
+  const googleKeychain = () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
+  const googleCalendar = createGoogleCalendar({ db: store.db, store, settingsFile, openExternal: (url) => shell.openExternal(url),
+    seal: (plain) => { if (!googleKeychain()) throw new Error('No system keychain to keep the Google Calendar sign-in in.'); return safeStorage.encryptString(plain).toString('base64') },
+    open: (sealed) => { if (!googleKeychain()) throw new Error('no keychain'); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) },
+    envClientId: process.env.GOOGLE_CALENDAR_CLIENT_ID, tasksChanged: () => tasksTouched(),
+    eventsChanged: () => { refreshCalendarConsumers(); win?.webContents.send('calendar:changed') },
+    notify: (s) => { if (win && !win.isDestroyed()) win.webContents.send('google-calendar:changed', s) } })
+  setGoogleCalendarSource(googleCalendar.source)
+  hookGoogleCalendar(googleCalendar)
+  googleCalendar.start()
+  app.on('will-quit', () => googleCalendar.stop())
+  // time tracking: the system's idle time guards a timer left running; each recording becomes an entry when it stops
+  const timeTracking = createTimeTracking({ db: store.db, store, getIdleSeconds: () => (isFake() ? 0 : powerMonitor.getSystemIdleTime()),
+    changed: () => { if (win && !win.isDestroyed()) win.webContents.send('time:changed') } })
+  const timeTick = setInterval(() => { try { timeTracking.tick() } catch (e) { console.warn('time: tick failed', e instanceof Error ? e.message : e) } }, TICK_MS)
+  timeTick.unref()
+  const plannedEvents = (from: number, to: number) => upcoming(from, to, 'link-event', undefined, { fullRange: true })
+  hookTime({ tracking: timeTracking, eventsIn: plannedEvents })
   // the person's own names, never given to the other side: the one in Settings and the Mac's
   setCalendarSelection(() => loadSettings(settingsFile))
   setCalendarOwnEmail(email => {
@@ -1272,6 +1302,7 @@ app.whenReady().then(() => {
     tasksTouched()
   }
   onMeetingStopSaved((m) => {
+    try { timeTracking.recordMeeting(m.id) } catch (e) { console.error('time: no entry for a meeting', e) }
     appEvents.emit('meeting.stopped', { meetingId: m.id, title: m.title })
     void recordingFinished(m.id).then(() => transcriptFinished(m.id)).then(() => appEvents.emit('transcript.ready', { meetingId: m.id, title: m.title })).catch(() => {})
   })
@@ -1493,7 +1524,7 @@ app.whenReady().then(() => {
   hookShare({ store, window: () => win, includeRecordingCredit: () => includesRecordingCredit(loadSettings(settingsFile)), clean: () => readsClean(loadSettings(settingsFile)) })
   const foldersChanged = () => { win?.webContents.send('folders:changed'); folderSuggestions.refresh() }
   hookFolders({ store, changed: foldersChanged })
-  hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => { win?.webContents.send('meetings:changed'); menuPanel?.send('tasks:changed'); void dueNotifier?.refresh() }, me,
+  hookBuddy({ store, file: settingsFile, webhooks, eventsOn: (at) => eventsOn(at), window: () => win, changed: () => { win?.webContents.send('meetings:changed'); menuPanel?.send('tasks:changed'); void dueNotifier?.refresh() }, me, google: () => googleCalendar,
     ...(isFake() ? { reminders: async () => 'fake-reminder' } : {}) })
   hookLinks({ store, changed: () => win?.webContents.send('meetings:changed') })
   // tasks and Apple Reminders both ways, off unless turned on; fake mode keeps its reminders in memory
@@ -1524,6 +1555,23 @@ app.whenReady().then(() => {
   // a copy of each meeting in the person's own folder, kept up to date; the database itself stays here
   hookAutoExport({ settingsFile, indexFile: join(userDataDir(), 'auto-export.json'), store, window: () => win, audio: recordingFiles,
     credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
+  // team sync with a Meeting Buddy server (teamSync/): nothing at all happens until the person connects one. The session
+  // token only ever under the system keychain; meetings stay private unless shared one by one
+  const teamSync = createTeamSync({ store, openExternal: (url) => shell.openExternal(url), holderName: me,
+    seal: (plain) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.encryptString(plain).toString('base64') },
+    open: (sealed) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) },
+    localChanged: ({ meetings, tasks }) => { if (meetings) win?.webContents.send('meetings:changed'); if (tasks) tasksTouched() },
+    emit: (e) => { if (win && !win.isDestroyed()) win.webContents.send('team:changed', e) },
+    emitLeases: (l) => { if (win && !win.isDestroyed()) win.webContents.send('team:lease-changed', l) },
+    // the server keeps one recording per meeting: the larger side's
+    audioFile: async (id) => {
+      const sized = await Promise.all((await recordingFiles(id)).map(async (f) => ({ path: f.path, size: (await stat(f.path).catch(() => null))?.size ?? 0 })))
+      return sized.sort((a, b) => b.size - a.size)[0]?.path ?? null
+    } })
+  teamAuthCallback = (url) => { teamSync.handleAuthCallback(url) }
+  hookTeamSync(teamSync)
+  teamSync.start()
+  app.on('will-quit', () => teamSync.stop())
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => {
     if (r === 'saved') { store.touchMeeting(id); announce(id); win?.webContents.send('meetings:changed'); tasksTouched() }
@@ -1585,7 +1633,8 @@ app.whenReady().then(() => {
   // its task, day, person and new-note routes are the AI-app tools themselves
   const runTool = async (tool: string, args: Record<string, unknown>, from: 'local-api' | 'assistant' = 'local-api') => (await mcpHook).run(tool, args, from)
   hookLocalApi({ file: settingsFile, store, version: app.getVersion(), me, seal: sealSecret, open: openSecret,
-    setSummary: meetingActions.setSummary, setMyNotes: meetingActions.setMyNotes, run: runTool })
+    setSummary: meetingActions.setSummary, setMyNotes: meetingActions.setMyNotes, run: runTool,
+    time: { list: (f) => timeTracking.list(f), summary: async (r) => timeTracking.summary(r, await plannedEvents(r.from, r.to).catch(() => [])) } })
   // notes only for a meeting that exists: saving one for an unknown id would throw (its row must exist)
   const known = (id: unknown): id is string => isId(id) && !!store.meeting(id)
   ipcMain.handle('notes:get', (_e, id: unknown) => (isId(id) ? notes.view(id) : undefined))
@@ -1977,7 +2026,7 @@ app.whenReady().then(() => {
   if (quietStart!.window()) createWindow()
   // after the window: an address that came with the start opens in it, not in a second one. Windows and Linux pass it as an argument
   const launchLink = deepLinkIn(process.argv)
-  if (launchLink) deepLinks.receive(launchLink)
+  if (launchLink) receiveLink(launchLink)
   deepLinks.ready()
   // a test or a copy run from source must not take the address over from the installed app
   if (app.isPackaged && !isFake()) app.setAsDefaultProtocolClient(APP_SCHEME)

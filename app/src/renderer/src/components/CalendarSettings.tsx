@@ -1,4 +1,4 @@
-import type { Access } from '../../../shared/types'
+import type { Access, GoogleCalendarStatus } from '../../../shared/types'
 import { PermissionRow } from './PermissionRow'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SettingsToggle } from './SettingsToggle'
@@ -148,5 +148,72 @@ export function CalendarSettings({ connect = false, access, onAccessChanged }: {
         {error && <p role="alert" className="settings-row text-danger">{t("Couldn't update your calendars. Try again.")}</p>}
       </div></CalendarDisclosure>
     </div>
+    <GoogleSettings names={view?.calendars.filter(c => c.id.startsWith('google:')).map(c => c.name)} />
   </section>
+}
+
+function GoogleSettings({ names }: { names?: string[] }) {
+  const api = window.yogurt.googleCalendar
+  const [status, setStatus] = useState<GoogleCalendarStatus>()
+  const [write, setWrite] = useState<boolean>()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [clientId, setClientId] = useState('')
+  const [secret, setSecret] = useState('')
+  const run = async (action: () => Promise<GoogleCalendarStatus>) => {
+    setBusy(true)
+    setFailed(false)
+    try { setStatus(await action()) }
+    catch { setFailed(true) }
+    finally { setBusy(false) }
+  }
+  useEffect(() => {
+    void run(api.status)
+    return api.onChange(setStatus)
+  }, [])
+  const requested = write ?? status?.writeEnabled ?? false
+  const scope = (enabled: boolean) => enabled ? t('Read + write (two-way time blocking)') : t('Read-only')
+  return <>
+    <h2 className="settings-section-heading">Google Calendar</h2>
+    <div className="time-form google-settings">
+      <div aria-live="polite">
+        <p className="settings-label">{status?.connected ? status.email ? t('Connected as {email}', { email: status.email }) : t('Connected') : t('Not connected')}</p>
+        {status?.connected && <p className="settings-description">{scope(status.writeEnabled)} · {t('Calendars')} {status.calendarsCount}
+          {status.lastSyncAt && <> · {t('Last sync')} {new Date(status.lastSyncAt).toLocaleString()}</>}</p>}
+        {status?.connected && !!names?.length && <p className="settings-description">{names.join(' · ')}</p>}
+        {(failed || status?.lastError) && <p className="text-danger" role="alert">{status?.lastError || t("Couldn't update your calendars. Try again.")}</p>}
+      </div>
+      <label>{t('Access')}<select disabled={busy} value={Number(requested)} onChange={e => setWrite(e.target.value === '1')}>
+        <option value="0">{scope(false)}</option><option value="1">{scope(true)}</option>
+      </select></label>
+      <details>
+        <summary>OAuth Client ID</summary>
+        <form className="time-form" onSubmit={e => {
+          e.preventDefault()
+          const credentials = { clientId: clientId.trim(), clientSecret: secret.trim() || undefined }
+          setSecret('')
+          void run(async () => {
+            const result = await api.configure(credentials)
+            if (result.hasClientId && !result.lastError) setClientId('')
+            return result
+          })
+        }}>
+          <p className="settings-description">{t('Enable the Google Calendar API in Google Cloud and create an OAuth client for a Desktop app.')}</p>
+          <input required aria-label="OAuth Client ID" placeholder="OAuth Client ID" value={clientId} onChange={e => setClientId(e.target.value)} />
+          <input type="password" autoComplete="new-password" aria-label={t('Client secret (optional)')} placeholder={t('Client secret (optional)')} value={secret} onChange={e => setSecret(e.target.value)} />
+          <button className="workspace-button" disabled={busy || !clientId.trim()}>{t('Save')}</button>
+        </form>
+      </details>
+      {!status?.hasClientId && status && <p className="settings-description">{t('Add an OAuth Client ID to connect.')}</p>}
+      <div className="time-options">
+        {(!status?.connected || requested !== status.writeEnabled) && <button className="workspace-button primary" disabled={busy || !status?.hasClientId}
+          onClick={() => run(() => api.connect({ write: requested }))}>{t('Connect Google Calendar')}</button>}
+        {status?.connected && <>
+          <button className="workspace-button" disabled={busy || status.syncing} onClick={() => run(api.syncNow)}>{t('Sync now')}</button>
+          <button className="workspace-button" disabled={busy} onClick={() => run(api.disconnect)}>{t('Disconnect')}</button>
+        </>}
+        {failed && <button className="workspace-button" disabled={busy} onClick={() => run(api.status)}>{t('Retry')}</button>}
+      </div>
+    </div>
+  </>
 }

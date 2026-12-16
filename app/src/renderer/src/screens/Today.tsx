@@ -1,3 +1,4 @@
+import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion as m } from 'motion/react'
 import { Popover } from '@base-ui/react/popover'
@@ -193,6 +194,7 @@ export function Today({ go }: { go: (route: string) => void }) {
           <button type="button" className="ghost-btn workspace-icon" aria-label={t('Next day')} title={t('Next day')} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
+      <RecordingLeaseBanner day={date.getTime()} />
 
       <div ref={strip} role="radiogroup" aria-label={t('Day of the week')} className="buddy-days" data-testid="today-days" onKeyDown={stripKey}>
         {days.map(day => {

@@ -30,7 +30,10 @@ describe('network access', () => {
     // contacts/crm.ts reads contacts from and writes notes to HubSpot (api.hubapi.com) or Attio (api.attio.com), only with the person's own token.
     // webhooks.ts posts only to the webhook URLs the person typed in (Settings, a workspace), never on its own.
     // api/server.ts only listens on 127.0.0.1 (node:http's server); it sends nothing out.
-    const allowed = new Set(['main/api/server.ts', 'main/webhooks.ts', 'main/downloader.ts', 'main/proxyFetch.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/granola.ts', 'main/granolaMcp.ts', 'main/granolaOAuth.ts', 'main/contacts/crm.ts'])
+    // googleCalendar/ talks to oauth2.googleapis.com (sign-in, tokens) and www.googleapis.com (Calendar API) only once the person connected
+    // Google Calendar (index.ts); oauth.ts's node:http server is the sign-in's loopback on 127.0.0.1.
+    // teamSync/client.ts talks only to the team server the person typed in (and the presigned S3/R2 URLs it hands out), only once they connected one.
+    const allowed = new Set(['main/teamSync/client.ts', 'main/googleCalendar/index.ts', 'main/googleCalendar/oauth.ts', 'main/api/server.ts', 'main/webhooks.ts', 'main/downloader.ts', 'main/proxyFetch.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/granola.ts', 'main/granolaMcp.ts', 'main/granolaOAuth.ts', 'main/contacts/crm.ts'])
     const calls = files(src).filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /(?<![.\w]|async )fetch\(|(\?\?|=) fetch\b|net\.request|from 'node:https?'|require\('https?'\)|new WebSocket|XMLHttpRequest|raw\.githubusercontent/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(src.length + 1).replaceAll('\\', '/'))
