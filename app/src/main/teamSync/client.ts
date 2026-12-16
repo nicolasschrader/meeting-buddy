@@ -25,13 +25,21 @@ export const isAuthCallback = (url: string) => url.trim().toLowerCase().startsWi
  */
 export const pkceRoutes = (serverUrl: string) => ({ authorize: `${serverUrl}/api/auth/desktop/authorize`, token: `${serverUrl}/api/auth/desktop/token` })
 
-/** https anywhere; plain http only to this Mac (a server for development), so a session token never crosses a network in the clear */
+/** a server at home: this Mac, a .local (Bonjour) name, or a private LAN or Tailscale (CGNAT) address — never a public host */
+export function isPrivateHost(hostname: string): boolean {
+  if (['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.local')) return true
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname)
+  if (!m) return false
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+}
+
+/** https anywhere; plain http only to a server at home (isPrivateHost), so a session token never crosses the internet in the clear */
 export function normalizeServerUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 500) return null
   let u: URL
   try { u = new URL(raw.trim()) } catch { return null }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
-  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) return null
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isPrivateHost(u.hostname))) return null
   if (u.username || u.password || u.search || u.hash) return null
   return `${u.origin}${u.pathname.replace(/\/+$/, '')}`
 }
@@ -76,6 +84,7 @@ export type Mutation =
   | { type: 'notes'; meetingId: string; kind: 'mine' | 'summary'; baseVersion: number | null; markdown: string }
   | { type: 'task'; id: string; baseVersion: number | null; data: Record<string, unknown> }
   | { type: 'folder'; id: string; data: Record<string, unknown> }
+  | { type: 'time_entry'; id: string; data: Record<string, unknown> }
 export type MutationResult =
   | { mutationId: string; status: 'ok'; record: unknown }
   | { mutationId: string; status: 'conflict'; serverRecord: unknown; conflictNoteId: string | null }
@@ -89,6 +98,8 @@ export type WireNote = { id: string; meetingId: string; userId: string; kind: 'm
 export type WireTask = { id: string; meetingId: string | null; creatorUserId: string; assigneeUserId: string | null; assignmentStatus: 'accepted' | 'proposed' | 'declined'
   text: string; ownerLabel: string | null; dueAt: string | null; hasDueTime: boolean; priority: string | null; estimatedMinutes: number | null; scheduledStart: string | null
   scheduledEnd: string | null; scheduledTz: string | null; googleEventId: string | null; done: boolean; version: number; deletedAt: string | null }
+export type WireTimeEntry = { id: string; userId: string; taskId: string | null; meetingId: string | null; workspaceId: string | null; label: string; startedAt: string
+  endedAt: string | null; source: 'timer' | 'meeting'; note: string | null; updatedAt: string; deletedAt: string | null }
 export type WireFolder = { id: string; name: string; icon: string | null; color: string | null; isShared: boolean; audioSyncEnabled: boolean; audioRetentionDays: number; deletedAt: string | null }
 export type WireLeaseResult = { ok: true; lease: TeamLease } | { ok: false; activeHolder: { userId: string; name: string; meetingId: string | null; expiresAt: string } }
 export type PresignedUpload = { method: 'PUT'; url: string; headers: Record<string, string>; objectKey: string; expiresAt: string; meetingVersion: number }

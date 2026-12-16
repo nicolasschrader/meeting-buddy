@@ -979,6 +979,8 @@ export type TeamEvent = { type: 'status'; status: TeamStatus }
   | { type: 'task.updated' | 'task.proposed'; taskId: string; task: MeetingTask | null }
   | { type: 'meeting.updated'; meetingId: string }
   | { type: 'conflict'; noteId: string; title: string }
+  /** a recording started here while a teammate already records the same calendar occurrence: it records here all the same */
+  | { type: 'lease.busy'; meetingId: string; holder: { userId: string; name: string; meetingId: string | null; expiresAt: string } }
 export type TeamResult<T> = { ok: true; value: T } | { ok: false; error: string }
 /** Settings › Calendars › Google Calendar; tokens never leave the main process */
 export type GoogleCalendarStatus = { connected: boolean; email?: string; hasClientId: boolean; writeEnabled: boolean

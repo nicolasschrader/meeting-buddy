@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 /**
  * Team sync's tables, columns and triggers (Store's constructor calls this; idempotent on every open).
  *
- * The outbox is filled by triggers, so every way a meeting, note, task or folder is written (the window, a summary,
+ * The outbox is filled by triggers, so every way a meeting, note, task, folder or time entry is written (the window, a summary,
  * MCP, the Local API, the phone) is caught. Every trigger is off unless a team server is connected and bound to an
  * org (sync_state), and while pulled records are applied (applying = 1), so solo use never writes a row here.
  * Private meetings never enqueue anything: the triggers check visibility, and engine.ts checks again before it sends.
@@ -29,6 +29,8 @@ const changed = (cols: string[]) => `(${cols.map((c) => `OLD.${c} IS NOT NEW.${c
 const MEETING_COLS = ['title', 'started_at', 'ended_at', 'attendees', 'visibility', 'ical_uid', 'recurrence_start_utc']
 const TASK_COLS = ['meeting_id', 'text', 'owner', 'email', 'due_at', 'has_due_time', 'priority', 'done', 'deleted', 'trashed_at', 'estimated_minutes', 'scheduled_start', 'scheduled_end', 'scheduled_tz', 'google_event_id']
 const FOLDER_COLS = ['name', 'is_shared', 'audio_sync_enabled', 'audio_retention_days']
+// never updated_at: a running timer's heartbeat writes it every 30 s (timeTracking.ts)
+const TIME_COLS = ['task_id', 'meeting_id', 'workspace_id', 'label', 'started_at', 'ended_at', 'source', 'note']
 
 const TRIGGERS = `
   CREATE TRIGGER sync_meetings_ai AFTER INSERT ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
@@ -63,6 +65,11 @@ const TRIGGERS = `
   CREATE TRIGGER sync_folders_look_au AFTER UPDATE OF icon, color ON folders WHEN NEW.is_shared = 1 AND ${ON} BEGIN ${enqueue('folder', 'NEW.id')} END;
   CREATE TRIGGER sync_folders_ad AFTER DELETE ON folders WHEN OLD.is_shared = 1 AND ${ON} BEGIN
     ${tombstone('folder', 'OLD.id', "json_object('type', 'folder', 'id', OLD.id, 'data', json_object('deleted', json('true')))", 'NULL')}
+  END;
+  CREATE TRIGGER sync_time_ai AFTER INSERT ON time_entries WHEN ${ON} BEGIN ${enqueue('time_entry', 'NEW.id')} END;
+  CREATE TRIGGER sync_time_au AFTER UPDATE OF ${TIME_COLS.join(', ')} ON time_entries WHEN ${ON} AND ${changed(TIME_COLS)} BEGIN ${enqueue('time_entry', 'NEW.id')} END;
+  CREATE TRIGGER sync_time_ad AFTER DELETE ON time_entries WHEN ${ON} BEGIN
+    ${tombstone('time_entry', 'OLD.id', "json_object('type', 'time_entry', 'id', OLD.id, 'data', json_object('label', substr(COALESCE(OLD.label, ''), 1, 1000), 'startedAt', strftime('%Y-%m-%dT%H:%M:%fZ', OLD.started_at / 1000.0, 'unixepoch'), 'source', OLD.source, 'deleted', json('true')))", 'NULL')}
   END;
   CREATE TRIGGER sync_folder_meetings_ai AFTER INSERT ON folder_meetings WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN ${enqueue('meeting', 'NEW.meeting_id')} END;
   CREATE TRIGGER sync_folder_meetings_ad AFTER DELETE ON folder_meetings WHEN ${ON} AND ${sharedMeeting('OLD.meeting_id')} BEGIN ${enqueue('meeting', 'OLD.meeting_id')} END;`

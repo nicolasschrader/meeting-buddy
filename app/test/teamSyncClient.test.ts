@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openStore, type Store } from '../src/main/store'
-import { parseSseBlock, normalizeServerUrl, type Fetch } from '../src/main/teamSync/client'
+import { deepLinkIn } from '../src/main/deepLink'
+import { isAuthCallback, parseSseBlock, normalizeServerUrl, type Fetch } from '../src/main/teamSync/client'
 import { createTeamSync, type TeamSync, type TeamSyncDeps } from '../src/main/teamSync/engine'
+import { createTimeTracking } from '../src/main/timeTracking'
 import type { TeamEvent, TeamLease } from '../src/shared/types'
 
 // ---------------------------------------------------------------------------------------------
@@ -771,5 +773,227 @@ describe('disconnect', () => {
     expect(queue(store)).toEqual([])
     expect(server.requests.length).toBe(before)
     expect(store.meeting(m.id)).toMatchObject({ title: 'Shared then left' })
+  })
+})
+
+describe('server address on a home network', () => {
+  it('allows plain http to this Mac, a .local name and private LAN / Tailscale addresses, never to a public host', async () => {
+    for (const [raw, want] of [
+      ['http://192.168.178.120:8787', 'http://192.168.178.120:8787'],
+      ['http://Mac-mini-von-Nicolas.local:8787/', 'http://mac-mini-von-nicolas.local:8787'],
+      ['http://127.0.0.1:8787', 'http://127.0.0.1:8787'], ['http://[::1]:8787', 'http://[::1]:8787'],
+      ['http://10.0.0.1', 'http://10.0.0.1'], ['http://10.255.255.255', 'http://10.255.255.255'],
+      ['http://172.16.0.1', 'http://172.16.0.1'], ['http://172.31.255.255', 'http://172.31.255.255'],
+      ['http://192.168.0.1', 'http://192.168.0.1'], ['http://100.64.0.1', 'http://100.64.0.1'], ['http://100.127.255.255', 'http://100.127.255.255'],
+    ]) expect(normalizeServerUrl(raw), raw).toBe(want)
+    for (const raw of ['http://team.example.com', 'http://8.8.8.8', 'http://11.0.0.1', 'http://172.15.255.255', 'http://172.32.0.1', 'http://192.169.0.1', 'http://100.63.255.255',
+      'http://100.128.0.1', 'http://192.168.1.1.evil.com', 'http://foo.local.evil.com', 'http://local', 'http://192.168.178.120:8787/?x=1', 'http://user:pw@192.168.1.2'])
+      expect(normalizeServerUrl(raw), raw).toBeNull()
+    // a public host still works over https
+    expect(normalizeServerUrl('https://8.8.8.8')).toBe('https://8.8.8.8')
+    // and the LAN server is reached at the address given
+    const server = fakeServer()
+    const { team } = setup({ fetch: server.fetch })
+    expect(await team.probeServer('http://192.168.178.120:8787')).toMatchObject({ ok: true })
+    expect(server.requests[0].url).toBe('http://192.168.178.120:8787/v1/server/info')
+  })
+})
+
+describe('desktop sign-in callback handoff', () => {
+  it('the URL a second launch or the Mac hands over reaches connectPkce and finishes it', async () => {
+    const server = fakeServer()
+    server.routes['POST /api/auth/desktop/token'] = (req) => json(req.body.code === 'srv-code' ? { token: 'pkce-session', access_token: 'pkce-session', token_type: 'Bearer' } : { error: 'invalid_grant' }, req.body.code === 'srv-code' ? 200 : 400)
+    const { team, opened } = setup({ fetch: server.fetch })
+    const done = team.connectPkce({ serverUrl: 'http://192.168.178.120:8787' })
+    await vi.waitFor(() => expect(opened).toHaveLength(1))
+    const state = new URL(opened[0]).searchParams.get('state')!
+    // the server's 302 Location (server/src/routes/pkce.ts), as Windows and Linux pass it in argv (second-instance)
+    const location = `meetingbuddy://auth-callback?${new URLSearchParams({ code: 'srv-code', state })}`
+    const link = deepLinkIn(['/opt/Meeting Buddy/meeting-buddy', '--no-sandbox', location])!
+    expect(link).toBe(location)
+    // index.ts receiveLink: an auth callback goes to team sync, never to the meeting deep links
+    expect(isAuthCallback(link)).toBe(true)
+    expect(team.handleAuthCallback(link)).toBe(true)
+    expect(await done).toMatchObject({ connected: true, orgId: 'org_1', signingIn: false, error: null })
+    const token = server.requests.find((r) => r.path === '/api/auth/desktop/token')!
+    expect(token.url).toBe('http://192.168.178.120:8787/api/auth/desktop/token')
+    expect(token.body).toMatchObject({ grant_type: 'authorization_code', code: 'srv-code', redirect_uri: 'meetingbuddy://auth-callback' })
+    expect(server.requests.find((r) => r.path === '/v1/orgs')!.headers.authorization).toBe('Bearer pkce-session')
+  })
+
+  it('a refused sign-in (error=…) ends the wait with that error', async () => {
+    const server = fakeServer()
+    const { team, opened } = setup({ fetch: server.fetch })
+    const done = team.connectPkce({ serverUrl: SERVER })
+    await vi.waitFor(() => expect(opened).toHaveLength(1))
+    const state = new URL(opened[0]).searchParams.get('state')!
+    team.handleAuthCallback(`meetingbuddy://auth-callback?error=access_denied&state=${state}`)
+    expect(await done).toMatchObject({ connected: false, error: 'access_denied', signingIn: false })
+    expect(server.requests.some((r) => r.path === '/api/auth/desktop/token')).toBe(false)
+  })
+})
+
+describe('recording leases taken by recording', () => {
+  const lease = (key: { icalUid: string; recurrenceStartUtc: string }) => ({ orgId: 'org_1', ...key, meetingId: null, holderUserId: 'u_me', holderName: 'Me',
+    expiresAt: new Date(Date.now() + 30_000).toISOString(), updatedAt: '' })
+  function leaseServer() {
+    const server = fakeServer()
+    server.routes['POST /v1/leases/acquire'] = (req) => json({ ok: true, lease: lease(req.body) })
+    server.routes['POST /v1/leases/heartbeat'] = (req) => json({ ok: true, lease: lease(req.body) })
+    server.routes['POST /v1/leases/release'] = () => json({ ok: true, released: true })
+    return server
+  }
+  /** a recording of a Google Calendar event (cachedEvents' id: google:<calendar>/<event>) */
+  function googleMeeting(store: Store) {
+    store.db.prepare(`INSERT INTO google_calendar_events (calendar_id, event_id, ical_uid, recurrence_start_utc, title, start_at, end_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run('team@group.calendar.google.com', 'evt1_20261216', 'shared-uid@google.com', at, 'Standup', at, at + 900_000)
+    return store.createMeeting({ title: 'Standup', startedAt: at, endedAt: null, eventId: 'google:team@group.calendar.google.com/evt1_20261216', eventStartedAt: at, app: null, attendees: [], state: 'recording' })
+  }
+  const paths = (server: FakeServer) => server.requests.map((r) => r.path).filter((p) => p.startsWith('/v1/leases/') && p !== '/v1/leases/active')
+
+  it('acquires on start with the event\'s iCal UID, heartbeats while recording, releases on stop', async () => {
+    const { store, team, server } = await connected(leaseServer())
+    const m = googleMeeting(store)
+    vi.useFakeTimers()
+    await team.recordingStarted(m.id)
+    expect(server.requests.find((r) => r.path === '/v1/leases/acquire')!.body)
+      .toEqual({ icalUid: 'shared-uid@google.com', recurrenceStartUtc: '2026-12-16T09:00:00.000Z', meetingId: m.id, holderName: 'Me' })
+    expect(team.leaseKeyOf(m.id)).toEqual({ icalUid: 'shared-uid@google.com', recurrenceStartUtc: '2026-12-16T09:00:00.000Z' })
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(paths(server)).toEqual(['/v1/leases/acquire', '/v1/leases/heartbeat'])
+    await team.recordingStopped(m.id)
+    expect(paths(server)).toEqual(['/v1/leases/acquire', '/v1/leases/heartbeat', '/v1/leases/release'])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(paths(server)).toHaveLength(3)
+    expect(team.activeLeases()).toEqual([])
+    // a resumed recording takes it again
+    await team.recordingStarted(m.id)
+    expect(paths(server).at(-1)).toBe('/v1/leases/acquire')
+  })
+
+  it('a teammate already recording (409) never stops recording here: it is told, not thrown', async () => {
+    const server = leaseServer()
+    server.routes['POST /v1/leases/acquire'] = () => json({ ok: false, activeHolder: { userId: 'u_ana', name: 'Ana', meetingId: 'srv-m', expiresAt: '2026-12-16T09:00:30.000Z' } }, 409)
+    const { store, team, events } = await connected(server)
+    const m = googleMeeting(store)
+    vi.useFakeTimers()
+    await expect(team.recordingStarted(m.id)).resolves.toBeUndefined()
+    expect(events).toContainEqual({ type: 'lease.busy', meetingId: m.id, holder: { userId: 'u_ana', name: 'Ana', meetingId: 'srv-m', expiresAt: '2026-12-16T09:00:30.000Z' } })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(paths(server)).toEqual(['/v1/leases/acquire'])
+    await team.recordingStopped(m.id)
+    expect(paths(server)).toEqual(['/v1/leases/acquire'])
+  })
+
+  it('a stop before the acquire answered gives the lease back as soon as it does', async () => {
+    const server = leaseServer()
+    let answer: (r: Response) => void = () => {}
+    server.routes['POST /v1/leases/acquire'] = (req) => new Promise<Response>((resolve) => { answer = () => resolve(json({ ok: true, lease: lease(req.body) })) })
+    const { store, team } = await connected(server)
+    const m = googleMeeting(store)
+    vi.useFakeTimers()
+    const started = team.recordingStarted(m.id)
+    await vi.waitFor(() => expect(paths(server)).toEqual(['/v1/leases/acquire']))
+    await team.recordingStopped(m.id)
+    answer(new Response())
+    await started
+    expect(paths(server)).toEqual(['/v1/leases/acquire', '/v1/leases/release'])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(paths(server)).toEqual(['/v1/leases/acquire', '/v1/leases/release'])
+    expect(team.activeLeases()).toEqual([])
+  })
+
+  it('does nothing alone, offline, without calendar event, or on a server without leases', async () => {
+    // alone: no request at all
+    const fetch = vi.fn(async () => { throw new Error('no network in solo mode') })
+    const solo = setup({ fetch })
+    const sm = googleMeeting(solo.store)
+    await solo.team.recordingStarted(sm.id)
+    await solo.team.recordingStopped(sm.id)
+    expect(fetch).not.toHaveBeenCalled()
+    // offline: the acquire fails, recording goes on
+    const down = leaseServer()
+    down.routes['POST /v1/leases/acquire'] = () => { throw new TypeError('fetch failed') }
+    const off = await connected(down)
+    await expect(off.team.recordingStarted(googleMeeting(off.store).id)).resolves.toBeUndefined()
+    // a meeting with no calendar event has no occurrence to lease
+    const plain = await connected(leaseServer())
+    await plain.team.recordingStarted(meeting(plain.store, 'Ad hoc').id)
+    expect(paths(plain.server)).toEqual([])
+    // a server that keeps no leases
+    const old = leaseServer()
+    old.info.features.recordingLeases = false
+    const o = await connected(old)
+    await o.team.recordingStarted(googleMeeting(o.store).id)
+    expect(paths(old)).toEqual([])
+  })
+})
+
+describe('time entries', () => {
+  const entries = (store: Store) => store.db.prepare('SELECT id, label, started_at, ended_at, source, meeting_id FROM time_entries ORDER BY started_at, id').all() as Array<Record<string, any>>
+  const timePushes = (server: FakeServer) => server.pushed.filter((m) => m.type === 'time_entry')
+
+  it('push: a timer goes up started and stopped; its heartbeat alone sends nothing; a delete goes as a tombstone', async () => {
+    let t = at
+    const { store, team, server } = await connected()
+    const time = createTimeTracking({ db: store.db, store, now: () => t })
+    const e = time.start({ label: 'Deep work' })!
+    await team.syncNow()
+    expect(timePushes(server)).toEqual([expect.objectContaining({ type: 'time_entry', id: e.id,
+      data: { taskId: null, meetingId: null, workspaceId: null, label: 'Deep work', startedAt: '2026-12-16T09:00:00.000Z', endedAt: null, source: 'timer', note: null } })])
+    t += 60_000
+    time.tick()
+    expect(queue(store)).toEqual([])
+    t += 25 * 60_000
+    time.stop()
+    await team.syncNow()
+    expect(timePushes(server).at(-1)!.data).toMatchObject({ endedAt: '2026-12-16T09:26:00.000Z' })
+    time.delete(e.id)
+    expect(queue(store)).toEqual([expect.objectContaining({ entity_type: 'time_entry', entity_id: e.id })])
+    await team.syncNow()
+    expect(timePushes(server).at(-1)).toMatchObject({ id: e.id, data: { label: 'Deep work', startedAt: '2026-12-16T09:00:00.000Z', source: 'timer', deleted: true } })
+    expect(queue(store)).toEqual([])
+  })
+
+  it('alone nothing is queued; once connected the history goes up, a merged meeting\'s entry under its canonical id', async () => {
+    const server = fakeServer()
+    const { store, team } = setup({ fetch: server.fetch })
+    const m = meeting(store, 'Recorded')
+    createTimeTracking({ db: store.db, store, now: () => at + 3_600_000 }).recordMeeting(m.id)
+    expect(queue(store)).toEqual([])
+    expect(await team.connectWithToken({ serverUrl: SERVER, token: 'session-token' })).toMatchObject({ connected: true, orgId: 'org_1' })
+    await team.syncNow()
+    expect(timePushes(server)).toEqual([expect.objectContaining({ data: expect.objectContaining({ meetingId: m.id, label: 'Recorded', source: 'meeting', startedAt: '2026-12-16T09:00:00.000Z', endedAt: '2026-12-16T09:30:00.000Z' }) })])
+  })
+
+  it('pull: another device\'s entries land here without echo; deleted ones go; a second running timer is left out without losing the page', async () => {
+    const server = fakeServer()
+    const changed: Array<{ time?: boolean }> = []
+    const { store, team } = await connected(server, { localChanged: (w) => { changed.push(w) } })
+    const local = createTimeTracking({ db: store.db, store, now: () => at }).start({ label: 'Here' })!
+    await team.syncNow()
+    const wire = (id: string, o: Record<string, unknown> = {}) => ({ id, orgId: 'org_1', userId: 'u_me', taskId: null, meetingId: null, workspaceId: null, label: 'On the phone',
+      startedAt: '2026-12-16T07:00:00.000Z', endedAt: '2026-12-16T07:45:00.000Z', source: 'timer', note: null, updatedAt: '', deletedAt: null, ...o })
+    server.onPull = (cursor) => cursor === 0
+      ? { epoch: 'e1', cursor: 3, serverTime: '', more: false, changes: [
+        { seq: 1, entity: 'time_entry', id: 'te-phone', deleted: false, data: wire('te-phone') },
+        // another device's running timer while this Mac runs one: time_entries_running would refuse it
+        { seq: 2, entity: 'time_entry', id: 'te-running', deleted: false, data: wire('te-running', { endedAt: null }) },
+        { seq: 3, entity: 'time_entry', id: 'te-gone', deleted: false, data: wire('te-gone', { label: 'Later deleted' }) }] }
+      : { epoch: 'e1', cursor: 4, serverTime: '', more: false, changes: [{ seq: 4, entity: 'time_entry', id: 'te-gone', deleted: true, data: wire('te-gone', { deletedAt: '2026-12-16T08:00:00.000Z' }) }] }
+    store.db.prepare('UPDATE sync_state SET cursor = 0').run()
+    await team.syncNow()
+    const seven = Date.parse('2026-12-16T07:00:00.000Z'), quarterTo = Date.parse('2026-12-16T07:45:00.000Z')
+    expect(entries(store)).toEqual([
+      { id: 'te-gone', label: 'Later deleted', started_at: seven, ended_at: quarterTo, source: 'timer', meeting_id: null },
+      { id: 'te-phone', label: 'On the phone', started_at: seven, ended_at: quarterTo, source: 'timer', meeting_id: null },
+      { id: local.id, label: 'Here', started_at: at, ended_at: null, source: 'timer', meeting_id: null },
+    ])
+    expect(store.db.prepare('SELECT cursor FROM sync_state').get()).toEqual({ cursor: 3 })
+    expect(changed).toContainEqual(expect.objectContaining({ time: true }))
+    expect(queue(store)).toEqual([])
+    await team.syncNow()
+    expect(entries(store).map((e) => e.id)).toEqual(['te-phone', local.id])
+    expect(queue(store)).toEqual([])
   })
 })

@@ -1560,7 +1560,7 @@ app.whenReady().then(() => {
   const teamSync = createTeamSync({ store, openExternal: (url) => shell.openExternal(url), holderName: me,
     seal: (plain) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.encryptString(plain).toString('base64') },
     open: (sealed) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) },
-    localChanged: ({ meetings, tasks }) => { if (meetings) win?.webContents.send('meetings:changed'); if (tasks) tasksTouched() },
+    localChanged: ({ meetings, tasks, time }) => { if (meetings) win?.webContents.send('meetings:changed'); if (tasks) tasksTouched(); if (time) win?.webContents.send('time:changed') },
     emit: (e) => { if (win && !win.isDestroyed()) win.webContents.send('team:changed', e) },
     emitLeases: (l) => { if (win && !win.isDestroyed()) win.webContents.send('team:lease-changed', l) },
     // the server keeps one recording per meeting: the larger side's
@@ -1569,6 +1569,9 @@ app.whenReady().then(() => {
       return sized.sort((a, b) => b.size - a.size)[0]?.path ?? null
     } })
   teamAuthCallback = (url) => { teamSync.handleAuthCallback(url) }
+  // a calendar meeting's recording holds the team's lease for it; alone or offline this does nothing and never holds up recording
+  onMeetingStart((m) => { void teamSync.recordingStarted(m.id).catch((e) => console.warn('TEAM lease failed', e instanceof Error ? e.message : e)) })
+  onMeetingStop((m) => { void teamSync.recordingStopped(m.id).catch((e) => console.warn('TEAM lease release failed', e instanceof Error ? e.message : e)) })
   hookTeamSync(teamSync)
   teamSync.start()
   app.on('will-quit', () => teamSync.stop())

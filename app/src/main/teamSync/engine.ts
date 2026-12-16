@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { notesWithoutAnchors } from '../../shared/markdown'
 import type { MeetingTask, TeamEvent, TeamFolder, TeamFolderMember, TeamLease, TeamLeaseKey, TeamOrg, TeamResult, TeamRole, TeamScope, TeamServerInfo, TeamStatus, TeamToken } from '../../shared/types'
+import { GOOGLE_PREFIX } from '../googleCalendar/sync'
 import { isId } from '../ipcArgs'
 import { indexNoteWords, type Folder, type Store } from '../store'
 import { uploadAudio } from './audio'
 import {
   TeamClient, TeamHttpError, authorizeUrl, isAuthCallback, netFetch, normalizeServerUrl, parseAuthCallback, pkcePair,
-  type Fetch, type Mutation, type MutationResult, type SseEvent, type SyncChange, type WireFolder, type WireMeeting, type WireNote, type WireTask,
+  type Fetch, type Mutation, type MutationResult, type SseEvent, type SyncChange, type WireFolder, type WireMeeting, type WireNote, type WireTask, type WireTimeEntry,
 } from './client'
 import { createLeases, leaseKey } from './leases'
 
@@ -19,7 +20,7 @@ const TICK_MS = 15_000
 const PULL_EVERY_MS = 5 * 60_000
 const MAX_BACKOFF_MS = 5 * 60_000
 /** folders before the meetings in them, meetings before their notes and tasks (a note sent first finds no meeting) */
-const PHASES = [['folder'], ['meeting'], ['note', 'task']]
+const PHASES = [['folder'], ['meeting'], ['note', 'task', 'time_entry']]
 const PRIORITY_OUT: Record<number, string> = { 1: 'high', 2: 'medium', 3: 'low' }
 const PRIORITY_IN: Record<string, number> = { high: 1, medium: 2, low: 3 }
 
@@ -42,7 +43,7 @@ export type TeamSyncDeps = {
   /** the name others see on a recording lease */
   holderName?: () => string
   /** local rows changed from the server: the lists read again */
-  localChanged?(what: { meetings: boolean; tasks: boolean }): void
+  localChanged?(what: { meetings: boolean; tasks: boolean; time?: boolean }): void
   emit?(event: TeamEvent): void
   emitLeases?(leases: TeamLease[]): void
   /** the meeting's recording to upload (one file: the server keeps one per meeting) */
@@ -175,6 +176,14 @@ export function createTeamSync(d: TeamSyncDeps) {
         scheduledStart: iso(t.scheduled_start), scheduledEnd: iso(t.scheduled_end), scheduledTz: str(t.scheduled_tz, 100), googleEventId: str(t.google_event_id, 1000),
         done: Number(t.done) === 1, deleted: Number(t.deleted) === 1 } }
     }
+    if (type === 'time_entry') {
+      // personal on the server (only its owner reads it, RLS), so every entry goes, a private meeting's title as its label too
+      const e = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(entityId) as Row | undefined
+      if (!e) return null
+      const m = e.meeting_id == null ? undefined : meetingRow(String(e.meeting_id))
+      return { type: 'time_entry', id: entityId, data: { taskId: str(e.task_id, 200), meetingId: m ? wireId(m) : str(e.meeting_id, 200), workspaceId: str(e.workspace_id, 200),
+        label: String(e.label ?? '').slice(0, 1000), startedAt: iso(e.started_at), endedAt: iso(e.ended_at), source: e.source === 'meeting' ? 'meeting' : 'timer', note: str(e.note, 20_000) } }
+    }
     if (type === 'folder') {
       const f = db.prepare('SELECT * FROM folders WHERE id = ?').get(entityId) as Row | undefined
       if (!f) return null
@@ -304,14 +313,31 @@ export function createTeamSync(d: TeamSyncDeps) {
     return true
   }
 
-  /** one pulled change; time entries are not synced to this Mac yet */
-  function applyChange(c: SyncChange): 'meeting' | 'task' | null {
+  /** another device's time entry (or this Mac's, back); one that would be a second running timer or a second entry for a meeting is left out */
+  function applyTimeEntry(e: WireTimeEntry, deleted: boolean): boolean {
+    if (!isId(e.id) || pending('time_entry', e.id)) return false
+    if (deleted || e.deletedAt) return Number(db.prepare('DELETE FROM time_entries WHERE id = ?').run(e.id).changes) > 0
+    const started = ms(e.startedAt)
+    if (started == null) return false
+    const meetingId = e.meetingId ? String(localMeeting(e.meetingId)?.id ?? e.meetingId) : null, at = now()
+    try {
+      db.prepare(`INSERT INTO time_entries (id, task_id, meeting_id, workspace_id, label, started_at, ended_at, source, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, meeting_id = excluded.meeting_id, workspace_id = excluded.workspace_id, label = excluded.label,
+          started_at = excluded.started_at, ended_at = excluded.ended_at, source = excluded.source, note = excluded.note, updated_at = excluded.updated_at`)
+        .run(e.id, e.taskId ?? null, meetingId, e.workspaceId ?? null, e.label || null, started, ms(e.endedAt), e.source === 'meeting' ? 'meeting' : 'timer', e.note ?? null, at, at)
+    } catch { return false } // a unique index (time_entries_running, time_entries_meeting): only this statement is undone, never the page
+    return true
+  }
+
+  /** one pulled change */
+  function applyChange(c: SyncChange): 'meeting' | 'task' | 'time' | null {
     switch (c.entity) {
       case 'meeting': return applyMeeting(c.data as WireMeeting, c.deleted) ? 'meeting' : null
       case 'note': return applyNote(c.data as WireNote) ? 'meeting' : null
       case 'task': return applyTask(c.data as WireTask, c.deleted) ? 'task' : null
       case 'folder': return applyFolder(c.data as WireFolder, c.deleted) ? 'meeting' : null
       case 'timeline': return c.deleted ? null : applyTimeline(c.data as Parameters<typeof applyTimeline>[0]) ? 'meeting' : null
+      case 'time_entry': return applyTimeEntry(c.data as WireTimeEntry, c.deleted) ? 'time' : null
       default: return null
     }
   }
@@ -448,7 +474,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       if (!m) return null
       const old = wireId(m)
       db.prepare('UPDATE meetings SET canonical_server_id = ?, version = ?, server_owner_id = ? WHERE id = ?').run(r.canonicalId, r.serverRecord.version, r.serverRecord.ownerUserId ?? null, row.entity_id)
-      for (const q of db.prepare("SELECT seq, payload_json FROM sync_queue WHERE entity_type IN ('note', 'task') AND payload_json IS NOT NULL").all() as Row[]) {
+      for (const q of db.prepare("SELECT seq, payload_json FROM sync_queue WHERE entity_type IN ('note', 'task', 'time_entry') AND payload_json IS NOT NULL").all() as Row[]) {
         const p = JSON.parse(String(q.payload_json)) as { meetingId?: string; data?: { meetingId?: string } }
         if (p.meetingId !== old && p.data?.meetingId !== old) continue
         if (p.meetingId === old) p.meetingId = r.canonicalId
@@ -524,7 +550,7 @@ export function createTeamSync(d: TeamSyncDeps) {
 
   // ---------- pull ----------
   async function pull(c: TeamClient) {
-    let meetings = false, tasks = false
+    let meetings = false, tasks = false, time = false
     for (let page = 0; page < 1000; page++) {
       const s = state()
       const res = await c.pull(Number(s?.cursor ?? 0))
@@ -538,13 +564,14 @@ export function createTeamSync(d: TeamSyncDeps) {
           const what = applyChange(ch)
           meetings ||= what === 'meeting'
           tasks ||= what === 'task'
+          time ||= what === 'time'
         }
         setState({ cursor: res.cursor, epoch: res.epoch })
       })
       if (!res.more) break
     }
     lastPull = now()
-    if (meetings || tasks) d.localChanged?.({ meetings, tasks })
+    if (meetings || tasks || time) d.localChanged?.({ meetings, tasks, time })
   }
 
   /** push, then pull; never anything without a session and an org */
@@ -645,6 +672,58 @@ export function createTeamSync(d: TeamSyncDeps) {
   const leases = createLeases({ client: () => bound(), holderName: () => d.holderName?.() ?? (state()?.user_name ? String(state()!.user_name) : 'Someone'), now,
     onChange: (l) => d.emitLeases?.(l) })
 
+  /**
+   * A meeting's calendar occurrence as the team keys it (iCal UID and its start in UTC): what sharing writes on the
+   * meeting and what a recording lease holds. A Google event (google:<calendar>/<event>, cachedEvents) gives its iCalUID;
+   * any other event only its own id, which no teammate's calendar shares. null: no calendar event.
+   */
+  function occurrenceOf(m: Row): { icalUid: string; start: string | null } | null {
+    if (m.ical_uid != null) return { icalUid: String(m.ical_uid), start: m.recurrence_start_utc == null ? null : String(m.recurrence_start_utc) }
+    if (m.event_id == null) return null
+    const eventId = String(m.event_id), google = eventId.startsWith(GOOGLE_PREFIX) ? eventId.slice(GOOGLE_PREFIX.length) : null, cut = google?.lastIndexOf('/') ?? -1
+    const g = google && cut > 0 ? db.prepare('SELECT ical_uid, recurrence_start_utc, start_at FROM google_calendar_events WHERE calendar_id = ? AND event_id = ? AND ical_uid IS NOT NULL')
+      .get(google.slice(0, cut), google.slice(cut + 1)) as Row | undefined : undefined
+    return { icalUid: g?.ical_uid != null ? String(g.ical_uid) : eventId, start: iso(g?.recurrence_start_utc ?? g?.start_at ?? m.event_started_at ?? m.started_at) }
+  }
+
+  /**
+   * Recording leases taken by themselves: one per recording of a calendar meeting, while bound to a server that has
+   * them. Never in the way of recording here: alone, offline, refused or someone else's (409), it records all the same.
+   * key: held; stopped: the recording ended before the acquire answered, so it is given back as soon as it does.
+   */
+  const recordingLeases = new Map<string, { key: TeamLeaseKey | null; stopped: boolean }>()
+  async function recordingStarted(meetingId: string): Promise<void> {
+    const c = bound(), m = meetingRow(meetingId)
+    if (!c || !m || recordingLeases.has(meetingId)) return
+    const o = occurrenceOf(m), key = o && leaseKey({ icalUid: o.icalUid, recurrenceStartUtc: o.start })
+    if (!key) return
+    const mine = { key: null as TeamLeaseKey | null, stopped: false }
+    recordingLeases.set(meetingId, mine)
+    try {
+      if (!info) info = await c.info().catch(() => null)
+      if (!info?.features?.recordingLeases || mine.stopped) return
+      const r = await leases.acquire(key, wireId(m))
+      if (!r.ok) return
+      if (!r.value.held) {
+        d.emit?.({ type: 'lease.busy', meetingId, holder: r.value.holder })
+        void leases.refresh().catch(() => undefined)
+        return
+      }
+      mine.key = key
+      if (mine.stopped) await leases.release(key)
+    } finally {
+      if ((mine.stopped || !mine.key) && recordingLeases.get(meetingId) === mine) recordingLeases.delete(meetingId)
+    }
+  }
+  async function recordingStopped(meetingId: string): Promise<void> {
+    const mine = recordingLeases.get(meetingId)
+    if (!mine) return
+    mine.stopped = true
+    if (!mine.key) return
+    recordingLeases.delete(meetingId)
+    await leases.release(mine.key)
+  }
+
   // ---------- connecting ----------
   /** every shared thing, once a Mac is bound to an org: what changed while it was not goes up (a stale copy comes back as a conflict copy, never lost) */
   function enqueueAllShared() {
@@ -659,6 +738,8 @@ export function createTeamSync(d: TeamSyncDeps) {
       WHERE m.visibility = 'shared' AND n.enhanced IS NOT NULL AND ${open('note', "n.meeting_id || ':summary'")}`).run(at)
     db.prepare(`INSERT INTO sync_queue (entity_type, entity_id, created_at) SELECT 'task', t.id, ? FROM meeting_tasks t JOIN meetings m ON m.id = t.meeting_id
       WHERE m.visibility = 'shared' AND t.trashed_at IS NULL AND ${open('task', 't.id')}`).run(at)
+    // time entries are the person's own: their history goes too, so their other devices see it
+    db.prepare(`INSERT INTO sync_queue (entity_type, entity_id, created_at) SELECT 'time_entry', id, ? FROM time_entries WHERE ${open('time_entry', 'id')}`).run(at)
   }
 
   async function bind(orgId: string): Promise<TeamStatus> {
@@ -842,12 +923,8 @@ export function createTeamSync(d: TeamSyncDeps) {
       if (m.source === 'team-conflict' && visibility === 'shared') return { ok: false, error: 'conflict_copy' }
       if (notOwned(m)) return { ok: false, error: 'not_owner' }
       // one meeting per calendar occurrence on the server: the event's iCal UID and start, when it has an event
-      let icalUid = m.ical_uid == null ? null : String(m.ical_uid), start = m.recurrence_start_utc == null ? null : String(m.recurrence_start_utc)
-      if (visibility === 'shared' && !icalUid && m.event_id != null) {
-        const g = db.prepare('SELECT ical_uid, recurrence_start_utc, start_at FROM google_calendar_events WHERE event_id = ? AND ical_uid IS NOT NULL LIMIT 1').get(String(m.event_id)) as Row | undefined
-        icalUid = g?.ical_uid != null ? String(g.ical_uid) : String(m.event_id)
-        start = iso(g?.recurrence_start_utc ?? g?.start_at ?? m.event_started_at ?? m.started_at)
-      }
+      const o = m.ical_uid != null || visibility === 'shared' ? occurrenceOf(m) : null
+      const icalUid = o?.icalUid ?? null, start = o?.start ?? null
       db.prepare('UPDATE meetings SET visibility = ?, ical_uid = ?, recurrence_start_utc = ? WHERE id = ?').run(visibility, icalUid, start, meetingId)
       d.localChanged?.({ meetings: true, tasks: false })
       void syncNow()
@@ -858,9 +935,12 @@ export function createTeamSync(d: TeamSyncDeps) {
     releaseLease: (key: TeamLeaseKey) => leases.release(key),
     /** the lease key of a meeting's calendar occurrence, null when it has none */
     leaseKeyOf(meetingId: string): TeamLeaseKey | null {
-      const m = meetingRow(meetingId)
-      return m ? leaseKey({ icalUid: m.ical_uid, recurrenceStartUtc: m.recurrence_start_utc }) : null
+      const m = meetingRow(meetingId), o = m && occurrenceOf(m)
+      return o ? leaseKey({ icalUid: o.icalUid, recurrenceStartUtc: o.start }) : null
     },
+    /** a recording started or stopped here (index.ts, onMeetingStart / onMeetingStop): its lease, taken and given back by itself */
+    recordingStarted,
+    recordingStopped,
     async decideTaskAssignment(taskId: string, decision: 'accept' | 'decline'): Promise<TeamResult<MeetingTask>> {
       const r = await withOrg((c) => c.decideAssignment(taskId, decision))
       if (!r.ok) return r
