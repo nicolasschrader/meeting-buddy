@@ -6,6 +6,7 @@ import { audioRoutes } from './routes/audio.js';
 import { infoRoutes } from './routes/info.js';
 import { leaseRoutes } from './routes/leases.js';
 import { orgRoutes } from './routes/orgs.js';
+import { pageRoutes } from './routes/pages.js';
 import { pkceRoutes } from './routes/pkce.js';
 import { syncRoutes } from './routes/sync.js';
 import { tokenRoutes } from './routes/tokens.js';
@@ -30,6 +31,7 @@ export function createApp(deps: Deps) {
     app.on(['GET', 'POST'], '/api/auth/*', (c) => handler(c.req.raw));
   }
 
+  app.route('/', pageRoutes(deps));
   app.route('/', infoRoutes(deps));
   app.route('/', syncRoutes(deps, sync));
   app.route('/', orgRoutes(deps, sync));

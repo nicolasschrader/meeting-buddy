@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { CODE_TTL_MS, DESKTOP_REDIRECT_URI } from '../src/routes/pkce.js';
+import { CODE_TTL_MS, DESKTOP_REDIRECT_URI, IOS_REDIRECT_URI } from '../src/routes/pkce.js';
 import { harness, REPO_KINDS, type Harness, type TestUser } from './harness.js';
 
 // Same construction as app/src/main/teamSync/client.ts pkcePair()/authorizeUrl().
@@ -102,7 +102,7 @@ describe('desktop PKCE sign-in rejects', () => {
   it('a redirect_uri other than meetingbuddy://auth-callback, at authorize and at token', async () => {
     const { h, ana } = await setup();
     const pair = pkcePair();
-    for (const uri of ['https://evil.example/cb', 'meetingbuddy://evil', 'meetingbuddy://auth-callback/x', 'MEETINGBUDDY://auth-callback', 'evil://auth-callback']) {
+    for (const uri of ['https://evil.example/cb', 'meetingbuddy://evil', 'meetingbuddy://auth-callback/x', 'MEETINGBUDDY://auth-callback', 'evil://auth-callback', 'YOGURT://auth-callback', 'yogurt://evil', 'yogurt://auth-callback/x', 'yogurt://auth-callback?x=1']) {
       const res = await authorize(h, authorizePath(pair, { redirect_uri: uri }), ana);
       expect(res.status).toBe(400);
       expect(res.headers.get('location')).toBeNull();
@@ -179,6 +179,57 @@ describe('route precedence', () => {
     });
     expect(tok.status).toBe(200);
     expect(await (await app.request('/api/auth/get-session')).text()).toBe('better-auth');
+    await h.close();
+  });
+});
+
+describe('iOS PKCE sign-in through yogurt://auth-callback', () => {
+  const iosPath = (pair: { challenge: string; state: string }) => authorizePath(pair, { redirect_uri: IOS_REDIRECT_URI });
+
+  it('authorize redirects to yogurt://auth-callback, and the token exchange needs the same redirect_uri', async () => {
+    const h = await harness('memory');
+    const ana = await h.user('Ana');
+    const pair = pkcePair();
+    const res = await authorize(h, iosPath(pair), ana);
+    expect(res.status).toBe(302);
+    const loc = new URL(res.headers.get('location')!);
+    expect(`${loc.protocol}//${loc.host}${loc.pathname}`).toBe(IOS_REDIRECT_URI);
+    expect(loc.searchParams.get('state')).toBe(pair.state);
+    const r = await exchange(h, loc.searchParams.get('code')!, pair.verifier, { redirect_uri: IOS_REDIRECT_URI });
+    expect(r.status).toBe(200);
+    expect(r.json.user.id).toBe(ana.id);
+    await h.close();
+  });
+
+  it('rejects a code issued for one app when redeemed with the other app\'s redirect_uri, and burns it', async () => {
+    const h = await harness('memory');
+    const ana = await h.user('Ana');
+
+    const ios = pkcePair();
+    const iosCode = new URL((await authorize(h, iosPath(ios), ana)).headers.get('location')!).searchParams.get('code')!;
+    const crossToMac = await exchange(h, iosCode, ios.verifier, { redirect_uri: DESKTOP_REDIRECT_URI });
+    expect(crossToMac.status).toBe(400);
+    expect(crossToMac.json).toMatchObject({ error: 'invalid_grant', message: 'redirect_uri mismatch' });
+    expect((await exchange(h, iosCode, ios.verifier, { redirect_uri: IOS_REDIRECT_URI })).status).toBe(400);
+
+    const mac = await codeFor(h, ana);
+    const crossToIos = await exchange(h, mac.code, mac.verifier, { redirect_uri: IOS_REDIRECT_URI });
+    expect(crossToIos.status).toBe(400);
+    expect(crossToIos.json.error).toBe('invalid_grant');
+    await h.close();
+  });
+
+  it('without a session, the sign-in page returns to authorize with redirect_uri=yogurt://auth-callback', async () => {
+    const h = await harness('memory');
+    const pair = pkcePair();
+    const res = await authorize(h, iosPath(pair));
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).not.toContain('yogurt://auth-callback?');
+    const back = new URL(/"returnTo":"([^"]+)"/.exec(html)![1]!, 'http://x');
+    expect(back.pathname).toBe('/api/auth/desktop/authorize');
+    expect(back.searchParams.get('redirect_uri')).toBe(IOS_REDIRECT_URI);
+    expect(back.searchParams.get('state')).toBe(pair.state);
     await h.close();
   });
 });

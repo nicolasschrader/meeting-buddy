@@ -13,6 +13,8 @@ const EnvSchema = z.object({
   MB_MIGRATE_ON_START: z.enum(['true', 'false']).default('true'),
   BETTER_AUTH_SECRET: optional,
   TRUSTED_ORIGINS: optional,
+  ALLOWED_EMAILS: optional,
+  ALLOWED_DOMAINS: optional,
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   APPLE_CLIENT_ID: optional,
@@ -43,6 +45,9 @@ export interface Config {
   migrateOnStart: boolean;
   authSecret: string | undefined;
   trustedOrigins: string[];
+  /** Sign-in allowlist. Both empty = anyone may create an account. */
+  allowedEmails: string[];
+  allowedDomains: string[];
   google: { clientId: string; clientSecret: string } | null;
   apple: { clientId: string; clientSecret: string; appBundleIdentifier?: string } | null;
   s3: S3Config | null;
@@ -60,6 +65,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     migrateOnStart: e.MB_MIGRATE_ON_START === 'true',
     authSecret: e.BETTER_AUTH_SECRET,
     trustedOrigins: e.TRUSTED_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean) ?? [],
+    allowedEmails: lowerList(e.ALLOWED_EMAILS),
+    allowedDomains: lowerList(e.ALLOWED_DOMAINS).map((d) => d.replace(/^@/, '')),
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     apple:
       e.APPLE_CLIENT_ID && e.APPLE_CLIENT_SECRET
@@ -76,6 +83,19 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         }
       : null,
   };
+}
+
+function lowerList(v: string | undefined): string[] {
+  return v?.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) ?? [];
+}
+
+/** True when no allowlist is set, or the email is listed exactly, or its domain (after the last @) is listed exactly. */
+export function isEmailAllowed(email: string, cfg: Pick<Config, 'allowedEmails' | 'allowedDomains'>): boolean {
+  if (cfg.allowedEmails.length === 0 && cfg.allowedDomains.length === 0) return true;
+  const e = email.trim().toLowerCase();
+  if (cfg.allowedEmails.includes(e)) return true;
+  const at = e.lastIndexOf('@');
+  return at > 0 && cfg.allowedDomains.includes(e.slice(at + 1));
 }
 
 export function authProviders(cfg: Config): string[] {

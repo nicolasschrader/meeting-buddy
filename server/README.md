@@ -29,7 +29,10 @@ curl http://localhost:8787/v1/server/info
 In the app, add the server URL. The app reads `/v1/server/info` (the capability handshake) and only shows the features the server reports.
 
 - **Sign-in:** email and password, or a magic link. With no mailer configured, magic links are written to the server log (`docker compose logs server`). Google and Apple sign-in turn on when their `*_CLIENT_ID`/`*_SECRET` are set.
+- **Who may sign in:** by default anyone who can reach the server can create an account. Set `ALLOWED_EMAILS` (exact addresses) and/or `ALLOWED_DOMAINS` (exact domains, no subdomains), both comma-separated and case-insensitive, to restrict it. A personal server needs only `ALLOWED_EMAILS=me@gmail.com`; a team can use `ALLOWED_DOMAINS=acme.com` plus individual guests in `ALLOWED_EMAILS`. While a list is set, password sign-up is off: new accounts come only from a magic link, Google or Apple, which prove the address, and existing accounts still sign in with their password. Anyone not on the list gets `403` "This email is not allowed on this server" on sign-in and magic link; Google/Apple sign-in sends them back to the sign-in page with `?error=EMAIL_NOT_ALLOWED`. Existing sessions of accounts that no longer match stop working. Personal access tokens are not affected; revoke them with `DELETE /v1/tokens/:id`.
+- **Web sign-in:** open `PUBLIC_URL` (or `/login`) in a browser. Signed out, it shows the sign-in page; signed in, it shows your account, your teams and how to connect the Mac and iPhone apps.
 - **Behind a domain:** set `PUBLIC_URL=https://meetings.example.com` and put any TLS reverse proxy in front of port 8787.
+- **Google sign-in needs HTTPS:** Google accepts only an HTTPS redirect URI, so set `PUBLIC_URL` to an HTTPS address, such as your own domain or Tailscale HTTPS (`https://<machine>.<tailnet>.ts.net`). A plain LAN address like `http://192.168.1.20:8787` does not work. Use the same address in the apps as in `PUBLIC_URL`.
 - **Upgrades:** run `docker compose pull && docker compose up -d --build`. The schema migrates itself.
 
 ## Audio storage (S3 / R2), 30-day lifecycle
@@ -100,6 +103,8 @@ Revoking a token (`DELETE /v1/tokens/:id`) takes effect on the next request and 
 |---|---|---|
 | `GET /v1/server/info` | public | Capability handshake |
 | `GET /healthz` | public | Liveness |
+| `GET /`, `GET /login` | public | Sign-in page, or account and team status when signed in |
+| `GET /api/auth/desktop/authorize`, `POST /api/auth/desktop/token` | public | App sign-in (OAuth 2.0 code + S256 PKCE); `redirect_uri` must be exactly `meetingbuddy://auth-callback` (Mac) or `yogurt://auth-callback` (iOS), the same at both steps |
 | `/api/auth/*` | public | better-auth: sign-up/in, magic link, OAuth (PKCE), sessions (cookie or `Bearer`) |
 | `POST /v1/sync/push` | session | Batch of idempotent mutations: `meeting`, `notes`, `task`, `time_entry`, `folder` |
 | `GET /v1/sync/pull?cursor=&limit=` | session | `{ epoch, cursor, serverTime, changes, more }` with tombstones |

@@ -1,9 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
-import type { Pool } from 'pg';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthOptions } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { bearer, magicLink } from 'better-auth/plugins';
-import type { Config } from './config.js';
+import { isEmailAllowed, type Config } from './config.js';
 import type { Repo } from './db/repo.js';
 import type { AppEnv, Deps, SessionResolver } from './deps.js';
 import { ApiError } from './errors.js';
@@ -117,15 +117,25 @@ export const sessionOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
 // for native apps. Tables are the plural snake_case ones in schema.sql.
 // ---------------------------------------------------------------------------------------------
 
-export function createBetterAuth(cfg: Config, pool: Pool) {
+export const EMAIL_NOT_ALLOWED = 'This email is not allowed on this server';
+
+export const hasAllowlist = (cfg: Pick<Config, 'allowedEmails' | 'allowedDomains'>) => cfg.allowedEmails.length > 0 || cfg.allowedDomains.length > 0;
+
+/** `database` is the pg Pool in production; tests pass better-auth's memory adapter. */
+export function createBetterAuth(cfg: Config, database: BetterAuthOptions['database']) {
   if (!cfg.authSecret) throw new Error('BETTER_AUTH_SECRET is required');
+  const assertAllowed = (email: string | null | undefined) => {
+    if (!isEmailAllowed(email ?? '', cfg)) throw new APIError('FORBIDDEN', { code: 'EMAIL_NOT_ALLOWED', message: EMAIL_NOT_ALLOWED });
+  };
   const auth = betterAuth({
-    database: pool,
+    database,
     baseURL: cfg.publicUrl,
     basePath: '/api/auth',
     secret: cfg.authSecret,
     trustedOrigins: cfg.trustedOrigins,
-    emailAndPassword: { enabled: true },
+    // With an allowlist, password sign-up would admit an unverified claim to a listed address; new accounts then come only
+    // from Google, Apple or a magic link, which prove the address. Existing accounts still sign in with their password.
+    emailAndPassword: { enabled: true, disableSignUp: hasAllowlist(cfg) },
     socialProviders: {
       ...(cfg.google ? { google: { clientId: cfg.google.clientId, clientSecret: cfg.google.clientSecret } } : {}),
       ...(cfg.apple
@@ -137,10 +147,23 @@ export function createBetterAuth(cfg: Config, pool: Pool) {
       magicLink({
         // Self-hosters without SMTP read the link from the server log; hosted mode plugs a mailer here.
         sendMagicLink: async ({ email, url }) => {
+          assertAllowed(email);
           console.info(`[magic-link] ${email}: ${url}`);
         },
       }),
     ],
+    // ALLOWED_EMAILS / ALLOWED_DOMAINS: no new account, and no new session for an account made before the list was set.
+    databaseHooks: {
+      user: { create: { before: async (user) => assertAllowed(user.email) } },
+      session: {
+        create: {
+          before: async (session, ctx) => {
+            const user = ctx ? await ctx.context.internalAdapter.findUserById(session.userId) : null;
+            if (user) assertAllowed(user.email);
+          },
+        },
+      },
+    },
     user: {
       modelName: 'users',
       fields: { emailVerified: 'email_verified', createdAt: 'created_at', updatedAt: 'updated_at' },
@@ -179,7 +202,8 @@ export function createBetterAuth(cfg: Config, pool: Pool) {
 
   const resolveSession: SessionResolver = async (headers) => {
     const s = await auth.api.getSession({ headers });
-    return s ? { userId: s.user.id, email: s.user.email, name: s.user.name } : null;
+    // Sessions from before an allowlist change stop working at once.
+    return s && isEmailAllowed(s.user.email, cfg) ? { userId: s.user.id, email: s.user.email, name: s.user.name } : null;
   };
   const mintSession = async (userId: string) => (await (await auth.$context).internalAdapter.createSession(userId)).token;
   return { handler: (req: Request) => auth.handler(req), resolveSession, mintSession };
