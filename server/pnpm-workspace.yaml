@@ -1,0 +1,5 @@
+# Standalone root: keeps server/ out of the parent yogurt workspace and its lockfile.
+packages:
+  - .
+onlyBuiltDependencies:
+  - esbuild

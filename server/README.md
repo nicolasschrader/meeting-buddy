@@ -1,0 +1,181 @@
+# Meeting Buddy Server
+
+The team server for Meeting Buddy. It runs as Meeting Buddy Cloud (hosted) or on your own machine (self-hosted, "bring your own server"). Both run the same image. Built with Hono, PostgreSQL 16, better-auth and Docker.
+
+Features:
+
+- Team folders with `admin | editor | viewer` roles.
+- Private and shared meetings.
+- Offline-first sync with optimistic concurrency. Conflicts are kept, never dropped.
+- One recorder per calendar occurrence, enforced with recording leases.
+- Optional audio storage in S3 or R2.
+- An always-on agent API using scoped personal access tokens.
+
+## Self-hosting in one command
+
+```sh
+cd server
+cp .env.example .env
+echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> .env
+docker compose up -d
+```
+
+This starts Postgres 16 and the server on `http://localhost:8787`. On boot the server applies `src/db/schema.sql`, which is idempotent. Check it is up with:
+
+```sh
+curl http://localhost:8787/v1/server/info
+```
+
+In the app, add the server URL. The app reads `/v1/server/info` (the capability handshake) and only shows the features the server reports.
+
+- **Sign-in:** email and password, or a magic link. With no mailer configured, magic links are written to the server log (`docker compose logs server`). Google and Apple sign-in turn on when their `*_CLIENT_ID`/`*_SECRET` are set.
+- **Behind a domain:** set `PUBLIC_URL=https://meetings.example.com` and put any TLS reverse proxy in front of port 8787.
+- **Upgrades:** run `docker compose pull && docker compose up -d --build`. The schema migrates itself.
+
+## Audio storage (S3 / R2), 30-day lifecycle
+
+Audio sync is optional. It needs two things:
+
+1. A bucket configured through `S3_*`.
+2. Audio sync switched on for the folder (`audio_sync_enabled`).
+
+Devices upload straight to the bucket using a presigned `PUT` URL. The URL is signed with AWS Signature V4 using `node:crypto`, so the AWS SDK isn't needed. Audio never passes through this server.
+
+Object keys look like this:
+
+```
+audio/<retention_days>d/<org_id>/<meeting_id>/<uuid>.m4a
+```
+
+The folder's `audio_retention_days` (default 30) is part of the key. That lets one bucket lifecycle rule per prefix delete old audio:
+
+```json
+{
+  "Rules": [
+    { "ID": "meeting-audio-30d", "Status": "Enabled",
+      "Filter": { "Prefix": "audio/30d/" },
+      "Expiration": { "Days": 30 } }
+  ]
+}
+```
+
+- **AWS:** `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://lifecycle.json`
+- **Cloudflare R2:** Bucket → Settings → Object lifecycle rules → prefix `audio/30d/`, delete after 30 days. Set `S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`, `S3_REGION=auto` and `S3_FORCE_PATH_STYLE=true`.
+
+If a folder uses a different retention, add one rule per value you use, for example `audio/7d/` → 7 days.
+
+The bucket needs CORS only if a browser uploads to it. The Mac and iOS apps don't need it.
+
+## Agents: polling with `mb_pat_…` tokens
+
+Signed-in users mint tokens with `POST /v1/tokens` (session only):
+
+```json
+{ "name": "nightly-digest", "scopes": ["meetings:read", "tasks:read"], "expiresInDays": 90 }
+```
+
+The response contains the token once, in the form `mb_pat_<id>_<secret>`. The server stores only a SHA-256 of the secret and checks it in constant time.
+
+Scopes are `meetings:read`, `meetings:write`, `tasks:read`, `tasks:write` and `time:read`. A token is bound to one org. It sees exactly what its owner sees, and never more than its scopes allow.
+
+Polling loop:
+
+```sh
+T=mb_pat_…
+since=2026-12-01T00:00:00Z
+curl -s -H "Authorization: Bearer $T" "http://localhost:8787/v1/meetings?since=$since&limit=200"
+# → { meetings: [...], next: { since, after } | null }
+# For the next page, send ?since=<next.since>&after=<next.after>. Paging follows (updatedAt, id),
+# so rows that share a timestamp are never skipped. Once `next` is null you have caught up; poll
+# again later with the last cursor. /v1/tasks, /v1/timeline and /v1/time-entries work the same way.
+```
+
+For push delivery instead of polling, keep `GET /v1/events` open with the same header. It is a Server-Sent Events stream: `task.updated`, `task.proposed`, `meeting.ready` and `lease.updated`, plus a `: heartbeat` comment every 25 s. A token only receives event types its scopes can read.
+
+Revoking a token (`DELETE /v1/tokens/:id`) takes effect on the next request and closes that token's open streams right away.
+
+## API
+
+| Route | Auth | Purpose |
+|---|---|---|
+| `GET /v1/server/info` | public | Capability handshake |
+| `GET /healthz` | public | Liveness |
+| `/api/auth/*` | public | better-auth: sign-up/in, magic link, OAuth (PKCE), sessions (cookie or `Bearer`) |
+| `POST /v1/sync/push` | session | Batch of idempotent mutations: `meeting`, `notes`, `task`, `time_entry`, `folder` |
+| `GET /v1/sync/pull?cursor=&limit=` | session | `{ epoch, cursor, serverTime, changes, more }` with tombstones |
+| `GET /v1/events` | session or PAT | SSE stream scoped to what the caller may read |
+| `POST /v1/orgs`, `GET /v1/orgs` | session | Create and list orgs |
+| `GET/POST /v1/orgs/members`, `DELETE /v1/orgs/members/:userId` | session (org admin to change) | Org membership |
+| `GET /v1/folders` | session | Folders the caller can see, with `myRole` |
+| `GET/POST /v1/folders/:id/members`, `PATCH/DELETE /v1/folders/:id/members/:userId` | session (folder admin) | Invite, add, change role, remove |
+| `POST /v1/tasks/:id/assignment` | session or PAT `tasks:write` | Assignee accepts or declines a proposed task |
+| `POST /v1/leases/acquire` `heartbeat` `release`, `GET /v1/leases/active` | session | 30 s recording leases |
+| `POST /v1/audio/presign-upload`, `GET /v1/audio/:meetingId/presign-download` | session or PAT | Presigned S3/R2 URLs |
+| `POST/GET /v1/tokens`, `DELETE /v1/tokens/:id` | session | Personal access tokens |
+| `GET /v1/meetings?since=`, `GET /v1/meetings/:id`, `PUT /v1/meetings/:id/summary` | session or PAT `meetings:*` | Agent API |
+| `GET /v1/tasks?since=&meetingId=`, `PATCH /v1/tasks/:id` | session or PAT `tasks:*` | Agent API |
+| `GET /v1/timeline?meetingId=&since=` | session or PAT `meetings:read` | Agent API |
+| `GET /v1/time-entries?since=` | session or PAT `time:read` | Agent API |
+
+With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user belongs to only one org, the header is optional.
+
+### Sync rules
+
+- **Idempotent push.** Every mutation carries a `mutationId`. A replay returns the stored result and applies nothing.
+- **Optimistic concurrency.** Meetings, summaries and tasks carry a `version`. A push with a stale `baseVersion` returns `{ status: 'conflict', serverRecord, conflictNoteId }`. For meetings and notes, the client's text is saved as a `conflict` note visible to that user, so no text is lost.
+- **One meeting per calendar occurrence.** There is one meeting per `(org, ical_uid, recurrence_start_utc)`. If a second device pushes the same occurrence:
+  - it gets `merged` with the `canonicalId` when it can see that meeting, and its copy is kept as a conflict note;
+  - it gets `rejected` when the meeting is someone else's private meeting.
+- **Auto-sharing.** A shared calendar meeting adds every org member whose email is on the invite as an `editor` participant.
+- **Task owners.** A task's `owner_label` (an email, an attendee name, or a unique member name) becomes a `proposed` assignment for that person. The server sets the assignment fields; clients cannot.
+- **Personal notes.** Each user's `mine` notes on a shared meeting stay private to that user.
+- **Access granted later.** Being added to a folder, auto-shared into a meeting, or seeing a meeting flip from private to shared re-logs what that access opens up. The next pull from your current cursor then delivers rows that were written before access was granted.
+- **Access removed.** No tombstone is sent when access is removed. Clients drop that data on a full resync (cursor 0, or a new `epoch`).
+
+### Roles
+
+- **Folder roles** (`admin | editor | viewer`) decide meeting access: viewers read, editors write, admins also manage members, sharing and audio settings.
+- **Org roles** decide team administration:
+  - org admins manage the org's members and administer its shared folders;
+  - org editors can also create folders;
+  - org viewers can do neither.
+- **Personal data** is open to every org member, whatever their org role: their own private meetings, `mine` notes, time entries, recording leases and tokens.
+
+## Security model
+
+There are two layers, enforcing the same rules (`src/access.ts`):
+
+1. **The app layer** checks roles before every write.
+2. **Postgres row-level security.** Each request runs in a transaction that sets `app.current_user_id` and `app.current_org_id` and does `SET LOCAL ROLE mb_app`. `mb_app` is a NOLOGIN role with no superuser rights and no RLS bypass, so the policies on these tables always apply to it: `folders`, `meetings`, `meeting_notes`, `meeting_tasks`, `meeting_timeline`, `time_entries`, `recording_leases`, `personal_access_tokens`, `sync_log`, `push_receipts` and `audit_log`.
+
+The membership tables (`org_members`, `folder_members`, `meeting_participants`) have policies as well, so nobody can grant themselves a role:
+
+- only org admins change the org roster;
+- only folder admins change folder membership;
+- meeting editors can share with other org members, but never as admin.
+
+A new folder's first admin row is allowed only within the same transaction that created the folder.
+
+Membership checks live in `SECURITY DEFINER` functions (`mb_folder_role`, `mb_meeting_role`), which avoids policies recursing into each other. If the context is missing, it reads as NULL, so the database returns nothing (fails closed).
+
+The pool user owns the schema. On a managed database (RDS, Neon, Supabase), that user needs `CREATEROLE` once so the migration can create `mb_app`.
+
+Event fan-out is in-process. To run more than one replica, put a shared bus (Postgres `LISTEN/NOTIFY` or Redis) behind `EventBus`.
+
+## Development
+
+```sh
+COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install
+pnpm typecheck
+pnpm test         # no Postgres daemon needed
+DATABASE_URL=postgres://… BETTER_AUTH_SECRET=… pnpm dev
+```
+
+`server/` is its own pnpm root (its own `pnpm-workspace.yaml` and lockfile) and is independent of the desktop app's workspace.
+
+The storage layer is an interface (`src/db/repo.ts`) with two implementations:
+
+- `MemRepo`, a reference implementation;
+- `PgRepo`, the Postgres implementation.
+
+The HTTP suites (auth, RBAC, OCC, dedupe, leases, SSE, audio, agent API) run against both. `PgRepo` runs on PGlite, which is real Postgres compiled to WASM, using the production `schema.sql` with RLS active. `test/schema.test.ts` also checks the policies directly with SQL run as `mb_app`.
