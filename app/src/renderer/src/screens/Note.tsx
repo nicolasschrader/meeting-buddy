@@ -431,7 +431,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const transcribing=transcriptionBusy(m.transcriptionState)
   const runTranscript=async(again=false)=>{if(!await saveAll())return;try{const started=await window.yogurt.transcript.run(id,again);if(started)setPrimary('transcript')}catch{toasts.add({title:t("Yogurt couldn't transcribe this file.")})}}
   const transcriptReason=recording||m.stopSavePending?t('Available after recording'):transcribing||finishingTranscript?t('Transcribing…'):summarizing?t('Summarizing…'):!hasAudio?t('Audio is unavailable.'):undefined
-  const generation = summaryAction({ hasSummary, hasContent: hasTranscript || !!notes.mine.trim(), recording, busy: summarizing, downloading: !!(setup?.notesDownloading || setup?.notesError), trashed })
+  const generation = m.noteKind === 'ideation' ? undefined : summaryAction({ hasSummary, hasContent: hasTranscript || !!notes.mine.trim(), recording, busy: summarizing, downloading: !!(setup?.notesDownloading || setup?.notesError), trashed })
   if(generation&&(transcribing||finishingTranscript))generation.reason=t('Transcribing…')
   const requestRewrite = () => {
     if (!generation || generation.reason) return
@@ -454,7 +454,16 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
         </div>
       </Modal>}
       <div data-testid="note-topbar" className="note-topbar no-drag fixed end-4 top-[10px] z-[60]">
-          <NoteMenu key={id} recordingActions={recording && !finishing ? { paused: !!m.paused, busy: pausing, pause: () => { void togglePause() }, stop: stopRecording } : undefined} onResume={resumable && !recent ? () => void resumeRecording() : undefined} resumeDisabled={starting || summaryPending}
+          <NoteMenu key={id} conversion={isNote || trashed || summarizing || transcribing ? undefined : {
+            ideation: m.noteKind === 'ideation',
+            run: async () => {
+              try {
+                if (!await saveAll()) return
+                const meeting = m.noteKind === 'ideation'
+                if (!await window.yogurt.ideation.setNoteKind(id, meeting ? 'meeting' : 'ideation', meeting ? null : 'brain_dump')) throw new Error()
+              } catch { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
+            },
+          }} recordingActions={recording && !finishing ? { paused: !!m.paused, busy: pausing, pause: () => { void togglePause() }, stop: stopRecording } : undefined} onResume={resumable && !recent ? () => void resumeRecording() : undefined} resumeDisabled={starting || summaryPending}
             onRecord={m.kind === 'note' && m.state === 'prepared' && !trashed ? () => void startPrepared() : undefined}
             transcription={isNote ? undefined : {reason:transcriptReason,run:()=>void runTranscript(true)}} generation={isNote ? undefined : generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             onWriteAgain={(note) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
@@ -518,7 +527,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               </div>
             )}
 
-          {!isNote && !trashed && <IdeationControls id={id} active={m.noteKind === 'ideation'} framework={m.ideationFramework ?? undefined}
+          {m.noteKind === 'ideation' && !trashed && <IdeationControls key={id} id={id} framework={m.ideationFramework ?? undefined}
             summary={primary === 'notes' && shown === 'enhanced' ? notes.enhanced ?? undefined : undefined}
             disabled={recording || summarizing || transcribing} save={saveAll} show={() => pickTab('notes', 'enhanced')} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
@@ -553,7 +562,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                   focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} appendable mentions testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
                   onChange={(md) => { typing.current = true; const next = { ...current.current!, mine: md }; current.current = next; setNotes(next); mineSave.change(md) }}
                   onBlur={() => { typing.current = false; void mineSave.flush().then(saved => { if (saved) window.yogurt.notes.settleTasks(id) }) }}
-                /> : manualSummary && notes.status === 'idle' ? <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
+                /> : manualSummary && notes.status === 'idle' ? m.noteKind === 'ideation' ? null : <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
                 {shown === 'enhanced' && hasEnhanced && !trashed && !(manualSummary && notes.status === 'idle') && !['waiting', 'rewriting', 'handoff', 'reset', 'streaming', 'empty'].includes(summaryState) && <NoteTasks meetingId={id} go={go} />}
                 {!trashed && m.kind !== 'day' && <LinkedFrom kind="meeting" id={id} />}
           </NoteReadingPane>

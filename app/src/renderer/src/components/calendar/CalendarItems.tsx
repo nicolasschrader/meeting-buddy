@@ -1,3 +1,4 @@
+import { editableEvent } from './eventEdit'
 import { TimeBlock } from '../TimeBlock'
 import { useRef, useState, type CSSProperties } from 'react'
 import { Popover } from '@base-ui/react/popover'
@@ -10,6 +11,8 @@ import { eventTimeRange } from '../../../../shared/dates'
 import { isAllDay } from '../../../../shared/calendarLayout'
 import { t } from '../../../../shared/i18n'
 import type { AgendaEvent, CalendarStatus, MeetingTask } from '../../../../shared/types'
+
+export const eventDragType = 'application/x-buddy-event'
 
 /** an event in its calendar's colour: a light tint with a dot of the colour itself (grey for a calendar without one) */
 export const calendarTint = (event: AgendaEvent) => ({ '--cal': event.calendarColor ?? event.calendar?.color ?? 'var(--cal-none)' }) as CSSProperties
@@ -25,6 +28,11 @@ export function EventCard({ event, variant = 'card', style }: { event: AgendaEve
   const compact = variant === 'chip'
   const click = () => window.innerWidth < RAIL_MIN_WIDTH ? setOpen(true) : peek({ kind: 'event', id: event.id, event })
   return <><button ref={button} type="button" className="cal-event" data-testid="cal-event" data-variant={variant} data-compact={compact || undefined} data-noted={!!event.note || undefined}
+    draggable={!!style && editableEvent(event)}
+    onDragStart={e => {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData(eventDragType, event.id)
+    }}
     style={{ ...calendarTint(event), ...style }} title={event.title || t('Meeting')} onClick={click}>
     <i className="cal-dot" aria-hidden="true" />
     <span className="cal-event-title">{event.title || t('Meeting')}</span>
@@ -34,8 +42,8 @@ export function EventCard({ event, variant = 'card', style }: { event: AgendaEve
     <Popover.Portal>
       <Popover.Positioner anchor={button} side="bottom" align="start" sideOffset={6} collisionPadding={12} className="buddy-popover-positioner">
         <Popover.Popup className="menu-entry buddy-popover cal-event-popover" data-testid="cal-event-popover" aria-label={event.title || t('Meeting')}>
-          <h3>{event.title || t('Meeting')}</h3>
-          <EventPeek event={event} setTitle={() => {}} go={route => window.yogurt.nav.go(route)} close={() => setOpen(false)} />
+
+          <EventPeek standalone event={event} setTitle={() => {}} go={route => window.yogurt.nav.go(route)} close={() => setOpen(false)} />
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>

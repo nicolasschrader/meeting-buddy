@@ -3,7 +3,7 @@ import type { GoogleCalendarStatus, MeetingTask } from '../../shared/types'
 import { loadSettings, updateSettings } from '../settings'
 import type { Store } from '../store'
 import { canWrite, connectGoogle, GoogleAuthError, refreshGoogle, revokeGoogle, type GoogleClient, type GoogleTokens } from './oauth'
-import { API, cachedCalendars, cachedEvents, clearGoogleCalendar, deleteTaskBlock, googleCalendarIdOf, syncAll, upsertTaskBlock, type CalendarApi, type TaskBlockChange } from './sync'
+import { GoogleApiError, API, cachedCalendars, cachedEvents, clearGoogleCalendar, deleteTaskBlock, googleCalendarIdOf, googleEventOf, patchEvent, syncAll, upsertTaskBlock, writableRole, type CalendarApi, type EventChange, type TaskBlockChange } from './sync'
 
 export { googleCalendarTables } from './sync'
 
@@ -141,8 +141,9 @@ export function createGoogleCalendar(d: {
   /** the calendars that may take a block: the person's own or ones they can write to */
   const writable = (calendarId: string) => {
     const r = d.db.prepare('SELECT access_role FROM google_calendar_state WHERE calendar_id = ?').get(calendarId) as { access_role: string | null } | undefined
-    return !!r && (r.access_role === 'owner' || r.access_role === 'writer')
+    return !!r && writableRole(r.access_role)
   }
+  const writeAccess = () => { const t = tokens(); return !!t && canWrite(t.scope) }
   const primary = () => (d.db.prepare('SELECT calendar_id FROM google_calendar_state WHERE is_primary = 1').get() as { calendar_id: string } | undefined)?.calendar_id ?? null
 
   return {
@@ -151,7 +152,7 @@ export function createGoogleCalendar(d: {
     source: {
       status: (): 'granted' | 'notDetermined' => (tokens() ? 'granted' : 'notDetermined'),
       calendars: async () => cachedCalendars(d.db),
-      events: async (fromMs: number, toMs: number, _unavailable?: string[], hidden: string[] = []) => cachedEvents(d.db, fromMs, toMs, hidden),
+      events: async (fromMs: number, toMs: number, _unavailable?: string[], hidden: string[] = []) => cachedEvents(d.db, fromMs, toMs, hidden, writeAccess()),
     },
     configure(o: { clientId: string; clientSecret?: string }): GoogleCalendarStatus {
       const clientId = o.clientId.trim()
@@ -196,7 +197,25 @@ export function createGoogleCalendar(d: {
       return status()
     },
     syncNow,
-    canWrite: () => { const t = tokens(); return !!t && canWrite(t.scope) },
+    canWrite: writeAccess,
+    /**
+     * An event moved or edited in the window (its Yogurt id): PATCHed in Google, kept here and the calendars told at once.
+     * read_only: not a Google event, connected without write access, or on a calendar the person may only read.
+     */
+    updateEvent(localId: string, change: EventChange): Promise<UpdateEventResult> {
+      const ids = googleEventOf(localId)
+      if (!ids || !writeAccess() || !writable(ids.calendarId)) return Promise.resolve({ ok: false, reason: 'read_only' })
+      return exclusive(async (): Promise<UpdateEventResult> => {
+        try {
+          if (!await patchEvent(d.db, api, ids.calendarId, ids.eventId, change)) return { ok: false, reason: 'gone' }
+        } catch (e) {
+          // 403: Google says this person may not change it (a calendar shared read-only since the last sync)
+          return { ok: false, reason: e instanceof GoogleApiError && e.status === 403 ? 'read_only' : 'failed' }
+        }
+        d.eventsChanged()
+        return { ok: true }
+      })
+    },
     /**
      * The task's block into Google: on calendarId (a Google id or Yogurt's "google:" one), else where it is already,
      * else the primary calendar. Its event and calendar back, to keep on the task.
@@ -227,3 +246,4 @@ export function createGoogleCalendar(d: {
   }
 }
 export type GoogleCalendar = ReturnType<typeof createGoogleCalendar>
+export type UpdateEventResult = { ok: true } | { ok: false; reason: 'read_only' | 'gone' | 'failed' }

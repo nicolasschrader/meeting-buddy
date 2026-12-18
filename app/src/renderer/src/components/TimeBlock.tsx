@@ -1,5 +1,3 @@
-import { Popover } from '@base-ui/react/popover'
-import { ListChecks } from './Icons'
 import { useEffect, useState } from 'react'
 import type { GoogleCalendarStatus, MeetingTask, TaskScheduleResult } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
@@ -80,31 +78,16 @@ export function TimeBlock({ task, close }: { task: MeetingTask; close: () => voi
   </Modal>
 }
 
-export function CalendarTasks({ tasks }: { tasks: MeetingTask[] }) {
-  const [open, setOpen] = useState(false)
-  const [dragging, setDragging] = useState(false)
+export function UnscheduledTasks({ tasks }: { tasks: MeetingTask[] }) {
   const [editing, setEditing] = useState<MeetingTask>()
   return <>
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className="workspace-button cal-tasks-trigger" data-testid="calendar-tasks">
-        <ListChecks size={15} />{t('Tasks')}{tasks.length > 0 && <span>{tasks.length}</span>}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner className="source-layer" data-dragging={dragging || undefined} align="start" sideOffset={6} collisionPadding={12}>
-          <Popover.Popup className="source-popup cal-tasks" onDragStart={() => requestAnimationFrame(() => setDragging(true))}
-            onDragEnd={() => { setDragging(false); setOpen(false) }}>
-            <Popover.Title>{t('Unscheduled tasks')} · {tasks.length}</Popover.Title>
-            {tasks.map(task => <div key={task.id} className="cal-plan-row" {...taskDrag(task)}>
-              <span>{task.text}</span>
-              <small>{duration(task)}m</small>
-              <button type="button" className="workspace-button" onClick={() => { setOpen(false); setEditing(task) }}>
-                {t('Schedule')}
-              </button>
-            </div>)}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+    <ul aria-label={t('Unscheduled tasks')}>
+      {tasks.map(task => <li key={task.id} className="cal-plan-row" {...taskDrag(task)}>
+        <span>{task.text}</span>
+        <small>{duration(task)}m</small>
+        <button type="button" className="workspace-button" onClick={() => setEditing(task)}>{t('Schedule')}</button>
+      </li>)}
+    </ul>
     {editing && <TimeBlock task={editing} close={() => setEditing(undefined)} />}
   </>
 }

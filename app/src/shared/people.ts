@@ -15,7 +15,8 @@ export const personEmail = (email: string) => email.trim().toLowerCase()
 export function isRoom(person: { name?: string | null; email?: string | null }, type?: unknown): boolean {
   if (typeof type === 'string' && /^(room|resource)$/i.test(type.trim())) return true
   const address = (person.email?.trim() || person.name?.trim() || '').replace(/^mailto:/i, '')
-  return /^[^\s@<>]+@resource\.calendar\.google\.com$/i.test(address)
+  // Google Meet hardware rooms carry this tag in their name, sometimes with no resource address
+  return /^[^\s@<>]+@resource\.calendar\.google\.com$/i.test(address) || !!person.name?.includes('[Conferencing System]')
 }
 export const attendeePrivacy = (focused: boolean, text: string) => focused || text.includes('@')
 const membershipPrefix = 'members:'
@@ -85,3 +86,7 @@ export function groupPeople<Row extends { p: Person }>(rows: Row[]) {
 export function initials(name: string): string {
   return name.trim().split(/\s+/).filter(Boolean).filter((_, i, a) => i === 0 || i === a.length - 1).map(s => Array.from(s)[0]).join('').toLocaleUpperCase()
 }
+
+/** Google's resource calendars (rooms) and a room's "[Conferencing System]" entry, as any calendar lists them among the attendees */
+export const roomAttendee = (name: string | null, email: string | null) =>
+  /@resource\.calendar\.google\.com$/i.test(email ?? '') || /\[Conferencing System\]/i.test(name ?? '')

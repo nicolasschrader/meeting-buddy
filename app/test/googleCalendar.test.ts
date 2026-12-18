@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { calendars, setCalendarSelection, setGoogleCalendarSource, setHelper, upcoming } from '../src/main/calendar'
+import { calendars, parseEvents, setCalendarSelection, setGoogleCalendarSource, setHelper, upcoming } from '../src/main/calendar'
 import { applyTaskBlocks, createGoogleCalendar } from '../src/main/googleCalendar'
 import { authorizeUrl, callbackOf, challengeOf, connectGoogle, pkcePair, refreshGoogle, SCOPE_READ, SCOPE_WRITE, TOKEN_URL } from '../src/main/googleCalendar/oauth'
 import { cachedEvents, syncCalendar, TASK_PROPERTY } from '../src/main/googleCalendar/sync'
@@ -20,7 +20,7 @@ const CAL = 'me@example.com'
 function fakeGoogle() {
   const events = new Map<string, Record<string, unknown>>()
   const log: Array<{ method: string; url: URL; body?: string }> = []
-  let version = 0, changedSince = new Map<string, number>(), expireTokens = false, nextId = 1
+  let version = 0, changedSince = new Map<string, number>(), expireTokens = false, nextId = 1, forbidden = false
   const touch = (id: string) => changedSince.set(id, ++version)
   const request = (async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(String(input)), method = init.method ?? 'GET', body = init.body == null ? undefined : String(init.body)
@@ -52,6 +52,7 @@ function fakeGoogle() {
     const one = path.startsWith(base + '/') ? decodeURIComponent(path.slice(base.length + 1)) : undefined
     if (one && method === 'PATCH') {
       const was = events.get(one)
+      if (was && forbidden) return json({ error: { message: 'Forbidden' } }, 403)
       if (!was || was.status === 'cancelled') return json({ error: { message: 'Not Found' } }, 404)
       const e = { ...was, ...JSON.parse(body!) }; events.set(one, e); touch(one)
       return json(e)
@@ -59,7 +60,7 @@ function fakeGoogle() {
     if (one && method === 'DELETE') { const was = events.get(one); if (was) { events.set(one, { id: one, status: 'cancelled' }); touch(one) }; return new Response(null, { status: was ? 204 : 404 }) }
     return json({ error: { message: 'unexpected ' + method + ' ' + path } }, 500)
   }) as typeof fetch
-  return { events, log, request, touch, expire: () => { expireTokens = true }, reset: () => { changedSince = new Map(); version = 0 } }
+  return { events, log, request, touch, expire: () => { expireTokens = true }, reset: () => { changedSince = new Map(); version = 0 }, forbidWrites: () => { forbidden = true } }
 }
 
 function setup() {
@@ -292,5 +293,84 @@ describe('next to Apple Calendar', () => {
     expect(events.find((e) => e.title === 'Design review')!.aliases).toEqual(['apple-1'])
     setCalendarSelection(() => ({ hiddenCalendarIds: [`google:${CAL}`] }))
     expect((await upcoming(Date.parse('2026-12-15T00:00:00Z'), Date.parse('2026-12-16T00:00:00Z'))).map((e) => e.id)).toEqual(['apple-1'])
+  })
+})
+
+describe('editing events', () => {
+  const start = Date.parse('2026-12-15T15:00:00Z'), end = Date.parse('2026-12-15T15:30:00Z')
+  const day = [Date.parse('2026-12-15T00:00:00Z'), Date.parse('2026-12-16T00:00:00Z')] as const
+  const review = { id: 'ev1', status: 'confirmed', summary: 'Design review', iCalUID: 'design@google.com', location: 'Room 1',
+    start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(end).toISOString() },
+    attendees: [{ email: CAL, self: true, responseStatus: 'accepted' }, { email: 'ann@acme.com', displayName: 'Ann' },
+      { email: 'c_188abc@resource.calendar.google.com', displayName: 'Berlin-3-Bigroom (12)' },
+      { email: 'room@acme.com', displayName: 'Huddle', resource: true },
+      { email: 'vc@acme.com', displayName: 'Berlin-3-Bigroom [Conferencing System]' }] }
+
+  async function connected() {
+    const s = setup()
+    s.g.events.set(review.id, review); s.g.touch(review.id)
+    s.google.configure({ clientId: 'cid' })
+    await s.google.connect({ write: true })
+    return s
+  }
+  const id = `google:${CAL}/ev1`
+
+  it('marks events on a calendar the person may write to as editable, and never lists a room as a person', async () => {
+    const { google } = await connected()
+    const [e] = parseEvents(await google.source.events(...day))
+    expect(e).toMatchObject({ id, editable: true, attendees: [{ name: 'Ann', email: 'ann@acme.com' }] })
+    // a room already in the copy, or listed by the Mac's own calendar, is left out too
+    const mac = parseEvents([{ id: 'apple-1', title: 'Sync', start: '2026-12-15T09:00:00Z', end: '2026-12-15T09:30:00Z', attendees: [{ name: 'Bo', email: 'bo@acme.com' },
+      { name: 'Berlin-3-Bigroom (12)', email: 'c_188abc@resource.calendar.google.com' }, { name: 'Bigroom [Conferencing System]', email: null }] }])
+    expect(mac[0].attendees).toEqual([{ name: 'Bo', email: 'bo@acme.com' }])
+    expect(mac[0]).not.toHaveProperty('editable')
+  })
+
+  it('PATCHes only what changed, keeps Google\'s answer here at once and tells the calendar views', async () => {
+    const { google, g, store, eventsChanged } = await connected()
+    const was = eventsChanged()
+    g.log.length = 0
+    const moved = start + 3600_000
+    expect(await google.updateEvent(id, { title: 'Design review v2', start: moved, end: moved + 2700_000 })).toEqual({ ok: true })
+    const patches = g.log.filter((r) => r.method === 'PATCH')
+    expect(patches).toHaveLength(1)
+    expect(patches[0].url.pathname).toBe(`/calendar/v3/calendars/${encodeURIComponent(CAL)}/events/ev1`)
+    expect(JSON.parse(patches[0].body!)).toEqual({ summary: 'Design review v2', start: { dateTime: new Date(moved).toISOString() }, end: { dateTime: new Date(moved + 2700_000).toISOString() } })
+    // no sync needed: the copy already has it
+    expect(g.log.some((r) => r.method === 'GET' && r.url.pathname.endsWith('/events'))).toBe(false)
+    expect(store.db.prepare('SELECT title, start_at, end_at, location FROM google_calendar_events WHERE event_id = ?').get('ev1'))
+      .toEqual({ title: 'Design review v2', start_at: moved, end_at: moved + 2700_000, location: 'Room 1' })
+    expect(eventsChanged()).toBe(was + 1)
+    expect(await google.updateEvent(id, { location: 'Room 2' })).toEqual({ ok: true })
+    expect(JSON.parse(g.log.filter((r) => r.method === 'PATCH')[1].body!)).toEqual({ location: 'Room 2' })
+  })
+
+  it('refuses a read-only calendar, another source\'s event and a connection without write access, without asking Google', async () => {
+    const { google, g, store, eventsChanged, settingsFile } = await connected()
+    g.log.length = 0
+    const was = eventsChanged()
+    expect(await google.updateEvent('apple-1', { start, end })).toEqual({ ok: false, reason: 'read_only' })
+    // connected read-only (write unticked at Google's consent)
+    const sealed = loadSettings(settingsFile).googleCalendar!.tokens!
+    const readOnly = { ...JSON.parse(Buffer.from(sealed.slice(7), 'base64').toString()), scope: SCOPE_READ }
+    updateSettings(settingsFile, { googleCalendar: { ...loadSettings(settingsFile).googleCalendar, tokens: `sealed:${Buffer.from(JSON.stringify(readOnly)).toString('base64')}` } })
+    expect(await google.updateEvent(id, { start, end })).toEqual({ ok: false, reason: 'read_only' })
+    expect(parseEvents(await google.source.events(...day))[0]).not.toHaveProperty('editable')
+    updateSettings(settingsFile, { googleCalendar: { ...loadSettings(settingsFile).googleCalendar, tokens: sealed } })
+    expect(parseEvents(await google.source.events(...day))[0]).toMatchObject({ editable: true })
+    expect(await google.updateEvent(`google:${CAL}`, { start, end })).toEqual({ ok: false, reason: 'read_only' })
+    store.db.prepare("UPDATE google_calendar_state SET access_role = 'reader'").run()
+    expect(await google.updateEvent(id, { start, end })).toEqual({ ok: false, reason: 'read_only' })
+    expect(parseEvents(await google.source.events(...day))[0]).not.toHaveProperty('editable')
+    expect(g.log.filter((r) => r.method !== 'GET')).toEqual([])
+    expect(eventsChanged()).toBe(was)
+  })
+
+  it('an event deleted in Google meanwhile is gone; Google refusing the change is read-only', async () => {
+    const { google, g } = await connected()
+    g.forbidWrites()
+    expect(await google.updateEvent(id, { start, end })).toEqual({ ok: false, reason: 'read_only' })
+    g.events.delete('ev1')
+    expect(await google.updateEvent(id, { start, end })).toEqual({ ok: false, reason: 'gone' })
   })
 })

@@ -14,6 +14,8 @@ const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 /** how often a running copy asks itself whether today's check is due */
 const TICK_MS = 15 * 60 * 1000
+/** a direct install: how long the usual quit may take before the app exits anyway (the script waits 15 s, then TERMs) */
+const EXIT_AFTER_MS = 8_000
 
 /**
  * Each copy fetches latest*.yml about once per UTC day, so the release feed's daily downloads roughly count the copies
@@ -112,7 +114,7 @@ const systemDirect = (): DirectInstallDeps => ({
     return true
   },
   attach: async (dmg, mount) => { await run('hdiutil', ['attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount, dmg]) },
-  detach: async (mount) => { await run('hdiutil', ['detach', mount, '-quiet']) },
+  detach: async (mount) => { await run('hdiutil', ['detach', mount, '-quiet']).catch(() => run('hdiutil', ['detach', mount, '-force', '-quiet'])) },
   apps: async (mount) => (await readdir(mount)).filter((f) => f.endsWith('.app')).map((f) => `${mount}/${f}`),
   plist: (bundle, key) => run('/usr/libexec/PlistBuddy', ['-c', `Print :${key}`, `${bundle}/Contents/Info.plist`]),
   makeMount: () => mkdtemp('/tmp/mb-update-mount-'),
@@ -138,7 +140,7 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   /** the connected team server's address, asked for /v1/app/update before GitHub (null: none connected) */
   serverUrl?(): string | null
   /** tests: whether this copy is signed with a Developer ID, and the network and system a direct install uses */
-  direct?: { developerId: boolean; fetchJson?: FetchJson; system?: DirectInstallDeps } }): Promise<void> {
+  direct?: { developerId: boolean; fetchJson?: FetchJson; system?: DirectInstallDeps; exitAfterMs?: number } }): Promise<void> {
   // an ad-hoc or locally signed Mac copy: Squirrel.Mac refuses every version for it, so it finds and installs them directly
   const mac = process.platform === 'darwin'
   const directOn = mac && !d.fake && !!d.directAvailable && !(d.direct ? d.direct.developerId : await signedWithDeveloperId())
@@ -147,13 +149,13 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   let runningVersion = app.getVersion()
   let state: UpdateStatus['state'] = 'idle'
   let next: string | undefined, dismissedVersion: string | undefined
-  let downloadPercent: number | undefined, errorMessage: string | undefined
+  let downloadPercent: number | undefined, errorMessage: string | undefined, phase: UpdateStatus['phase']
   /** a version found for a direct install (directOn), or Squirrel's notes and source */
   let direct: DirectUpdate | undefined, releaseNotes: string | undefined, source: UpdateStatus['source']
   const status = (): UpdateStatus => {
     const on = autoUpdateOn(loadSettings(d.file))
     return { version: runningVersion, available: d.available || !!d.fake || directOn, on, state, next, dismissed: !!next && next === dismissedVersion,
-      ...(downloadPercent != null ? { downloadPercent } : {}), ...(errorMessage ? { errorMessage } : {}),
+      ...(downloadPercent != null ? { downloadPercent, progress: downloadPercent } : {}), ...(phase ? { phase } : {}), ...(errorMessage ? { errorMessage } : {}),
       ...(direct ? { directDownloadUrl: direct.url } : {}), ...(releaseNotes ? { releaseNotes } : {}), ...(source ? { source } : {}) }
   }
   const broadcast = () => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', status()) }
@@ -162,6 +164,7 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
     state = s
     if (version) next = version
     downloadPercent = o.percent
+    phase = undefined
     errorMessage = o.error
     broadcast()
   }
@@ -225,12 +228,19 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
     const u = direct
     if (!u || !newerVersion(u.version, runningVersion) || state === 'downloading') return { ok: false, error: 'nothing-new' }
     set('downloading', u.version, { percent: 0 })
+    phase = 'downloading'
+    broadcast()
+    // every ~2 % or 150 ms at most, and always 100: the windows see the download move without hearing every chunk
+    let sentAt = 0
     // a recording started during the download: nothing installs (the app would quit under it)
-    const r = await prepareDirectInstall(u, { ...(d.direct?.system ?? systemDirect()), ready: () => !d.recording() }, (percent) => {
-      if (state !== 'downloading' || percent === downloadPercent) return
+    const r = await prepareDirectInstall(u, { ...(d.direct?.system ?? systemDirect()), ready: () => !d.recording() }, (raw) => {
+      const percent = Math.max(0, Math.min(100, Math.round(raw)))
+      if (state !== 'downloading' || phase !== 'downloading' || percent === downloadPercent) return
+      if (percent < 100 && percent - (downloadPercent ?? 0) < 2 && now() - sentAt < 150) return
+      sentAt = now()
       downloadPercent = percent
       broadcast()
-    })
+    }, (p) => { phase = p; downloadPercent = 100; broadcast() }) // past the download: the bar stays full
     if (!r.ok && r.error === 'recording') { set('idle', u.version); return { ok: false, error: 'recording' } }
     if (!r.ok) {
       // a checksum or bundle that doesn't match: never installed, said in the words a damaged model download uses
@@ -239,9 +249,13 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
       set('error', undefined, { error: message })
       return { ok: false, error: r.error, message }
     }
-    // the script waits for this copy to quit, puts the new one in /Applications and opens it
+    // the script waits for this copy to quit, puts the new one in /Applications and opens it. After this reply is sent:
+    // the usual quit first (drafts saved, servers stopped), then app.exit, so nothing in before-quit can keep it open
     installOnQuit = false
-    app.quit()
+    setImmediate(() => {
+      app.quit()
+      setTimeout(() => app.exit(0), d.direct?.exitAfterMs ?? EXIT_AFTER_MS).unref?.()
+    })
     return { ok: true }
   }
   // any feed that arrived counts as the day's check, a click on Check for updates too; a failed one is tried again next tick

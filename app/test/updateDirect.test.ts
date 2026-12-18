@@ -111,9 +111,17 @@ describe('installing directly', () => {
 
   it('a checked download hands the installer script its paths as arguments, never inside the script', async () => {
     const s = system()
-    expect(await prepareDirectInstall(update, s.deps)).toEqual({ ok: true })
-    expect(s.spawned()).toEqual({ script: join(s.dir, 'install.sh'), args: ['4242', join(s.dir, 'mount', 'Meeting Buddy.app'), s.deps.target, join(s.dir, 'mount'), '/tmp/mb-update-0.3.130.dmg'] })
-    for (const step of ['ditto "$SRC" "$STAGE"', 'xattr -cr "$STAGE"', 'codesign --force --deep --sign - "$STAGE"', 'hdiutil detach "$MOUNT"', 'open "$DEST"', 'kill -0 "$PID"']) expect(INSTALL_SCRIPT).toContain(step)
+    const phases: string[] = [], percents: number[] = []
+    expect(await prepareDirectInstall(update, s.deps, (p) => percents.push(p), (p) => phases.push(p))).toEqual({ ok: true })
+    expect(percents).toEqual([100])
+    expect(phases).toEqual(['verifying', 'installing', 'restarting'])
+    // the checked image is detached before the script starts: the script mounts the .dmg itself once this copy is gone
+    expect(s.log.at(-1)).toBe(`detach ${join(s.dir, 'mount')}`)
+    expect(s.spawned()).toEqual({ script: join(s.dir, 'install.sh'), args: ['4242', '/tmp/mb-update-0.3.130.dmg', s.deps.target, join(s.dir, 'mount'), 'Meeting Buddy.app'] })
+    for (const step of ['kill -0 "$PID"', 'kill -TERM "$PID"', 'hdiutil attach', 'ditto "$SRC" "$STAGE"', 'rm -rf "$DEST"', 'mv "$STAGE" "$DEST"', 'xattr -cr "$DEST"',
+      'codesign --force --deep --sign - "$DEST"', 'hdiutil detach "$MNT"', 'rm -f "$DMG"', 'open -n "$DEST"']) expect(INSTALL_SCRIPT).toContain(step)
+    // the old app goes only after the new one was copied out of the image
+    expect(INSTALL_SCRIPT.indexOf('ditto "$SRC" "$STAGE"')).toBeLessThan(INSTALL_SCRIPT.indexOf('rm -rf "$DEST"'))
     expect(INSTALL_SCRIPT).not.toMatch(/0\.3\.130|Meeting Buddy\.app/)
   })
   it('a checksum, bundle id or version that doesn\'t match installs nothing and cleans up', async () => {

@@ -1,12 +1,13 @@
+import { moveEvent } from '../components/calendar/eventEdit'
 import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
-import { schedule, taskDragType, CalendarTasks } from '../components/TimeBlock'
+import { schedule, taskDragType } from '../components/TimeBlock'
 import { toasts } from '../components/TrashToast'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { ChevronLeft, ChevronRight } from '../components/Icons'
 import { InlineError } from '../components/InlineError'
 import { Segmented } from '../components/Tasks'
-import { CalendarOff, EventCard, TaskCard } from '../components/calendar/CalendarItems'
+import { CalendarOff, eventDragType, EventCard, TaskCard } from '../components/calendar/CalendarItems'
 import { useTaskList } from '../buddyData'
 import { useCalendarRange } from '../calendarData'
 import { timeOf, useDay } from '../dates'
@@ -34,7 +35,6 @@ export function Calendar() {
   const range = useMemo(() => calendarRange(mode, anchor, weekStartOf(new Intl.DateTimeFormat().resolvedOptions().locale)), [mode, anchor])
   const cal = useCalendarRange(range.from, range.to)
   const tasks = useTaskList({ open: true })
-  const unscheduled = (tasks.tasks ?? []).filter(task => task.scheduledStart == null && !tasks.isDone(task))
   const entries = useMemo<Entry[]>(() => [
     ...(cal.events ?? []).filter(event => !event.taskId || !tasks.tasks?.some(task => task.id === event.taskId && task.scheduledStart != null)).map(event => ({ kind: 'event' as const, event, start: event.start, end: event.end })),
     ...(tasks.tasks ?? []).filter(task => task.scheduledStart != null && task.scheduledEnd != null
@@ -56,7 +56,6 @@ export function Calendar() {
             : new Date(anchor).toLocaleDateString(lang, mode === 'month' ? { year: 'numeric' } : { dateStyle: 'long' })}</p>
         </div>
         <div className="buddy-head-actions">
-          <CalendarTasks tasks={unscheduled} />
           <CalendarPicker />
           <Segmented label={t('View')} layoutId="calendar-mode" value={mode} onChange={setMode} options={CALENDAR_MODES.map(m => ({ value: m, label: modeLabel(m) }))} />
           <button type="button" className="ghost-btn workspace-icon" data-testid="calendar-earlier" aria-label={t('Earlier')} title={t('Earlier')} onClick={() => setAnchor(a => stepAnchor(mode, a, -1))}><ChevronLeft size={15} className="rtl:-scale-x-100" /></button>
@@ -114,7 +113,7 @@ function TimeGrid({ tasks, days, today, entries, isDone, toggle, ready }: GridPr
       <div className="cal-gutter" aria-hidden="true">{Array.from({ length: 23 }, (_, h) => <span key={h} style={{ top: (h + 1) * HOUR }}>{timeOf(new Date(2000, 0, 1, h + 1).getTime())}</span>)}</div>
       {days.map(day => <div key={day} className="cal-day" data-testid="calendar-day"
         onDragOver={e => {
-          if (!e.dataTransfer.types.includes(taskDragType)) return
+          if (!e.dataTransfer.types.some(type => type === taskDragType || type === eventDragType)) return
           e.preventDefault()
           setTarget({ day, minute: slot(e) })
         }}
@@ -122,6 +121,16 @@ function TimeGrid({ tasks, days, today, entries, isDone, toggle, ready }: GridPr
         onDrop={e => {
           e.preventDefault()
           setTarget(undefined)
+          const id = e.dataTransfer.getData(eventDragType)
+          if (id) {
+            const item = entries.find(entry => entry.kind === 'event' && entry.event.id === id)
+            if (item?.kind !== 'event') return
+            const start = at(day, slot(e))
+            const fail = (message?: string) => toasts.add({ title: message || t("Yogurt couldn't make that change. Try again.") })
+            void moveEvent(item.event, start)
+              ?.then(result => { if (!result.ok) fail(result.error) }, () => fail())
+            return
+          }
           const task = tasks.find(item => item.id === e.dataTransfer.getData(taskDragType))
           if (task && !isDone(task)) void schedule(task, at(day, slot(e))).catch(() => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
         }} data-today={day === today || undefined}>

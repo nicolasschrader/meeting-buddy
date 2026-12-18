@@ -7,23 +7,25 @@ export const sections = {
   notifications: { label: () => t('Notifications'), icon: LineBell },
   recording: { label: () => t('Recording & notes'), icon: AudioLines },
   dictation: { label: () => t('Dictation'), icon: Mic },
-  connections: { label: () => t('Agents & Connections'), icon: LineConnections },
+  connections: { label: () => t('Account & Sync'), icon: LineConnections },
   storage: { label: () => t('Storage & backup'), icon: Download },
   // things still being worked on, each a switch (shared/beta.ts)
   beta: { label: () => t('Beta'), icon: FlaskConical },
   appearance: { label: () => t('Appearance'), icon: Palette },
   shortcuts: { label: () => t('Shortcuts'), icon: Keyboard },
-  calendar: { label: () => t('Calendar'), icon: CalendarDays },
+  calendar: { label: () => t('Calendars & Connections'), icon: CalendarDays },
   tasks: { label: () => t('Tasks'), icon: ListChecks },
-  ai: { label: () => t('AI'), icon: Sparkles },
+  ai: { label: () => t('Models & AI'), icon: Sparkles },
   data: { label: () => t('Import & export'), icon: FileDown },
   analytics: { label: () => t('Analytics'), icon: LineAnalytics },
   trash: { label: () => t('Trash'), icon: Trash2 },
   about: { label: () => t('About'), icon: Info },
 }
 
-/** the sections this computer has: Calendar only where calendars can be read */
-export const shownSections = () => settingsSections.filter(id => id !== 'calendar' || !!window.yogurt.capabilities.calendar)
+export const shownSections = (): (typeof settingsSections[number])[] => [
+  'connections', 'general', 'appearance', 'notifications', 'shortcuts',
+  'recording', 'dictation', 'ai', 'calendar', 'tasks', 'analytics', 'storage', 'data', 'trash', 'beta', 'about',
+]
 
 export function sectionFor(focus?: string) {
   // a deep link to connecting a calendar

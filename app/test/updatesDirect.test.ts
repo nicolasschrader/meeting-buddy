@@ -8,9 +8,9 @@ import type { DirectInstallResult, UpdateStatus } from '../src/shared/types'
 
 afterEach(() => rmSync('/tmp/mb-update-0.3.130.dmg', { force: true }))
 const handlers = new Map<string, (...a: unknown[]) => unknown>()
-const quit = vi.fn()
+const quit = vi.fn(), exit = vi.fn()
 vi.mock('electron', () => ({
-  app: { getVersion: () => '0.3.115', quit: () => quit() },
+  app: { getVersion: () => '0.3.115', quit: () => quit(), exit: (code: number) => exit(code) },
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) },
   Notification: { isSupported: () => false },
@@ -42,7 +42,7 @@ it.runIf(process.platform === 'darwin')('a Mac copy without a Developer ID finds
   const { hookUpdates } = await import('../src/main/updates')
   let recording = false
   const s = system()
-  await hookUpdates({ file: settings(), available: false, directAvailable: true, recording: () => recording, direct: { developerId: false, fetchJson: release('0.3.130'), system: s.deps } })
+  await hookUpdates({ file: settings(), available: false, directAvailable: true, recording: () => recording, direct: { developerId: false, fetchJson: release('0.3.130'), system: s.deps, exitAfterMs: 0 } })
   expect(status()).toMatchObject({ available: true, state: 'idle' })
   expect(await install()).toEqual({ ok: false, error: 'nothing-new' })
   handlers.get('updates:check')!()
@@ -54,12 +54,18 @@ it.runIf(process.platform === 'darwin')('a Mac copy without a Developer ID finds
   recording = false
   expect(await install()).toEqual({ ok: true })
   expect(s.spawned).toHaveLength(1)
+  // the reply goes out first; then the usual quit, and app.exit(0) after it so nothing in before-quit keeps this copy open
+  expect(status()).toMatchObject({ state: 'downloading', phase: 'restarting', progress: 100 })
+  expect(quit).not.toHaveBeenCalled()
+  await settle()
   expect(quit).toHaveBeenCalledTimes(1)
+  await settle()
+  expect(exit).toHaveBeenCalledWith(0)
 })
 
 it.runIf(process.platform === 'darwin')('a recording started during the download, or a wrong bundle, installs nothing; nothing newer clears what was found', async () => {
   const { hookUpdates } = await import('../src/main/updates')
-  quit.mockClear()
+  quit.mockClear(); exit.mockClear()
   let recording = false
   let fetchJson = release('0.3.130')
   const busy = system({ recordingAfterDownload: () => { recording = true } })
@@ -83,7 +89,9 @@ it.runIf(process.platform === 'darwin')('a recording started during the download
   expect(now.state).toBe('latest')
   expect(now.next).toBeUndefined()
   expect(now.directDownloadUrl).toBeUndefined()
+  await settle()
   expect(quit).not.toHaveBeenCalled()
+  expect(exit).not.toHaveBeenCalled()
 })
 
 it('a copy signed with a Developer ID keeps Squirrel and never installs directly', async () => {

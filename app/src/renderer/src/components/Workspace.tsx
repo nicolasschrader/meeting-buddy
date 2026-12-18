@@ -1,6 +1,6 @@
 import { Modal as TaskModal } from './Modal'
 import { TaskPeek } from './Peek'
-import { useSidebarChoices } from './SidebarChoices'
+import { useSidebarChoices, useSidebarOrder } from './SidebarChoices'
 import type { SidebarItem } from '../../../shared/types'
 import { TaskTimer } from '../components/TaskTimer'
 import { WorkspaceFolders } from '../folders'
@@ -58,6 +58,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const counts = useBuddyCounts(route)
   const calendarPages = useCalendarPages()
   const visible = useSidebarChoices()
+  const order = useSidebarOrder()
   const [taskTitle, setTaskTitle] = useState('')
   // the Inbox rail: open unless closed by hand, and only where the window has room for it
   const [railWanted, setRailWanted] = useState(() => { try { return window.localStorage.getItem(RAIL_KEY) !== 'false' } catch { return true } })
@@ -71,7 +72,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   }, [])
   // a peek opens the panel even when it was closed by hand
   const rail = (railWanted || !!peekTarget) && roomy
-  const lists = useRailView()
+  const lists = useRailView(route)
   const setRail = (next: boolean) => {
     if (!next) closePeek?.()
     setRailWanted(next)
@@ -182,8 +183,11 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         inert={!sidebarVisible || !!settings} aria-hidden={!sidebarVisible} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
         <div className="workspace-sidebar-inner">
           <div className="workspace-sidebar-body">
-            <nav aria-label={t('Workspace')}>{links.filter(link => visible[sidebarKey(link.route)]).map(nav)}</nav>
-            {visible.favorites && <FavoritesNav route={route} go={navigate} />}
+            <nav aria-label={t('Workspace')}>{order.filter(id => visible[id]).map(id => {
+              if (id === 'favorites') return <FavoritesNav key={id} route={route} go={navigate} />
+              const link = links.find(item => sidebarKey(item.route) === id)
+              return link && nav(link)
+            })}</nav>
             <FoldersNav folders={folders} route={route} go={navigate} />
           </div>
           <div className="workspace-sidebar-footer">

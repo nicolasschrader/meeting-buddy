@@ -487,7 +487,7 @@ it.each([
   const { Settings } = await import('../src/renderer/src/screens/Settings')
   const settings = { get: async () => ({ showInMenuBar, notchAvailable, recordingIndicator }) }
   vi.stubGlobal('window', { yogurt: { os, settings, capabilities: {} } })
-  const draw = renderer(() => Settings({ revision: 17 }))
+  const draw = renderer(() => Settings({ revision: 17, focus: 'appearance' }))
   draw()
   vi.mocked(useEffect).mock.calls.find(([, deps]) => deps?.includes(17))![0]()
   await Promise.resolve()
@@ -636,7 +636,7 @@ it.each([false, true])('opens a pending command-search question as a draft when 
 
 it.each([
   ['General', '/settings'], ['Notifications', '/settings/notifications'], ['Recording & notes', '/settings/recording'],
-  ['Agents & Connections', '/settings/connections'], ['Storage & backup', '/settings/storage'], ['Beta', '/settings/beta'],
+  ['Account & Sync', '/settings/connections'], ['Calendars & Connections', '/settings/calendar'], ['Models & AI', '/settings/ai'], ['Storage & backup', '/settings/storage'], ['Beta', '/settings/beta'],
 ])('opens Settings: %s from the palette inside Settings with Enter', async (name, route) => {
   vi.useFakeTimers()
   vi.stubGlobal('document', { activeElement: null })
@@ -841,7 +841,7 @@ it('prepares recents during App startup and supplies them on every palette open'
 it.each([
   { query: '', inSettings: false, first: 'search-m1', last: 'command-settings' },
   { query: '   ', inSettings: false, first: 'search-m1', last: 'command-settings' },
-  { query: '', inSettings: true, first: 'command-settings-general', last: 'search-m3' },
+  { query: '', inSettings: true, first: 'command-settings-connections', last: 'search-m3' },
   { query: 'settings', inSettings: false, first: 'command-settings', last: 'command-all-meetings' },
 ])('orders the palette and Return for query "$query" inside Settings $inSettings', async ({ query, inSettings, first, last }) => {
   vi.useFakeTimers()
@@ -863,7 +863,7 @@ it.each([
   expect(ids[0]).toBe(first)
   expect(ids.at(-1)).toBe(last)
   if (!query.trim() && !inSettings) expect(ids).toEqual(['search-m1', 'search-m2', 'search-m3', 'command-settings'])
-  if (inSettings) expect(ids.slice(0, 3)).toEqual(['command-settings-general', 'command-settings-notifications', 'command-settings-recording'])
+  if (inSettings) expect(ids.slice(0, 3)).toEqual(['command-settings-connections', 'command-settings-general', 'command-settings-appearance'])
   expect(find(tree, first).props['aria-selected']).toBe(true)
   expect(find(tree, 'search-input').props['aria-activedescendant']).toBe(first)
   find(tree, 'search').props.onKeyDown({ key: 'Enter', nativeEvent: {}, preventDefault() {} })
@@ -871,7 +871,7 @@ it.each([
     expect(onOpen).toHaveBeenCalledExactlyOnceWith('m1')
     expect(onNavigate).not.toHaveBeenCalled()
   } else {
-    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/settings')
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith(inSettings ? '/settings/connections' : '/settings')
     expect(onOpen).not.toHaveBeenCalled()
   }
 })
@@ -1973,7 +1973,7 @@ it.each([false, true])('Settings opens as a sheet over the note, and closing it 
   expect(workspace().settings.props.children.props.focus).toBe('recordings')
 })
 
-it('opens Agents & Connections in Settings for the old Agents address, over the page it came from', async () => {
+it('opens Account & Sync in Settings for the old Agents address, over the page it came from', async () => {
   vi.useFakeTimers()
   const go = vi.fn()
   vi.stubGlobal('window', { innerWidth: 1100, yogurt: {

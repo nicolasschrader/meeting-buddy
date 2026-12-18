@@ -5,7 +5,7 @@ import { isLocale } from '../shared/i18n'
 import { spokenOf, type Spoken } from '../shared/spoken'
 import { isRecordingIndicator, type AgentProviderConfig, type AgentProviderId, type NotesProvider, type RecordingIndicator, type TranscriptionTiming, type SummaryTiming } from '../shared/types'
 import type { MeetingReminders } from '../shared/preCall'
-import { cleanSidebarPatch, sidebarVisibilityOf, type SidebarVisibility } from '../shared/sidebar'
+import { cleanSidebarPatch, sidebarOrderOf, sidebarVisibilityOf, type SidebarNavId, type SidebarVisibility } from '../shared/sidebar'
 
 /** theme: light or dark regardless of the system; follows the system when left out. language: the interface's, the computer's when left out */
 export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what the person is called in their meetings; their Mac's full name when left out */ myName?: string
@@ -148,7 +148,9 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   /** its HMAC secret, sealed with the system keychain (safeStorage). Never logged or sent to the window */
   webhookSecret?: string
   /** the sidebar pages shown or hidden by the person; only their own choices, over DEFAULT_SIDEBAR_VISIBILITY (sidebarVisibilityOf) */
-  visibleSidebarItems?: Partial<SidebarVisibility> }
+  visibleSidebarItems?: Partial<SidebarVisibility>
+  /** the sidebar pages in the person's order; read through sidebarOrderOf, so a stale list still has every page */
+  sidebarOrder?: SidebarNavId[] }
 
 /** A missing welcome flag is not a fresh install; a profile with either settings or notes is already in use. */
 export const profileInUse = (file: string) => existsSync(file) || existsSync(join(dirname(file), 'yogurt.db'))
@@ -209,6 +211,15 @@ export function setSidebarVisibility(file: string, patch: unknown): SidebarVisib
   if (!clean) return sidebarVisibilitySetting(s)
   const saved = { ...(s.visibleSidebarItems && typeof s.visibleSidebarItems === 'object' ? s.visibleSidebarItems : {}), ...clean }
   return sidebarVisibilitySetting(updateSettings(file, { visibleSidebarItems: saved }))
+}
+
+/** the sidebar pages in the person's order (default SIDEBAR_ITEMS) */
+export const sidebarOrderSetting = (s: Settings): SidebarNavId[] => sidebarOrderOf(s.sidebarOrder)
+/** saves an order: unknown and repeated ids dropped, missing pages appended. Gives back the saved order */
+export function setSidebarOrder(file: string, order: unknown): SidebarNavId[] {
+  const clean = sidebarOrderOf(order)
+  updateSettings(file, { sidebarOrder: clean })
+  return clean
 }
 
 /** The Dock icon and the menu bar icon, as the person sees them: at least one stays visible, so the app always has an entry point. */

@@ -6,7 +6,7 @@ import { helperFile } from '../shared/platform'
 import type { Person } from './store'
 import type { Settings } from './settings'
 import { noteOwnEmail } from './vocab'
-import { normalizedEmail } from '../shared/people'
+import { normalizedEmail, roomAttendee } from '../shared/people'
 import type { EventMeta } from '../shared/types'
 
 /** One meeting on the calendar, times in ms */
@@ -16,7 +16,9 @@ export type CalEvent = { id: string; title: string; start: number; end: number; 
   /** Google Calendar: the event's iCalUID, and for one occurrence of a series the start it has in the series (UTC ms) */
   icalUid?: string; recurrenceStartUtc?: number
   /** a task's timeblock (extendedProperties.private.meetingBuddyTaskId): the task, so it is neither planned nor shown twice */
-  taskId?: string }
+  taskId?: string
+  /** the person may move or edit it here (calendar.updateEvent): a Google event on a calendar they own or may write to, connected with write access */
+  editable?: boolean }
 /** color: the one events are drawn in (the person's own pick when customColor); ownColor: the calendar's own, under a pick */
 export type CalendarSource = { id: string; name: string; source: string; color?: string; ownColor?: string; customColor?: true }
 export { eventIds, matchesEvent } from '../shared/calendarIdentity'
@@ -177,6 +179,8 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
     if (ownEmail) { noteOwnEmail(ownEmail); rememberOwnEmail(ownEmail) }
     const attendees = (Array.isArray(r.attendees) ? r.attendees : []).flatMap((a: Record<string, unknown>) => {
       const name = str(a?.name), email = str(a?.email)
+      // a meeting room (or its conferencing system) is invited like a person, but never is one
+      if (roomAttendee(name, email)) return []
       return name || email ? [{ name: name ?? email!, email }] : []
     }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.email ?? '').localeCompare(b.email ?? ''))
     // Server IDs identify copies across calendars; recurring occurrences must keep their own times.
@@ -190,7 +194,7 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
       ...(str(r.location)?.trim() && !/^https?:\/\/\S+$/i.test(str(r.location)!.trim()) ? { location: str(r.location)!.trim().slice(0, 1000) } : {}),
       ...(calendarId ? { calendar: { id: calendarId, name: str(r.calendar) ?? '', source: str(r.calendarSource) ?? '' } } : {}),
       ...(str(r.icalUid) ? { icalUid: r.icalUid as string } : {}), ...(typeof r.recurrenceStartUtc === 'number' ? { recurrenceStartUtc: r.recurrenceStartUtc } : {}),
-      ...(str(r.taskId) ? { taskId: r.taskId as string } : {}),
+      ...(str(r.taskId) ? { taskId: r.taskId as string } : {}), ...(r.editable === true ? { editable: true } : {}),
     })
     groups.set(key, copies)
   }

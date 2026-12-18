@@ -1,3 +1,6 @@
+import { SettingsToggle } from './SettingsToggle'
+import { ArrowDown, ArrowUp } from './Icons'
+import { sidebarOrderOf, type SidebarNavId } from '../../../shared/sidebar'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SIDEBAR_VISIBILITY, SIDEBAR_ITEMS, sidebarVisibilityOf, type SidebarVisibility } from '../../../shared/sidebar'
 import { t } from '../../../shared/i18n'
@@ -23,7 +26,30 @@ export function useSidebarChoices() {
   return items
 }
 
+export function useSidebarOrder() {
+  const [order, setOrder] = useState(() => sidebarOrderOf(undefined))
+  useEffect(() => {
+    let current = true
+    const off = window.yogurt.settings.onSidebarOrder(next => { current = false; setOrder(sidebarOrderOf(next)) })
+    void window.yogurt.settings.get().then(p => { if (current) setOrder(sidebarOrderOf(p.sidebarOrder)) }, () => {})
+    return () => { current = false; off() }
+  }, [])
+  return order
+}
+
 export function SidebarChoices() {
+  const order = useSidebarOrder()
+  const [drag, setDrag] = useState<SidebarNavId>()
+  const [target, setTarget] = useState<SidebarNavId>()
+  const move = async (id: SidebarNavId, index: number) => {
+    if (busy || index === order.indexOf(id)) return
+    const next = order.filter(k => k !== id)
+    next.splice(index, 0, id)
+    setBusy(true)
+    try { await window.yogurt.settings.setSidebarOrder(next) }
+    catch { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
+    finally { setBusy(false) }
+  }
   const items = useSidebarChoices()
   const [busy, setBusy] = useState(false)
   const labels = { today: t('Today'), upcoming: t('Upcoming'), calendar: t('Calendar'), notes: t('Notes'), tasks: t('Tasks'), meetings: t('Meetings'), people: t('People'), ask: t('Ask Buddy'), favorites: t('Favorites') }
@@ -39,8 +65,17 @@ export function SidebarChoices() {
     <div className="flex items-center justify-between"><strong>{t('Sidebar')}</strong>
       <button type="button" className="workspace-button" onClick={() => void save(Object.fromEntries(SIDEBAR_ITEMS.map(k => [k, k === 'meetings'])))}>{t('Meetings only')}</button>
     </div>
-    <div className="sidebar-options">{SIDEBAR_ITEMS.map(k => <label key={k}>
-      <input type="checkbox" role="switch" checked={items[k]} onChange={e => void save({ [k]: e.target.checked })} />{labels[k]}
-    </label>)}</div>
+    <div className="sidebar-options">{order.map((k, i) => <div key={k} className="sidebar-option"
+      data-drop={drag && target === k && drag !== k ? (i > order.indexOf(drag) ? 'after' : 'before') : undefined}
+      onDragOver={e => { if (drag) { e.preventDefault(); setTarget(k) } }}
+      onDrop={e => { if (drag) { e.preventDefault(); void move(drag, i) } }}>
+      <span className="sidebar-grip" aria-hidden="true" draggable={!busy}
+        onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k); setDrag(k) }}
+        onDragEnd={() => { setDrag(undefined); setTarget(undefined) }}>⠿</span>
+      <label data-settings-item htmlFor={'sidebar-' + k}>{labels[k]}</label>
+      <button type="button" className="ghost-btn workspace-icon" disabled={!i} aria-label={labels[k] + ' · ' + t('Move up')} onClick={() => void move(k, i - 1)}><ArrowUp size={14} /></button>
+      <button type="button" className="ghost-btn workspace-icon" disabled={i === order.length - 1} aria-label={labels[k] + ' · ' + t('Move down')} onClick={() => void move(k, i + 1)}><ArrowDown size={14} /></button>
+      <SettingsToggle type="button" id={'sidebar-' + k} className="settings-toggle" role="switch" aria-checked={items[k]} onClick={() => save({ [k]: !items[k] })}><span className="settings-toggle-knob" /></SettingsToggle>
+    </div>)}</div>
   </fieldset>
 }

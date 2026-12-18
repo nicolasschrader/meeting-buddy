@@ -4,6 +4,7 @@ import type { VoiceModelState } from '../shared/beta'
 import { audioUpload } from './audioUpload'
 import type { DictationView } from '../shared/dictation'
 import type { WidgetLayout } from '../shared/widgetMorph'
+import type { SidebarNavId } from '../shared/sidebar'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
@@ -243,6 +244,7 @@ const api: YogurtApi = {
     links: () => ipcRenderer.invoke('calendar:links'),
     addLink: (url) => ipcRenderer.invoke('calendar:add-link', url),
     removeLink: (id) => ipcRenderer.invoke('calendar:remove-link', id),
+    updateEvent: (id, change) => ipcRenderer.invoke('calendar:update-event', id, change),
   },
   permissions: {
     status: () => ipcRenderer.invoke('permissions:status'),
@@ -388,6 +390,8 @@ const api: YogurtApi = {
     setAlwaysThere: (key, value) => ipcRenderer.invoke('settings:always-there', key, value),
     setKeepRecordings: (on) => ipcRenderer.invoke('settings:keep-recordings', on),
     setSidebarVisibility: (patch) => ipcRenderer.invoke('settings:sidebar-visibility', patch),
+    setSidebarOrder: (order) => ipcRenderer.invoke('settings:sidebar-order', order),
+    onSidebarOrder: (cb) => { const f = (_e: unknown, order: SidebarNavId[]) => cb(order); ipcRenderer.on('settings:sidebar-order-changed', f); return () => { ipcRenderer.off('settings:sidebar-order-changed', f) } },
     setJargon: (terms) => ipcRenderer.invoke('settings:jargon', terms),
     onJargon: (cb) => { const f = (_e: unknown, terms: string[]) => cb(terms); ipcRenderer.on('settings:jargon-changed', f); return () => { ipcRenderer.off('settings:jargon-changed', f) } },
     setLanguage: (id) => ipcRenderer.invoke('settings:language', id),

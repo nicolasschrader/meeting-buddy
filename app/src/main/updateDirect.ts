@@ -139,31 +139,56 @@ export async function checksumMatches(path: string, sha256: string | undefined):
   return !sha256 || (await sha256File(path)) === sha256.toLowerCase()
 }
 
+/** where the detached script writes what it did (MB_UPDATE_LOG overrides it, for tests) */
+export const INSTALL_LOG = '/tmp/mb-direct-update.log'
+
 /**
  * The script that puts the new version in place, run detached once this copy quits. Everything arrives as arguments
- * ($1 pid, $2 the mounted app, $3 the target, $4 the mount point, $5 the .dmg), never written into the script. It
- * copies to a staging bundle first, so a failed copy leaves the installed app as it was, and reopens whichever is there.
+ * ($1 pid, $2 the .dmg, $3 the target, $4 the mount point, $5 the bundle's name in the image), never written into the
+ * script. It waits up to 15 s for the pid (then TERM), mounts the checked .dmg, copies the app to a staging bundle,
+ * and only then deletes the old app completely and moves the new one in, so a failed copy never leaves no app.
+ * The .dmg, the mount point and the script itself are removed, and the app is opened again either way.
  */
 export const INSTALL_SCRIPT = `#!/bin/bash
-PID="$1"; SRC="$2"; DEST="$3"; MOUNT="$4"; DMG="$5"
-STAGE="$DEST.mb-update-new"; OLD="$DEST.mb-update-old"
-for _ in $(seq 1 600); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
-if kill -0 "$PID" 2>/dev/null; then hdiutil detach "$MOUNT" -quiet; exit 1; fi
-rm -rf "$STAGE" "$OLD"
-if ditto "$SRC" "$STAGE"; then
-  xattr -cr "$STAGE"
-  codesign --force --deep --sign - "$STAGE"
-  if [ -e "$DEST" ]; then mv "$DEST" "$OLD"; fi
-  if mv "$STAGE" "$DEST"; then rm -rf "$OLD"; elif [ -e "$OLD" ]; then mv "$OLD" "$DEST"; fi
+PID="$1"; DMG="$2"; DEST="$3"; MNT="$4"; NAME="$5"
+LOG="\${MB_UPDATE_LOG:-${INSTALL_LOG}}"
+# a link planted at the log's path is never written through
+if [ -L "$LOG" ]; then LOG="$(mktemp /tmp/mb-direct-update.XXXXXX)"; fi
+exec >>"$LOG" 2>&1
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+cleanup() { rm -f "$DMG"; rmdir "$MNT" 2>/dev/null; rm -f "$0"; rmdir "$(dirname "$0")" 2>/dev/null; }
+log "update: waiting for $PID to quit"
+for _ in $(seq 1 75); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
+if kill -0 "$PID" 2>/dev/null; then
+  log "still running after 15 s: TERM"
+  kill -TERM "$PID"
+  for _ in $(seq 1 25); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
 fi
+if kill -0 "$PID" 2>/dev/null; then log "still running: nothing installed"; cleanup; exit 1; fi
+mkdir -p "$MNT"
+if ! hdiutil attach -nobrowse -noautoopen -readonly -quiet -mountpoint "$MNT" "$DMG"; then
+  log "attach failed: nothing installed"; cleanup; open -n "$DEST"; exit 1
+fi
+SRC="$MNT/$NAME"; STAGE="$DEST.mb-update-new"
 rm -rf "$STAGE"
-hdiutil detach "$MOUNT" -quiet || hdiutil detach "$MOUNT" -force -quiet
-rm -f "$DMG"
-open "$DEST"
+if [ -d "$SRC" ] && ditto "$SRC" "$STAGE"; then
+  log "copied; replacing $DEST"
+  rm -rf "$DEST"
+  if mv "$STAGE" "$DEST"; then
+    xattr -cr "$DEST"
+    codesign --force --deep --sign - "$DEST" || log "ad-hoc signing failed"
+    log "installed"
+  else log "move failed"; fi
+else log "no app in the image or the copy failed: nothing installed"; fi
+rm -rf "$STAGE"
+hdiutil detach "$MNT" -force -quiet || log "detach failed"
+cleanup
+log "opening $DEST"
+open -n "$DEST"
 `
 
-export const installArgs = (o: { pid: number; app: string; target: string; mount: string; dmg: string }): string[] =>
-  [String(o.pid), o.app, o.target, o.mount, o.dmg]
+export const installArgs = (o: { pid: number; dmg: string; target: string; mount: string; app: string }): string[] =>
+  [String(o.pid), o.dmg, o.target, o.mount, o.app.slice(o.app.lastIndexOf('/') + 1)]
 
 /** what installDirect needs of the system, so tests run it without one */
 export type DirectInstallDeps = {
@@ -188,12 +213,16 @@ export type DirectInstallDeps = {
 }
 
 export type DirectInstallError = 'download-failed' | 'checksum' | 'bundle' | 'recording' | 'failed'
+/** after the download: the checks, the script written, and right before it starts (this copy quits next) */
+export type DirectInstallPhase = 'verifying' | 'installing' | 'restarting'
 
 /**
  * Downloads and checks the new version, then starts the script that installs it once this copy quits. ok: quit now.
- * Nothing changes on any failure: the .dmg is deleted and the image detached.
+ * Nothing changes on any failure: the .dmg is deleted and the image detached. The image is detached before the
+ * script starts: the script mounts the checked .dmg itself, once this copy is gone.
  */
-export async function prepareDirectInstall(u: DirectUpdate, d: DirectInstallDeps, onPercent: (p: number) => void = () => {}): Promise<{ ok: true } | { ok: false; error: DirectInstallError }> {
+export async function prepareDirectInstall(u: DirectUpdate, d: DirectInstallDeps, onPercent: (p: number) => void = () => {},
+  onPhase: (p: DirectInstallPhase) => void = () => {}): Promise<{ ok: true } | { ok: false; error: DirectInstallError }> {
   const dmg = dmgPath(u.version)
   let mount: string | undefined
   const fail = async (error: DirectInstallError) => {
@@ -203,6 +232,7 @@ export async function prepareDirectInstall(u: DirectUpdate, d: DirectInstallDeps
   }
   try {
     if (!(await d.download(u.url, dmg, onPercent))) return fail('download-failed')
+    onPhase('verifying')
     if (!(await checksumMatches(dmg, u.sha256))) return fail('checksum')
     mount = await d.makeMount()
     await d.attach(dmg, mount)
@@ -212,8 +242,11 @@ export async function prepareDirectInstall(u: DirectUpdate, d: DirectInstallDeps
     const [id, version] = await Promise.all([d.plist(app, 'CFBundleIdentifier'), d.plist(app, 'CFBundleShortVersionString')])
     if (id.trim() !== BUNDLE_ID || version.trim() !== u.version) return fail('bundle')
     if (d.ready && !d.ready()) return fail('recording')
+    onPhase('installing')
+    await d.detach(mount)
     const script = await d.writeScript(INSTALL_SCRIPT)
-    d.spawnDetached(script, installArgs({ pid: d.pid, app, target: d.target ?? APP_TARGET, mount, dmg }))
+    onPhase('restarting')
+    d.spawnDetached(script, installArgs({ pid: d.pid, dmg, target: d.target ?? APP_TARGET, mount, app }))
     return { ok: true }
   } catch (e) {
     console.warn('direct update failed', e instanceof Error ? e.message : e)

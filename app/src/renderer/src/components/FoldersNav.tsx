@@ -53,6 +53,12 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
   }, [folders, route, naming, deleting])
   const save = async (next: string[]) => {
     dragging.current = false
+    const available = new Set(folders?.map(f => f.id))
+    if (available.size !== next.length || next.some(id => !available.delete(id))) {
+      setOrder(undefined)
+      toasts.add({ title: t("Yogurt couldn't make that change. Try again.") })
+      return
+    }
     if (next.every((id, i) => id === folders?.[i]?.id)) { setOrder(undefined); return }
     setOrder(next); setBusy(true)
     try {

@@ -33,10 +33,10 @@ import type { LiveWord } from './liveWords'
 import type { SavedTaskView } from './taskViews'
 import type { IdeationFramework, NoteKind } from './ideation'
 import type { Subtask, TaskUrgency } from './structuredTask'
-import type { SidebarVisibility } from './sidebar'
+import type { SidebarNavId, SidebarVisibility } from './sidebar'
 export type { IdeationFramework, NoteKind } from './ideation'
 export type { Subtask, TaskUrgency } from './structuredTask'
-export type { SidebarItem, SidebarVisibility } from './sidebar'
+export type { SidebarItem, SidebarNavId, SidebarVisibility } from './sidebar'
 import type { Meeting, MeetingCard as StoredMeetingCard, Person, Segment, SnippetPart, Folder } from '../main/store'
 import type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
 /** a connected calendar link, as the window sees it: never its address */
@@ -450,6 +450,11 @@ export type YogurtApi = {
     /** connect a private calendar address; why not when it can't be */
     addLink(url: string): Promise<{ ok: true; id: string; name: string } | { ok: false; error: 'bad-url' | 'unreachable' | 'not-calendar' | 'public-address' | 'too-big' }>
     removeLink(id: string): Promise<boolean>
+    /**
+     * Moves or edits an event (times in ms) in its calendar, the copy here and every calendar view at once.
+     * read_only: an event the person may not change here (AgendaEvent.editable not true); gone: no longer in the calendar.
+     */
+    updateEvent(id: string, change: { title?: string; start?: number; end?: number; location?: string }): Promise<{ ok: true } | { ok: false; reason: 'read_only' | 'gone' | 'failed' }>
   }
   /** what Yogurt may use: read it, ask for it (the Mac's own prompt), or open its pane of System Settings */
   permissions: {
@@ -482,9 +487,13 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility } & AlwaysThere>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility; /** every sidebar page, in the person's order */ sidebarOrder: SidebarNavId[] } & AlwaysThere>
     /** shows or hides sidebar pages (only the keys given change); gives back the whole set */
     setSidebarVisibility(patch: Partial<SidebarVisibility>): Promise<SidebarVisibility>
+    /** saves the sidebar's order (unknown and repeated ids dropped, missing pages appended); gives back the saved order */
+    setSidebarOrder(order: SidebarNavId[]): Promise<SidebarNavId[]>
+    /** every window hears a new sidebar order */
+    onSidebarOrder(cb: (order: SidebarNavId[]) => void): () => void
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -1086,6 +1095,10 @@ export type LocalApiStatus = { enabled: boolean; allowWrites: boolean; port: num
 export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'; next?: string; dismissed?: boolean
   /** while downloading: 0–100 */
   downloadPercent?: number
+  /** the same 0–100 as downloadPercent (both set together) */
+  progress?: number
+  /** a direct install (installDirect), while state is 'downloading': downloading, then checking the file, then handing over to the installer, then quitting to reopen */
+  phase?: 'downloading' | 'verifying' | 'installing' | 'restarting'
   /** after an error: what went wrong, in words for the person (updates.ts describeError) */
   errorMessage?: string
   /** a newer version (next) installUpdate can download and put in place directly (macOS builds Squirrel can't update) */

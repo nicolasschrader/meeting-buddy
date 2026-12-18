@@ -720,3 +720,8 @@ export const LineTable = icon('LineTable', [
   ['path', { d: 'M3.5 10h17M3.5 14.75h17M12 10v9.5', key: '1' }],
 ], LINE_STROKE_WIDTH)
 export const LineMore = icon('LineMore', [['path', { d: 'M6 12h.01M12 12h.01M18 12h.01', key: '0' }]], 2.5)
+
+export const MapPin = icon('MapPin', [
+  ['path', { d: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z', key: 'outline' }],
+  ['circle', { cx: 12, cy: 10, r: 2.75, key: 'center' }],
+])

@@ -2024,6 +2024,16 @@ app.whenReady().then(() => {
     if (got.ok) { await refreshCalendarStatus(); refreshCalendarConsumers(); win?.webContents.send('calendar:changed') }
     return got
   })
+  // an event moved or edited in Calendar or its peek: only Google events the person may write to (the rest is read-only here)
+  ipcMain.handle('calendar:update-event', async (_e, id: unknown, raw: unknown) => {
+    const o = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+    const time = (v: unknown) => v === undefined || (typeof v === 'number' && Number.isFinite(v))
+    const text = (v: unknown, max: number) => v === undefined || (typeof v === 'string' && v.length <= max)
+    if (typeof id !== 'string' || id.length > 2048 || !time(o.start) || !time(o.end) || !text(o.title, 1000) || !text(o.location, 1000)
+      || (typeof o.start === 'number' && typeof o.end === 'number' && o.end <= o.start)) return { ok: false, reason: 'failed' }
+    return googleCalendar.updateEvent(id, { ...(o.title !== undefined ? { title: o.title as string } : {}), ...(o.location !== undefined ? { location: o.location as string } : {}),
+      ...(o.start !== undefined ? { start: o.start as number } : {}), ...(o.end !== undefined ? { end: o.end as number } : {}) })
+  })
   ipcMain.handle('calendar:remove-link', async (_e, id: unknown) => {
     if (!calendarLinks || typeof id !== 'string') return false
     calendarLinks.remove(id)

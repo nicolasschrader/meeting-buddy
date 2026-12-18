@@ -222,6 +222,15 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
                 <span className="settings-toggle-knob" />
               </SettingsToggle>
             </div>
+          </LoadingContent></div>
+          <Updates />
+        </>)}
+        {page('appearance', () => <>
+          <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
+            <div className="settings-row">
+              <p id="settings-theme-label" data-settings-keywords={[t('Light theme'), t('Dark theme'), t('Dark mode')].join(' ')} className="settings-label settings-row-copy">{t('Theme')}</p>
+              <ThemeSwitch value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')} onChange={theme} />
+            </div>
             {onMac() ? <div className="settings-row">
               <label htmlFor="settings-visibility" className="settings-label settings-row-copy truncate">{t('Show Yogurt in')}</label>
               <span className="settings-select-wrap">
@@ -276,16 +285,17 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
           </LoadingContent></div>
           <div className="settings-group"><SidebarChoices /></div>
         </>)}
-        {page('appearance', () => <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
-            <div className="settings-row">
-              <p id="settings-theme-label" data-settings-keywords={[t('Light theme'), t('Dark theme'), t('Dark mode')].join(' ')} className="settings-label settings-row-copy">{t('Theme')}</p>
-              <ThemeSwitch value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')} onChange={theme} />
-            </div>
-        </LoadingContent></div>)}
         {page('shortcuts', () => <ShortcutsPage open={shortcuts} />)}
-        {page('calendar', () => window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar-link'} access={perms?.calendar} onAccessChanged={reload} />)}
+        {page('calendar', () => <>
+          {window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar-link'} access={perms?.calendar} onAccessChanged={reload} />}
+          <ContactsConnect settings />
+          <ConnectionsV2Settings />
+          {go && <AgentsSettings go={go} />}
+        </>)}
         {page('tasks', () => <TasksPage />)}
         {page('ai', () => <>
+          <ModelsSettings />
+          <AgentStatusOverview />
           <AssistantChanges />
           <AiApps />
           <LocalApiSettings />
@@ -295,7 +305,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('trash', () => <Trash open={id => go?.(`/note/${id}`)} />)}
         {page('about', () => <>
           <div className="settings-brand"><AppIcon className="size-14" />Meeting Buddy</div>
-          <Updates />
           <AboutYogurt />
         </>)}
         {page('recording', () => <>
@@ -346,15 +355,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
                 className="settings-toggle">
                 <span className="settings-toggle-knob" />
               </SettingsToggle>
-            </div>
-            <div className="settings-row">
-              <div className="settings-row-copy">
-                <label htmlFor="settings-name" className="settings-label">{t('Your name')}</label>
-                <p className="settings-description">{t('Yogurt uses your name to identify you in calls.')}</p>
-              </div>
-              <input id="settings-name" data-testid="settings-name" disabled={general.busy('settings-name-retry')} value={name} maxLength={80} autoComplete="name" spellCheck={false}
-                onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                className="settings-name-field" />
             </div>
           </LoadingContent></div>
           {permissions(['mic', 'systemAudio', 'accessibility'])}
@@ -425,13 +425,19 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         </>)}
         {page('dictation', () => <DictationSettings />)}
         {page('connections', () => <>
+          <div className="settings-group"><LoadingContent pending={!prefs}>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <label htmlFor="settings-name" className="settings-label">{t('Your name')}</label>
+                <p className="settings-description">{t('Yogurt uses your name to identify you in calls.')}</p>
+              </div>
+              <input id="settings-name" data-testid="settings-name" disabled={general.busy('settings-name-retry')} value={name} maxLength={80} autoComplete="name" spellCheck={false}
+                onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                className="settings-name-field" />
+            </div>
+          </LoadingContent></div>
           <TeamServerSettings />
-          <AgentStatusOverview />
-          <ContactsConnect settings />
-          <ConnectionsV2Settings />
-
           {onMac() && <PhoneSettings />}
-          {go && <AgentsSettings go={go} />}
         </>)}
         {page('storage', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setStorageReady(true)}>
@@ -440,7 +446,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               setPrefs(p => p && { ...p, keepRecordings: on })
             }} />
           </LoadingContent></div>
-          <ModelsSettings />
           <ImportSettings reveal={focus === 'import' && storageReady && !!perms} />
           <Backup onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />
           <p className="settings-privacy">{t("Meetings you remove stay in the Trash for {count} days, then they're deleted for good.", { count: TRASH_DAYS })}</p>

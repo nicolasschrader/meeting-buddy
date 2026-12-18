@@ -18,7 +18,7 @@ export async function sendTaskToAgent(task: MeetingTask, go: (route: string) => 
   // no address anywhere: say where to set one
   if (!r.url) {
     const id = toasts.add({ title: t('Add a webhook in Settings → Connections to send tasks to an agent.'), timeout: 8000, data: { testId: 'task-agent-setup' },
-      actionProps: { children: t('Settings'), onClick: () => { go('/settings/connections'); toasts.close(id) } } })
+      actionProps: { children: t('Settings'), onClick: () => { go('/settings/calendar'); toasts.close(id) } } })
     return false
   }
   say(r.error ? t("The agent didn't take it: {error}", { error: r.error }) : t("The agent didn't take it (status {status}).", { status: r.status ?? '?' }), 'task-agent-failed')

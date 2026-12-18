@@ -1,3 +1,4 @@
+import { SettingsToggle } from './SettingsToggle'
 import { useEffect, useState } from 'react'
 import type { TeamScope, TeamServerInfo, TeamStatus, TeamToken } from '../../../shared/types'
 import { publishStatus, result, useTeam, useTeamAction } from '../team'
@@ -92,8 +93,8 @@ function Tokens() {
           <button onClick={() => setSecret('')}>Done</button></div>
       </> : <>
         <label>Token name<input placeholder="Hermes" value={name} onChange={e => setName(e.target.value)} /></label>
-        <div className="team-line">{scopes.map(scope => <label key={scope}><input type="checkbox" checked={selected.includes(scope)}
-          onChange={e => setSelected(e.target.checked ? [...selected, scope] : selected.filter(s => s !== scope))} />{scope}</label>)}</div>
+        <div className="team-line">{scopes.map(scope => <label key={scope}><SettingsToggle type="button" className="settings-toggle" role="switch" aria-label={scope} aria-checked={selected.includes(scope)}
+          onClick={() => setSelected(!selected.includes(scope) ? [...selected, scope] : selected.filter(s => s !== scope))}><span className="settings-toggle-knob" /></SettingsToggle>{scope}</label>)}</div>
         <button className="team-primary" disabled={!name.trim() || !selected.length} onClick={() => void run(async () => {
           const created = await result(api.createToken({ name: name.trim(), scopes: selected }))
           setTokens([created.pat, ...tokens]); setSecret(created.token); setCopied(false); setName(''); setSelected([])

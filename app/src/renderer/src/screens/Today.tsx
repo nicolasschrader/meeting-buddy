@@ -1,10 +1,12 @@
-import { EventDetails } from '../components/EventDetails'
+import { parsePerson } from '../components/People'
+import { usePeek } from '../peek'
+import { searchPersonKey, uniqueSearchPeople } from '../../../shared/searchPeople'
 import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion as m } from 'motion/react'
 import { Popover } from '@base-ui/react/popover'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Plus } from '../components/Icons'
+import { CalendarDays, Copy, Link, MapPin, Video, Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Plus } from '../components/Icons'
 import { FolderGlyph } from '../components/FolderAppearance'
 import { InlineError } from '../components/InlineError'
 import { RolloverCard } from '../components/RolloverCard'
@@ -17,7 +19,7 @@ import { tx } from '../i18n'
 import { motion as tokens, useReducedMotion } from '../motion'
 import { language, t } from '../../../shared/i18n'
 import { initials } from '../../../shared/people'
-import type { Folder, MeetingTask, OtterStatus, TodayBrief } from '../../../shared/types'
+import type { Folder, MeetingTask, TodayBrief } from '../../../shared/types'
 
 const DAY = 86_400_000
 const dayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
@@ -96,10 +98,6 @@ export function Today({ go }: { go: (route: string) => void }) {
 
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer) }, [])
-  const [otter, setOtter] = useState<OtterStatus>()
-  useEffect(() => {
-    void window.yogurt.otter.status().then(setOtter, () => {})
-  }, [])
   const [recordingId, setRecordingId] = useState<string | null>(null)
   useEffect(() => {
     let active = true, updated = false
@@ -252,7 +250,7 @@ export function Today({ go }: { go: (route: string) => void }) {
                   <AnimatePresence initial={false}>
                     {shown && brief && <m.div key="brief" id={`brief-${item.key}`} className="buddy-brief-clip" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: reduced ? 0 : tokens.surface / 1000, ease: tokens.out }}>
-                      <Brief item={item} upcoming={!!item.eventId && !past} brief={brief} otter={otter} go={go} isDone={isDone} toggle={toggle} />
+                      <Brief item={item} brief={brief} go={go} isDone={isDone} toggle={toggle} />
                     </m.div>}
                   </AnimatePresence>
                 </li>
@@ -278,22 +276,67 @@ export function Today({ go }: { go: (route: string) => void }) {
 }
 
 /** Before the meeting: who was met before and what came of it, what is still open with them, and a checklist to go in prepared. */
-function Brief({ item, upcoming, brief, otter, go, isDone, toggle }: {
-  item: Item; /** on the calendar and not over yet */ upcoming: boolean; brief: TodayBrief; otter?: OtterStatus
+function Brief({ item, brief, go, isDone, toggle }: {
+  item: Item; brief: TodayBrief
   go: (route: string) => void; isDone: (task: MeetingTask) => boolean; toggle: (task: MeetingTask, done: boolean) => void
 }) {
   const past = item.eventId ? brief.pastByAttendee[item.eventId] ?? [] : []
   const related = brief.openTasks.filter(task => task.meetingId && (task.meetingId === item.noteId || past.some(p => p.meetingId === task.meetingId)))
+  const event = brief.events.find(e => e.id === item.eventId)
+  const join = event?.joinUrl && /^https?:\/\//i.test(event.joinUrl) ? event.joinUrl : undefined
+  const note = brief.meetings.find(m => m.id === item.noteId)
+  const people = uniqueSearchPeople([...item.attendees, ...note?.attendees ?? []]).filter(p => p.name.trim() || p.email)
+  const peek = usePeek()
+  const [draft, setDraft] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const person = parsePerson(draft ?? '')
+  const duplicate = person && people.some(p => searchPersonKey(p) === searchPersonKey(person))
+  const failed = () => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") })
+  const add = async () => {
+    if (!person || duplicate || saving) return
+    setSaving(true)
+    try {
+      let id = item.noteId
+      if (!id && event) {
+        const result = await window.yogurt.meetings.prepare(event.id, event.start)
+        if ('error' in result) { failed(); return }
+        id = result.id
+      }
+      if (!id || !await window.yogurt.meetings.changeAttendee(id, 'add', person)) { failed(); return }
+      setDraft(undefined)
+      if (!item.noteId) go('/note/' + id)
+    } catch { failed() }
+    finally { setSaving(false) }
+  }
   return <div className="buddy-brief" data-testid="today-brief">
     <div className="buddy-brief-head">
-      <h3>{upcoming ? t('Before this meeting') : t('Meeting brief')}</h3>
-      {otter && <span className={`buddy-chip ${otter.installed ? 'buddy-tint' : 'quiet'}`} data-hue="green" data-testid="today-otter-badge"
-        title={otter.installed ? t('Follow-up emails open as drafts in Otter.') : t('Follow-up emails open in your mail app. Install Otter to draft them there.')}>
-        {otter.installed && <i className="buddy-live-dot" />}{otter.installed ? t('Otter connected') : t('Otter not detected')}
-      </span>}
+      <h3>{t('Meeting brief')}</h3>
+      {join && <a className="workspace-button primary" href={join} target="_blank" rel="noopener noreferrer"><Video size={15} />{t('Join meeting')}</a>}
     </div>
-
-    <EventDetails event={brief.events.find(e => e.id === item.eventId) ?? item} />
+    {(event?.calendarName || event?.location || join) && <div className="brief-details">
+      {event?.calendarName && <div><CalendarDays size={16} /><span>{t('Calendar')}</span>
+        <i className="cal-dot" style={{ background: event.calendarColor || 'var(--muted)' }} />{event.calendarName}</div>}
+      {event?.location && event.location !== join && <div><MapPin size={16} />{event.location}</div>}
+      {join && <div><Link size={16} /><a dir="ltr" href={join} target="_blank" rel="noopener noreferrer">{join.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a>
+        <button type="button" className="ghost-btn" aria-label={t('Copy link')} title={t('Copy link')}
+          onClick={() => void navigator.clipboard.writeText(join).then(() => toasts.add({ title: t('Link copied') }), failed)}><Copy size={14} /></button></div>}
+    </div>}
+    <section className="brief-people">
+      <h3>{t('Participants')} · {people.length}</h3>
+      {people.map(p => <button key={searchPersonKey(p)} type="button" disabled={!p.email} data-testid="peek-person"
+        onClick={() => p.email && peek({ kind: 'person', id: p.email })}>
+        <span aria-hidden="true">{initials(p.name || p.email || '')}</span>
+        <bdi>{p.name || p.email}</bdi>
+        {p.name && p.email && p.name !== p.email && <small dir="ltr">{p.email}</small>}
+      </button>)}
+      {draft === undefined ? <button type="button" className="brief-add" onClick={() => setDraft('')}><Plus size={15} />{t('Add participant')}</button>
+        : <form onSubmit={e => { e.preventDefault(); void add() }}>
+          <input autoFocus aria-label={t('Add participant')} placeholder={t('Name or email')} value={draft} maxLength={200} disabled={saving}
+            onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setDraft(undefined) }} />
+          <button className="workspace-button" disabled={!person || !!duplicate || saving}>{t('Add')}</button>
+          <button className="ghost-btn" type="button" disabled={saving} onClick={() => setDraft(undefined)}>{t('Cancel')}</button>
+        </form>}
+    </section>
     {past.length > 0 && <div className="buddy-brief-block">
       <h3>{t('Earlier with these people')}</h3>
       <div className="buddy-past">

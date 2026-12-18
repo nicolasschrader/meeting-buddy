@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { Children, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { CornerMenu } from '../src/renderer/src/components/CornerMenu'
-import { cornerLinks, cornerRows, knownRelease, newerRelease, restartState } from '../src/renderer/src/components/cornerMenuModel'
+import { cornerRows, newerRelease, restartState } from '../src/renderer/src/components/cornerMenuModel'
 import type { UpdateStatus } from '../src/shared/types'
 
 vi.mock('react', async original => ({ ...await original<typeof import('react')>(), useState: vi.fn(), useRef: vi.fn(), useEffect: vi.fn() }))
@@ -44,24 +44,15 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-it('uses the approved seven rows and appends the downloaded version nearest the corner button', () => {
+it('uses the three in-app rows and appends the downloaded version nearest the corner button', () => {
   mount(); notify(ready); render()
-  expect(cornerRows).toEqual(['news','github','discord','shortcuts','feedback','settings','trash'])
+  expect(cornerRows).toEqual(['shortcuts','settings','trash'])
   const items = nodes(tree).filter(n => n.type === Menu.Item || n.type === Menu.LinkItem)
-  expect(items.slice(0,-1).map(n => n.props.label)).toEqual(["What's new",'Star us on GitHub','Join Discord','Keyboard shortcuts','Send feedback','Settings','Trash'])
+  expect(items.slice(0,-1).map(n => n.props.label)).toEqual(['Keyboard shortcuts','Settings','Trash'])
   expect(items.at(-1)?.props['data-testid']).toBe('update-restart')
   expect(JSON.stringify(tree)).toContain('Update to v0.3.10 & Restart')
-  const links = items.filter(n => n.type === Menu.LinkItem)
-  for (const link of links) {
-    const trailing = Children.toArray(link.props.children).slice(2) // after the leading icon and label
-    expect(trailing.map(node => isValidElement<{ className: string }>(node) ? node.props.className : node))
-      .toEqual(link.props.href === cornerLinks.news ? ['corner-row-dot'] : [])
-  }
+  expect(items.some(n => n.type === Menu.LinkItem)).toBe(false)
   expect(nodes(tree).filter(n => n.type === 'kbd').map(n => n.props.children)).toEqual(['⌘/', '⌘,', '⌘8'])
-  expect(links.map(n => n.props.href)).toEqual([
-    'https://yogurt.so/updates', 'https://github.com/FrigadeHQ/yogurt', 'https://yogurt.so/discord',
-    'https://github.com/FrigadeHQ/yogurt/issues/new',
-  ])
   expect(props('settings-open')!['aria-current']).toBe('page')
   const focus = vi.fn()
   props('corner-menu-button')!.ref.current = { focus }
@@ -136,52 +127,20 @@ it.each(['false','reject'])('keeps a failed restart visible and retryable (%s)',
   expect(restart).toHaveBeenCalledTimes(2)
 })
 
-it('remembers a changelog release across remounts and only flags a newer stable release', async () => {
-  expect(newerRelease('0.3.10', '0.3.9')).toBe(true)
-  expect(newerRelease('1.0.2+build.4','1.0.2')).toBe(false)
-  expect(newerRelease('1.0.0-preview.1')).toBe(false)
-  expect(knownRelease({ ...ready, next:'0.2.0' })).toBe('0.3.9')
-  mount(); notify(ready); render()
-  const news = () => nodes(tree).find(n => n.props.href === cornerLinks.news)!.props
-  expect(news()['aria-description']).toBe('New')
-  await news().onClick(); values = []; render(); notify(ready); render()
-  expect(news()['aria-description']).toBeUndefined()
-  notify({ ...ready, next:'0.3.11' }); render()
-  expect(news()['aria-description']).toBe('New')
-})
-
-it('tracks unread release notes on their row and keeps the corner dot tied to the downloaded update', async () => {
-  const installed = { ...ready, next: undefined, state: 'latest' as const }
-  const news = () => nodes(tree).find(n => n.props.href === cornerLinks.news)!.props
-  function expectDots(unread: boolean, waiting: boolean) {
-    expect(!!props('corner-notice-dot')).toBe(waiting)
-    expect(nodes(news().children).some(n => n.props.className === 'corner-row-dot')).toBe(unread)
-    expect(news()['aria-description']).toBe(unread ? 'New' : undefined)
-    expect(nodes(news().children).some(n => n.props.children === 'New')).toBe(false)
-    expect(nodes(props('update-restart')?.children).some(n => n.props.className === 'corner-row-dot')).toBe(waiting)
+it('replaces actions with live progress and preserves restart across remounts', () => {
+  mount()
+  for (const phase of ['downloading','verifying','installing','restarting'] as const) {
+    notify({ ...ready, phase, progress: 42 }); render()
+    expect(nodes(tree).find(n => n.props.status?.phase === phase)?.props.status.progress).toBe(42)
+    expect(props('update-restart')).toBeUndefined()
+    expect(props('update-check')).toBeUndefined()
   }
-  mount(); notify(installed); render()
-  expectDots(true, false)
-  root().onOpenChange(true); render(); expectDots(true, false)
-  await news().onClick(); render(); expectDots(false, false)
-  notify(ready); render(); expectDots(true, true)
-  root().onOpenChange(false); render(); expectDots(true, true)
-  root().onOpenChange(true); render(); expectDots(true, true)
-  await news().onClick(); render(); expectDots(false, true)
-  props('update-restart')!.onClick(); await Promise.resolve(); render()
-  expect(root().open).toBe(false); expectDots(false, true)
-
-  // The old process can reopen before the updater finishes checking its cache.
-  values = []; mount(); notify(installed); render()
-  expectDots(false, true)
+  values = []; mount()
+  notify({ ...ready, next: undefined, state: 'latest' }); render()
   expect(props('update-restart')!.disabled).toBe(true)
-  notify({ ...ready, dismissed: true }); render()
-  expectDots(false, true)
-  expect(props('update-restart')!.disabled).toBe(false)
-  notify({ ...installed, version: ready.next! }); render(); expectDots(false, false)
-  notify({ ...ready, version: ready.next!, next: '0.3.11' }); render(); expectDots(true, true)
-  notify({ ...installed, version: '0.3.11' }); render(); expectDots(true, false)
-  await news().onClick(); render(); expectDots(false, false)
+  notify({ ...ready, version: ready.next!, next: undefined, state: 'latest' }); render()
+  expect(props('corner-notice-dot')).toBeUndefined()
+  expect(newerRelease('1.0.0-preview.1')).toBe(false)
 })
 
 it('enables pointer highlighting on movement or entry completion', () => {

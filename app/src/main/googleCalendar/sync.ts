@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { roomAttendee } from '../../shared/people'
 
 /**
  * Google Calendar's events, kept in SQLite and brought up to date with each calendar's syncToken (a 410 Gone wipes that
@@ -86,12 +87,15 @@ export async function syncCalendarList(db: DatabaseSync, api: CalendarApi): Prom
 }
 
 const CALL = /https?:\/\/[^\s<>"')]+/i
+/** a meeting room or the room's conferencing system, invited as a resource: never one of the people */
+export const isRoomAttendee = (a: { email?: string; displayName?: string; resource?: boolean }) =>
+  a.resource === true || roomAttendee(a.displayName ?? null, a.email ?? null)
 function rowOf(calendarId: string, e: GEvent) {
   const start = timeOf(e.start), end = timeOf(e.end)
   if (!start || !end) return undefined
   const self = e.attendees?.find((a) => a.self)
   const video = e.hangoutLink ?? e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri ?? null
-  const attendees = (e.attendees ?? []).filter((a) => !a.self && !a.resource && (a.email || a.displayName)).map((a) => ({ name: a.displayName ?? a.email ?? null, email: a.email ?? null }))
+  const attendees = (e.attendees ?? []).filter((a) => !a.self && !isRoomAttendee(a) && (a.email || a.displayName)).map((a) => ({ name: a.displayName ?? a.email ?? null, email: a.email ?? null }))
   const original = timeOf(e.originalStartTime)
   return { calendarId, eventId: e.id, icalUid: e.iCalUID ?? null, recurringEventId: e.recurringEventId ?? null, recurrenceStartUtc: original?.at ?? null,
     title: e.summary ?? '', start: start.at, end: end.at, allDay: start.allDay, transparency: e.transparency ?? null, attendees: JSON.stringify(attendees),
@@ -197,13 +201,33 @@ export async function upsertTaskBlock(db: DatabaseSync, api: CalendarApi, calend
     if (!r.ok) await failed(r, 'add the block')
   }
   const saved = await r.json() as GEvent
+  keepSaved(db, calendarId, saved)
+  return { eventId: saved.id, calendarId }
+}
+
+/** an event as Google saved it, kept here at once so the calendar shows it before the next sync; that sync then finds the same and changes nothing */
+function keepSaved(db: DatabaseSync, calendarId: string, saved: GEvent) {
   const row = rowOf(calendarId, saved)
-  // kept here at once, so the calendar shows it before the next sync; that sync then finds the same times and changes nothing
   if (row) db.prepare(`INSERT OR REPLACE INTO google_calendar_events (calendar_id, event_id, ical_uid, recurring_event_id, recurrence_start_utc, title, start_at, end_at,
       all_day, transparency, attendees, url, location, description, me, declined, task_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(row.calendarId, row.eventId, row.icalUid, row.recurringEventId, row.recurrenceStartUtc, row.title, row.start, row.end, row.allDay ? 1 : 0,
       row.transparency, row.attendees, row.url, row.location, row.description, row.me, row.declined, row.taskId, row.updated)
-  return { eventId: saved.id, calendarId }
+}
+
+/** what the window may change of an event (times in ms); left out: kept as it is */
+export type EventChange = { title?: string; start?: number; end?: number; location?: string }
+
+/** PATCHes one event with what changed and keeps Google's answer here; null when Google has no such event any more */
+export async function patchEvent(db: DatabaseSync, api: CalendarApi, calendarId: string, eventId: string, change: EventChange): Promise<GEvent | null> {
+  const at = (ms: number) => ({ dateTime: new Date(ms).toISOString() })
+  const body = { ...(change.title !== undefined ? { summary: change.title } : {}), ...(change.location !== undefined ? { location: change.location } : {}),
+    ...(change.start !== undefined ? { start: at(change.start) } : {}), ...(change.end !== undefined ? { end: at(change.end) } : {}) }
+  const r = await api(`/calendars/${enc(calendarId)}/events/${enc(eventId)}`, { method: 'PATCH', body })
+  if (r.status === 404 || r.status === 410) return null
+  if (!r.ok) await failed(r, 'update the event')
+  const saved = await r.json() as GEvent
+  keepSaved(db, calendarId, saved)
+  return saved
 }
 
 /** deletes the block; one gone already is fine */
@@ -213,10 +237,17 @@ export async function deleteTaskBlock(db: DatabaseSync, api: CalendarApi, calend
   db.prepare('DELETE FROM google_calendar_events WHERE calendar_id = ? AND event_id = ?').run(calendarId, eventId)
 }
 
+export const writableRole = (role: unknown) => role === 'owner' || role === 'writer'
+
 /** calendar ids and event ids in Yogurt's calendar views: prefixed, so they never meet a Mac calendar's or a link's */
 export const GOOGLE_PREFIX = 'google:'
 export const localCalendarId = (calendarId: string) => GOOGLE_PREFIX + calendarId
 export const googleCalendarIdOf = (localId: string) => (localId.startsWith(GOOGLE_PREFIX) ? localId.slice(GOOGLE_PREFIX.length) : null)
+/** an event's Yogurt id ("google:<calendar>/<event>") back to Google's two; the event id never holds a slash, a calendar's might */
+export function googleEventOf(localId: string): { calendarId: string; eventId: string } | null {
+  const rest = googleCalendarIdOf(localId), cut = rest?.lastIndexOf('/') ?? -1
+  return rest && cut > 0 && cut < rest.length - 1 ? { calendarId: rest.slice(0, cut), eventId: rest.slice(cut + 1) } : null
+}
 
 /** the calendars, as calendar.ts lists the Mac's (CalendarSource) */
 export function cachedCalendars(db: DatabaseSync) {
@@ -230,8 +261,8 @@ export function cachedCalendars(db: DatabaseSync) {
  * calendar's own filtering, colours and dedupe apply. externalId is the iCalUID, as EventKit gives a Google event's,
  * so a calendar both in Apple Calendar and connected here shows once.
  */
-export function cachedEvents(db: DatabaseSync, fromMs: number, toMs: number, hidden: string[] = []) {
-  const rows = db.prepare(`SELECT e.*, s.summary FROM google_calendar_events e JOIN google_calendar_state s ON s.calendar_id = e.calendar_id
+export function cachedEvents(db: DatabaseSync, fromMs: number, toMs: number, hidden: string[] = [], canWrite = false) {
+  const rows = db.prepare(`SELECT e.*, s.summary, s.access_role FROM google_calendar_events e JOIN google_calendar_state s ON s.calendar_id = e.calendar_id
     WHERE e.start_at < ? AND e.end_at > ? AND e.all_day = 0 ORDER BY e.start_at`).all(toMs, fromMs) as Array<Record<string, string | number | null>>
   return rows.filter((r) => !hidden.includes(localCalendarId(String(r.calendar_id)))).map((r) => {
     let attendees: unknown = []
@@ -243,6 +274,8 @@ export function cachedEvents(db: DatabaseSync, fromMs: number, toMs: number, hid
       ...(Number(r.declined) === 1 ? { declined: true } : {}),
       ...(r.ical_uid == null ? {} : { icalUid: String(r.ical_uid) }), ...(r.recurrence_start_utc == null ? {} : { recurrenceStartUtc: Number(r.recurrence_start_utc) }),
       ...(r.task_id == null ? {} : { taskId: String(r.task_id) }),
+      // the person may change it here: connected with write access, on a calendar of theirs or one they may write to
+      ...(canWrite && writableRole(r.access_role) ? { editable: true } : {}),
     }
   })
 }
