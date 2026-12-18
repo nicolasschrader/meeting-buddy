@@ -21,6 +21,8 @@ describe('why Yogurt started (#147)', () => {
   })
   it('is an update when the installer opens it again', () => {
     expect(startReason({ argv: ['Yogurt.exe', '--updated'], env })).toBe('update')
+    // the Mac's direct updater: a window even when macOS says login
+    expect(startReason({ argv: ['Meeting Buddy', '--show-window'], env, openedAtLogin: true })).toBe('update')
   })
   it('is the person otherwise (a shortcut, the Start menu, a notification clicked after quitting)', () => {
     expect(startReason({ argv: ['Yogurt.exe'], env })).toBe('user')

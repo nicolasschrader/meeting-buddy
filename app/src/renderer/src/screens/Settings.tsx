@@ -9,7 +9,6 @@ import { LocalApiSettings } from '../components/LocalApiSettings'
 import { ContactsConnect } from '../components/ContactsConnect'
 import { ConnectionsV2Settings } from '../components/ConnectionsV2Settings'
 import { AgentStatusOverview, AgentsSettings } from './Agents'
-import type { SettingsSection } from '../../../shared/routes'
 import { TRASH_DAYS } from '../../../shared/trash'
 import { sectionFor, sections } from '../settingsSections'
 import { BETA_FEATURES } from '../../../shared/beta'
@@ -194,7 +193,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
   }, [focus])
 
   // While filtering, index the same localized rows and platform-specific controls the person can open.
-  const page = (id: SettingsSection, content: () => ReactNode) => (id === section || indexing) && (
+  const page = (id: keyof typeof sections, content: () => ReactNode) => (id === section || indexing) && (
     <div key={id} hidden={id !== section} className="settings-content" data-settings-section={id} data-testid={`settings-page-${id}`}>
       <h2 className="settings-heading" ref={id === section ? heading : undefined} tabIndex={-1}>{sections[id].label()}</h2>
       {content()}
@@ -224,6 +223,20 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               </SettingsToggle>
             </div>
           </LoadingContent></div>
+          <h2 className="settings-section-heading">{t('Account & Sync')}</h2>
+          <div className="settings-group"><LoadingContent pending={!prefs}>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <label htmlFor="settings-name" className="settings-label">{t('Your name')}</label>
+                <p className="settings-description">{t('Yogurt uses your name to identify you in calls.')}</p>
+              </div>
+              <input id="settings-name" data-testid="settings-name" disabled={general.busy('settings-name-retry')} value={name} maxLength={80} autoComplete="name" spellCheck={false}
+                onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                className="settings-name-field" />
+            </div>
+          </LoadingContent></div>
+          <TeamServerSettings />
+          {onMac() && <PhoneSettings />}
           <Updates />
           <RemindersSyncCard />
           <ContactsConnect settings />
@@ -426,21 +439,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
           {permissions(['notifications'], t('System notifications'))}
         </>)}
         {page('dictation', () => <DictationSettings />)}
-        {page('connections', () => <>
-          <div className="settings-group"><LoadingContent pending={!prefs}>
-            <div className="settings-row">
-              <div className="settings-row-copy">
-                <label htmlFor="settings-name" className="settings-label">{t('Your name')}</label>
-                <p className="settings-description">{t('Yogurt uses your name to identify you in calls.')}</p>
-              </div>
-              <input id="settings-name" data-testid="settings-name" disabled={general.busy('settings-name-retry')} value={name} maxLength={80} autoComplete="name" spellCheck={false}
-                onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                className="settings-name-field" />
-            </div>
-          </LoadingContent></div>
-          <TeamServerSettings />
-          {onMac() && <PhoneSettings />}
-        </>)}
         {page('storage', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setStorageReady(true)}>
             <RecordingSetting reveal={focus === 'recordings' && storageReady && !!perms} on={prefs?.keepRecordings ?? true} disabled={!prefs} onChange={async on => {

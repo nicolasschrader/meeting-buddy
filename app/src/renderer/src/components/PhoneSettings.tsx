@@ -83,7 +83,7 @@ function PhoneSection() {
   const pairButton = <button type="button" data-settings-item data-testid="phone-pair" disabled={busy || !status} onClick={() => void start()} className="workspace-button settings-action">{t('Pair a phone')}</button>
 
   return <section data-testid="phone-settings" aria-labelledby="phone-settings-heading">
-    <h2 id="phone-settings-heading" data-settings-keywords={t('Pair a phone')} className="settings-section-heading">iPhone</h2>
+    <h2 id="phone-settings-heading" data-settings-keywords={`pairing ${t('Pair a phone')}`} className="settings-section-heading">iPhone</h2>
     <div className="settings-group">
       {pairing ? <div data-testid="phone-pairing" className="settings-row">
         <div className="settings-row-copy">

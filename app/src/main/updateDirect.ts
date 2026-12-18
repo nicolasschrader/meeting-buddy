@@ -147,7 +147,8 @@ export const INSTALL_LOG = '/tmp/mb-direct-update.log'
  * ($1 pid, $2 the .dmg, $3 the target, $4 the mount point, $5 the bundle's name in the image), never written into the
  * script. It waits up to 15 s for the pid (then TERM), mounts the checked .dmg, copies the app to a staging bundle,
  * and only then deletes the old app completely and moves the new one in, so a failed copy never leaves no app.
- * The .dmg, the mount point and the script itself are removed, and the app is opened again either way.
+ * The .dmg, the mount point and the script itself are removed, and the app is opened again either way, in front
+ * (open -a ... --show-window; MB_LSREGISTER overrides the LaunchServices tool, for tests).
  */
 export const INSTALL_SCRIPT = `#!/bin/bash
 PID="$1"; DMG="$2"; DEST="$3"; MNT="$4"; NAME="$5"
@@ -167,7 +168,7 @@ fi
 if kill -0 "$PID" 2>/dev/null; then log "still running: nothing installed"; cleanup; exit 1; fi
 mkdir -p "$MNT"
 if ! hdiutil attach -nobrowse -noautoopen -readonly -quiet -mountpoint "$MNT" "$DMG"; then
-  log "attach failed: nothing installed"; cleanup; open -n "$DEST"; exit 1
+  log "attach failed: nothing installed"; cleanup; open -a "$DEST" --args --show-window; exit 1
 fi
 SRC="$MNT/$NAME"; STAGE="$DEST.mb-update-new"
 rm -rf "$STAGE"
@@ -176,15 +177,24 @@ if [ -d "$SRC" ] && ditto "$SRC" "$STAGE"; then
   rm -rf "$DEST"
   if mv "$STAGE" "$DEST"; then
     xattr -cr "$DEST"
-    codesign --force --deep --sign - "$DEST" || log "ad-hoc signing failed"
+    # a Developer ID copy keeps its own signature; else a stable identity on this Mac, else ad-hoc
+    if codesign -dv --verbose=2 "$DEST" 2>&1 | grep -q '^Authority=Developer ID Application'; then log "keeping its Developer ID signature"
+    else
+      IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '"(Developer ID Application|Meeting Buddy)' | head -n 1 | awk '{print $2}')"
+      if [ -n "$IDENTITY" ] && codesign --force --deep --sign "$IDENTITY" "$DEST"; then log "signed with $IDENTITY"
+      else codesign --force --deep --sign - "$DEST" || log "ad-hoc signing failed"; fi
+    fi
     log "installed"
   else log "move failed"; fi
 else log "no app in the image or the copy failed: nothing installed"; fi
 rm -rf "$STAGE"
 hdiutil detach "$MNT" -force -quiet || log "detach failed"
 cleanup
+# LaunchServices learns the new bundle, and the old copy's lock and sockets are gone, before it opens in front
+"\${MB_LSREGISTER:-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister}" -f "$DEST" >/dev/null 2>&1 || true
+sleep 1
 log "opening $DEST"
-open -n "$DEST"
+open -a "$DEST" --args --show-window
 `
 
 export const installArgs = (o: { pid: number; dmg: string; target: string; mount: string; app: string }): string[] =>

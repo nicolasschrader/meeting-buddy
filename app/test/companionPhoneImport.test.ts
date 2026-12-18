@@ -110,3 +110,21 @@ it('a recording said to be in German is kept as German, so this computer transcr
   await importPhoneRecording(deps(), { ...meeting, id: 'phone-rec-2' }, tinyWav('b.wav'), { myNotes: '', transcript: [] })
   expect(store.meeting('phone-rec-2')!.language).toBeNull()
 })
+
+it('a Capture idea recording from the phone stays an ideation note; a plain one stays a meeting', async () => {
+  const handlers = createHandlers({
+    store, uploadDir: join(root, 'staging'), hello: vi.fn(), ask: vi.fn(), audioFiles: vi.fn(),
+    log: vi.fn(), now: Date.now, ops: { notesRewrite: vi.fn() },
+    importRecording: (m, path, d) => importPhoneRecording(deps(), m, path, d),
+  })
+  const upload = async (m: { id: string; noteKind?: string }) => {
+    const send = vi.fn(async (_message: object) => {})
+    await handlers.handle({ id: '1', type: 'uploadMeeting', body: { meeting: m, ...draft } }, send)
+    await handlers.handle({ id: '2', type: 'uploadAudio', body: { meetingId: m.id, index: 0, of: 1, mime: 'audio/wav', chunk: readFileSync(tinyWav(`${m.id}.wav`)).toString('base64') } }, send)
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
+  }
+  await upload({ ...meeting, noteKind: 'ideation' })
+  expect(store.meeting(meeting.id)).toMatchObject({ noteKind: 'ideation', ideationFramework: expect.any(String) })
+  await upload({ ...meeting, id: 'phone-rec-2', noteKind: 'something-newer' })
+  expect(store.meeting('phone-rec-2')?.noteKind).toBeUndefined()
+})

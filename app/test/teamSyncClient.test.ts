@@ -8,6 +8,7 @@ import { deepLinkIn } from '../src/main/deepLink'
 import { isAuthCallback, parseSseBlock, normalizeServerUrl, type Fetch } from '../src/main/teamSync/client'
 import { createTeamSync, type TeamSync, type TeamSyncDeps } from '../src/main/teamSync/engine'
 import { createTimeTracking } from '../src/main/timeTracking'
+import { createSecretVault } from '../src/main/secretVault'
 import type { TeamEvent, TeamLease } from '../src/shared/types'
 
 // ---------------------------------------------------------------------------------------------
@@ -190,6 +191,27 @@ describe('capability handshake and sign-in', () => {
     const { team, store } = setup({ fetch: server.fetch, deps: { seal: () => { throw new Error('no keychain') } } })
     expect(await team.connectWithToken({ serverUrl: SERVER, token: 'session-token' })).toMatchObject({ connected: false, error: 'no_keychain' })
     expect(store.db.prepare('SELECT count(*) AS n FROM sync_state').get()).toEqual({ n: 0 })
+  })
+
+  it('an ad-hoc copy (local vault) can\'t open a keychain-sealed session without asking: says so, connects again, then keeps it across starts', async () => {
+    const { store, server, team, dir, events } = await connected()
+    team.stop()
+    const vault = createSecretVault({ keyFile: join(dir, 'local-vault.key'), keychain: false, safeStorage: { isEncryptionAvailable: () => { throw new Error('asked the keychain') },
+      encryptString: () => { throw new Error('asked the keychain') }, decryptString: () => { throw new Error('asked the keychain') } } })
+    const next = () => createTeamSync({ store, fetch: server.fetch, seal: vault.seal, open: vault.open, openExternal: () => {}, holderName: () => 'Me', emit: (e) => events.push(e), emitLeases: () => {} })
+    const updated = next()
+    updated.start()
+    expect(updated.status()).toMatchObject({ connected: true, error: 'no_keychain' })
+    expect(await updated.connectWithToken({ serverUrl: SERVER, token: 'session-token-2' })).toMatchObject({ connected: true, orgId: 'org_1', error: null })
+    expect(String((store.db.prepare('SELECT session_sealed FROM sync_state').get() as { session_sealed: string }).session_sealed)).toMatch(/^v1:/)
+    updated.stop()
+    const before = server.requests.length
+    const again = next()
+    again.start()
+    expect(again.status()).toMatchObject({ connected: true, error: null })
+    await again.syncNow()
+    expect(server.requests.slice(before).some((r) => r.headers.authorization === 'Bearer session-token-2')).toBe(true)
+    again.stop()
   })
 
   it('refuses an agent token (mb_pat_) for device sync before any request', async () => {

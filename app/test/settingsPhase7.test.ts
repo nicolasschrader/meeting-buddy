@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canonicalRoute, isAppRoute, settingsRoute, settingsSections } from '../src/shared/routes'
-import { sectionFor, sections } from '../src/renderer/src/settingsSections'
+import { sectionFor, sections, shownSections } from '../src/renderer/src/settingsSections'
 import { DataPage, TasksPage } from '../src/renderer/src/screens/settings/DataPages'
 import { ShortcutsPage } from '../src/renderer/src/screens/settings/ShortcutsPage'
 
@@ -14,12 +14,18 @@ const indexed = (html: string) => [...html.matchAll(INDEXED)].map(m => m[1])
 describe('Settings › the Phase 7 sections', () => {
   it('are sections with their own address and label, after the ones there were', () => {
     expect(settingsSections.slice(-9)).toEqual(['appearance', 'shortcuts', 'calendar', 'tasks', 'ai', 'data', 'analytics', 'trash', 'about'])
-    for (const id of settingsSections) {
+    vi.stubGlobal('window', { yogurt: { capabilities: { calendar: true } } })
+    const visible = shownSections()
+    expect(visible.slice().sort()).toEqual(settingsSections.filter(id => id !== 'connections').sort())
+    for (const id of visible) {
       expect(isAppRoute(settingsRoute(id))).toBe(true)
       expect(sectionFor(id)).toBe(id)
       expect(sections[id].label().trim()).not.toBe('')
     }
-    expect(new Set(settingsSections.map(id => sections[id].label())).size).toBe(settingsSections.length)
+    expect(new Set(visible.map(id => sections[id].label())).size).toBe(visible.length)
+  })
+  it.each(['connections', 'account', 'phone'])('opens %s in General', focus => {
+    expect(sectionFor(focus)).toBe('general')
   })
   it('keeps /trash as an alias of Settings › Trash, and connecting a calendar as a deep link into Calendar', () => {
     expect(canonicalRoute('/trash')).toBe('/settings/trash')

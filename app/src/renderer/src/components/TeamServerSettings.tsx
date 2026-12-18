@@ -22,7 +22,7 @@ export function TeamServerSettings() {
   const change = (request: () => Promise<TeamStatus>) => run(async () => publishStatus(await request()))
   if (!api) return null
   return <>
-    <h2 className="settings-section-heading">Team &amp; Server</h2>
+    <h2 className="settings-section-heading" data-settings-keywords="Team Server">Team &amp; Server</h2>
     <fieldset className="settings-group team-card" disabled={busy || status?.signingIn}>
       {status?.connected ? <>
         <div className="team-line"><strong>{status.user?.email}</strong><span>{status.serverUrl}</span></div>
@@ -84,7 +84,7 @@ function Tokens() {
   const { busy, error, run } = useTeamAction()
   useEffect(() => { void run(async () => setTokens(await result(api.listTokens()))) }, [api])
   return <>
-    <h2 className="settings-section-heading">Agent Access Tokens</h2>
+    <h2 className="settings-section-heading" data-settings-keywords="Agent Tokens">Agent Access Tokens</h2>
     <fieldset className="settings-group team-card" disabled={busy}>
       {secret ? <>
         <strong>Copy this token now. It won’t be shown again.</strong>

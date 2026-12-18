@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { LegacySecretError } from '../secretVault'
 import type { Store } from '../store'
 import { ready, sodium } from './sodium'
 import { keyPairFromPrivate, generateKeyPair, type KeyPair } from './noise'
@@ -69,12 +70,16 @@ export async function createCompanion(d: CompanionDeps) {
       if (v && typeof v.id === 'string' && typeof v.publicKey === 'string' && typeof v.privateKey === 'string') s = v
     } catch { /* not JSON: made again below */ }
     if (s) {
-      let plain: string
-      // the keychain said no (locked, denied, not ready): keep the file and the pairing, try again next start
-      try { plain = d.open(s.privateKey) } catch (err) { d.log('COMPANION', 'keychain would not open the key', (err as Error).name); return { locked: s.id } }
-      const keys = keyPairFromPrivate(Uint8Array.from(Buffer.from(plain, 'base64')))
-      if (keys.privateKey.length === 32 && Buffer.from(keys.publicKey).toString('base64') === s.publicKey) return { saved: s, keys }
-      d.log('COMPANION', 'identity does not match its key, making a new one')
+      let plain: string | undefined
+      // the keychain said no (locked, denied, not ready): keep the file and the pairing, try again next start. A key the
+      // keychain sealed for an earlier ad-hoc copy is never asked for again (secretVault): a new one, paired again
+      try { plain = d.open(s.privateKey) } catch (err) {
+        if (!(err instanceof LegacySecretError)) { d.log('COMPANION', 'keychain would not open the key', (err as Error).name); return { locked: s.id } }
+        d.log('COMPANION', 'key sealed with the keychain before: making a new one')
+      }
+      const keys = plain === undefined ? undefined : keyPairFromPrivate(Uint8Array.from(Buffer.from(plain, 'base64')))
+      if (keys && keys.privateKey.length === 32 && Buffer.from(keys.publicKey).toString('base64') === s.publicKey) return { saved: s, keys }
+      if (keys) d.log('COMPANION', 'identity does not match its key, making a new one')
     }
     // a new key means the phone has to pair again
     d.store.db.exec('DELETE FROM companion_devices')

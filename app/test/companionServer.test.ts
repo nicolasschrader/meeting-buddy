@@ -11,6 +11,7 @@ import { notesHash } from '../src/main/companion/records'
 import { askSources } from '../src/main/companion/handlers'
 import { createCompanion, type Companion, type CompanionDeps } from '../src/main/companion'
 import { pairAsPhone, raw, session } from './helpers/companionClient'
+import { LegacySecretError } from '../src/main/secretVault'
 
 beforeAll(() => ready())
 
@@ -425,6 +426,23 @@ describe('companion sessions', () => {
     const all = lines.join('\n')
     for (const bad of ['Zebra', 'confidential', 'phone secret', 'Test iPhone', 'Test Mac', Buffer.from(phone.publicKey).toString('base64')]) expect(all).not.toContain(bad)
     expect(all).toContain('COMPANION')
+  })
+
+  it('a key the keychain sealed for an earlier ad-hoc copy is replaced (pair again); a keychain that says no keeps it', async () => {
+    const { c, dir, store } = await paired()
+    const before = JSON.parse(readFileSync(join(dir, 'companion.json'), 'utf8'))
+    await c.stop()
+    const deps = { store, userDataDir: dir, seal: (s: string) => 'sealed:' + s, ask: async () => ({ answer: '', sources: [] }), importRecording: async () => {}, audioFiles: async () => [],
+      deviceName: () => 'Mac', log: () => {}, ops: { notesRewrite: () => {} }, host: '127.0.0.1', advertiser: { publish: () => {}, stop: () => {} } }
+    const denied = await createCompanion({ ...deps, open: () => { throw new Error('denied') } })
+    open.push({ c: denied, dir })
+    expect(denied.status().error).toBe('keychain')
+    expect(JSON.parse(readFileSync(join(dir, 'companion.json'), 'utf8'))).toEqual(before)
+    const legacy = await createCompanion({ ...deps, open: () => { throw new LegacySecretError() } })
+    open.push({ c: legacy, dir })
+    expect(legacy.status().error).not.toBe('keychain')
+    expect(legacy.status().paired).toBeNull()
+    expect(JSON.parse(readFileSync(join(dir, 'companion.json'), 'utf8')).publicKey).not.toBe(before.publicKey)
   })
 
   it('a leftover upload folder is emptied at start', async () => {

@@ -50,6 +50,7 @@ export async function importPhoneRecording(
     state: 'stopped', trashedAt: m.trashedAt, transcriptionPending: true, language: m.language ? languageName(m.language) : null }, m.id)
   // marked as the phone's, so its language is kept when it is transcribed (phoneLanguage)
   d.store.updateMeeting(m.id, { sourceId: summary ? DRAFT + m.id : `phone:${m.id}` })
+  if (m.noteKind === 'ideation') d.store.setNoteKind(m.id, 'ideation')
   if (draft.myNotes.trim() || summary) d.store.setNotes(m.id, { mine: draft.myNotes, ...(summary ? { enhanced: summary } : {}) })
   // one microphone in a room: nobody is named, like an uploaded file
   if (lines.length) d.store.addSegments(lines.map((l) => ({ meetingId: m.id, track: 'them' as const, startMs: l.startMs, endMs: l.endMs, text: l.text.trim(), speaker: AUDIO_SPEAKER })))

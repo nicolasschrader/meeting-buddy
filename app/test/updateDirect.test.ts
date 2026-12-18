@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  BUNDLE_ID, INSTALL_SCRIPT, allowedDownload, checksumMatches, dmgPath, findDirectUpdate, newerVersion, parseGithubRelease, parseServerManifest,
+  BUNDLE_ID, INSTALL_SCRIPT, allowedDownload, installArgs, checksumMatches, dmgPath, findDirectUpdate, newerVersion, parseGithubRelease, parseServerManifest,
   prepareDirectInstall, type DirectInstallDeps, type FetchJson,
 } from '../src/main/updateDirect'
 
@@ -119,7 +120,7 @@ describe('installing directly', () => {
     expect(s.log.at(-1)).toBe(`detach ${join(s.dir, 'mount')}`)
     expect(s.spawned()).toEqual({ script: join(s.dir, 'install.sh'), args: ['4242', '/tmp/mb-update-0.3.130.dmg', s.deps.target, join(s.dir, 'mount'), 'Meeting Buddy.app'] })
     for (const step of ['kill -0 "$PID"', 'kill -TERM "$PID"', 'hdiutil attach', 'ditto "$SRC" "$STAGE"', 'rm -rf "$DEST"', 'mv "$STAGE" "$DEST"', 'xattr -cr "$DEST"',
-      'codesign --force --deep --sign - "$DEST"', 'hdiutil detach "$MNT"', 'rm -f "$DMG"', 'open -n "$DEST"']) expect(INSTALL_SCRIPT).toContain(step)
+      'codesign --force --deep --sign - "$DEST"', 'hdiutil detach "$MNT"', 'rm -f "$DMG"', 'open -a "$DEST" --args --show-window']) expect(INSTALL_SCRIPT).toContain(step)
     // the old app goes only after the new one was copied out of the image
     expect(INSTALL_SCRIPT.indexOf('ditto "$SRC" "$STAGE"')).toBeLessThan(INSTALL_SCRIPT.indexOf('rm -rf "$DEST"'))
     expect(INSTALL_SCRIPT).not.toMatch(/0\.3\.130|Meeting Buddy\.app/)
@@ -145,4 +146,74 @@ describe('installing directly', () => {
     expect(await checksumMatches(f, '0'.repeat(64))).toBe(false)
     expect(await checksumMatches(f, undefined)).toBe(true)
   })
+})
+
+/**
+ * INSTALL_SCRIPT run for real: a throwaway old app, a real .dmg holding the new one (hdiutil), and open, security,
+ * codesign and lsregister stubbed in PATH, so nothing opens, signs or registers anything on this Mac.
+ */
+describe.skipIf(process.platform !== 'darwin')('the install script, run', () => {
+  const stub = (dir: string, name: string, body: string) => { writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 }) }
+  const bundle = (root: string, version: string) => {
+    mkdirSync(join(root, 'Meeting Buddy.app/Contents/Resources'), { recursive: true })
+    // a throwaway id: never com.meetingbuddy.app, no URL schemes
+    writeFileSync(join(root, 'Meeting Buddy.app/Contents/Info.plist'), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.mb-install-test</string><key>CFBundleShortVersionString</key><string>${version}</string></dict></plist>`)
+    writeFileSync(join(root, 'Meeting Buddy.app/Contents/Resources/version.txt'), version)
+  }
+  function run(o: { identity?: string; developerId?: boolean } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'mb-install-run-'))
+    dirs.push(dir)
+    const bin = join(dir, 'bin'), calls = join(dir, 'calls.log')
+    mkdirSync(bin)
+    stub(bin, 'open', `echo "open $*" >> "${calls}"`)
+    stub(bin, 'security', o.identity ? `echo '  1) ${o.identity} "Meeting Buddy Local"'; echo '     1 valid identities found'` : `echo '     0 valid identities found'`)
+    // codesign -dv --verbose=2 answers on stderr, as the real one does
+    stub(bin, 'codesign', `echo "codesign $*" >> "${calls}"${o.developerId ? `; [ "$1" = -dv ] && echo 'Authority=Developer ID Application: Someone (ABCDE12345)' >&2` : ''}`)
+    stub(bin, 'lsregister', `echo "lsregister $*" >> "${calls}"`)
+    const apps = join(dir, 'apps'), src = join(dir, 'src')
+    bundle(apps, '0.3.120')
+    bundle(src, '0.3.121')
+    const dmg = join(dir, 'update.dmg')
+    const made = spawnSync('hdiutil', ['create', '-quiet', '-fs', 'HFS+', '-format', 'UDZO', '-volname', 'MBInstallTest', '-srcfolder', src, dmg], { encoding: 'utf8' })
+    expect(made.status, made.stderr).toBe(0)
+    const scriptDir = join(dir, 'script'), script = join(scriptDir, 'install.sh')
+    mkdirSync(scriptDir)
+    writeFileSync(script, INSTALL_SCRIPT, { mode: 0o700 })
+    const dead = spawnSync('true').pid!
+    const dest = join(apps, 'Meeting Buddy.app'), mount = join(dir, 'mount'), log = join(dir, 'install.log')
+    const r = spawnSync('/bin/bash', [script, ...installArgs({ pid: dead, dmg, target: dest, mount, app: '/Volumes/x/Meeting Buddy.app' })], {
+      encoding: 'utf8', timeout: 50_000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, MB_UPDATE_LOG: log, MB_LSREGISTER: join(bin, 'lsregister') } })
+    return { r, dir, dest, dmg, mount, script, scriptDir, calls: readFileSync(calls, 'utf8'), log: readFileSync(log, 'utf8') }
+  }
+
+  it('replaces the old app with the image\'s, cleans up, signs ad-hoc without an identity and opens it in front', () => {
+    const s = run()
+    expect(s.r.status, s.log).toBe(0)
+    expect(readFileSync(join(s.dest, 'Contents/Resources/version.txt'), 'utf8')).toBe('0.3.121')
+    expect(existsSync(`${s.dest}.mb-update-new`)).toBe(false)
+    for (const gone of [s.dmg, s.mount, s.script, s.scriptDir]) expect(existsSync(gone), gone).toBe(false)
+    expect(s.log).toContain('installed')
+    expect(s.calls.split('\n').filter(Boolean)).toEqual([
+      `codesign -dv --verbose=2 ${s.dest}`,
+      `codesign --force --deep --sign - ${s.dest}`,
+      `lsregister -f ${s.dest}`,
+      `open -a ${s.dest} --args --show-window`,
+    ])
+  }, 60_000)
+
+  it('signs with a stable identity on this Mac when there is one', () => {
+    const s = run({ identity: 'ABCDEF0123456789ABCDEF0123456789ABCDEF01' })
+    expect(s.r.status, s.log).toBe(0)
+    expect(s.calls).toContain(`codesign --force --deep --sign ABCDEF0123456789ABCDEF0123456789ABCDEF01 ${s.dest}`)
+    expect(s.calls).not.toContain('--sign -')
+    expect(s.calls.trim().split('\n').at(-1)).toBe(`open -a ${s.dest} --args --show-window`)
+  }, 60_000)
+
+  it('keeps a Developer ID signature the new version came with', () => {
+    const s = run({ developerId: true, identity: 'ABCDEF0123456789ABCDEF0123456789ABCDEF01' })
+    expect(s.r.status, s.log).toBe(0)
+    expect(s.log).toContain('keeping its Developer ID signature')
+    expect(s.calls).not.toContain('--force')
+    expect(s.calls.trim().split('\n').at(-1)).toBe(`open -a ${s.dest} --args --show-window`)
+  }, 60_000)
 })

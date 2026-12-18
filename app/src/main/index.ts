@@ -142,6 +142,7 @@ import { agentMdFor, hookBuddy, templateForMeeting } from './buddyIpc'
 import { appEvents } from './events'
 import { createWebhooks } from './webhooks'
 import { createQuietStart } from './quietStart'
+import { createSecretVault, LegacySecretError, stableSignature, VAULT_PREFIX } from './secretVault'
 import { startArgs, startReason, type StartReason } from './startReason'
 import { quitCalledOff, quitting, recordingQuitGuard, started as startedAfterQuit } from './quitByUser'
 import { deleteRecording } from './deleteRecording'
@@ -965,8 +966,15 @@ app.whenReady().then(() => {
   // Windows and Linux: the calendar is a pasted private calendar address, kept sealed with the system keychain
   // a Mac: the same links, next to its own calendars (Settings → Calendars → Add a calendar link)
   // no keychain (Linux without a secret service): scrambled, not encrypted, so a secret isn't readable at a glance
-  const sealSecret = (plain: string) => (safeStorage.isEncryptionAvailable() ? `k:${safeStorage.encryptString(plain).toString('base64')}` : `b:${Buffer.from(plain).toString('base64')}`)
-  const openSecret = (sealed: string) => (sealed.startsWith('k:') ? safeStorage.decryptString(Buffer.from(sealed.slice(2), 'base64'))
+  // every secret goes through secretVault: the keychain on a stably signed Mac, Windows and Linux; an ad-hoc Mac copy
+  // seals with a local key instead and never asks the keychain, so no update asks for the password or drops a sign-in
+  const vault = createSecretVault({ keyFile: join(userDataDir(), 'local-vault.key'), safeStorage,
+    keychain: process.platform !== 'darwin' || (app.isPackaged && !isFake() && stableSignature(process.execPath)) })
+  console.info('APP', `secrets sealed with=${vault.mode}`)
+  const sealSecret = (plain: string) => (vault.mode === 'local' ? vault.seal(plain)
+    : safeStorage.isEncryptionAvailable() ? `k:${safeStorage.encryptString(plain).toString('base64')}` : `b:${Buffer.from(plain).toString('base64')}`)
+  const openSecret = (sealed: string) => (sealed.startsWith(VAULT_PREFIX) ? vault.open(sealed)
+    : sealed.startsWith('k:') ? (vault.mode === 'local' ? (() => { throw new LegacySecretError() })() : safeStorage.decryptString(Buffer.from(sealed.slice(2), 'base64')))
     : sealed.startsWith('b:') ? Buffer.from(sealed.slice(2), 'base64').toString() : sealed.replace(/^p:/, ''))
   const calendarLinks = caps.calendar ? createCalendarLinks({
     file: join(userDataDir(), 'settings.json'), get: getCalendar, seal: sealSecret, open: openSecret,
@@ -1029,11 +1037,10 @@ app.whenReady().then(() => {
   const settingsFile = join(userDataDir(), 'settings.json')
   initMeetings(store, () => loadSettings(settingsFile))
   // Google Calendar over OAuth, next to the Mac's calendars and the links; nothing is requested until the person connects
-  // tokens only ever under the system keychain: without one (Linux with no secret service) Google is not connected
-  const googleKeychain = () => safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
+  // tokens sealed by secretVault (above): none on Linux without a secret service, so Google is not connected there
   const googleCalendar = createGoogleCalendar({ db: store.db, store, settingsFile, openExternal: (url) => shell.openExternal(url),
-    seal: (plain) => { if (!googleKeychain()) throw new Error('No system keychain to keep the Google Calendar sign-in in.'); return safeStorage.encryptString(plain).toString('base64') },
-    open: (sealed) => { if (!googleKeychain()) throw new Error('no keychain'); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) },
+    seal: (plain) => { try { return vault.seal(plain) } catch { throw new Error('No system keychain to keep the Google Calendar sign-in in.') } },
+    open: (sealed) => vault.open(sealed),
     envClientId: process.env.GOOGLE_CALENDAR_CLIENT_ID, tasksChanged: () => tasksTouched(),
     eventsChanged: () => { refreshCalendarConsumers(); win?.webContents.send('calendar:changed') },
     notify: (s) => { if (win && !win.isDestroyed()) win.webContents.send('google-calendar:changed', s) } })
@@ -1569,10 +1576,9 @@ app.whenReady().then(() => {
   hookAutoExport({ settingsFile, indexFile: join(userDataDir(), 'auto-export.json'), store, window: () => win, audio: recordingFiles,
     credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
   // team sync with a Meeting Buddy server (teamSync/): nothing at all happens until the person connects one. The session
-  // token only ever under the system keychain; meetings stay private unless shared one by one
+  // token only ever sealed (secretVault, as Google's); meetings stay private unless shared one by one
   const teamSync = createTeamSync({ store, openExternal: (url) => shell.openExternal(url), holderName: me,
-    seal: (plain) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.encryptString(plain).toString('base64') },
-    open: (sealed) => { if (!strictKeychain()) throw new Error('no keychain'); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) },
+    seal: (plain) => vault.seal(plain), open: (sealed) => vault.open(sealed),
     localChanged: ({ meetings, tasks, time }) => { if (meetings) win?.webContents.send('meetings:changed'); if (tasks) tasksTouched(); if (time) win?.webContents.send('time:changed') },
     emit: (e) => { if (win && !win.isDestroyed()) win.webContents.send('team:changed', e) },
     emitLeases: (l) => { if (win && !win.isDestroyed()) win.webContents.send('team:lease-changed', l) },
@@ -1906,7 +1912,7 @@ app.whenReady().then(() => {
   const meetingsChanged = () => { win?.webContents.send('meetings:changed'); win?.webContents.send('folders:changed') }
   const companionOn = companionWanted(process.env, isFake())
   // Linux without a secret service: the key is only scrambled on disk (the file is the person's own, mode 600)
-  if (companionOn && !safeStorage.isEncryptionAvailable()) console.warn('COMPANION key not sealed: no system keychain')
+  if (companionOn && vault.mode === 'keychain' && !safeStorage.isEncryptionAvailable()) console.warn('COMPANION key not sealed: no system keychain')
   const companionReady = !companionOn ? Promise.resolve(undefined) : createCompanion({
     store, userDataDir: userDataDir(), seal: sealSecret, open: openSecret, appVersion: app.getVersion(),
     deviceName: companionDeviceName, recording: () => !!activeMeeting(),
@@ -2063,7 +2069,9 @@ app.whenReady().then(() => {
   ipcMain.handle('nav:take-ask', () => { const pending = pendingAsk; pendingAsk = false; return pending })
   // opened at login: just the menu bar, until a call or a click
   // opened by an AI app's yogurt-mcp: the same, so no window jumps in front of it, and no call watching either (#147)
-  if (quietStart!.window()) createWindow()
+  // the person's own start or an update's: brought to the front (shown, focused, the app activated) once it has painted,
+  // since a copy started from a script (the direct updater's open) otherwise came up behind the active app
+  if (quietStart!.window()) { createWindow(); showMain() }
   // after the window: an address that came with the start opens in it, not in a second one. Windows and Linux pass it as an argument
   const launchLink = deepLinkIn(process.argv)
   if (launchLink) receiveLink(launchLink)
