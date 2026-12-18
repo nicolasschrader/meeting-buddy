@@ -55,13 +55,20 @@ export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailVi
           <Menu.Portal>
             <Menu.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={12} className="ask-menu-positioner">
               <Menu.Popup className="menu-entry ask-actions-menu buddy-menu rail-view-menu" aria-label={t('Lists')}>
-                {VIEWS.filter(v => v !== 'unscheduled' || route === '/calendar').map(v => {
-                  const Icon = viewIcons[v]
-                  return <Menu.Item key={v} data-testid={`rail-view-${v}`} onClick={() => pick(v)}>
-                    <Icon size={16} aria-hidden="true" />{viewLabel(v)}
-                    {v === view && <Check size={14} aria-hidden="true" className="ms-auto" />}
-                  </Menu.Item>
-                })}
+                {([
+                  [t('Views'), ['inbox', 'upcoming', 'overdue', 'unscheduled']],
+                  [t('Time'), ['today']],
+                  [t('Assistant'), ['ai']],
+                ] as const).map(([label, views]) => <Menu.Group key={label}>
+                  <Menu.GroupLabel className="rail-group-label">{label}</Menu.GroupLabel>
+                  {views.filter(v => v !== 'unscheduled' || route === '/calendar').map(v => {
+                    const Icon = viewIcons[v]
+                    return <Menu.Item key={v} data-testid={`rail-view-${v}`} onClick={() => pick(v)}>
+                      <Icon size={16} aria-hidden="true" />{viewLabel(v)}
+                      {v === view && <Check size={14} aria-hidden="true" className="ms-auto" />}
+                    </Menu.Item>
+                  })}
+                </Menu.Group>)}
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>

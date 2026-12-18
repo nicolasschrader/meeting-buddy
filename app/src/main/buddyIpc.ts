@@ -12,7 +12,7 @@ import { isId, text } from './ipcArgs'
 import { openDraft, otterStatus } from './otterConnector'
 import { loadSettings, updateSettings } from './settings'
 import type { Store } from './store'
-import { cleanBlock, createReminder, draftEmail, noonOf, scheduleTask, taskDispatchPayload, todayBrief, unscheduleTask, type BlockMirror, type ScriptRunner } from './tasks'
+import { cleanBlock, createReminder, draftEmail, moveTasksToToday, noonOf, scheduleTask, taskDispatchPayload, todayBrief, unscheduleTask, type BlockMirror, type ScriptRunner } from './tasks'
 import { isWebhookUrl, type Webhooks } from './webhooks'
 import { randomUUID } from 'node:crypto'
 import { MAX_SUBTASKS, cleanSubtasks, isTaskUrgency } from '../shared/structuredTask'
@@ -179,6 +179,12 @@ export function hookBuddy(d: {
   ipcMain.handle('tasks:move-to-day', (_e, ids: unknown, dayKey: unknown) => {
     if (!Array.isArray(ids) || typeof dayKey !== 'string' || noonOf(dayKey) === undefined) return 0
     const moved = store.moveTasksToDay(ids.filter(isId).slice(0, 500), dayKey)
+    if (moved) tasksChanged()
+    return moved
+  })
+  ipcMain.handle('tasks:move-to-today', (_e, ids: unknown) => {
+    if (!Array.isArray(ids)) return 0
+    const moved = moveTasksToToday(store, ids.filter(isId).slice(0, 500))
     if (moved) tasksChanged()
     return moved
   })

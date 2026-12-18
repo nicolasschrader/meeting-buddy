@@ -725,3 +725,8 @@ export const MapPin = icon('MapPin', [
   ['path', { d: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z', key: 'outline' }],
   ['circle', { cx: 12, cy: 10, r: 2.75, key: 'center' }],
 ])
+
+export const Cloud = icon('Cloud', [['path', { key: 'cloud', d: 'M6 19a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 10a4.5 4.5 0 0 1-.5 9Z' }]])
+export const FreeTime = icon('FreeTime', [['circle', { key: 'ring', cx: 12, cy: 12, r: 9, strokeDasharray: '2 3.14' }]])
+export const MoveRight = icon('MoveRight', [['path', { key: 'arrow', d: 'M4 12h16m-6-6 6 6-6 6' }]])
+export const Navigation = icon('Navigation', [['path', { key: 'pointer', d: 'm3 11 18-8-8 18-2-8Z' }]])

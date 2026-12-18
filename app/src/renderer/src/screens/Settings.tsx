@@ -252,6 +252,19 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               <p id="settings-theme-label" data-settings-keywords={[t('Light theme'), t('Dark theme'), t('Dark mode')].join(' ')} className="settings-label settings-row-copy">{t('Theme')}</p>
               <ThemeSwitch value={prefs?.theme ?? 'system'} disabled={!prefs || general.busy('settings-theme-retry')} onChange={theme} />
             </div>
+            <label className="settings-row">
+              <span className="settings-label settings-row-copy">{t('Weather city')}</span>
+              <input key={prefs?.weatherCity} className="wave-select weather-city" placeholder="Berlin" maxLength={100} disabled={!prefs || general.busy('weather-city')}
+                defaultValue={prefs?.weatherCity} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                onBlur={e => {
+                  const city = e.currentTarget.value.trim()
+                  if (city !== prefs?.weatherCity) void general.save(async () => {
+                    await window.yogurt.settings.setWeatherCity(city)
+                    window.dispatchEvent(new Event('weather-city-change'))
+                    setPrefs(p => p && { ...p, weatherCity: city })
+                  }, 'weather-city')
+                }} />
+            </label>
             {onMac() ? <div className="settings-row">
               <label htmlFor="settings-visibility" className="settings-label settings-row-copy truncate">{t('Show Yogurt in')}</label>
               <span className="settings-select-wrap">

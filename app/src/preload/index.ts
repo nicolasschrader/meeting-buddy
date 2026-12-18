@@ -366,6 +366,7 @@ const api: YogurtApi = {
     setTheme: (v) => ipcRenderer.invoke('settings:theme', v),
     setShowInMenuBar: (on) => ipcRenderer.invoke('settings:menu-bar', on),
     setShowNextMeeting: (on) => ipcRenderer.invoke('settings:next-meeting', on),
+    setWeatherCity: (city) => ipcRenderer.invoke('settings:weather-city', city),
     setRecordingIndicator: (value) => ipcRenderer.invoke('settings:recording-indicator', value),
     onNotchAvailable: (cb) => {
       const on = (_e: unknown, available: boolean) => cb(available)
@@ -518,6 +519,7 @@ const api: YogurtApi = {
     toggle: (taskId, done, written) => ipcRenderer.invoke('tasks:toggle', taskId, done, written),
     update: (taskId, patch) => ipcRenderer.invoke('tasks:update', taskId, patch),
     moveToDay: (taskIds, dayKey) => ipcRenderer.invoke('tasks:move-to-day', taskIds, dayKey),
+    moveToToday: (taskIds) => ipcRenderer.invoke('tasks:move-to-today', taskIds),
     create: (input) => ipcRenderer.invoke('tasks:create', input),
     delete: (taskId) => ipcRenderer.invoke('tasks:delete', taskId),
     createReminder: (taskId) => ipcRenderer.invoke('tasks:create-reminder', taskId),
@@ -552,6 +554,9 @@ const api: YogurtApi = {
     delete: (entryId) => ipcRenderer.invoke('time:delete', entryId),
     exportCsv: (range) => ipcRenderer.invoke('time:export-csv', range),
     onChange: (cb) => { const on = () => cb(); ipcRenderer.on('time:changed', on); return () => { ipcRenderer.removeListener('time:changed', on) } },
+  },
+  weather: {
+    current: () => ipcRenderer.invoke('weather:current'),
   },
   googleCalendar: {
     status: () => ipcRenderer.invoke('google-calendar:status'),

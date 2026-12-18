@@ -1,12 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { calendars, parseEvents, setCalendarSelection, setGoogleCalendarSource, setHelper, upcoming } from '../src/main/calendar'
+import { calendars, eventMeta, parseEvents, setCalendarSelection, setGoogleCalendarSource, setHelper, upcoming } from '../src/main/calendar'
 import { applyTaskBlocks, createGoogleCalendar } from '../src/main/googleCalendar'
 import { authorizeUrl, callbackOf, challengeOf, connectGoogle, pkcePair, refreshGoogle, SCOPE_READ, SCOPE_WRITE, TOKEN_URL } from '../src/main/googleCalendar/oauth'
-import { cachedEvents, syncCalendar, TASK_PROPERTY } from '../src/main/googleCalendar/sync'
+import { cachedEvents, googleCalendarTables, syncCalendar, TASK_PROPERTY } from '../src/main/googleCalendar/sync'
 import { loadSettings, updateSettings } from '../src/main/settings'
+import { resolvePeople } from '../src/main/people'
 import { openStore, type Store } from '../src/main/store'
 import { cleanBlock, scheduleTask } from '../src/main/tasks'
 
@@ -214,6 +216,61 @@ describe('incremental sync', () => {
     expect(reads.slice(1).every((r) => r.url.searchParams.has('timeMin'))).toBe(true)
     expect((store.db.prepare('SELECT event_id FROM google_calendar_events ORDER BY event_id').all() as Array<{ event_id: string }>).map((r) => r.event_id)).toEqual(['off', meeting.id])
     expect((store.db.prepare('SELECT sync_token FROM google_calendar_state').get() as { sync_token: string }).sync_token).toMatch(/^v\d+$/)
+  })
+})
+
+describe('answers to invites', () => {
+  const day = [Date.parse('2026-12-16T00:00:00Z'), Date.parse('2026-12-17T00:00:00Z')] as const
+  const at = (h: number) => ({ dateTime: `2026-12-16T${String(h).padStart(2, '0')}:00:00Z` })
+  const mine = { id: 'own', status: 'confirmed', summary: 'Planning', iCalUID: 'own@google.com', start: at(9), end: at(10), organizer: { email: CAL, self: true },
+    attendees: [{ email: CAL, self: true, organizer: true, responseStatus: 'accepted' }, { email: 'Ann@Acme.com', displayName: 'Ann', responseStatus: 'accepted' },
+      { email: 'bo@acme.com', displayName: 'Bo', responseStatus: 'declined' }, { email: 'cy@acme.com', displayName: 'Cy', responseStatus: 'needsAction' },
+      { email: 'dee@acme.com', displayName: 'Dee', responseStatus: 'maybe' }, { email: 'room@acme.com', displayName: 'Huddle', resource: true, responseStatus: 'accepted' }] }
+  const theirs = { id: 'their', status: 'confirmed', summary: 'Review', iCalUID: 'their@google.com', start: at(11), end: at(12), organizer: { email: 'eve@acme.com' },
+    attendees: [{ email: CAL, self: true, responseStatus: 'tentative' }, { email: 'eve@acme.com', displayName: 'Eve', organizer: true, responseStatus: 'accepted' }] }
+
+  async function connected() {
+    const s = setup()
+    for (const e of [mine, theirs]) { s.g.events.set(e.id, e); s.g.touch(e.id) }
+    s.google.configure({ clientId: 'cid' })
+    await s.google.connect({ write: true })
+    return s
+  }
+
+  it('keeps each invitee\'s answer, who organises it and the person\'s own answer, on every calendar surface', async () => {
+    const { google, store } = await connected()
+    const [own, other] = parseEvents(await google.source.events(...day))
+    // as calendar.day and calendar.range give it: names resolved from People first
+    expect(eventMeta({ ...own, attendees: resolvePeople(store.db, own.attendees) }).attendees.map((p) => p.status)).toEqual(['accepted', 'declined', 'needsAction', undefined])
+    expect(eventMeta(own)).toMatchObject({ selfStatus: 'accepted', isOrganizer: true, attendees: [
+      { name: 'Ann', email: 'Ann@Acme.com', status: 'accepted' }, { name: 'Bo', email: 'bo@acme.com', status: 'declined' },
+      { name: 'Cy', email: 'cy@acme.com', status: 'needsAction' }, { name: 'Dee', email: 'dee@acme.com' }] })
+    // an answer Google doesn't define is left out, never guessed
+    expect(eventMeta(own).attendees[3]).not.toHaveProperty('status')
+    expect(eventMeta(other)).toMatchObject({ selfStatus: 'tentative', attendees: [{ name: 'Eve', email: 'eve@acme.com', status: 'accepted', organizer: true }] })
+    expect(eventMeta(other)).not.toHaveProperty('isOrganizer')
+  })
+
+  it('a meeting made from the event keeps only names and addresses', async () => {
+    const { google } = await connected()
+    const [, other] = parseEvents(await google.source.events(...day))
+    expect(other.attendees).toEqual([{ name: 'Eve', email: 'eve@acme.com' }])
+  })
+
+  it('a copy kept before answers were read gets the columns and is read whole again on the next sync', () => {
+    const db = new DatabaseSync(':memory:')
+    cleanup.push(() => db.close())
+    googleCalendarTables(db)
+    db.exec('ALTER TABLE google_calendar_events DROP COLUMN self_status; ALTER TABLE google_calendar_events DROP COLUMN is_organizer')
+    db.prepare("INSERT INTO google_calendar_state (calendar_id, summary, sync_token) VALUES (?, 'Me', 'v9')").run(CAL)
+    googleCalendarTables(db)
+    const cols = (db.prepare('PRAGMA table_info(google_calendar_events)').all() as Array<{ name: string }>).map((c) => c.name)
+    expect(cols).toEqual(expect.arrayContaining(['self_status', 'is_organizer']))
+    expect(db.prepare('SELECT sync_token FROM google_calendar_state').get()).toEqual({ sync_token: null })
+    // once there, a restart keeps the token
+    db.prepare("UPDATE google_calendar_state SET sync_token = 'v10'").run()
+    googleCalendarTables(db)
+    expect(db.prepare('SELECT sync_token FROM google_calendar_state').get()).toEqual({ sync_token: 'v10' })
   })
 })
 

@@ -25,6 +25,12 @@ export function googleCalendarTables(db: DatabaseSync) {
       task_id TEXT, updated_at INTEGER, PRIMARY KEY (calendar_id, event_id));
     CREATE INDEX IF NOT EXISTS google_calendar_events_start ON google_calendar_events(start_at);
     CREATE INDEX IF NOT EXISTS google_calendar_events_task ON google_calendar_events(task_id) WHERE task_id IS NOT NULL;`)
+  const cols = (db.prepare('PRAGMA table_info(google_calendar_events)').all() as Array<{ name: string }>).map((c) => c.name)
+  if (!cols.includes('self_status')) {
+    db.exec('ALTER TABLE google_calendar_events ADD COLUMN self_status TEXT; ALTER TABLE google_calendar_events ADD COLUMN is_organizer INTEGER NOT NULL DEFAULT 0;')
+    // rows read before kept no answers to invites: each calendar is read whole again on its next sync
+    db.exec('UPDATE google_calendar_state SET sync_token = NULL')
+  }
 }
 
 /** a request to the Calendar API with the token added; path from /calendar/v3 */
@@ -35,7 +41,8 @@ export class GoogleApiError extends Error { constructor(readonly status: number,
 type GTime = { dateTime?: string; date?: string; timeZone?: string }
 export type GEvent = { id: string; status?: string; summary?: string; iCalUID?: string; recurringEventId?: string; originalStartTime?: GTime
   start?: GTime; end?: GTime; transparency?: string; hangoutLink?: string; location?: string; description?: string; updated?: string
-  attendees?: Array<{ email?: string; displayName?: string; self?: boolean; responseStatus?: string; resource?: boolean }>
+  attendees?: Array<{ email?: string; displayName?: string; self?: boolean; organizer?: boolean; responseStatus?: string; resource?: boolean }>
+  organizer?: { email?: string; displayName?: string; self?: boolean }
   conferenceData?: { entryPoints?: Array<{ entryPointType?: string; uri?: string }> }
   extendedProperties?: { private?: Record<string, string> } }
 
@@ -87,6 +94,7 @@ export async function syncCalendarList(db: DatabaseSync, api: CalendarApi): Prom
 }
 
 const CALL = /https?:\/\/[^\s<>"')]+/i
+const rsvpOf = (v: string | undefined) => (v === 'accepted' || v === 'declined' || v === 'tentative' || v === 'needsAction' ? v : undefined)
 /** a meeting room or the room's conferencing system, invited as a resource: never one of the people */
 export const isRoomAttendee = (a: { email?: string; displayName?: string; resource?: boolean }) =>
   a.resource === true || roomAttendee(a.displayName ?? null, a.email ?? null)
@@ -95,12 +103,14 @@ function rowOf(calendarId: string, e: GEvent) {
   if (!start || !end) return undefined
   const self = e.attendees?.find((a) => a.self)
   const video = e.hangoutLink ?? e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri ?? null
-  const attendees = (e.attendees ?? []).filter((a) => !a.self && !isRoomAttendee(a) && (a.email || a.displayName)).map((a) => ({ name: a.displayName ?? a.email ?? null, email: a.email ?? null }))
+  const attendees = (e.attendees ?? []).filter((a) => !a.self && !isRoomAttendee(a) && (a.email || a.displayName)).map((a) => ({ name: a.displayName ?? a.email ?? null, email: a.email ?? null,
+    ...(rsvpOf(a.responseStatus) ? { status: rsvpOf(a.responseStatus) } : {}), ...(a.organizer ? { organizer: true } : {}) }))
   const original = timeOf(e.originalStartTime)
   return { calendarId, eventId: e.id, icalUid: e.iCalUID ?? null, recurringEventId: e.recurringEventId ?? null, recurrenceStartUtc: original?.at ?? null,
     title: e.summary ?? '', start: start.at, end: end.at, allDay: start.allDay, transparency: e.transparency ?? null, attendees: JSON.stringify(attendees),
     url: video ?? (CALL.exec(e.location ?? '')?.[0] ?? null), location: e.location ?? null, description: e.description?.slice(0, 20_000) ?? null,
     me: self?.email ?? null, declined: self?.responseStatus === 'declined' ? 1 : 0, taskId: e.extendedProperties?.private?.[TASK_PROPERTY] ?? null,
+    selfStatus: rsvpOf(self?.responseStatus) ?? null, isOrganizer: e.organizer?.self === true || self?.organizer === true ? 1 : 0,
     updated: e.updated ? Date.parse(e.updated) || null : null }
 }
 
@@ -144,7 +154,7 @@ async function readCalendar(db: DatabaseSync, api: CalendarApi, calendarId: stri
     if (wipe) db.prepare('DELETE FROM google_calendar_events WHERE calendar_id = ?').run(calendarId)
     const gone = db.prepare('DELETE FROM google_calendar_events WHERE calendar_id = ? AND event_id = ? RETURNING task_id')
     const up = db.prepare(`INSERT OR REPLACE INTO google_calendar_events (calendar_id, event_id, ical_uid, recurring_event_id, recurrence_start_utc, title, start_at, end_at,
-      all_day, transparency, attendees, url, location, description, me, declined, task_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      all_day, transparency, attendees, url, location, description, me, declined, task_id, updated_at, self_status, is_organizer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     for (const e of events) {
       const row = e.status === 'cancelled' ? undefined : rowOf(calendarId, e)
       if (!row) {
@@ -156,7 +166,7 @@ async function readCalendar(db: DatabaseSync, api: CalendarApi, calendarId: stri
         continue
       }
       up.run(row.calendarId, row.eventId, row.icalUid, row.recurringEventId, row.recurrenceStartUtc, row.title, row.start, row.end, row.allDay ? 1 : 0,
-        row.transparency, row.attendees, row.url, row.location, row.description, row.me, row.declined, row.taskId, row.updated)
+        row.transparency, row.attendees, row.url, row.location, row.description, row.me, row.declined, row.taskId, row.updated, row.selfStatus, row.isOrganizer)
       changed++
       if (row.taskId) blocks.push({ taskId: row.taskId, eventId: e.id, calendarId, block: { start: row.start, end: row.end, ...(e.start?.timeZone ? { tz: e.start.timeZone } : {}) } })
     }
@@ -209,9 +219,9 @@ export async function upsertTaskBlock(db: DatabaseSync, api: CalendarApi, calend
 function keepSaved(db: DatabaseSync, calendarId: string, saved: GEvent) {
   const row = rowOf(calendarId, saved)
   if (row) db.prepare(`INSERT OR REPLACE INTO google_calendar_events (calendar_id, event_id, ical_uid, recurring_event_id, recurrence_start_utc, title, start_at, end_at,
-      all_day, transparency, attendees, url, location, description, me, declined, task_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      all_day, transparency, attendees, url, location, description, me, declined, task_id, updated_at, self_status, is_organizer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(row.calendarId, row.eventId, row.icalUid, row.recurringEventId, row.recurrenceStartUtc, row.title, row.start, row.end, row.allDay ? 1 : 0,
-      row.transparency, row.attendees, row.url, row.location, row.description, row.me, row.declined, row.taskId, row.updated)
+      row.transparency, row.attendees, row.url, row.location, row.description, row.me, row.declined, row.taskId, row.updated, row.selfStatus, row.isOrganizer)
 }
 
 /** what the window may change of an event (times in ms); left out: kept as it is */
@@ -272,6 +282,7 @@ export function cachedEvents(db: DatabaseSync, fromMs: number, toMs: number, hid
       start: new Date(Number(r.start_at)).toISOString(), end: new Date(Number(r.end_at)).toISOString(), attendees, url: r.url, location: r.location, notes: r.description,
       calendarId: localCalendarId(String(r.calendar_id)), calendar: String(r.summary), calendarSource: 'Google', me: r.me,
       ...(Number(r.declined) === 1 ? { declined: true } : {}),
+      ...(r.self_status == null ? {} : { selfStatus: String(r.self_status) }), ...(Number(r.is_organizer) === 1 ? { isOrganizer: true } : {}),
       ...(r.ical_uid == null ? {} : { icalUid: String(r.ical_uid) }), ...(r.recurrence_start_utc == null ? {} : { recurrenceStartUtc: Number(r.recurrence_start_utc) }),
       ...(r.task_id == null ? {} : { taskId: String(r.task_id) }),
       // the person may change it here: connected with write access, on a calendar of theirs or one they may write to

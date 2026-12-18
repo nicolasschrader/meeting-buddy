@@ -120,6 +120,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   taskViews?: import('../shared/taskViews').SavedTaskView[]
   /** Hide events without a call link; off unless enabled. */
   hideEventsWithoutCallLink?: boolean
+  /** the city Today shows the weather of (weather.ts, Open-Meteo); empty or left out: no weather, nothing asked */
+  weatherCity?: string
   /** names, products and acronyms to spell right in transcripts and notes (shared/jargon.ts) */
   jargon?: string[]
   /** Settings → Dictation: off until turned on; the shortcut as an Electron accelerator (shared/dictation.ts) */
@@ -201,6 +203,8 @@ export const keepsRecording = (s: Settings, endedAt: number | null): boolean =>
   s.keepRecordings !== false || typeof s.recordingsOffAt !== 'number' || !Number.isFinite(s.recordingsOffAt) || endedAt == null || endedAt <= s.recordingsOffAt
 
 export const autoUpdateOn = (s: Settings): boolean => s.autoUpdate !== false
+/** the weather's city as typed, at most 100 characters; '' when none */
+export const weatherCitySetting = (s: Settings): string => (typeof s.weatherCity === 'string' ? s.weatherCity.trim().slice(0, 100) : '')
 
 /** which sidebar pages show: the person's choices over the defaults */
 export const sidebarVisibilitySetting = (s: Settings): SidebarVisibility => sidebarVisibilityOf(s.visibleSidebarItems)

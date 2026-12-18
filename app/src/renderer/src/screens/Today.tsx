@@ -1,3 +1,7 @@
+import { computeDayTimeStats } from '../../../shared/dayTimeStats'
+import { isAllDay } from '../../../shared/calendarLayout'
+import type { WeatherNow } from '../../../shared/types'
+import { Cloud, Sun, Clock, FreeTime, Navigation, LineTasks } from '../components/Icons'
 import { parsePerson } from '../components/People'
 import { usePeek } from '../peek'
 import { searchPersonKey, uniqueSearchPeople } from '../../../shared/searchPeople'
@@ -98,6 +102,20 @@ export function Today({ go }: { go: (route: string) => void }) {
 
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer) }, [])
+  const [weather, setWeather] = useState<WeatherNow | null>(null)
+  useEffect(() => {
+    let active = true
+    let request = 0
+    const refresh = async () => {
+      const current = ++request
+      const result = await window.yogurt.weather.current().catch(() => null)
+      if (active && current === request) setWeather(result)
+    }
+    window.addEventListener('weather-city-change', refresh)
+    refresh()
+    const timer = setInterval(refresh, 30 * 60_000)
+    return () => { active = false; clearInterval(timer); window.removeEventListener('weather-city-change', refresh) }
+  }, [todayKey])
   const [recordingId, setRecordingId] = useState<string | null>(null)
   useEffect(() => {
     let active = true, updated = false
@@ -198,7 +216,7 @@ export function Today({ go }: { go: (route: string) => void }) {
 
       <p className="buddy-summary" data-testid="today-summary" data-loading={!brief} aria-live="polite">
         {!brief ? (failed ? t("Yogurt couldn't read this day.") : slow ? t('Reading your day…') : '\u00a0') : <>
-          {tx('On {day} you have {meetings} and {tasks}.', {
+          {isToday ? <DaySummary brief={brief} now={now} start={date.getTime()} tasks={openCount} weather={weather} /> : tx('On {day} you have {meetings} and {tasks}.', {
             day: loaded?.weekday ?? weekday,
             meetings: <span className="buddy-chip buddy-tint" data-hue="blue" data-testid="today-count-meetings">{t('{count} meetings', { count: items.length })}</span>,
             tasks: <span className="buddy-chip buddy-tint" data-hue="amber" data-testid="today-count-tasks">{t('{count} open tasks', { count: openCount })}</span>,
@@ -381,4 +399,23 @@ function Dock({ reduced, recordingId, go, record }: { reduced: boolean; recordin
       </button>
     </m.div>
   </div>
+}
+
+function DaySummary({ brief, now, start, tasks, weather }: { brief: TodayBrief; now: number; start: number; tasks: number; weather: WeatherNow | null }) {
+  const hour = new Date(now).getHours()
+  const greeting = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening')
+  const events = brief.events.filter(event => event.selfStatus !== 'declined')
+  const stats = computeDayTimeStats(events.filter(event => !isAllDay(event)), start, now)
+  const duration = (minutes: number) => t('{hours} h {minutes} min', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+  const WeatherIcon = weather?.condition === 'clear' ? Sun : Cloud
+  return <>{tx('{greeting}, you have {events} and {tasks} with {booked} and {free}', {
+    greeting: <strong>{greeting}</strong>,
+    events: <span className="buddy-chip coral" data-testid="today-count-meetings"><CalendarDays size={14} />{t('{count} events', { count: events.length })}</span>,
+    tasks: <span className="buddy-chip neutral" data-testid="today-count-tasks"><LineTasks size={14} />{t('{count} tasks', { count: tasks })}</span>,
+    booked: <span className="buddy-chip coral"><Clock size={14} />{t('{duration} booked', { duration: duration(stats.bookedMinutes) })}</span>,
+    free: <span className="buddy-chip neutral"><FreeTime size={14} />{t('{duration} free until {end}', { duration: duration(stats.freeMinutesUntilEnd), end: stats.workdayEndHour + ':00' })}</span>,
+  })}{weather && tx(" — it's {weather} in {city}", {
+    weather: <span className="buddy-chip neutral"><WeatherIcon size={14} />{weather.tempC}° · {weather.label}</span>,
+    city: <span className="buddy-chip neutral"><Navigation size={14} />{weather.city}</span>,
+  })}</>
 }

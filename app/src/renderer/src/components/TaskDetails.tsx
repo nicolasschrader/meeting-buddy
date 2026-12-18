@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { type Ref, useContext, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import type { MeetingTask, TaskUrgency } from '../../../shared/types'
 import { TranscriptJump } from '../peek'
@@ -16,7 +16,7 @@ export function UrgencyBadge({ task }: { task: MeetingTask }) {
   return u && <span className="buddy-chip buddy-tint" data-hue={{ do_first: 'amber', schedule: 'blue', delegate: 'violet', backlog: 'green' }[u]} title={task.urgencyReason}>{urgencyLabel(u)}</span>
 }
 
-export function TaskDetails({ task, go }: { task: MeetingTask; go: (route: string) => void }) {
+export function TaskDetails({ task, go, subtaskRef }: { subtaskRef?: Ref<HTMLInputElement>; task: MeetingTask; go: (route: string) => void }) {
   const jump = useContext(TranscriptJump)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,7 +53,7 @@ export function TaskDetails({ task, go }: { task: MeetingTask; go: (route: strin
       e.preventDefault()
       if (text.trim() && await save(() => window.yogurt.tasks.setSubtasks(task.id, [...steps, { text: text.trim() }]))) setText('')
     }}>
-      <input className="wave-select min-w-0 flex-1" aria-label={t('Add subtask')} placeholder={t('Add subtask')} value={text} onChange={e => setText(e.target.value)} />
+      <input ref={subtaskRef} className="wave-select min-w-0 flex-1" aria-label={t('Add subtask')} placeholder={t('Add subtask')} value={text} onChange={e => setText(e.target.value)} />
       <button className="workspace-button" disabled={!text.trim()} aria-label={t('Add subtask')}>+</button>
     </form>
   </fieldset>

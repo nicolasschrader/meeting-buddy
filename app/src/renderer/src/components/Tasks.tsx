@@ -5,13 +5,13 @@ import { TaskTimer } from '../components/TaskTimer'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { motion as m } from 'motion/react'
 import { Menu } from '@base-ui/react/menu'
-import { Bell, CalendarDays, Check, Clock, Flag, MeetingFile, Plus, UserRound } from './Icons'
+import { ChevronRight, Folder, Bell, CalendarDays, Check, Clock, Flag, MeetingFile, Plus, UserRound } from './Icons'
 import { dayLabel } from '../dates'
 import { TaskActionMenu } from './TaskActionMenu'
 import { toasts } from './TrashToast'
 import { motion as tokens, useReducedMotion } from '../motion'
 import { tickInOpenNote } from '../openNoteTasks'
-import { t } from '../../../shared/i18n'
+import { language, t } from '../../../shared/i18n'
 import { usePeek } from '../peek'
 import type { MeetingTask, TaskKind, TaskPatch, TaskPriority } from '../../../shared/types'
 
@@ -71,7 +71,7 @@ const update = (task: MeetingTask, patch: TaskPatch) => void window.yogurt.tasks
   .catch(() => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
 
 /** The date and priority of a task, as chips: set ones with its details, unset ones beside its menu on hover. */
-function TaskChips({ task, set }: { task: MeetingTask; set: boolean }) {
+export function TaskChips({ task, set }: { task: MeetingTask; set: boolean }) {
   const due = task.dueAt
   const overdue = due != null && !task.done && due < noonIn(0) - 12 * 3_600_000
   return <>
@@ -106,6 +106,38 @@ function TaskChips({ task, set }: { task: MeetingTask; set: boolean }) {
   </>
 }
 
+export function FolderPills({ id, fallback = true }: { id: string | null; fallback?: boolean }) {
+  const [folders, setFolders] = useState<string[]>([])
+  useEffect(() => {
+    if (!id) { setFolders([]); return }
+    let active = true
+    const read = () => void window.yogurt.folders.of(id).then(list => { if (active) setFolders(list.map(f => f.name)) }, () => {})
+    read()
+    const off = window.yogurt.folders.onChange(read)
+    return () => { active = false; off() }
+  }, [id])
+  return <>{(folders.length ? folders : fallback ? [t('Inbox')] : []).map(name =>
+    <span key={name} className="buddy-chip neutral" title={name}><Folder size={13} /><span className="truncate">{name}</span></span>)}</>
+}
+
+export function TaskTiming({ task, now }: { task: MeetingTask; now: number }) {
+  if (task.dueAt == null) return null
+  const due = new Date(task.dueAt)
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  const days = (day(due) - day(new Date(now))) / 86400000
+  const minutes = Math.ceil(((task.hasDueTime ? +due : new Date(due).setHours(24, 0, 0, 0)) - now) / 60000)
+  const late = minutes <= 0
+  const amount = Math.abs(days)
+  const duration = new Intl.NumberFormat(language(), { style: 'unit', unit: amount >= 7 ? 'week' : 'day', unitDisplay: 'long' }).format(amount >= 7 ? Math.floor(amount / 7) : amount)
+  return <>
+    <span className={late ? 'buddy-chip coral' : 'buddy-chip neutral'}><Clock size={12} />{late
+      ? amount ? t('Late {duration}', { duration }) : t('Overdue')
+      : days > 0 && (!task.hasDueTime || minutes >= 1440) ? t('{n}d left', { n: days }) : minutes >= 60 ? t('{n}h left', { n: Math.floor(minutes / 60) }) : t('{count} min left', { count: minutes })}</span>
+    {late && days < 0 && <time>{due.toLocaleString(language(), { month: 'short', day: 'numeric', ...(task.hasDueTime && { hour: '2-digit', minute: '2-digit' }) })}</time>}
+    <FolderPills id={task.meetingId} />
+  </>
+}
+
 /** A task: its checkbox, what it says, who and when, its meeting, and the actions menu. */
 export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = true, canSchedule, action }: {
   task: MeetingTask
@@ -118,15 +150,17 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
   /** one action worth a button of its own, before the menu */
   action?: ReactNode
 }) {
+  const late = canSchedule && !done && task.dueAt != null && task.dueAt < new Date().setHours(0, 0, 0, 0)
   const kind = KIND_CHIP[task.kind]
   const peek = usePeek()
   const [planning, setPlanning] = useState(false)
-  return <li {...(canSchedule && !done && taskDrag(task))} className="buddy-task" data-testid="task-row" data-done={done}>
+  return <li {...(canSchedule && !done && taskDrag(task))} className="buddy-task" data-late={late || undefined} data-testid="task-row" data-done={done}>
     <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => onToggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
     <div className="buddy-task-body">
       <button type="button" className="buddy-task-text" data-testid="task-peek" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
       {task.assignmentStatus === 'proposed' && <Proposal task={task} />}
       <div className="buddy-task-meta">
+        {late ? <TaskTiming task={task} now={Date.now()} /> : <>
         <UrgencyBadge task={task} />
         {task.owner && <span className="buddy-chip quiet"><UserRound size={12} /><span>{task.owner}</span></span>}
         {task.dueDate && task.dueAt == null && <span className="buddy-chip buddy-tint" data-hue="amber"><Clock size={12} /><span>{task.dueDate}</span></span>}
@@ -136,12 +170,14 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
         {showMeeting && task.meetingId && task.meetingKind !== 'day' && <button type="button" className="buddy-chip quiet" title={t('Open meeting')} onClick={() => peek({ kind: task.meetingKind === 'note' ? 'note' : 'meeting', id: task.meetingId! })}>
           <MeetingFile size={12} /><span>{task.meetingTitle || t('Meeting')}</span>
         </button>}
+        </>}
       </div>
     </div>
-    <div className="buddy-task-actions"><TaskTimer task={task} /><TaskChips task={task} set={false} />{action}
-      {canSchedule && !done && task.scheduledStart == null && <button type="button" className="buddy-chip buddy-task-chip"
-        aria-label={t('Schedule')} title={t('Schedule')} onClick={() => setPlanning(true)}><Clock size={14} /></button>}
+    <div className="buddy-task-actions">{!late && !action && <><TaskTimer task={task} /><TaskChips task={task} set={false} /></>}{action}
+      {canSchedule && !done && (late || task.scheduledStart == null) && <button type="button" className="buddy-chip buddy-task-chip"
+        aria-label={t('Schedule')} title={t('Schedule')} onClick={() => setPlanning(true)}>{late ? <Plus /> : <Clock size={14} />}</button>}
       <TaskActionMenu task={task} go={go} />
+      {late && <button className="ghost-btn workspace-icon" aria-label={t('Preview')} onClick={() => peek({ kind: 'task', id: task.id })}><ChevronRight /></button>}
     </div>
     {planning && <TimeBlock task={task} close={() => setPlanning(false)} />}
   </li>
@@ -164,8 +200,8 @@ export function useTaskToggle() {
 }
 
 /** Type a task, press Return. The field keeps focus for the next one. */
-export function QuickAddTask({ meetingId, autoFocus = false, onAdded, children, placeholder, compact = false }: {
-  meetingId?: string; autoFocus?: boolean; onAdded?: (task: MeetingTask) => void; children?: ReactNode; placeholder?: string
+export function QuickAddTask({ meetingId, dueDate, autoFocus = false, onAdded, children, placeholder, compact = false }: {
+  meetingId?: string; dueDate?: string; autoFocus?: boolean; onAdded?: (task: MeetingTask) => void; children?: ReactNode; placeholder?: string
   /** a narrow column: Return adds, and the button shows once there is something to add */
   compact?: boolean
 }) {
@@ -180,7 +216,7 @@ export function QuickAddTask({ meetingId, autoFocus = false, onAdded, children, 
     if (!body || busy) return
     setBusy(true); setFailed(false)
     try {
-      const task = await window.yogurt.tasks.create({ text: body, ...(meetingId ? { meetingId } : {}) })
+      const task = await window.yogurt.tasks.create({ text: body, ...(dueDate ? { dueDate } : {}), ...(meetingId ? { meetingId } : {}) })
       if (!task) throw new Error('not created')
       setText(''); onAdded?.(task)
     } catch { setFailed(true) }

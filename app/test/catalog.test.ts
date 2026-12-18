@@ -35,7 +35,8 @@ describe('network access', () => {
     // teamSync/client.ts talks only to the team server the person typed in (and the presigned S3/R2 URLs it hands out), only once they connected one.
     // updates.ts (Electron's net) reads GitHub Releases, its API and, once one is connected, the team server's /v1/app/update; it downloads
     // a direct update's .dmg only from GitHub or that server's own origin (updateDirect.ts allowedDownload).
-    const allowed = new Set(['main/updates.ts', 'main/teamSync/client.ts', 'main/googleCalendar/index.ts', 'main/googleCalendar/oauth.ts', 'main/api/server.ts', 'main/webhooks.ts', 'main/downloader.ts', 'main/proxyFetch.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/granola.ts', 'main/granolaMcp.ts', 'main/granolaOAuth.ts', 'main/contacts/crm.ts'])
+    // weather.ts asks Open-Meteo (geocoding-api.open-meteo.com, api.open-meteo.com) for the weather, only once the person typed a city (weatherCity).
+    const allowed = new Set(['main/updates.ts', 'main/teamSync/client.ts', 'main/googleCalendar/index.ts', 'main/googleCalendar/oauth.ts', 'main/api/server.ts', 'main/webhooks.ts', 'main/downloader.ts', 'main/proxyFetch.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/granola.ts', 'main/granolaMcp.ts', 'main/granolaOAuth.ts', 'main/contacts/crm.ts', 'main/weather.ts'])
     const calls = files(src).filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /(?<![.\w]|async )fetch\(|(\?\?|=) fetch\b|net\.request|from 'node:https?'|require\('https?'\)|new WebSocket|XMLHttpRequest|raw\.githubusercontent/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(src.length + 1).replaceAll('\\', '/'))

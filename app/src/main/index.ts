@@ -45,7 +45,7 @@ import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { logToFile } from './log'
-import { agentConfigSetting, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting } from './settings'
+import { agentConfigSetting, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, weatherCitySetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -72,6 +72,7 @@ import { createRereads } from './asr/reread'
 import { openStore, type Store } from './store'
 import { calendars, eventMeta, isHexColor, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, setGoogleCalendarSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createGoogleCalendar } from './googleCalendar'
+import { createWeather } from './weather'
 import { hookGoogleCalendar } from './googleCalendar/ipc'
 import { isAuthCallback } from './teamSync/client'
 import { createTeamSync } from './teamSync/engine'
@@ -1046,6 +1047,9 @@ app.whenReady().then(() => {
     notify: (s) => { if (win && !win.isDestroyed()) win.webContents.send('google-calendar:changed', s) } })
   setGoogleCalendarSource(googleCalendar.source)
   hookGoogleCalendar(googleCalendar)
+  // the weather in the city typed in Settings; nothing is asked without one
+  const weather = createWeather({ city: () => weatherCitySetting(loadSettings(settingsFile)) })
+  ipcMain.handle('weather:current', () => weather.current())
   googleCalendar.start()
   app.on('will-quit', () => googleCalendar.stop())
   // time tracking: the system's idle time guards a timer left running; each recording becomes an entry when it stops

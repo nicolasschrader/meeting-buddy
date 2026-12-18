@@ -439,6 +439,26 @@ export function cleanBlock(raw: unknown): { start: number; end: number; tz: stri
   return { start: o.start, end: o.end, tz, ...(o.syncToGoogle === undefined ? {} : { syncToGoogle: o.syncToGoogle }), ...(o.calendarId === undefined ? {} : { calendarId: o.calendarId as string }) }
 }
 
+/**
+ * Open tasks rolled over to today: one with a time of day keeps it on today's date, one with only a day (or none) is
+ * due today alone (its noon, as noonOf keeps a day). Done, binned or unknown ones are left; the number moved.
+ */
+export function moveTasksToToday(store: Pick<Store, 'task' | 'updateTask'>, ids: string[], now = Date.now()): number {
+  const d = new Date(now)
+  let moved = 0
+  for (const id of new Set(ids)) {
+    const task = store.task(id)
+    if (!task || task.done) continue
+    const time = task.hasDueTime && task.dueAt != null ? new Date(task.dueAt) : undefined
+    const dueAt = time ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), time.getHours(), time.getMinutes(), time.getSeconds()).getTime()
+      : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime()
+    if (task.dueAt === dueAt && !!task.hasDueTime === !!time) continue
+    store.updateTask(id, { dueAt, hasDueTime: !!time })
+    moved++
+  }
+  return moved
+}
+
 /** what scheduling needs of Google Calendar (googleCalendar/index.ts) */
 export type BlockMirror = { status(): { connected: boolean }; canWrite(): boolean
   pushBlock(task: MeetingTask, calendarId?: string): Promise<{ eventId: string; calendarId: string }>; removeBlock(calendarId: string, eventId: string): Promise<void> }

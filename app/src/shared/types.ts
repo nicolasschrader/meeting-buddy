@@ -39,6 +39,7 @@ export type { Subtask, TaskUrgency } from './structuredTask'
 export type { SidebarItem, SidebarNavId, SidebarVisibility } from './sidebar'
 import type { Meeting, MeetingCard as StoredMeetingCard, Person, Segment, SnippetPart, Folder } from '../main/store'
 import type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
+import type { WeatherNow } from '../main/weather'
 /** a connected calendar link, as the window sees it: never its address */
 export type CalendarLinkInfo = { id: string; name: string; host: string }
 import type { Access, PermissionKind, PermissionStatus } from '../main/permissions'
@@ -487,7 +488,7 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility; /** every sidebar page, in the person's order */ sidebarOrder: SidebarNavId[] } & AlwaysThere>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility; /** every sidebar page, in the person's order */ sidebarOrder: SidebarNavId[]; /** the city Today shows the weather of; '' none (weather.current() is then null) */ weatherCity: string } & AlwaysThere>
     /** shows or hides sidebar pages (only the keys given change); gives back the whole set */
     setSidebarVisibility(patch: Partial<SidebarVisibility>): Promise<SidebarVisibility>
     /** saves the sidebar's order (unknown and repeated ids dropped, missing pages appended); gives back the saved order */
@@ -500,6 +501,8 @@ export type YogurtApi = {
     setOpenAtLogin(on: boolean): Promise<void>
     setShowInMenuBar(on: boolean): Promise<void>
     setShowNextMeeting(on: boolean): Promise<void>
+    /** '' clears it: no weather, nothing asked */
+    setWeatherCity(city: string): Promise<void>
     setRecordingIndicator(value: RecordingIndicator): Promise<void>
     onNotchAvailable(cb: (available: boolean) => void): () => void
     setAppVisibility(choice: AppVisibility): Promise<void>
@@ -622,6 +625,8 @@ export type YogurtApi = {
     update(taskId: string, patch: TaskPatch): Promise<MeetingTask | null>
     /** due on that local day ("2026-12-13") */
     moveToDay(taskIds: string[], dayKey: string): Promise<number>
+    /** open ones due today, each keeping its time of day if it has one (else today alone); the number moved */
+    moveToToday(taskIds: string[]): Promise<number>
     create(input: { meetingId?: string; text: string; owner?: string; dueDate?: string; kind?: TaskKind }): Promise<MeetingTask | null>
     delete(taskId: string): Promise<boolean>
     /** macOS: a real reminder in Reminders.app */
@@ -672,6 +677,10 @@ export type YogurtApi = {
     exportCsv(range?: { from?: number; to?: number }): Promise<string>
     /** a timer started, stopped or went idle, or an entry changed */
     onChange(cb: () => void): () => void
+  }
+  /** the weather now in Settings' weatherCity (Open-Meteo); null when no city is set, or offline, or anything failed */
+  weather: {
+    current(): Promise<WeatherNow | null>
   }
   /** Google Calendar (OAuth, calendar scopes only): its calendars and events join calendar.list/range/day */
   googleCalendar: {
@@ -792,6 +801,7 @@ export type SetupState = {
 }
 
 export type { Meeting, Person, Segment, SnippetPart, Folder } from '../main/store'
+export type { WeatherNow } from '../main/weather'
 export type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
 /** Calendar occurrence with its saved note, if one exists. No inferred or sample meetings. */
 export type AgendaEvent = CalEvent & Partial<EventMeta> & { note?: { id: string; state: Meeting['state']; source?: string } }
@@ -800,7 +810,16 @@ export type AgendaEvent = CalEvent & Partial<EventMeta> & { note?: { id: string;
  * AgendaEvent only so the window can make placeholder events): its calendar, where it is,
  * the link that joins its call (url's twin) and who is invited. null: the calendar didn't say.
  */
-export type EventMeta = { calendarId: string | null; calendarName: string | null; calendarColor: string | null; location: string | null; joinUrl: string | null; attendees: Person[] }
+export type EventMeta = { calendarId: string | null; calendarName: string | null; calendarColor: string | null; location: string | null; joinUrl: string | null; attendees: EventAttendee[]
+  /** Google Calendar only (left out elsewhere): the person's own answer to the invite, and whether they organise it */
+  selfStatus?: RsvpStatus; isOrganizer?: boolean }
+/** an answer to an invite, as Google Calendar gives it */
+export type RsvpStatus = 'accepted' | 'declined' | 'tentative' | 'needsAction'
+/**
+ * Someone invited, on a calendar surface. status and organizer: Google Calendar only, left out when it didn't say.
+ * self: never set today; the person is left out of attendees and their own answer is EventMeta.selfStatus.
+ */
+export type EventAttendee = Person & { status?: RsvpStatus; organizer?: boolean; self?: boolean }
 /** Start notes: the meeting's id, or why it didn't start (gone: the event left the calendar) */
 export type StartResult = { id: string; alreadyRecording?: true; resumeRequested?: true } | { error: 'gone' | 'failed' }
 /** one meeting found: parts is a piece of its notes or transcript, hit on the words matched */

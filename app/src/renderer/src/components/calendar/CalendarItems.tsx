@@ -4,7 +4,7 @@ import { useRef, useState, type CSSProperties } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { EventPeek } from '../Peek'
 import { RAIL_MIN_WIDTH } from '../Workspace'
-import { TaskCheck } from '../Tasks'
+import { TaskCheck, TaskTiming } from '../Tasks'
 import { timeOf } from '../../dates'
 import { usePeek } from '../../peek'
 import { eventTimeRange } from '../../../../shared/dates'
@@ -52,7 +52,7 @@ export function EventCard({ event, variant = 'card', style }: { event: AgendaEve
 }
 
 /** A task due that day: its ring ticks it, its words open it */
-export function TaskCard({ task, done, toggle, compact = false, style }: { task: MeetingTask; done: boolean; toggle: (task: MeetingTask, done: boolean) => void; compact?: boolean; style?: CSSProperties }) {
+export function TaskCard({ task, done, toggle, compact = false, style, now }: { now?: number; task: MeetingTask; done: boolean; toggle: (task: MeetingTask, done: boolean) => void; compact?: boolean; style?: CSSProperties }) {
   const peek = usePeek()
   const [editing, setEditing] = useState(false)
   const block = style && task.scheduledStart != null && task.scheduledEnd != null
@@ -61,6 +61,7 @@ export function TaskCard({ task, done, toggle, compact = false, style }: { task:
     <button type="button" className="cal-task-text" title={task.text} onClick={() => block ? setEditing(true) : peek({ kind: 'task', id: task.id })}>
       <span>{task.text}</span>{block ? <small>{Math.round((task.scheduledEnd! - task.scheduledStart!) / 60000)}m {task.googleEventId && <b title="Google Calendar">G</b>}</small> : !compact && task.hasDueTime && task.dueAt != null && <small>{timeOf(task.dueAt)}</small>}
     </button>
+    {now != null && !done && <div className="board-meta"><TaskTiming task={task} now={now} /></div>}
     {editing && <TimeBlock task={task} close={() => setEditing(false)} />}
   </div>
 }

@@ -1,3 +1,7 @@
+import { Menu } from '@base-ui/react/menu'
+import { createPortal } from 'react-dom'
+import { FavoriteToggle } from '../screens/Favorites'
+import { CalendarDays, Check, Ellipsis, Lock, Mail, Plus, Copy } from './Icons'
 import { TaskActionMenu } from './TaskActionMenu'
 import { TaskDetails, UrgencyBadge } from './TaskDetails'
 import { editableEvent, updateEvent } from './calendar/eventEdit'
@@ -7,16 +11,16 @@ import { Editor } from './Editor'
 import { Link, LineCalendar, LineClose, LineContacts, LineNotes, LineOpenExternal, LineTasks, MeetingFile, MapPin, Pencil } from './Icons'
 import { InlineError } from './InlineError'
 import { LinkedFrom } from './LinkedFrom'
-import { TaskCheck, TaskRow, useTaskToggle } from './Tasks'
+import { TaskChips, FolderPills, TaskCheck, TaskRow, useTaskToggle } from './Tasks'
 import { toasts } from './TrashToast'
 import { useTaskList } from '../buddyData'
-import { dayLabel, noteDateLabel } from '../dates'
+import { noteDateLabel } from '../dates'
 import { eventTimeRange } from '../../../shared/dates'
 import { usePeek } from '../peek'
 import { appUrl, routeOf, type PeekTarget } from '../../../shared/links'
 import { initials } from '../../../shared/people'
-import { t } from '../../../shared/i18n'
-import type { AgendaEvent, MeetingView, NoteView, PersonView } from '../../../shared/types'
+import { language, t } from '../../../shared/i18n'
+import type { EventAttendee, AgendaEvent, MeetingView, NoteView, PersonView } from '../../../shared/types'
 
 /** a read that can fail or find nothing; reads again when the target or the app's data changes */
 export function useRead<T>(read: () => Promise<T | undefined>, key: string) {
@@ -37,6 +41,8 @@ export function useRead<T>(read: () => Promise<T | undefined>, key: string) {
  * Read-only, so it never edits a note the page has open too; ↗ opens it in full.
  */
 export function Peek({ target, go, close }: { target: PeekTarget; go: (route: string) => void; close: () => void }) {
+  const [checkSlot, setCheckSlot] = useState<HTMLSpanElement | null>(null)
+  const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null)
   const [title, setTitle] = useState('')
   const [openRoute, setOpenRoute] = useState<string>()
   const kindLabel = { meeting: t('Meeting'), note: t('Note'), task: t('Task'), person: t('Person'), event: t('Event') }[target.kind]
@@ -45,7 +51,7 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
     if (target.kind === 'task' || target.kind === 'event') return
     void navigator.clipboard.writeText(appUrl(target)).then(() => toasts.add({ title: t('Link copied'), data: { testId: 'peek-link-copied' } }), () => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
   }
-  const full = openRoute ?? (target.kind === 'task' ? undefined : target.kind === 'event' ? target.event.note && `/note/${target.event.note.id}` : routeOf(target))
+  const full = openRoute ?? (target.kind === 'task' ? undefined : target.kind === 'event' ? target.event.note ? `/note/${target.event.note.id}` : '/calendar' : routeOf(target))
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   // Escape closes the peek, unless it is closing a menu or dialog opened from inside it first
@@ -57,19 +63,29 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
   return <section className="peek" data-testid="peek" data-kind={target.kind} aria-labelledby="peek-title" onKeyDown={onKeyDown}>
     <header className="peek-head">
       {target.kind === 'note' && <NoteCover id={target.id} />}
-      <span className="peek-kind"><Icon size={14} aria-hidden="true" />{kindLabel}</span>
+      {target.kind === 'task' ? <span ref={setCheckSlot} /> : target.kind === 'event' ? <i className="peek-dot" style={{ background: target.event.calendarColor || target.event.calendar?.color || 'var(--muted)' }} /> :
+        target.kind !== 'note' && <span className="peek-kind"><Icon size={14} aria-hidden="true" />{kindLabel}</span>}
       <span className="peek-actions">
         {full && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-open" aria-label={t('Open in full')} title={t('Open in full')} onClick={() => { close(); go(full) }}><LineOpenExternal size={15} aria-hidden="true" /></button>}
-        {target.kind !== 'task' && target.kind !== 'event' && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-copy-link" aria-label={t('Copy link')} title={t('Copy link')} onClick={copyLink}><Link size={15} aria-hidden="true" /></button>}
+        {target.kind === 'task' ? <span ref={setMenuSlot} /> : <Menu.Root modal={false}>
+          <Menu.Trigger className="ghost-btn workspace-icon" aria-label={t('More')}><Ellipsis /></Menu.Trigger>
+          <Menu.Portal><Menu.Positioner align="end" sideOffset={6} className="ask-menu-positioner">
+            <Menu.Popup className="menu-entry ask-actions-menu buddy-menu">
+              {target.kind === 'event' ? <Menu.Item onClick={() => void navigator.clipboard.writeText([title, eventTimeRange(target.event.start, target.event.end), target.event.joinUrl].filter(Boolean).join('\n'))}><Copy />{t('Copy')}</Menu.Item>
+                : <Menu.Item data-testid="peek-copy-link" onClick={copyLink}><Link />{t('Copy link')}</Menu.Item>}
+            </Menu.Popup>
+          </Menu.Positioner></Menu.Portal>
+        </Menu.Root>}
         <button type="button" className="ghost-btn workspace-icon" data-testid="peek-close" aria-label={t('Close preview')} title={t('Close preview')} onClick={close}><LineClose size={15} aria-hidden="true" /></button>
       </span>
     </header>
-    <h2 id="peek-title" ref={heading} tabIndex={-1} className="peek-title" data-testid="peek-title">{title}</h2>
+    {target.kind === 'note' && <LineNotes size={26} className="note-mark" />}
+    <h2 id="peek-title"  ref={heading} tabIndex={-1} className="peek-title" data-testid="peek-title">{title}</h2>
     <div className="peek-scroll" tabIndex={-1}>
       {target.kind === 'person' ? <PersonPeek email={target.id} setTitle={setTitle} go={go} />
-        : target.kind === 'task' ? <TaskPeek id={target.id} setTitle={setTitle} setOpenRoute={setOpenRoute} go={route => { close(); go(route) }} />
+        : target.kind === 'task' ? <TaskPeek checkSlot={checkSlot} menuSlot={menuSlot} id={target.id} setTitle={setTitle} setOpenRoute={setOpenRoute} go={route => { close(); go(route) }} />
         : target.kind === 'event' ? <EventPeek key={target.event.id} event={target.event} setTitle={setTitle} go={go} close={close} />
-        : <MeetingPeek id={target.id} setTitle={setTitle} go={go} />}
+        : <MeetingPeek note={target.kind === 'note'} id={target.id} setTitle={setTitle} go={go} />}
     </div>
   </section>
 }
@@ -89,7 +105,10 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
   const endDate = localDate(event.end)
   const join = event.joinUrl && /^https?:\/\//i.test(event.joinUrl) ? event.joinUrl : undefined
   const calendar = event.calendarName || event.calendar?.name
-  const people = event.attendees.filter(p => p.name.trim() || p.email)
+  const [expanded, expand] = useState(false)
+  const [locationFocus, focusLocation] = useState(false)
+  const status = { accepted: t('Going'), tentative: t('Maybe'), declined: t('Declined'), needsAction: t('Invited') }
+  const people: EventAttendee[] = event.attendees.filter(p => p.name.trim() || p.email)
   const brief = useRead(() => window.yogurt.tasks.todayBrief(key), key).value
   const past = brief?.pastByAttendee[event.id] ?? []
   const related = brief?.openTasks.filter(task => task.meetingId && (task.meetingId === event.note?.id || past.some(p => p.meetingId === task.meetingId))) ?? []
@@ -129,12 +148,12 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
     finally { setBusy(false) }
   }
   if (editing) return <form className="event-edit" onSubmit={e => { e.preventDefault(); void save(new FormData(e.currentTarget)) }}>
-    <label>{t('Title')}<input autoFocus required name="title" defaultValue={event.title} /></label>
+    <label>{t('Title')}<input autoFocus={!locationFocus} required name="title" defaultValue={event.title} /></label>
     <label>{t('Date')}<input required type="date" name="date" defaultValue={key} /></label>
     {key !== endDate && <label>{t('End date')}<input required type="date" name="endDate" defaultValue={endDate} /></label>}
     <div className="event-times">{(['start', 'end'] as const).map(k => <label key={k}>{k === 'start' ? t('Start time') : t('End time')}
       <input required type="time" name={k} defaultValue={new Date(event[k]).toTimeString().slice(0,5)} /></label>)}</div>
-    <label>{t('Location')}<input name="location" defaultValue={event.location ?? ''} /></label>
+    <label>{t('Location')}<input autoFocus={locationFocus} name="location" defaultValue={event.location ?? ''} /></label>
     {error && <p role="alert" className="text-danger">{error}</p>}
     <div className="peek-event-actions">
       <button className="workspace-button primary" disabled={busy}>{t('Save')}</button>
@@ -143,22 +162,30 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
   </form>
   return <>
     {standalone && <h3>{event.title || t('Meeting')}</h3>}
-    <div className="event-info">
-      <time data-testid="peek-event-time">{dayLabel(event.start, { weekday: true })} · {eventTimeRange(event.start, event.end)}</time>
-      {calendar && <div><i className="cal-dot" style={{ background: event.calendarColor || event.calendar?.color || 'var(--muted)' }} />{calendar}</div>}
+    {!editableEvent(event) && !event.isOrganizer && <p className="invite-lock"><Lock size={14} />{t('Only the organizer can move or rename this invitation.')}</p>}
+    <div className="peek-meta event-info">
+      <time className="buddy-chip neutral" data-testid="peek-event-time"><CalendarDays size={14} />{new Date(event.start).toLocaleDateString(language(), { weekday: 'short', month: 'short', day: 'numeric' })} · {eventTimeRange(event.start, event.end)}</time>
+      {calendar && <div className="buddy-chip neutral"><i className="cal-dot" style={{ background: event.calendarColor || event.calendar?.color || 'var(--muted)' }} />{calendar}</div>}
+      {event.selfStatus && <span className="buddy-chip neutral"><Mail size={14} />{status[event.selfStatus]}</span>}
+      {editableEvent(event) && !event.location && <button className="buddy-chip dashed" onClick={() => { focusLocation(true); edit(true) }}><MapPin size={14} />{t('Add location')}</button>}
     </div>
     <div className="peek-event-actions">
       {join && <a className="workspace-button primary" href={join} target="_blank" rel="noopener noreferrer">{t('Join meeting')}</a>}
       <button type="button" className={join ? 'workspace-button' : 'workspace-button primary'} data-testid={event.note ? 'peek-event-open' : 'peek-event-prepare'} disabled={busy}
         onClick={() => { if (event.note) { close(); go('/note/' + event.note.id) } else void prepare() }}>{event.note ? t('Open') : t('Prepare note')}</button>
-      {editableEvent(event) && <button className="ghost-btn workspace-icon" aria-label={t('Edit')} disabled={busy} onClick={() => { edit(true); setError('') }}><Pencil size={15} /></button>}
+      {editableEvent(event) && <button className="ghost-btn workspace-icon" aria-label={t('Edit')} disabled={busy} onClick={() => { focusLocation(false); edit(true); setError('') }}><Pencil size={15} /></button>}
     </div>
     {error && <p role="alert" className="text-danger">{error}</p>}
     {event.location && event.location !== join && <div className="event-place"><MapPin />{event.location}</div>}
-    {!!people.length && <section className="event-people"><h3>{t('Attendees')} · {people.length}</h3>
-      {people.map((p, i) => <button key={i} type="button" disabled={!p.email} data-testid="peek-person" onClick={() => p.email && peek({ kind: 'person', id: p.email })}>
-        <span aria-hidden="true">{initials(p.name || p.email || '')}</span>{p.name || p.email}
-      </button>)}</section>}
+    {!!people.length && <section className="event-people">
+      <h3>{t('Guests')}<small>{t('{going} going · {invited} invited', { going: people.filter(p => p.status === 'accepted').length, invited: people.length })}</small></h3>
+      {people.slice(0, expanded ? people.length : 5).map((p, i) => <button key={i} type="button" disabled={!p.email} data-testid="peek-person" onClick={() => p.email && peek({ kind: 'person', id: p.email })}>
+        <span aria-hidden="true" style={{ background: `hsl(${(i * 73 + 218) % 360} 66% 87%)` }}>{initials(p.name || p.email || '')}{p.status === 'accepted' && <Check size={13} strokeWidth={3} />}</span>
+        <bdi>{p.name || p.email}<small>{[p.self && t('You'), p.organizer && t('Organizer')].filter(Boolean).join(' · ') || (p.name && p.email)}</small></bdi>
+        <small>{status[p.status ?? 'needsAction']}</small>
+      </button>)}
+      {people.length > 5 && <button className="guest-more" aria-expanded={expanded} onClick={() => expand(!expanded)}>{expanded ? t('Show less') : t('Show {n} more', { n: people.length - 5 })}</button>}
+    </section>}
     {past.length > 0 && <section><h3 className="linked-from-head">{t('Earlier with these people')}</h3>
       {past.map(p => <button key={p.meetingId} className="linked-from-row" onClick={() => { close(); go(`/note/${p.meetingId}`) }}>
         <MeetingFile size={15} aria-hidden="true" /><span className="linked-from-title">{p.title || t('Meeting')}</span><time>{noteDateLabel(p.startedAt)}</time>
@@ -170,7 +197,7 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
 
 const Missing = () => <p className="rail-empty" data-testid="peek-missing">{t('This is no longer here. It may be in the Trash.')}</p>
 
-function MeetingPeek({ id, setTitle, go }: { id: string; setTitle: (s: string) => void; go: (route: string) => void }) {
+function MeetingPeek({ note, id, setTitle, go }: { note: boolean; id: string; setTitle: (s: string) => void; go: (route: string) => void }) {
   const peek = usePeek()
   const read = useRead(() => Promise.all([window.yogurt.meetings.get(id), window.yogurt.notes.get(id)]).then(([m, n]) => m && !m.trashedAt ? { m, n } as { m: MeetingView; n: NoteView } : undefined), id)
   const [tab, setTab] = useState<'notes' | 'tasks' | 'linked'>('notes')
@@ -181,9 +208,10 @@ function MeetingPeek({ id, setTitle, go }: { id: string; setTitle: (s: string) =
   if (!read.value) return <Missing />
   const { m, n } = read.value
   const notes = n.enhanced?.trim() ? n.enhanced : n.mine
-  const tabs = [['notes', t('Notes')], ['tasks', t('Tasks')], ['linked', t('Linked')]] as const
+  const tabs = [['notes', note ? t('Note') : t('Notes')], ['tasks', t('Tasks')], ['linked', note ? t('Events') : t('Linked')]] as const
   return <>
     <div className="peek-meta">
+      {note && <><FavoriteToggle kind="meeting" id={id} on={m.favoritedAt != null} onChange={read.retry} /><FolderPills id={id} fallback={false} /></>}
       <span className="buddy-chip quiet"><time dateTime={new Date(m.startedAt).toISOString()}>{noteDateLabel(m.startedAt)}</time></span>
       {m.attendees.filter(p => p.name.trim() || p.email).map((p, i) => p.email
         ? <button key={i} type="button" className="buddy-chip quiet" data-testid="peek-person" onClick={() => peek({ kind: 'person', id: p.email! })}>{p.name || p.email}</button>
@@ -196,28 +224,35 @@ function MeetingPeek({ id, setTitle, go }: { id: string; setTitle: (s: string) =
       {tab === 'notes' ? notes.trim() ? <Editor key={id} testId="peek-notes" label={t('Notes')} markdown={notes} editable={false} className="peek-prose" /> : <p className="rail-empty">{t('No notes yet')}</p>
         : tab === 'tasks' ? !tasks.tasks?.length ? <p className="rail-empty">{t('No tasks from this one.')}</p>
           : <ul className="rail-tasks">{tasks.tasks.map(task => <TaskRow key={task.id} task={task} done={tasks.isDone(task)} go={go} onToggle={tasks.toggle} showMeeting={false} />)}</ul>
-        : <LinkedFrom kind="meeting" id={id} heading={false} empty={t('Nothing links here yet. Type @ in a note to link it.')} />}
+        : note ? !m.eventId ? <p className="rail-empty">{t('No events')}</p> : <button className="linked-from-row" onClick={() => go('/note/' + id)}><CalendarDays />{m.eventTitle || m.title}<time>{noteDateLabel(m.eventStartedAt ?? m.startedAt)}</time></button>
+        : <LinkedFrom kind="meeting"  id={id} heading={false} empty={t('Nothing links here yet. Type @ in a note to link it.')} />}
     </div>
+    {note && tab === 'notes' && <LinkedFrom kind="meeting" id={id} />}
   </>
 }
 
-export function TaskPeek({ id, setTitle, setOpenRoute, go }: { id: string; setTitle: (s: string) => void; setOpenRoute: (r: string | undefined) => void; go: (route: string) => void }) {
+export function TaskPeek({ checkSlot, menuSlot, id, setTitle, setOpenRoute, go }: { checkSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; id: string; setTitle: (s: string) => void; setOpenRoute: (r: string | undefined) => void; go: (route: string) => void }) {
+  const subtask = useRef<HTMLInputElement>(null)
   const list = useTaskList()
   const task = list.tasks?.find(x => x.id === id)
   useEffect(() => { setTitle(task?.text ?? ''); setOpenRoute(task?.meetingId ? `/note/${task.meetingId}` : '/timeline') }, [task?.text, task?.meetingId])
   if (list.failed && !list.tasks) return <InlineError testId="peek-read-error" retry={list.reload} />
   if (!list.tasks) return <div aria-hidden="true"><div className="buddy-skeleton" /></div>
   if (!task) return <Missing />
+  const check = <TaskCheck checked={list.isDone(task)} priority={task.priority ?? 0} onChange={done => list.toggle(task, done)}
+    label={list.isDone(task) ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
+  const menu = <TaskActionMenu task={task} go={go} />
   return <>
-    <div className="flex items-center gap-2">
-      <TaskCheck checked={list.isDone(task)} priority={task.priority ?? 0} onChange={done => list.toggle(task, done)}
-        label={list.isDone(task) ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
-      <span className="text-sm">{list.isDone(task) ? t('Done') : t('Open')}</span>
+    <div className="peek-meta">
+      {checkSlot ? createPortal(check, checkSlot) : check}
+      <TaskChips task={task} set />
+      <FolderPills id={task.meetingId} />
       <UrgencyBadge task={task} />
-      <div className="ms-auto"><TaskActionMenu task={task} go={go} /></div>
+      <button className="buddy-chip dashed" aria-label={t('Add subtask')} onClick={() => subtask.current?.focus()}><Plus size={14} /></button>
+      {menuSlot ? createPortal(menu, menuSlot) : menu}
     </div>
-    <TaskDetails key={id} task={task} go={go} />
     {task.body?.trim() && <Editor key={id} testId="peek-task-body" label={t('Description')} markdown={task.body} editable={false} className="peek-prose" />}
+    <TaskDetails key={id} task={task} go={go} subtaskRef={subtask} />
   </>
 }
 

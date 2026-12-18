@@ -7,7 +7,7 @@ import type { Person } from './store'
 import type { Settings } from './settings'
 import { noteOwnEmail } from './vocab'
 import { normalizedEmail, roomAttendee } from '../shared/people'
-import type { EventMeta } from '../shared/types'
+import type { EventAttendee, EventMeta, RsvpStatus } from '../shared/types'
 
 /** One meeting on the calendar, times in ms */
 export type CalEvent = { id: string; title: string; start: number; end: number; attendees: Person[]; url: string | null; calendar?: CalendarSource; aliases?: string[]; ownEmail?: string | null; declined?: boolean; solo?: boolean
@@ -18,7 +18,14 @@ export type CalEvent = { id: string; title: string; start: number; end: number; 
   /** a task's timeblock (extendedProperties.private.meetingBuddyTaskId): the task, so it is neither planned nor shown twice */
   taskId?: string
   /** the person may move or edit it here (calendar.updateEvent): a Google event on a calendar they own or may write to, connected with write access */
-  editable?: boolean }
+  editable?: boolean
+  /** Google Calendar: the person's own answer to the invite, and whether they organise it */
+  selfStatus?: RsvpStatus; isOrganizer?: boolean
+  /**
+   * Google Calendar: each invitee's answer and who organises it, by normalized address. eventMeta puts it on the
+   * attendees; kept apart so a meeting made from the event saves only names and addresses
+   */
+  rsvp?: Record<string, { status?: RsvpStatus; organizer?: true }> }
 /** color: the one events are drawn in (the person's own pick when customColor); ownColor: the calendar's own, under a pick */
 export type CalendarSource = { id: string; name: string; source: string; color?: string; ownColor?: string; customColor?: true }
 export { eventIds, matchesEvent } from '../shared/calendarIdentity'
@@ -122,6 +129,7 @@ const LINK = /https?:\/\/(?:[\w-]+\.)?(?:zoom\.us|zoomgov\.com|meet\.google\.com
 export const meetingLink = (text: string | undefined | null): string | null => text?.match(LINK)?.[0] ?? null
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
+const rsvpStatus = (v: unknown): RsvpStatus | undefined => (v === 'accepted' || v === 'declined' || v === 'tentative' || v === 'needsAction' ? v : undefined)
 let calendarSelection = (): Pick<Settings, 'hiddenCalendarIds' | 'hideEventsWithoutCallLink' | 'calendarColors'> => ({})
 let rememberOwnEmail = (_email: string) => {}
 export const setCalendarOwnEmail = (remember: typeof rememberOwnEmail) => { rememberOwnEmail = remember }
@@ -183,6 +191,12 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
       if (roomAttendee(name, email)) return []
       return name || email ? [{ name: name ?? email!, email }] : []
     }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.email ?? '').localeCompare(b.email ?? ''))
+    const rsvp: NonNullable<CalEvent['rsvp']> = {}
+    for (const a of Array.isArray(r.attendees) ? r.attendees as Record<string, unknown>[] : []) {
+      const email = normalizedEmail(a?.email), status = rsvpStatus(a?.status)
+      if (email && (status || a.organizer === true)) rsvp[email] = { ...(status ? { status } : {}), ...(a.organizer === true ? { organizer: true } : {}) }
+    }
+    const selfStatus = rsvpStatus(r.selfStatus)
     // Server IDs identify copies across calendars; recurring occurrences must keep their own times.
     const identity = str(r.externalId), calendarId = str(r.calendarId)
     const key = identity ? JSON.stringify([identity, start, end]) : id
@@ -195,6 +209,7 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
       ...(calendarId ? { calendar: { id: calendarId, name: str(r.calendar) ?? '', source: str(r.calendarSource) ?? '' } } : {}),
       ...(str(r.icalUid) ? { icalUid: r.icalUid as string } : {}), ...(typeof r.recurrenceStartUtc === 'number' ? { recurrenceStartUtc: r.recurrenceStartUtc } : {}),
       ...(str(r.taskId) ? { taskId: r.taskId as string } : {}), ...(r.editable === true ? { editable: true } : {}),
+      ...(selfStatus ? { selfStatus } : {}), ...(r.isOrganizer === true ? { isOrganizer: true } : {}), ...(Object.keys(rsvp).length ? { rsvp } : {}),
     })
     groups.set(key, copies)
   }
@@ -212,7 +227,10 @@ export const visibleEvent = (e: Pick<CalEvent, 'calendar'>, hidden: readonly str
 
 /** what every calendar surface says of an event, flat (EventMeta): its calendar, where, the call link and who is invited */
 export const eventMeta = (e: CalEvent): EventMeta => ({ calendarId: e.calendar?.id ?? null, calendarName: e.calendar?.name || null, calendarColor: e.calendar?.color ?? null,
-  location: e.location ?? null, joinUrl: e.url, attendees: e.attendees })
+  location: e.location ?? null, joinUrl: e.url, attendees: e.attendees.map((p): EventAttendee => {
+    const said = e.rsvp?.[normalizedEmail(p.email) ?? '']
+    return said ? { ...p, ...said } : p
+  }), ...(e.selfStatus ? { selfStatus: e.selfStatus } : {}), ...(e.isOrganizer ? { isOrganizer: true } : {}) })
 
 export type CalendarDiagnostics = {
   source(source: 'eventkit' | 'links', status: CalendarStatus, inWindow: number): void
