@@ -952,3 +952,65 @@ button.buddy-task-text:hover { text-decoration:underline;text-decoration-color:c
 @media (prefers-color-scheme:dark) {
   .buddy-chip.coral,.buddy-task-chip[data-set=true][data-hue=red] { color:#ffad9e; }
 }
+
+.settings-content[data-settings-section=connections] { max-width:724px; }
+.connection-section { margin-top:22px; }
+.connection-section h3 { display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:15px;font-weight:600; }
+.connection-section h3 span { color:var(--muted);font-size:12px; }
+.connection-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(138px,100%),1fr));gap:12px; }
+.connection-tile { display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:1;min-width:0;padding:12px 8px;gap:5px;border:1px solid var(--card-edge);border-radius:18px;background:var(--card-inset);color:var(--ink);text-align:center; }
+.connection-icon { display:grid;place-items:center;width:44px;height:44px;border-radius:12px;margin-bottom:7px;color:white;background-image:linear-gradient(#fff2,transparent);box-shadow:inset 0 1px 2px #fff3,0 2px 4px #0001; }
+.connection-tile strong { font-size:14px;line-height:18px;font-weight:600;overflow-wrap:anywhere; }
+.connection-tile small { max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--muted); }
+.connection-tile i { display:inline-block;width:7px;height:7px;margin-inline-end:5px;border-radius:50%;background:#42af7a; }
+.connection-tile:hover,.favorite-row:hover { background:var(--control-hover);border-color:var(--line); }
+.connection-panel { width:min(580px,90vw);max-height:80vh;margin:auto;padding:20px 24px 24px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);box-shadow:var(--shadow-dialog);overscroll-behavior:contain; }
+.connection-panel::backdrop { background:#10152455; }
+.connection-panel>header { display:flex;justify-content:space-between;align-items:center;font-size:18px; }
+.connection-panel .chrome-circle { width:28px;height:28px; }
+.person-details { grid-template-columns:minmax(0,1fr);gap:16px; }
+.contact-header { display:flex;align-items:center;gap:16px; }
+.contact-header h1 { font-size:clamp(23px,3cqw,32px);line-height:1.16;font-weight:700;letter-spacing:-.03em;overflow-wrap:anywhere; }
+.contact-header .person-avatar { width:76px;height:76px;font-size:26px;background:#627fad; }
+.contact-header .peek-actions { align-self:flex-start; }
+.contact-header .workspace-icon { width:32px;height:32px; }
+[data-testid=person-favorite][aria-pressed=true],.favorite-row [data-testid=favorite-remove] { color:#ed7363;background:var(--bg); }
+.peek[data-kind=person] .peek-title { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
+.peek[data-kind=person] .peek-scroll { padding-top:12px; }
+.contact-links { display:flex;flex-wrap:wrap;gap:7px; }
+.contact-links .buddy-chip { height:auto;min-height:30px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:6px 10px; }
+.contact-links :is(button,a):hover { background:var(--control-hover); }
+.contact-tabs { margin-top:8px;border-bottom:1px solid var(--line); }
+.contact-tabs button { flex:1;justify-content:center;padding-inline:8px; }
+.person-details .person-fields { margin:0 0 18px; }
+.contact-notes { white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:16px; }
+.favorite-filters { display:flex;flex-wrap:wrap;gap:6px;margin-top:22px; }
+.favorite-filters :is(button,select) { background:var(--card-inset);color:var(--muted);border-radius:24px;padding:7px 14px;font-size:13px;font-weight:500; }
+.favorite-filters select { margin-inline-start:auto; }
+.favorite-filters button:is(:hover,[aria-pressed=true]) { background:var(--control-hover);color:var(--ink); }
+.favorite-filters button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--line); }
+.favorites-list { grid-template-columns:repeat(auto-fill,minmax(min(214px,100%),1fr));align-items:stretch;margin-top:18px; }
+.favorite-row { overflow:hidden;min-height:184px;border:1px solid var(--card-edge); }
+.favorite-row .favorite-open { display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:18px;height:100%; }
+.favorite-open .notes-cover { align-self:stretch;margin:-11px -11px 2px; }
+.favorite-open .notes-cover+svg { display:none; }
+.favorite-row[data-kind=person] .favorite-open { align-items:center;justify-content:center; }
+.favorite-row .person-avatar { width:62px;height:62px;font-size:21px; }
+.favorite-row:nth-child(3n+2) .person-avatar { background:#667ead; }
+.favorite-row:nth-child(3n) .person-avatar { background:#a76b60; }
+.favorite-when,.favorite-snippet { font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere; }
+.favorite-when { display:flex;align-items:center;gap:7px; }
+.favorite-snippet,.favorite-title { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden; }
+.favorite-row .buddy-chip { max-width:100%;overflow:hidden; }
+.venue-card { display:flex;align-items:center;gap:12px;padding:12px;margin-block:16px;border:1px solid var(--line);border-radius:16px;background:var(--card-inset);font-size:13px; }
+.venue-card p { color:var(--muted);overflow-wrap:anywhere;margin-top:3px; }
+.venue-pin { display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:12px;color:#dc6255;background:linear-gradient(32deg,transparent 42%,var(--bg) 43% 49%,transparent 50%),linear-gradient(112deg,#66af8233 34%,var(--bg) 35% 41%,#679be533 42%); }
+.venue-card .workspace-button { flex:none;margin-inline-start:auto;border-radius:24px; }
+.connection-icon[data-app=google] { background-image:conic-gradient(from 45deg,#4285f4 0 25%,#34a853 25% 50%,#fbbc04 50% 75%,#ea4335 75%); }
+.connection-icon[data-app=google] b { padding:2px 5px;background:white;color:#3575d5;border-radius:4px;font-size:17px; }
+.connection-icon[data-app=apple] { background-image:linear-gradient(transparent 27%,white 27%);box-shadow:0 1px 5px #0002; }
+.connection-icon[data-app=apple] b { padding-top:11px;color:#242429;font-size:22px;font-weight:500; }
+.connection-tile[data-testid=connection-agents] small { white-space:normal;line-height:15px; }
+.person-details .contact-header h1 { font-size:30px; }
+.peek .contact-header h1 { font-size:25px; }
+.peek-actions [data-testid=person-favorite][aria-pressed=true] { color:#ed7363; }

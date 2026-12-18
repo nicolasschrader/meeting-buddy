@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours}時間{minutes}分",
   "{n} more": "ほか{n}件",
   "{n}d left": "あと{n}日",
-  "{n}h left": "あと{n}時間"
+  "{n}h left": "あと{n}時間",
+  "Available": "利用可能",
+  "Calendar feed": "カレンダーフィード",
+  "Connections": "連携",
+  "Contact": "連絡先",
+  "Contacts": "連絡先一覧",
+  "Map": "地図"
 }

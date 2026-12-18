@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours}시간 {minutes}분",
   "{n} more": "{n}개 더",
   "{n}d left": "{n}일 남음",
-  "{n}h left": "{n}시간 남음"
+  "{n}h left": "{n}시간 남음",
+  "Available": "사용 가능",
+  "Calendar feed": "캘린더 피드",
+  "Connections": "연결",
+  "Contact": "연락처",
+  "Contacts": "연락처 목록",
+  "Map": "지도"
 }

@@ -1,22 +1,16 @@
+import { ConnectionsTileGrid } from '../components/ConnectionsTileGrid'
 import { SidebarChoices } from '../components/SidebarChoices'
-import { TeamServerSettings } from '../components/TeamServerSettings'
 import { DictationSettings } from '../components/DictationSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { ModelsSettings } from '../components/ModelsSettings'
 import { NotesProviderSettings } from '../components/NotesProviderSettings'
-import { RemindersSyncCard } from '../components/RemindersSyncCard'
-import { LocalApiSettings } from '../components/LocalApiSettings'
-import { ContactsConnect } from '../components/ContactsConnect'
-import { ConnectionsV2Settings } from '../components/ConnectionsV2Settings'
-import { AgentStatusOverview, AgentsSettings } from './Agents'
 import { TRASH_DAYS } from '../../../shared/trash'
 import { sectionFor, sections } from '../settingsSections'
 import { BETA_FEATURES } from '../../../shared/beta'
-import { ImportSettings } from '../components/GranolaImport'
 import { AppIcon } from '../components/Logo'
 import { AboutYogurt } from '../components/AboutYogurt'
 import { useSettingSave } from './settings/useSettingSave'
-import { AiApps, AssistantChanges } from './settings/AiApps'
+import { AssistantChanges } from './settings/AiApps'
 import { Updates } from './settings/Updates'
 import { DataPage, TasksPage } from './settings/DataPages'
 import { ShortcutsPage } from './settings/ShortcutsPage'
@@ -39,7 +33,6 @@ import { MicMenu } from '../components/MicMenu'
 import { SettingsToggle } from '../components/SettingsToggle'
 import { VoiceModelStatus } from '../components/VoiceModelStatus'
 import { CalendarSettings } from '../components/CalendarSettings'
-import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds } from '../../../shared/platform'
 import { earlierStep, savingText, type Earlier } from '../autoExportProgress'
 
@@ -223,6 +216,9 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               </SettingsToggle>
             </div>
           </LoadingContent></div>
+          <Updates />
+        </>)}
+        {page('connections', () => <ConnectionsTileGrid focus={focus} go={go} access={perms?.calendar} reload={reload} account={<>
           <h2 className="settings-section-heading">{t('Account & Sync')}</h2>
           <div className="settings-group"><LoadingContent pending={!prefs}>
             <div className="settings-row">
@@ -235,17 +231,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
                 className="settings-name-field" />
             </div>
           </LoadingContent></div>
-          <TeamServerSettings />
-          {onMac() && <PhoneSettings />}
-          <Updates />
-          <RemindersSyncCard />
-          <ContactsConnect settings />
-          <AgentStatusOverview />
-          <AiApps />
-          <LocalApiSettings />
-          <ConnectionsV2Settings />
-          {go && <AgentsSettings go={go} />}
-        </>)}
+        </>} />)}
         {page('appearance', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
             <div className="settings-row">
@@ -459,7 +445,6 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               setPrefs(p => p && { ...p, keepRecordings: on })
             }} />
           </LoadingContent></div>
-          <ImportSettings reveal={focus === 'import' && storageReady && !!perms} />
           <Backup onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />
           <p className="settings-privacy">{t("Meetings you remove stay in the Trash for {count} days, then they're deleted for good.", { count: TRASH_DAYS })}</p>
           <p className="settings-privacy"><Lock size={12} aria-hidden="true" />{t('Yogurt stores your meetings, notes and audio on this computer.')}</p>

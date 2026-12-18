@@ -152,7 +152,7 @@ export function CalendarSettings({ connect = false, access, onAccessChanged }: {
   </section>
 }
 
-function GoogleSettings({ names }: { names?: string[] }) {
+export function GoogleSettings({ names }: { names?: string[] }) {
   const api = window.yogurt.googleCalendar
   const [status, setStatus] = useState<GoogleCalendarStatus>()
   const [write, setWrite] = useState<boolean>()

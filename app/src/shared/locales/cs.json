@@ -1698,5 +1698,11 @@
   "{hours} h {minutes} min": "{hours} h {minutes} min",
   "{n} more": "Dalších {n}",
   "{n}d left": "Zbývá {n} d",
-  "{n}h left": "Zbývá {n} h"
+  "{n}h left": "Zbývá {n} h",
+  "Available": "Dostupné",
+  "Calendar feed": "Kalendářový kanál",
+  "Connections": "Připojení",
+  "Contact": "Kontakt",
+  "Contacts": "Kontakty",
+  "Map": "Mapa"
 }

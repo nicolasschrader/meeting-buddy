@@ -1,3 +1,4 @@
+import { AiApps } from '../src/renderer/src/screens/settings/AiApps'
 import { afterEach, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { Settings } from '../src/renderer/src/screens/Settings'
@@ -77,10 +78,8 @@ it.each([false, true])('AI app toggles save independently without overwriting si
     set: vi.fn(async () => { await read.promise; return { ...initial, enabled: false } }),
     setChanges: vi.fn(async () => { await changes.promise; return { ...initial, changes: true } }),
   } } })
-  const settings = host(() => Settings({ focus: 'general' }), [{}, 'notDetermined', {}])
-  const component = elements(settings()).find(e => typeof e.type === 'function' && e.type.name === 'AiApps')!
   const appState = [initial]
-  const apps = host(() => (component.type as Function)(component.props), appState)
+  const apps = host(() => AiApps(), appState)
   const find = (id: string) => elements(apps()).find(e => e.props['data-testid'] === id)!
   const readToggle = host(() => SettingsToggle(find('ai-apps-toggle').props as any))
   const changesToggle = host(() => SettingsToggle(find('ai-apps-changes-toggle').props as any))

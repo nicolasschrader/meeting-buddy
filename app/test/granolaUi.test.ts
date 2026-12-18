@@ -25,8 +25,8 @@ describe('the import meetings card', () => {
     expect(html).toContain('Added 1 meeting</span>')
     expect(html).not.toContain('3 of 3')
   })
-  it('keeps the import deep link in Storage & backup', () => {
-    expect(sectionFor('import')).toBe('storage')
+  it('opens the import deep link in Connections', () => {
+    expect(sectionFor('import')).toBe('connections')
   })
 })
 

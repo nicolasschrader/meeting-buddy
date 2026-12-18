@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours} j {minutes} min",
   "{n} more": "{n} lagi",
   "{n}d left": "{n} hari lagi",
-  "{n}h left": "{n} jam lagi"
+  "{n}h left": "{n} jam lagi",
+  "Available": "Tersedia",
+  "Calendar feed": "Suapan kalendar",
+  "Connections": "Sambungan",
+  "Contact": "Kenalan",
+  "Contacts": "Senarai kenalan",
+  "Map": "Peta"
 }

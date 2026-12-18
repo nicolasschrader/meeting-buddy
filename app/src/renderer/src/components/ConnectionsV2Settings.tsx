@@ -21,7 +21,7 @@ function Delivery({ delivery, fresh }: { delivery: WebhookDelivery; fresh: boole
 }
 
 /** One address for every agent: summaries when they are ready, tasks when they are sent on. */
-function AgentWebhooks() {
+export function AgentWebhooks() {
   const [saved, setSaved] = useState<WebhookSettings>()
   const [url, setUrl] = useState('')
   /** undefined: left alone, so the saved secret stays */
@@ -87,7 +87,7 @@ function AgentWebhooks() {
 }
 
 /** Otter, the mail app: found on this computer or not, and what it adds when it is. */
-function OtterIntegration() {
+export function OtterIntegration() {
   const [status, setStatus] = useState<OtterStatus>()
   const [checking, setChecking] = useState(false)
   const read = () => { setChecking(true); refreshAgentStatus(); void window.yogurt.otter.status().then(setStatus, () => setStatus({ installed: false, appPath: null, devRepo: null })).finally(() => setChecking(false)) }

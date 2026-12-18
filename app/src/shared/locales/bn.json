@@ -1591,5 +1591,11 @@
   "{hours} h {minutes} min": "{hours} ঘণ্টা {minutes} মিনিট",
   "{n} more": "আরও {n}",
   "{n}d left": "{n} দিন বাকি",
-  "{n}h left": "{n} ঘণ্টা বাকি"
+  "{n}h left": "{n} ঘণ্টা বাকি",
+  "Available": "উপলভ্য",
+  "Calendar feed": "ক্যালেন্ডার ফিড",
+  "Connections": "সংযোগ",
+  "Contact": "পরিচিতি",
+  "Contacts": "পরিচিতিসমূহ",
+  "Map": "মানচিত্র"
 }

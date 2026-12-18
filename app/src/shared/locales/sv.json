@@ -1615,5 +1615,11 @@
   "{hours} h {minutes} min": "{hours} h {minutes} min",
   "{n} more": "{n} till",
   "{n}d left": "{n} d kvar",
-  "{n}h left": "{n} h kvar"
+  "{n}h left": "{n} h kvar",
+  "Available": "Tillgängliga",
+  "Calendar feed": "Kalenderflöde",
+  "Connections": "Anslutningar",
+  "Contact": "Kontakt",
+  "Contacts": "Kontakter",
+  "Map": "Karta"
 }

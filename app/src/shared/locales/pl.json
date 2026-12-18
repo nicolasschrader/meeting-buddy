@@ -1703,5 +1703,11 @@
   "{hours} h {minutes} min": "{hours} godz. {minutes} min",
   "{n} more": "Jeszcze {n}",
   "{n}d left": "Pozostało {n} d",
-  "{n}h left": "Pozostało {n} godz."
+  "{n}h left": "Pozostało {n} godz.",
+  "Available": "Dostępne",
+  "Calendar feed": "Kanał kalendarza",
+  "Connections": "Połączenia",
+  "Contact": "Kontakt",
+  "Contacts": "Kontakty",
+  "Map": "Mapa"
 }

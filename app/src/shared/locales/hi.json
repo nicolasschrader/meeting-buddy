@@ -1600,5 +1600,11 @@
   "{hours} h {minutes} min": "{hours} घं {minutes} मि",
   "{n} more": "{n} और",
   "{n}d left": "{n} दिन बाकी",
-  "{n}h left": "{n} घंटे बाकी"
+  "{n}h left": "{n} घंटे बाकी",
+  "Available": "उपलब्ध",
+  "Calendar feed": "कैलेंडर फ़ीड",
+  "Connections": "कनेक्शन",
+  "Contact": "संपर्क",
+  "Contacts": "संपर्क सूची",
+  "Map": "नक्शा"
 }

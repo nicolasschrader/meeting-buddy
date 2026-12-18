@@ -1621,5 +1621,11 @@
   "{hours} h {minutes} min": "{hours} t {minutes} min",
   "{n} more": "{n} lisää",
   "{n}d left": "{n} pv jäljellä",
-  "{n}h left": "{n} t jäljellä"
+  "{n}h left": "{n} t jäljellä",
+  "Available": "Saatavilla",
+  "Calendar feed": "Kalenterisyöte",
+  "Connections": "Yhteydet",
+  "Contact": "Yhteystieto",
+  "Contacts": "Yhteystiedot",
+  "Map": "Kartta"
 }

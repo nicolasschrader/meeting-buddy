@@ -1606,5 +1606,11 @@
   "{hours} h {minutes} min": "{hours} oras {minutes} min",
   "{n} more": "{n} pa",
   "{n}d left": "{n} araw pa",
-  "{n}h left": "{n} oras pa"
+  "{n}h left": "{n} oras pa",
+  "Available": "Available",
+  "Calendar feed": "Feed ng kalendaryo",
+  "Connections": "Mga koneksyon",
+  "Contact": "Contact",
+  "Contacts": "Mga contact",
+  "Map": "Mapa"
 }

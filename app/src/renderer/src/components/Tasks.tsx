@@ -120,7 +120,7 @@ export function FolderPills({ id, fallback = true }: { id: string | null; fallba
     <span key={name} className="buddy-chip neutral" title={name}><Folder size={13} /><span className="truncate">{name}</span></span>)}</>
 }
 
-export function TaskTiming({ task, now }: { task: MeetingTask; now: number }) {
+export function TaskTiming({ task, now, badgeOnly }: { task: MeetingTask; now: number; badgeOnly?: boolean }) {
   if (task.dueAt == null) return null
   const due = new Date(task.dueAt)
   const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
@@ -133,8 +133,8 @@ export function TaskTiming({ task, now }: { task: MeetingTask; now: number }) {
     <span className={late ? 'buddy-chip coral' : 'buddy-chip neutral'}><Clock size={12} />{late
       ? amount ? t('Late {duration}', { duration }) : t('Overdue')
       : days > 0 && (!task.hasDueTime || minutes >= 1440) ? t('{n}d left', { n: days }) : minutes >= 60 ? t('{n}h left', { n: Math.floor(minutes / 60) }) : t('{count} min left', { count: minutes })}</span>
-    {late && days < 0 && <time>{due.toLocaleString(language(), { month: 'short', day: 'numeric', ...(task.hasDueTime && { hour: '2-digit', minute: '2-digit' }) })}</time>}
-    <FolderPills id={task.meetingId} />
+    {!badgeOnly && late && days < 0 && <time>{due.toLocaleString(language(), { month: 'short', day: 'numeric', ...(task.hasDueTime && { hour: '2-digit', minute: '2-digit' }) })}</time>}
+    {!badgeOnly && <FolderPills id={task.meetingId} />}
   </>
 }
 

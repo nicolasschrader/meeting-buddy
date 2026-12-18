@@ -1591,5 +1591,11 @@
   "{hours} h {minutes} min": "{hours} sa {minutes} dk",
   "{n} more": "{n} tane daha",
   "{n}d left": "{n} gün kaldı",
-  "{n}h left": "{n} sa kaldı"
+  "{n}h left": "{n} sa kaldı",
+  "Available": "Kullanılabilir",
+  "Calendar feed": "Takvim akışı",
+  "Connections": "Bağlantılar",
+  "Contact": "Kişi",
+  "Contacts": "Kişiler",
+  "Map": "Harita"
 }

@@ -5,7 +5,7 @@ import { ChevronDown, RotateCw } from './Icons'
 import { SettingsToggle } from './SettingsToggle'
 import { toasts } from './TrashToast'
 
-function useReminders() {
+export function useReminders() {
   const [status, setStatus] = useState<RemindersStatus>()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -34,7 +34,7 @@ export function RemindersButton({ go }: { go(route: string): void }) {
   const { status, run, busy } = useReminders()
   if (!status?.supported) return null
   const sync = async () => {
-    if (!status.enabled) return go('/settings')
+    if (!status.enabled) return go('/settings/connections')
     const result = await run()
     toasts.add({ title: result ? result.lastError || 'Reminders synced' : failure })
   }

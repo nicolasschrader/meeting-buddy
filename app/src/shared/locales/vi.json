@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours} giờ {minutes} phút",
   "{n} more": "Thêm {n}",
   "{n}d left": "Còn {n} ngày",
-  "{n}h left": "Còn {n} giờ"
+  "{n}h left": "Còn {n} giờ",
+  "Available": "Có sẵn",
+  "Calendar feed": "Nguồn cấp lịch",
+  "Connections": "Kết nối",
+  "Contact": "Liên hệ",
+  "Contacts": "Danh bạ",
+  "Map": "Bản đồ"
 }

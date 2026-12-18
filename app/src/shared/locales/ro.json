@@ -1655,5 +1655,11 @@
   "{hours} h {minutes} min": "{hours} h {minutes} min",
   "{n} more": "Încă {n}",
   "{n}d left": "Mai sunt {n} z",
-  "{n}h left": "Mai sunt {n} h"
+  "{n}h left": "Mai sunt {n} h",
+  "Available": "Disponibile",
+  "Calendar feed": "Flux de calendar",
+  "Connections": "Conexiuni",
+  "Contact": "Contact",
+  "Contacts": "Contacte",
+  "Map": "Hartă"
 }

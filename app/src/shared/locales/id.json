@@ -1495,5 +1495,11 @@
   "{hours} h {minutes} min": "{hours} j {minutes} mnt",
   "{n} more": "{n} lagi",
   "{n}d left": "Sisa {n} hari",
-  "{n}h left": "Sisa {n} jam"
+  "{n}h left": "Sisa {n} jam",
+  "Available": "Tersedia",
+  "Calendar feed": "Umpan kalender",
+  "Connections": "Koneksi",
+  "Contact": "Kontak",
+  "Contacts": "Daftar kontak",
+  "Map": "Peta"
 }

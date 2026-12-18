@@ -1648,5 +1648,11 @@
   "{hours} h {minutes} min": "{hours} שע׳ {minutes} דק׳",
   "{n} more": "עוד {n}",
   "{n}d left": "נותרו {n} ימים",
-  "{n}h left": "נותרו {n} שעות"
+  "{n}h left": "נותרו {n} שעות",
+  "Available": "זמינים",
+  "Calendar feed": "הזנת לוח שנה",
+  "Connections": "חיבורים",
+  "Contact": "איש קשר",
+  "Contacts": "אנשי קשר",
+  "Map": "מפה"
 }

@@ -5,7 +5,7 @@ import { CalendarDays, Check, Ellipsis, Lock, Mail, Plus, Copy } from './Icons'
 import { TaskActionMenu } from './TaskActionMenu'
 import { TaskDetails, UrgencyBadge } from './TaskDetails'
 import { editableEvent, updateEvent } from './calendar/eventEdit'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react'
 import { NoteCover } from './NoteCover'
 import { Editor } from './Editor'
 import { Link, LineCalendar, LineClose, LineContacts, LineNotes, LineOpenExternal, LineTasks, MeetingFile, MapPin, Pencil } from './Icons'
@@ -20,7 +20,7 @@ import { usePeek } from '../peek'
 import { appUrl, routeOf, type PeekTarget } from '../../../shared/links'
 import { initials } from '../../../shared/people'
 import { language, t } from '../../../shared/i18n'
-import type { EventAttendee, AgendaEvent, MeetingView, NoteView, PersonView } from '../../../shared/types'
+import type { Backlink, EventAttendee, AgendaEvent, MeetingView, NoteView, PersonView } from '../../../shared/types'
 
 /** a read that can fail or find nothing; reads again when the target or the app's data changes */
 export function useRead<T>(read: () => Promise<T | undefined>, key: string) {
@@ -41,6 +41,7 @@ export function useRead<T>(read: () => Promise<T | undefined>, key: string) {
  * Read-only, so it never edits a note the page has open too; ↗ opens it in full.
  */
 export function Peek({ target, go, close }: { target: PeekTarget; go: (route: string) => void; close: () => void }) {
+  const [starSlot, setStarSlot] = useState<HTMLSpanElement | null>(null)
   const [checkSlot, setCheckSlot] = useState<HTMLSpanElement | null>(null)
   const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null)
   const [title, setTitle] = useState('')
@@ -66,6 +67,7 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
       {target.kind === 'task' ? <span ref={setCheckSlot} /> : target.kind === 'event' ? <i className="peek-dot" style={{ background: target.event.calendarColor || target.event.calendar?.color || 'var(--muted)' }} /> :
         target.kind !== 'note' && <span className="peek-kind"><Icon size={14} aria-hidden="true" />{kindLabel}</span>}
       <span className="peek-actions">
+        {target.kind === 'person' && <span ref={setStarSlot} />}
         {full && <button type="button" className="ghost-btn workspace-icon" data-testid="peek-open" aria-label={t('Open in full')} title={t('Open in full')} onClick={() => { close(); go(full) }}><LineOpenExternal size={15} aria-hidden="true" /></button>}
         {target.kind === 'task' ? <span ref={setMenuSlot} /> : <Menu.Root modal={false}>
           <Menu.Trigger className="ghost-btn workspace-icon" aria-label={t('More')}><Ellipsis /></Menu.Trigger>
@@ -82,7 +84,7 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
     {target.kind === 'note' && <LineNotes size={26} className="note-mark" />}
     <h2 id="peek-title"  ref={heading} tabIndex={-1} className="peek-title" data-testid="peek-title">{title}</h2>
     <div className="peek-scroll" tabIndex={-1}>
-      {target.kind === 'person' ? <PersonPeek email={target.id} setTitle={setTitle} go={go} />
+      {target.kind === 'person' ? <PersonPeek key={target.id} starSlot={starSlot} email={target.id} setTitle={setTitle} go={go} />
         : target.kind === 'task' ? <TaskPeek checkSlot={checkSlot} menuSlot={menuSlot} id={target.id} setTitle={setTitle} setOpenRoute={setOpenRoute} go={route => { close(); go(route) }} />
         : target.kind === 'event' ? <EventPeek key={target.event.id} event={target.event} setTitle={setTitle} go={go} close={close} />
         : <MeetingPeek note={target.kind === 'note'} id={target.id} setTitle={setTitle} go={go} />}
@@ -103,6 +105,8 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
   const peek = usePeek()
   const key = localDate(event.start)
   const endDate = localDate(event.end)
+  const venue = event.location?.trim()
+  const physical = venue && !/(?:[a-z][\w+.-]*:\/\/|www\.|\b[\w.-]+\.[a-z]{2,}(?:\/|$)|^(?:mailto:|tel:|zoom$|online$|microsoft teams$|google meet$))/i.test(venue)
   const join = event.joinUrl && /^https?:\/\//i.test(event.joinUrl) ? event.joinUrl : undefined
   const calendar = event.calendarName || event.calendar?.name
   const [expanded, expand] = useState(false)
@@ -176,7 +180,11 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
       {editableEvent(event) && <button className="ghost-btn workspace-icon" aria-label={t('Edit')} disabled={busy} onClick={() => { focusLocation(false); edit(true); setError('') }}><Pencil size={15} /></button>}
     </div>
     {error && <p role="alert" className="text-danger">{error}</p>}
-    {event.location && event.location !== join && <div className="event-place"><MapPin />{event.location}</div>}
+    {physical ? <section className="venue-card">
+      <span className="venue-pin"><MapPin size={22} /></span>
+      <div><strong>{t('Location')}</strong><p>{venue}</p></div>
+      <a className="workspace-button" target="_blank" rel="noopener noreferrer" href={'https://maps.apple.com/?q=' + encodeURIComponent(venue)}>{t('Map')}<LineOpenExternal size={13} /></a>
+    </section> : venue && venue !== join && <div className="event-place"><MapPin />{venue}</div>}
     {!!people.length && <section className="event-people">
       <h3>{t('Guests')}<small>{t('{going} going · {invited} invited', { going: people.filter(p => p.status === 'accepted').length, invited: people.length })}</small></h3>
       {people.slice(0, expanded ? people.length : 5).map((p, i) => <button key={i} type="button" disabled={!p.email} data-testid="peek-person" onClick={() => p.email && peek({ kind: 'person', id: p.email })}>
@@ -256,41 +264,77 @@ export function TaskPeek({ checkSlot, menuSlot, id, setTitle, setOpenRoute, go }
   </>
 }
 
-function PersonPeek({ email, setTitle, go }: { email: string; setTitle: (s: string) => void; go: (route: string) => void }) {
+function PersonPeek({ starSlot, email, setTitle, go }: { starSlot: HTMLElement | null; email: string; setTitle: (s: string) => void; go: (route: string) => void }) {
   const read = useRead<PersonView>(() => window.yogurt.people.get(email), email)
   useEffect(() => setTitle(read.value?.name ?? email), [read.value?.name])
   if (!read.loaded) return <div aria-hidden="true"><div className="buddy-skeleton" /></div>
   if (read.failed) return <InlineError testId="peek-read-error" retry={read.retry} />
   if (!read.value) return <Missing />
-  return <PersonDetails person={read.value} go={go} compact />
+  return <PersonDetails person={read.value} go={go} compact refresh={read.retry} starSlot={starSlot} />
 }
 
 /** A person's meetings, open tasks and what mentions them: the person page and its peek */
-export function PersonDetails({ person, go, compact = false }: { person: PersonView; go: (route: string) => void; compact?: boolean }) {
+export function PersonDetails({ person, go, compact = false, children, refresh, starSlot }: {
+  person: PersonView; go: (route: string) => void; compact?: boolean; children?: ReactNode; refresh(): void; starSlot?: HTMLElement | null
+}) {
   const peek = usePeek()
   const toggles = useTaskToggle()
+  const [tab, setTab] = useState('contact')
   const tasks = person.tasks
-  const company = person.company ?? person.domain
+  const company = [person.role, person.company || person.domain].filter(Boolean).join(' · ')
+  const [mentions, setMentions] = useState<Backlink[]>([])
+  const notes = [...new Map([...person.meetings, ...mentions].filter(m => m.kind !== 'meeting').map(m => [m.id, m])).values()]
+  const events = person.meetings.filter(m => m.kind === 'meeting')
+  const items = tab === 'notes' ? notes : events
+  const tabs = [['contact', t('Contact')], ['tasks', t('Tasks')], ['events', t('Events')], ['notes', t('Notes')]]
+  const star = <FavoriteToggle kind="person" id={person.email} on={person.favoritedAt != null} onChange={refresh} testId="person-favorite" />
   return <div className="person-details" data-compact={compact}>
-    {compact && <div className="person-id">
-      <span className="person-avatar" aria-hidden="true">{initials(person.name)}</span>
-      <span><strong>{person.email}</strong>{(company || person.role) && <span>{[person.role, company].filter(Boolean).join(' · ')}</span>}</span>
-    </div>}
+    <header className="contact-header">
+      <span className="person-avatar large" aria-hidden="true">{initials(person.name)}</span>
+      <h1 data-testid="person-name">{person.name}</h1>
+      {compact ? starSlot && createPortal(star, starSlot) : <div className="peek-actions">{star}
+        <Menu.Root modal={false}>
+          <Menu.Trigger className="ghost-btn workspace-icon" aria-label={t('More')}><Ellipsis /></Menu.Trigger>
+          <Menu.Portal><Menu.Positioner align="end" sideOffset={6} className="ask-menu-positioner">
+            <Menu.Popup className="menu-entry ask-actions-menu buddy-menu">
+              <Menu.Item onClick={() => void navigator.clipboard.writeText(appUrl({ kind: 'person', id: person.email }))}><Link />{t('Copy link')}</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner></Menu.Portal>
+        </Menu.Root>
+      </div>}
+    </header>
+    <div className="contact-links">
+      {company && <span className="buddy-chip neutral">{company}</span>}
+      <a className="buddy-chip neutral" href={'mailto:' + person.email} onClick={e => {
+        e.preventDefault()
+        void window.yogurt.otter.openDraft({ to: person.email, subject: '', body: '' })
+      }}><Mail size={14} />{person.email}</a>
+      {person.phone && <span className="buddy-chip neutral">{person.phone}</span>}
+      <button className="buddy-chip neutral" onClick={() => setTab('events')}><CalendarDays size={14} />{t('{count} events', { count: events.length })}</button>
+      <button className="buddy-chip neutral" onClick={() => setTab('notes')}><LineNotes size={14} />{notes.length} {notes.length === 1 ? t('Note') : t('Notes')}</button>
+    </div>
+    <div className="roll-tabs contact-tabs" role="tablist" aria-label={person.name}>
+      {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} data-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+    </div>
+    <div role="tabpanel" hidden={tab !== 'contact'}>
+      {children ?? (person.notes && <p className="contact-notes">{person.notes}</p>)}
+      <LinkedFrom kind="person" id={person.email} onRead={setMentions} />
+    </div>
+    {(tab === 'events' || tab === 'notes') &&
     <section aria-labelledby={`person-meetings-${compact}`}>
-      <h3 id={`person-meetings-${compact}`} className="linked-from-head">{t('Meetings together')}</h3>
-      {!person.meetings.length ? <p className="rail-empty">{t('No meetings together yet.')}</p>
-        : <ul>{person.meetings.map(m => <li key={m.id}>
-          <button type="button" className="linked-from-row" data-testid="person-meeting" onClick={() => peek({ kind: m.kind === 'note' ? 'note' : 'meeting', id: m.id })}>
-            <MeetingFile size={15} aria-hidden="true" /><span className="linked-from-title">{m.title}</span>
+      <h3 id={`person-meetings-${compact}`} className="linked-from-head">{tab === 'notes' ? t('Notes') : t('Meetings together')}</h3>
+      {!items.length ? <p className="rail-empty">{tab === 'notes' ? t('No notes') : t('No meetings together yet.')}</p>
+        : <ul>{items.map(m => <li key={m.id}>
+          <button type="button" className="linked-from-row" data-testid="person-meeting" onClick={() => peek({ kind: m.kind === 'meeting' ? 'meeting' : 'note', id: m.id })}>
+            {tab === 'notes' ? <LineNotes size={15} /> : <MeetingFile size={15} />}<span className="linked-from-title">{m.title || t('Untitled')}</span>
             <time dateTime={new Date(m.startedAt).toISOString()}>{noteDateLabel(m.startedAt)}</time>
           </button>
         </li>)}</ul>}
-    </section>
-    <section aria-labelledby={`person-tasks-${compact}`}>
+    </section>}
+    {tab === 'tasks' && <section aria-labelledby={`person-tasks-${compact}`}>
       <h3 id={`person-tasks-${compact}`} className="linked-from-head">{t('Open tasks')}</h3>
       {!tasks.length ? <p className="rail-empty">{t('No open tasks with them.')}</p>
         : <ul className="rail-tasks" data-testid="person-tasks">{tasks.map(task => <TaskRow key={task.id} task={task} done={toggles.doneOf(task)} go={go} onToggle={(task, done) => void toggles.toggle(task, done)} />)}</ul>}
-    </section>
-    <LinkedFrom kind="person" id={person.email} />
+    </section>}
   </div>
 }

@@ -1615,5 +1615,11 @@
   "{hours} h {minutes} min": "{hours} u {minutes} min",
   "{n} more": "Nog {n}",
   "{n}d left": "Nog {n} d",
-  "{n}h left": "Nog {n} u"
+  "{n}h left": "Nog {n} u",
+  "Available": "Beschikbaar",
+  "Calendar feed": "Agenda-feed",
+  "Connections": "Verbindingen",
+  "Contact": "Contact",
+  "Contacts": "Contacten",
+  "Map": "Kaart"
 }

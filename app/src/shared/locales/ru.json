@@ -1695,5 +1695,11 @@
   "{hours} h {minutes} min": "{hours} ч {minutes} мин",
   "{n} more": "Ещё {n}",
   "{n}d left": "Осталось {n} дн.",
-  "{n}h left": "Осталось {n} ч"
+  "{n}h left": "Осталось {n} ч",
+  "Available": "Доступные",
+  "Calendar feed": "Лента календаря",
+  "Connections": "Подключения",
+  "Contact": "Контакт",
+  "Contacts": "Контакты",
+  "Map": "Карта"
 }

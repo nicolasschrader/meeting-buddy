@@ -7,14 +7,14 @@ import { t } from '../../../shared/i18n'
 import type { Backlink } from '../../../shared/types'
 
 /** What mentions this meeting, note or person: each opens beside the page. Nothing shows until there is one, unless `empty` says what to say. */
-export function LinkedFrom({ kind, id, empty, heading = true }: { kind: 'meeting' | 'person'; id: string; empty?: string; heading?: boolean }) {
+export function LinkedFrom({ kind, id, empty, heading = true, onRead }: { onRead?(links: Backlink[]): void;  kind: 'meeting' | 'person'; id: string; empty?: string; heading?: boolean }) {
   const [links, setLinks] = useState<Backlink[]>()
   const peek = usePeek()
   const seq = useRef(0)
   const load = useCallback(() => {
     const mine = ++seq.current
-    void window.yogurt.links.backlinks(kind, id).then((next) => { if (mine === seq.current) setLinks(next) }, () => {})
-  }, [kind, id])
+    void window.yogurt.links.backlinks(kind, id).then((next) => { if (mine === seq.current) { setLinks(next); onRead?.(next) } }, () => {})
+  }, [kind, id, onRead])
   useEffect(() => {
     load()
     const off = window.yogurt.meetings.onChange(load)

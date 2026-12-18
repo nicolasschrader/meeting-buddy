@@ -663,5 +663,11 @@
   "{hours} h {minutes} min": "{hours} h {minutes} min",
   "{n} more": "{n} more",
   "{n}d left": "{n}d left",
-  "{n}h left": "{n}h left"
+  "{n}h left": "{n}h left",
+  "Available": "Available",
+  "Calendar feed": "Calendar feed",
+  "Connections": "Connections",
+  "Contact": "Contact",
+  "Contacts": "Contacts",
+  "Map": "Map"
 }

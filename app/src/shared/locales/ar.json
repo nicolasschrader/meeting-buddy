@@ -1754,5 +1754,11 @@
   "{hours} h {minutes} min": "{hours} س {minutes} د",
   "{n} more": "{n} أخرى",
   "{n}d left": "متبقي {n} يوم",
-  "{n}h left": "متبقي {n} س"
+  "{n}h left": "متبقي {n} س",
+  "Available": "متاح",
+  "Calendar feed": "خلاصة التقويم",
+  "Connections": "الاتصالات",
+  "Contact": "جهة اتصال",
+  "Contacts": "جهات الاتصال",
+  "Map": "الخريطة"
 }

@@ -558,16 +558,15 @@ it('keeps a failed preference actionable when another preference saves', async (
 })
 
 it.each([false, true])('retries the last requested AI access setting (reopen Settings: %s)', async reopen => {
-  const { Settings } = await import('../src/renderer/src/screens/Settings')
+  const { AiApps } = await import('../src/renderer/src/screens/settings/AiApps')
   const toast = watchRetryToast()
   let saved = { enabled: true, command: 'test', clients: [] }
   let reject!: (reason: Error) => void
   const set = vi.fn(async (enabled: boolean) => (saved = { ...saved, enabled }))
     .mockImplementationOnce(() => new Promise((_, no) => { reject = no }))
   vi.stubGlobal('window', { yogurt: { capabilities: {}, mcp: { status: async () => saved, onClients: () => () => {}, set } } })
-  const panel = find(renderer(() => Settings({ focus: 'general' }))(), 'AiApps')
   const mount = async () => {
-    const render = renderer(() => (panel.type as Function)(panel.props))
+    const render = renderer(() => AiApps())
     render()
     const cleanups = vi.mocked(useEffect).mock.calls.map(([effect]) => effect())
     await Promise.resolve()
@@ -602,13 +601,12 @@ it.each([false, true])('retries the last requested AI access setting (reopen Set
 })
 
 it('offers letting AI apps make changes only once they can read, off until turned on', async () => {
-  const { Settings } = await import('../src/renderer/src/screens/Settings')
+  const { AiApps } = await import('../src/renderer/src/screens/settings/AiApps')
   let saved = { enabled: false, changes: false, command: 'test', clients: [] as string[] }
   const setChanges = vi.fn(async (changes: boolean) => (saved = { ...saved, changes }))
   vi.stubGlobal('window', { yogurt: { capabilities: {}, mcp: { status: async () => saved, onClients: () => () => {}, set: vi.fn(), setChanges } } })
-  const panel = find(renderer(() => Settings({ focus: 'general' }))(), 'AiApps')
   const mount = async () => {
-    const render = renderer(() => (panel.type as Function)(panel.props))
+    const render = renderer(() => AiApps())
     render()
     vi.mocked(useEffect).mock.calls.map(([effect]) => effect())
     await Promise.resolve()

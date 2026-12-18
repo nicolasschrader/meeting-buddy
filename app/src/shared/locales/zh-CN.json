@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours}小时{minutes}分钟",
   "{n} more": "另有{n}项",
   "{n}d left": "剩余{n}天",
-  "{n}h left": "剩余{n}小时"
+  "{n}h left": "剩余{n}小时",
+  "Available": "可用",
+  "Calendar feed": "日历订阅",
+  "Connections": "连接",
+  "Contact": "联系人",
+  "Contacts": "通讯录",
+  "Map": "地图"
 }

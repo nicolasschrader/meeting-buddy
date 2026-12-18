@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours}小時{minutes}分鐘",
   "{n} more": "另有{n}項",
   "{n}d left": "剩餘{n}天",
-  "{n}h left": "剩餘{n}小時"
+  "{n}h left": "剩餘{n}小時",
+  "Available": "可用",
+  "Calendar feed": "行事曆訂閱",
+  "Connections": "連線",
+  "Contact": "聯絡人",
+  "Contacts": "通訊錄",
+  "Map": "地圖"
 }

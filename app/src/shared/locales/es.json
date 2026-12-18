@@ -1650,5 +1650,11 @@
   "{hours} h {minutes} min": "{hours} h {minutes} min",
   "{n} more": "{n} más",
   "{n}d left": "Quedan {n} d",
-  "{n}h left": "Quedan {n} h"
+  "{n}h left": "Quedan {n} h",
+  "Available": "Disponibles",
+  "Calendar feed": "Suscripción de calendario",
+  "Connections": "Conexiones",
+  "Contact": "Contacto",
+  "Contacts": "Contactos",
+  "Map": "Mapa"
 }

@@ -1618,5 +1618,11 @@
   "{hours} h {minutes} min": "{hours} ώρ. {minutes} λεπ.",
   "{n} more": "{n} ακόμη",
   "{n}d left": "Απομένουν {n} ημ.",
-  "{n}h left": "Απομένουν {n} ώρ."
+  "{n}h left": "Απομένουν {n} ώρ.",
+  "Available": "Διαθέσιμες",
+  "Calendar feed": "Ροή ημερολογίου",
+  "Connections": "Συνδέσεις",
+  "Contact": "Επαφή",
+  "Contacts": "Επαφές",
+  "Map": "Χάρτης"
 }

@@ -1591,5 +1591,11 @@
   "{hours} h {minutes} min": "{hours} ó {minutes} perc",
   "{n} more": "További {n}",
   "{n}d left": "Még {n} nap",
-  "{n}h left": "Még {n} óra"
+  "{n}h left": "Még {n} óra",
+  "Available": "Elérhető",
+  "Calendar feed": "Naptárfolyam",
+  "Connections": "Kapcsolatok",
+  "Contact": "Névjegy",
+  "Contacts": "Névjegyek",
+  "Map": "Térkép"
 }

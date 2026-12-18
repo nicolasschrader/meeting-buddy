@@ -1656,5 +1656,11 @@
   "{hours} h {minutes} min": "{hours} h {minutes} min",
   "{n} more": "Altri {n}",
   "{n}d left": "Restano {n} g",
-  "{n}h left": "Restano {n} h"
+  "{n}h left": "Restano {n} h",
+  "Available": "Disponibili",
+  "Calendar feed": "Feed calendario",
+  "Connections": "Connessioni",
+  "Contact": "Contatto",
+  "Contacts": "Contatti",
+  "Map": "Mappa"
 }

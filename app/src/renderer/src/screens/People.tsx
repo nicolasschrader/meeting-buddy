@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FavoriteToggle } from './Favorites'
 import { ContactsConnect } from '../components/ContactsConnect'
 import { ExternalLink, LineContacts } from '../components/Icons'
 import { ReadError } from '../components/InlineError'
@@ -91,23 +90,19 @@ export function Person({ email, go }: { email: string; go: (route: string) => vo
   const labels = { company: t('Company'), role: t('Role'), phone: t('Phone') }
   return <div className="buddy-screen person-screen" data-testid="person-page">
     <div className="buddy-scroll" tabIndex={-1}>
-      <header className="buddy-head person-head">
-        <span className="person-avatar large" aria-hidden="true">{initials(person.name)}</span>
-        <span><h1 data-testid="person-name">{person.name}</h1><span className="person-card-sub">{person.email}</span></span>
-        <SourceChip source={person.source} /><RecordLink person={person} />
-        <FavoriteToggle kind="person" id={person.email} on={person.favoritedAt != null} onChange={read.retry} testId="person-favorite" />
-      </header>
+      <PersonDetails key={email} person={person} go={go} refresh={read.retry}>
+        <div className="contact-links"><SourceChip source={person.source} /><RecordLink person={person} /></div>
       <div className="person-fields">
-        {FIELDS.map((field) => <PersonField key={field} email={person.email} field={field} label={labels[field]} value={person[field] ?? ''} placeholder={field === 'company' ? person.domain ?? '' : ''} />)}
-        <PersonField email={person.email} field="notes" label={t('Notes')} value={person.notes} multiline />
+        {FIELDS.map((field) => <PersonField key={field} refresh={read.retry} email={person.email} field={field} label={labels[field]} value={person[field] ?? ''} placeholder={field === 'company' ? person.domain ?? '' : ''} />)}
+        <PersonField refresh={read.retry} email={person.email} field="notes" label={t('Notes')} value={person.notes} multiline />
       </div>
-      <PersonDetails person={person} go={go} />
+      </PersonDetails>
     </div>
   </div>
 }
 
 /** a field saved when it loses focus; what didn't save is said, and stays typed */
-function PersonField({ email, field, label, value, placeholder, multiline }: { email: string; field: keyof PersonPatch; label: string; value: string; placeholder?: string; multiline?: boolean }) {
+function PersonField({ refresh, email, field, label, value, placeholder, multiline }: { refresh(): void; email: string; field: keyof PersonPatch; label: string; value: string; placeholder?: string; multiline?: boolean }) {
   const [text, setText] = useState(value)
   const saved = useRef(value)
   useEffect(() => { if (saved.current === text) setText(value); saved.current = value }, [value])
@@ -115,7 +110,7 @@ function PersonField({ email, field, label, value, placeholder, multiline }: { e
     if (text === saved.current) return
     const was = saved.current
     saved.current = text
-    void window.yogurt.people.update(email, { [field]: text }).then((ok) => { if (!ok) throw new Error('not saved') })
+    void window.yogurt.people.update(email, { [field]: text }).then((ok) => { if (!ok) throw new Error('not saved'); refresh() })
       .catch(() => { saved.current = was; toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) })
   }
   const props = { value: text, placeholder, 'data-testid': `person-${field}`, 'aria-label': label, onChange: (e: { target: { value: string } }) => setText(e.target.value), onBlur: save }

@@ -1615,5 +1615,11 @@
   "{hours} h {minutes} min": "{hours} t {minutes} min",
   "{n} more": "{n} flere",
   "{n}d left": "{n} d tilbage",
-  "{n}h left": "{n} t tilbage"
+  "{n}h left": "{n} t tilbage",
+  "Available": "Tilgængelige",
+  "Calendar feed": "Kalenderfeed",
+  "Connections": "Forbindelser",
+  "Contact": "Kontakt",
+  "Contacts": "Kontakter",
+  "Map": "Kort"
 }

@@ -1615,5 +1615,11 @@
   "{hours} h {minutes} min": "{hours} Std. {minutes} Min.",
   "{n} more": "{n} weitere",
   "{n}d left": "noch {n} T.",
-  "{n}h left": "noch {n} Std."
+  "{n}h left": "noch {n} Std.",
+  "Available": "Verfügbar",
+  "Calendar feed": "Kalender-Feed",
+  "Connections": "Verbindungen",
+  "Contact": "Kontakt",
+  "Contacts": "Kontakte",
+  "Map": "Karte"
 }

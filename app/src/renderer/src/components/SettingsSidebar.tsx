@@ -25,6 +25,7 @@ function indexSettings(screen: HTMLElement): Hit[] {
 }
 
 function reveal(target: HTMLElement) {
+  if (target.matches('.connection-tile')) { target.click(); return }
   // Calendar link fields may be nested inside two closed disclosures.
   const panels: HTMLElement[] = []
   for (let el = target.parentElement; el; el = el.parentElement) if (el.matches('.accordion[inert]')) panels.unshift(el)

@@ -1519,5 +1519,11 @@
   "{hours} h {minutes} min": "{hours} ชม. {minutes} นาที",
   "{n} more": "อีก {n} รายการ",
   "{n}d left": "เหลือ {n} วัน",
-  "{n}h left": "เหลือ {n} ชม."
+  "{n}h left": "เหลือ {n} ชม.",
+  "Available": "พร้อมใช้งาน",
+  "Calendar feed": "ฟีดปฏิทิน",
+  "Connections": "การเชื่อมต่อ",
+  "Contact": "ผู้ติดต่อ",
+  "Contacts": "รายชื่อผู้ติดต่อ",
+  "Map": "แผนที่"
 }

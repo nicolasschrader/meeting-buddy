@@ -16,7 +16,7 @@ describe('Settings › the Phase 7 sections', () => {
     expect(settingsSections.slice(-9)).toEqual(['appearance', 'shortcuts', 'calendar', 'tasks', 'ai', 'data', 'analytics', 'trash', 'about'])
     vi.stubGlobal('window', { yogurt: { capabilities: { calendar: true } } })
     const visible = shownSections()
-    expect(visible.slice().sort()).toEqual(settingsSections.filter(id => id !== 'connections').sort())
+    expect(visible.slice().sort()).toEqual(settingsSections.slice().sort())
     for (const id of visible) {
       expect(isAppRoute(settingsRoute(id))).toBe(true)
       expect(sectionFor(id)).toBe(id)
@@ -24,8 +24,8 @@ describe('Settings › the Phase 7 sections', () => {
     }
     expect(new Set(visible.map(id => sections[id].label())).size).toBe(visible.length)
   })
-  it.each(['connections', 'account', 'phone'])('opens %s in General', focus => {
-    expect(sectionFor(focus)).toBe('general')
+  it.each(['connections', 'account', 'phone'])('opens %s in Connections', focus => {
+    expect(sectionFor(focus)).toBe('connections')
   })
   it('keeps /trash as an alias of Settings › Trash, and connecting a calendar as a deep link into Calendar', () => {
     expect(canonicalRoute('/trash')).toBe('/settings/trash')
