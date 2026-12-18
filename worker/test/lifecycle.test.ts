@@ -118,13 +118,46 @@ describe('session lifecycle', () => {
     expect((await h.createSession({ sessionId: 's2' })).status).toBe(202);
   });
 
+  it('closes a browser that finishes launching after stop (no leaked profile lock)', async () => {
+    let finishLaunch!: () => void;
+    h = await setup({ script: { openGate: new Promise<void>((r) => (finishLaunch = r)) } });
+    await h.createSession();
+    const stopping = h.req('POST', '/sessions/s1/stop');
+    await vi.waitFor(async () => expect((await statusOf(h)).status).toBe('stopping'));
+    expect((await h.createSession({ sessionId: 's2' })).status).toBe(429); // profile still held
+    finishLaunch();
+    expect((await (await stopping).json()).status).toBe('stopped');
+    const driver = h.drivers[0]!;
+    expect(driver.calls.indexOf('close', driver.calls.indexOf('open'))).toBeGreaterThan(-1);
+    expect(driver.launched).toBe(false);
+    expect(driver.calls).not.toContain('join');
+    expect((await h.createSession({ sessionId: 's2' })).status).toBe(202);
+  });
+
+  it('keeps the session slot until teardown has closed the browser', async () => {
+    h = await setup({ script: { afterJoin: 'active' } });
+    await h.createSession();
+    await vi.waitFor(async () => expect((await statusOf(h)).status).toBe('active'));
+    let finishLeave!: () => void;
+    h.drivers[0]!.leave = () => new Promise<void>((r) => (finishLeave = r));
+    const stopping = h.req('POST', '/sessions/s1/stop');
+    await vi.waitFor(() => expect(finishLeave).toBeTypeOf('function'));
+    expect((await statusOf(h)).status).toBe('stopping');
+    expect((await h.createSession({ sessionId: 's2' })).status).toBe(429);
+    expect((await h.createSession()).status).toBe(409);
+    finishLeave();
+    await stopping;
+    expect((await h.createSession({ sessionId: 's2' })).status).toBe(202);
+  });
+
   it('stop is idempotent and rejects work on a stopped session', async () => {
     h = await setup();
     await h.createSession();
     expect((await h.req('POST', '/sessions/s1/stop')).status).toBe(200);
     const again = await h.req('POST', '/sessions/s1/stop');
     expect((await again.json()).status).toBe('stopped');
-    expect(h.drivers[0]!.calls.filter((c) => c === 'close')).toHaveLength(1);
+    expect(h.drivers[0]!.calls.filter((c) => c === 'leave')).toHaveLength(1);
+    expect(h.drivers[0]!.launched).toBe(false);
     expect((await h.req('POST', '/sessions/s1/transcript', { chunks: [{ speaker: 'A', text: 'hi' }] })).status).toBe(409);
     expect((await h.req('POST', '/sessions/s1/command', { text: 'research x' })).status).toBe(409);
     expect((await h.req('POST', '/sessions/missing/stop')).status).toBe(404);

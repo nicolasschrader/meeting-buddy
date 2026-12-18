@@ -79,7 +79,8 @@ export async function detectWithLlm(llm: Llm, recent: TranscriptChunk[], fresh: 
   const reply = await llm.complete(
     'You are a silent AI co-worker in a meeting. Detect explicit requests that participants make for deliverables you can produce. Kinds: "spec" (feature spec / requirements doc), "research" (look something up), "excel" (spreadsheet). Only include clear requests in the NEW lines, never ideas merely mentioned. Reply JSON only: {"tasks":[{"kind":"spec|research|excel","topic":"short topic","request":"quoted request"}]}',
     `Earlier context:\n${recent.map((c) => `${c.speaker}: ${c.text}`).join('\n')}\n\nNEW lines:\n${fresh.map((c) => `${c.speaker}: ${c.text}`).join('\n')}`,
-    { json: true, maxTokens: 600 },
+    // server/ waits at most 15s for the transcript call; heuristics take over after 8s.
+    { json: true, maxTokens: 600, timeoutMs: 8_000 },
   );
   const parsed = parseJsonObject(reply);
   if (!parsed || !Array.isArray(parsed.tasks)) return null;

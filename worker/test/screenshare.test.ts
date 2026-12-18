@@ -42,6 +42,14 @@ describe('screen share', () => {
     expect((await statusOf(h)).screenSharing).toBe(false);
   });
 
+  it('reports 502 when Meet does not actually start presenting', async () => {
+    await activeSession({ script: { ignoreScreenShare: true } });
+    const res = await h.req('POST', '/sessions/s1/screen-share', { enabled: true });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: 'screen_share_failed' });
+    expect((await statusOf(h)).screenSharing).toBe(false);
+  });
+
   it('stop ends the screen share before leaving and closing the browser', async () => {
     const driver = await activeSession();
     await h.req('POST', '/sessions/s1/screen-share', { enabled: true });
@@ -49,7 +57,8 @@ describe('screen share', () => {
     const view = await res.json();
     expect(view).toMatchObject({ status: 'stopped', screenSharing: false });
     const tail = driver.calls.slice(driver.calls.indexOf('screenShare:true') + 1);
-    expect(tail).toEqual(['screenShare:false', 'leave', 'close']);
+    expect(tail.slice(0, 3)).toEqual(['screenShare:false', 'leave', 'close']);
+    expect(driver.launched).toBe(false);
   });
 
   it('serves a PNG screenshot, falling back to the desktop capture', async () => {

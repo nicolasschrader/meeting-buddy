@@ -11,7 +11,7 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 /** One text-in/text-out completion. `null` means "no LLM available": callers fall back to heuristics. */
 export interface Llm {
-  complete(system: string, user: string, opts?: { json?: boolean; maxTokens?: number }): Promise<string | null>;
+  complete(system: string, user: string, opts?: { json?: boolean; maxTokens?: number; timeoutMs?: number }): Promise<string | null>;
 }
 
 export const noLlm: Llm = { complete: async () => null };
@@ -77,7 +77,7 @@ export function createLlm(config: LlmConfig | null, fetchImpl: FetchLike = fetch
           method: 'POST',
           headers,
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(opts.timeoutMs ?? timeoutMs),
         });
         if (!res.ok) {
           console.warn(`[llm] ${provider} returned ${res.status}`);

@@ -51,6 +51,8 @@ export class Session {
   readonly callback: CallbackClient;
   /** Resolves when the join/monitor loop exits. */
   loop: Promise<void> = Promise.resolve();
+  /** True once the browser is closed for good; only then may another session use the profile. */
+  released = false;
   private outbox: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -139,7 +141,7 @@ export class SessionManager {
   constructor(private readonly deps: SessionManagerDeps) {}
 
   get activeCount(): number {
-    return [...this.sessions.values()].filter((s) => !s.terminal).length;
+    return [...this.sessions.values()].filter((s) => !s.released).length;
   }
 
   get(id: string): Session {
@@ -150,7 +152,7 @@ export class SessionManager {
 
   create(input: CreateSessionInput): Session {
     const existing = this.sessions.get(input.sessionId);
-    if (existing && !existing.terminal) throw new SessionError(409, 'session_exists', `Session ${input.sessionId} is already running`);
+    if (existing && !existing.released) throw new SessionError(409, 'session_exists', `Session ${input.sessionId} is already running`);
     if (this.activeCount >= this.deps.maxSessions) {
       throw new SessionError(429, 'worker_busy', `Worker runs at most ${this.deps.maxSessions} session(s) at a time`);
     }
@@ -182,6 +184,12 @@ export class SessionManager {
     } catch (err) {
       session.log({ type: 'error', message: `Screen share ${enabled ? 'start' : 'stop'} failed: ${(err as Error).message}` });
       throw new SessionError(502, 'screen_share_failed', (err as Error).message);
+    }
+    // server/ only reads the HTTP status, so a toggle that did not take must not answer 200.
+    if (session.screenSharing !== enabled) {
+      const message = `Meet did not ${enabled ? 'start' : 'stop'} presenting`;
+      session.log({ type: 'error', message });
+      throw new SessionError(502, 'screen_share_failed', message);
     }
     session.log({ type: 'screen_share', message: session.screenSharing ? 'Presenting the co-worker desktop' : 'Stopped presenting' });
     return session.screenSharing;
@@ -291,6 +299,10 @@ export class SessionManager {
       }
     } catch (err) {
       if (!session.terminal) await this.fail(session, (err as Error).message);
+    } finally {
+      // A stop that lands while open()/join() is still launching closes nothing; close again now.
+      await driver.close().catch(() => {});
+      session.released = true;
     }
   }
 

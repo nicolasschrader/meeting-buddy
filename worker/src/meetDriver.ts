@@ -40,6 +40,10 @@ export interface FakeScript {
   /** State after `join()`. Default 'awaiting_admit'. */
   afterJoin?: MeetState;
   failScreenShare?: boolean;
+  /** Meet shows no change after the share toggle (returns the old state). */
+  ignoreScreenShare?: boolean;
+  /** `open()` waits for this before "launching", to simulate a slow browser start. */
+  openGate?: Promise<void>;
 }
 
 // 1x1 transparent PNG.
@@ -56,12 +60,16 @@ export class FakeMeetDriver implements MeetDriver {
   opts: MeetJoinOptions | null = null;
   micOn = true;
   camOn = true;
+  /** Mirrors a live browser context: set by open(), cleared by close(). */
+  launched = false;
 
   constructor(private readonly script: FakeScript = {}) {}
 
   async open(opts: MeetJoinOptions) {
     this.calls.push('open');
     this.opts = opts;
+    await this.script.openGate;
+    this.launched = true;
     this.state = this.script.open ?? 'prejoin';
     return this.state;
   }
@@ -78,7 +86,7 @@ export class FakeMeetDriver implements MeetDriver {
   async setScreenShare(enabled: boolean) {
     this.calls.push(`screenShare:${enabled}`);
     if (this.script.failScreenShare) throw new Error('Present button not found');
-    this.presenting = enabled;
+    if (!this.script.ignoreScreenShare) this.presenting = enabled;
     return this.presenting;
   }
   async screenshot() {
@@ -91,6 +99,7 @@ export class FakeMeetDriver implements MeetDriver {
   }
   async close() {
     this.calls.push('close');
+    this.launched = false;
   }
 }
 
