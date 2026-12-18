@@ -35,13 +35,7 @@ The browser profile lives in `/data/browser-profile` (persistent volume). If Mee
 Google shows a CAPTCHA or "unusual traffic" check, the session goes to `needs_login` and carries
 `previewUrl` (noVNC). A human opens it and completes the sign-in. The worker keeps polling and joins
 once the gate is gone. **The worker never solves, bypasses or hides from CAPTCHAs or anti-bot checks.**
-
-If Google refuses to sign in inside the automated browser, sign in while no session is running with
-a plain, non-automated browser that uses the same profile:
-
-```bash
-docker exec -it coworker /app/scripts/login-browser.sh   # then use noVNC, close the window when done
-```
+If nobody clears the gate within 30 minutes, the session ends in `error`.
 
 ### Environment
 

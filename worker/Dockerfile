@@ -24,19 +24,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY scripts ./scripts
-COPY entrypoint.sh ./entrypoint.sh
 
-# Chromium version-matched to playwright-core, plus its system libraries.
+# Chromium version-matched to playwright-core, plus its system libraries. Before the app code, so
+# code changes do not re-download the browser.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN node node_modules/playwright-core/cli.js install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/* \
- && chmod +x /app/entrypoint.sh /app/scripts/*.sh /app/scripts/*.py \
  && mkdir -p /data/browser-profile /data/artifacts \
  && chown -R node:node /data
+
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/dist ./dist
+# Both are executable in the repo; COPY keeps the mode (no --chmod: the legacy builder lacks it).
+COPY scripts ./scripts
+COPY entrypoint.sh ./entrypoint.sh
 
 ENV NODE_ENV=production \
     PORT=8790 \
