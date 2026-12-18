@@ -1,3 +1,5 @@
+import { Popover } from '@base-ui/react/popover'
+import { ListChecks } from './Icons'
 import { useEffect, useState } from 'react'
 import type { GoogleCalendarStatus, MeetingTask, TaskScheduleResult } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
@@ -11,7 +13,22 @@ function check(result: TaskScheduleResult) {
   if (['not-connected', 'read-only', 'failed'].includes(result.google))
     toasts.add({ title: result.error || t('Saved locally. Google Calendar could not sync.') })
 }
-export async function schedule(task: MeetingTask, start: number, minutes = task.estimatedMinutes ?? 30, syncToGoogle?: boolean) {
+export function taskDrag(task: MeetingTask) {
+  return {
+    draggable: true,
+    onDragStart(e: React.DragEvent) {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData(taskDragType, task.id)
+    },
+  }
+}
+
+function duration(task: MeetingTask) {
+  return task.scheduledEnd && task.scheduledStart
+    ? Math.round((task.scheduledEnd - task.scheduledStart) / 60000) : task.estimatedMinutes ?? 30
+}
+
+export async function schedule(task: MeetingTask, start: number, minutes = duration(task), syncToGoogle?: boolean) {
   check(await window.yogurt.tasks.schedule(task.id, { start, end: start + minutes * 60000,
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone, syncToGoogle, calendarId: task.googleCalendarId }))
 }
@@ -21,8 +38,7 @@ export function TimeBlock({ task, close }: { task: MeetingTask; close: () => voi
   const [sync, setSync] = useState(!!task.googleEventId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
-  const [minutes, setMinutes] = useState(String(task.scheduledEnd && task.scheduledStart
-    ? Math.round((task.scheduledEnd - task.scheduledStart) / 60000) : task.estimatedMinutes ?? 30))
+  const [minutes, setMinutes] = useState(String(duration(task)))
   const [date, setDate] = useState(() => {
     const d = new Date(task.scheduledStart ?? Math.ceil(Date.now() / 900000) * 900000)
     return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
@@ -64,15 +80,31 @@ export function TimeBlock({ task, close }: { task: MeetingTask; close: () => voi
   </Modal>
 }
 
-export function TaskShelf({ tasks }: { tasks: MeetingTask[] }) {
+export function CalendarTasks({ tasks }: { tasks: MeetingTask[] }) {
+  const [open, setOpen] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [editing, setEditing] = useState<MeetingTask>()
-  if (!tasks.length) return null
-  return <details className="task-shelf">
-    <summary>{t('Unscheduled tasks')} · {tasks.length}</summary>
-    <div>{tasks.map(task => <button className="workspace-button" key={task.id} draggable title={task.text}
-      onDragStart={e => e.dataTransfer.setData(taskDragType, task.id)} onClick={() => setEditing(task)}>
-      <span className="truncate">{task.text}</span><small>{task.estimatedMinutes ?? 30}m</small>
-    </button>)}</div>
+  return <>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className="workspace-button cal-tasks-trigger" data-testid="calendar-tasks">
+        <ListChecks size={15} />{t('Tasks')}{tasks.length > 0 && <span>{tasks.length}</span>}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner className="source-layer" data-dragging={dragging || undefined} align="start" sideOffset={6} collisionPadding={12}>
+          <Popover.Popup className="source-popup cal-tasks" onDragStart={() => requestAnimationFrame(() => setDragging(true))}
+            onDragEnd={() => { setDragging(false); setOpen(false) }}>
+            <Popover.Title>{t('Unscheduled tasks')} · {tasks.length}</Popover.Title>
+            {tasks.map(task => <div key={task.id} className="cal-plan-row" {...taskDrag(task)}>
+              <span>{task.text}</span>
+              <small>{duration(task)}m</small>
+              <button type="button" className="workspace-button" onClick={() => { setOpen(false); setEditing(task) }}>
+                {t('Schedule')}
+              </button>
+            </div>)}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
     {editing && <TimeBlock task={editing} close={() => setEditing(undefined)} />}
-  </details>
+  </>
 }

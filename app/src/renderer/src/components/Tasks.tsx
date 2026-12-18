@@ -1,5 +1,5 @@
 import { UrgencyBadge } from './TaskDetails'
-import { TimeBlock } from './TimeBlock'
+import { taskDrag, TimeBlock } from './TimeBlock'
 import { result, useTeam, useTeamAction } from '../team'
 import { TaskTimer } from '../components/TaskTimer'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
@@ -107,19 +107,21 @@ function TaskChips({ task, set }: { task: MeetingTask; set: boolean }) {
 }
 
 /** A task: its checkbox, what it says, who and when, its meeting, and the actions menu. */
-export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = true, action }: {
+export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = true, canSchedule, action }: {
   task: MeetingTask
   /** shown state, ahead of the saved one while a toggle is on its way */
   done?: boolean
   go: (route: string) => void; onToggle: (task: MeetingTask, done: boolean) => void
   /** off where the meeting is already clear from the context */
   showMeeting?: boolean
+  canSchedule?: boolean
   /** one action worth a button of its own, before the menu */
   action?: ReactNode
 }) {
   const kind = KIND_CHIP[task.kind]
   const peek = usePeek()
-  return <li className="buddy-task" data-testid="task-row" data-done={done}>
+  const [planning, setPlanning] = useState(false)
+  return <li {...(canSchedule && !done && taskDrag(task))} className="buddy-task" data-testid="task-row" data-done={done}>
     <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => onToggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
     <div className="buddy-task-body">
       <button type="button" className="buddy-task-text" data-testid="task-peek" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
@@ -136,7 +138,12 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
         </button>}
       </div>
     </div>
-    <div className="buddy-task-actions"><TaskTimer task={task} /><TaskChips task={task} set={false} />{action}<TaskActionMenu task={task} go={go} /></div>
+    <div className="buddy-task-actions"><TaskTimer task={task} /><TaskChips task={task} set={false} />{action}
+      {canSchedule && !done && task.scheduledStart == null && <button type="button" className="buddy-chip buddy-task-chip"
+        aria-label={t('Schedule')} title={t('Schedule')} onClick={() => setPlanning(true)}><Clock size={14} /></button>}
+      <TaskActionMenu task={task} go={go} />
+    </div>
+    {planning && <TimeBlock task={task} close={() => setPlanning(false)} />}
   </li>
 }
 

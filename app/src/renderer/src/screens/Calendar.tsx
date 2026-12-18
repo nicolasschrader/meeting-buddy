@@ -1,5 +1,5 @@
 import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
-import { schedule, taskDragType, TaskShelf } from '../components/TimeBlock'
+import { schedule, taskDragType, CalendarTasks } from '../components/TimeBlock'
 import { toasts } from '../components/TrashToast'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CalendarPicker } from '../components/calendar/CalendarPicker'
@@ -56,6 +56,7 @@ export function Calendar() {
             : new Date(anchor).toLocaleDateString(lang, mode === 'month' ? { year: 'numeric' } : { dateStyle: 'long' })}</p>
         </div>
         <div className="buddy-head-actions">
+          <CalendarTasks tasks={unscheduled} />
           <CalendarPicker />
           <Segmented label={t('View')} layoutId="calendar-mode" value={mode} onChange={setMode} options={CALENDAR_MODES.map(m => ({ value: m, label: modeLabel(m) }))} />
           <button type="button" className="ghost-btn workspace-icon" data-testid="calendar-earlier" aria-label={t('Earlier')} title={t('Earlier')} onClick={() => setAnchor(a => stepAnchor(mode, a, -1))}><ChevronLeft size={15} className="rtl:-scale-x-100" /></button>
@@ -64,12 +65,11 @@ export function Calendar() {
         </div>
       </header>
       <RecordingLeaseBanner events={cal.events} />
-      {mode !== 'month' && <TaskShelf tasks={unscheduled} />}
       <CalendarOff status={cal.status} reload={cal.reload} />
       {cal.failed && <InlineError testId="calendar-read-error" className="mt-3" retry={cal.reload} />}
       {mode === 'month'
         ? <MonthGrid days={range.days} month={new Date(anchor).getMonth()} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} openDay={day => { setAnchor(day); setMode('day') }} />
-        : <TimeGrid unscheduled={unscheduled} days={range.days} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} ready={cal.fresh} />}
+        : <TimeGrid tasks={tasks.tasks ?? []} days={range.days} today={today} entries={entries} isDone={tasks.isDone} toggle={tasks.toggle} ready={cal.fresh} />}
     </div>
   </div>
 }
@@ -82,7 +82,7 @@ function dayHead(day: number, today: number) {
 }
 
 /** ready: the range's events are in (until then the hours open where they would, without an event to snap to) */
-function TimeGrid({ unscheduled, days, today, entries, isDone, toggle, ready }: GridProps & { ready: boolean; unscheduled: MeetingTask[] }) {
+function TimeGrid({ tasks, days, today, entries, isDone, toggle, ready }: GridProps & { ready: boolean; tasks: MeetingTask[] }) {
   const [target, setTarget] = useState<{ day: number; minute: number }>()
   const slot = (e: React.DragEvent<HTMLDivElement>) => Math.min(95, Math.max(0, Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top) * 4 / HOUR))) * 15
   const at = (day: number, minute: number) => new Date(day).setHours(0, minute, 0, 0)
@@ -122,8 +122,8 @@ function TimeGrid({ unscheduled, days, today, entries, isDone, toggle, ready }: 
         onDrop={e => {
           e.preventDefault()
           setTarget(undefined)
-          const task = unscheduled.find(item => item.id === e.dataTransfer.getData(taskDragType))
-          if (task) void schedule(task, at(day, slot(e))).catch(() => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
+          const task = tasks.find(item => item.id === e.dataTransfer.getData(taskDragType))
+          if (task && !isDone(task)) void schedule(task, at(day, slot(e))).catch(() => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
         }} data-today={day === today || undefined}>
         {target?.day === day && <div className="block-target" style={{ top: target.minute * HOUR / 60 }}>{timeOf(at(day, target.minute))}</div>}
         {placed[days.indexOf(day)].map(p => {

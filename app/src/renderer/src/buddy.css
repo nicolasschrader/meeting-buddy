@@ -805,17 +805,17 @@ button.buddy-task-text:hover { text-decoration:underline;text-decoration-color:c
 .people-grid .person-record { position:absolute;inset-block-start:9px;inset-inline-end:9px; }
 
 /* Task planning and tracking */
-.time-form, .task-shelf, .tracking, .task-clock, .cal-task[data-block] { font-variant-numeric:tabular-nums; }
+.time-form, .cal-tasks, .tracking, .task-clock, .cal-task[data-block] { font-variant-numeric:tabular-nums; }
 .time-form { display:grid;gap:12px;font-size:13px;min-width:0; }
-.time-form label,.time-options,.task-shelf>div,.task-clock { display:flex;align-items:center;gap:8px; }
+.time-form label,.time-options,.task-clock { display:flex;align-items:center;gap:8px; }
 .time-options,.time-form label { flex-wrap:wrap; }
 .time-form :is(input:not([type=checkbox]),select) { min-width:0;max-width:100%;padding:7px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px; }
 .time-form label :is(input:not([type=checkbox]),select) { margin-inline-start:auto; }
 .time-form input[type=number] { width:82px; }
 .time-form input[type=checkbox] { accent-color:var(--accent);appearance:auto; }
 .time-form .time-options { justify-content:flex-end; }
-.time-options [aria-pressed=true],.task-clock[data-running=true],.task-shelf button:hover { color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface)); }
-.time-form summary,.task-shelf summary,.time-breakdown summary { cursor:pointer;font-size:13px;font-weight:var(--weight-medium); }
+.time-options [aria-pressed=true],.task-clock[data-running=true] { color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface)); }
+.time-form summary,.time-breakdown summary { cursor:pointer;font-size:13px;font-weight:var(--weight-medium); }
 .google-settings { padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface); }
 .google-settings form { margin-top:10px; }
 .google-settings .time-options { justify-content:flex-start; }
@@ -823,10 +823,15 @@ button.buddy-task-text:hover { text-decoration:underline;text-decoration-color:c
 .tracking .settings-section-heading { margin:0; }
 .tracking>.settings-description,.time-breakdown { margin-top:10px; }
 .time-breakdown ul { max-height:240px;overflow:auto;font-size:12px; }
-.task-shelf { color:var(--muted);margin-top:8px; }
-.task-shelf>div { overflow-x:auto;padding-block:6px; }
-.task-shelf button { max-width:225px;flex:none;cursor:grab; }
-.task-shelf small { color:var(--muted); }
+.cal-tasks-trigger span,.cal-plan-row small { background:var(--line);border-radius:var(--radius-pill);padding:2px 6px;font-size:11px;color:var(--muted); }
+.source-layer[data-dragging] { opacity:0;pointer-events:none; }
+.source-popup.cal-tasks { width:min(400px,var(--available-width));max-height:min(55vh,var(--available-height));padding:6px; }
+.cal-tasks h2 { margin:0;padding:8px 10px;color:var(--muted);font-size:12px;font-weight:var(--weight-medium); }
+.cal-plan-row { display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;line-height:1.45; }
+.cal-plan-row>span { flex:1;min-width:0;white-space:pre-wrap; }
+.cal-plan-row:hover,.cal-plan-row:focus-within { background:var(--line); }
+.cal-plan-row,.rail-inbox .buddy-task[draggable=true],.rail-inbox .buddy-task[draggable=true] .buddy-task-text { cursor:grab; }
+.cal-plan-row:active,.rail-inbox .buddy-task[draggable=true]:active { cursor:grabbing; }
 .block-target { position:absolute;z-index:10;inset-inline:0;pointer-events:none;border-top:2px solid var(--accent);color:var(--accent);font-size:12px;background:var(--surface); }
 .cal-day>.cal-task[data-block] { border-inline-start:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface));align-items:center;border-radius:6px;padding-inline-end:4px; }
 .cal-task[data-block] .cal-task-text { display:flex;align-items:center;gap:4px; }

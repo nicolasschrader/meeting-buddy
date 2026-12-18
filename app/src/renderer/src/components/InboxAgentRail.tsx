@@ -78,7 +78,7 @@ export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailVi
         : !tasks ? <div aria-hidden="true"><div className="buddy-skeleton" /><div className="buddy-skeleton" /></div>
         : !tasks.length ? view === 'inbox' ? <p className="rail-empty" data-testid="rail-no-tasks"><strong>{t('Inbox zero')}</strong>{t('Next steps from your summaries land here.')}</p>
           : <p className="rail-empty" data-testid="rail-no-tasks">{emptyText(view as Exclude<View, 'inbox' | 'ai'>)}</p>
-        : <ul className="rail-tasks" data-testid="rail-tasks">{tasks.map(task => <TaskRow key={task.id} task={task} done={inbox.isDone(task)} go={go} onToggle={inbox.toggle} />)}</ul>}
+        : <ul className="rail-tasks" data-testid="rail-tasks">{tasks.map(task => <TaskRow canSchedule key={task.id} task={task} done={inbox.isDone(task)} go={go} onToggle={inbox.toggle} />)}</ul>}
     </div>
     </>}
   </section>
