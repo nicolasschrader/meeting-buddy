@@ -526,6 +526,7 @@ struct MyNotesPane: View {
             base = text
             state = .saved
             Task { await model.engine.syncNow() }
+            model.syncServerQuietly()
         } catch {
             state = .failed
         }

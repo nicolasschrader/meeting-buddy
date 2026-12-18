@@ -25,6 +25,9 @@ struct HomeView: View {
     @AccessibilityFocusState private var recordFocused: Bool
     @State private var showRecord = false
     @Environment(\.scenePhase) private var phase
+    @AppStorage(HomeSections.overview) private var showOverview = false
+    @AppStorage(HomeSections.tasks) private var showTasks = false
+    @AppStorage(HomeSections.folders) private var showFolders = true
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -80,35 +83,41 @@ struct HomeView: View {
 
     private var list: some View {
         let _ = model.revision
-        let folders = model.store.folders()
+        // Meetings and notes always show; Overview, Tasks and Folders are the person's choice (Settings › Display)
+        let folders = showFolders ? model.store.folders() : []
         let hasTrash = model.store.hasTrashedMeetings
         let tasks = model.store.openTasks()
         // the computer's tasks come only while paired; ones still here show until they are ticked
-        let hasTasks = model.engine.status.isPaired || !tasks.isEmpty
+        let hasTasks = showTasks && (model.engine.status.isPaired || !tasks.isEmpty)
         let shown: MeetingFilter = switch filter {
         case .trash where !hasTrash: .all
         case .tasks where !hasTasks: .all
+        case .overview where !showOverview: .all
         case .folder(let id) where !folders.contains(where: { $0.id == id }): .all
         default: filter
         }
-        let meetings = shown == .tasks ? [] : model.store.meetings(folder: shown.folderID, trashed: shown == .trash)
-        let filed = shown == .all ? folderMap(folders) : [:]
+        let meetings: [Meeting] = switch shown {
+        case .tasks, .overview: []
+        case .notes: model.store.meetings().filter(\.isNote)
+        default: model.store.meetings(folder: shown.folderID, trashed: shown == .trash)
+        }
+        let filed = shown == .all || shown == .notes || shown == .overview ? folderMap(folders) : [:]
         let alone = !model.engine.status.isPaired
         let recordings = Dictionary(model.store.localRecordings().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // a List, not a stack: it gives every meeting the standard swipe to the Trash
         return List {
             Group {
-                if !folders.isEmpty || hasTrash || hasTasks {
-                    FolderFilter(folders: folders, hasTrash: hasTrash, hasTasks: hasTasks, selected: shown) { picked in
-                        withAnimation(.easeOut(duration: 0.18)) { filter = picked }
-                    }
-                    .padding(.top, 8)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                FolderFilter(folders: folders, hasTrash: hasTrash, hasTasks: hasTasks, hasOverview: showOverview, selected: shown) { picked in
+                    withAnimation(.easeOut(duration: 0.18)) { filter = picked }
                 }
+                .padding(.top, 8)
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 if shown == .tasks {
                     taskList(tasks)
+                } else if shown == .overview {
+                    overview(tasks, filed: filed, recordings: recordings)
                 } else if meetings.isEmpty {
-                    EmptyMeetings(inFolder: shown.folderID != nil, alone: alone).padding(.top, 72)
+                    EmptyMeetings(inFolder: shown.folderID != nil, alone: alone, notes: shown == .notes).padding(.top, 72)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 } else {
                     ForEach(days(meetings), id: \.label) { day in
@@ -120,19 +129,7 @@ struct HomeView: View {
                             .padding(.top, 22).padding(.bottom, 2)
                             .accessibilityAddTraits(.isHeader)
                             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
-                        ForEach(day.meetings) { m in
-                            // a button, not a NavigationLink: inside a List that would add a chevron the design has no room for
-                            Button { path.append(.meeting(m.id)) } label: {
-                                MeetingRow(meeting: m, folders: filed[m.id] ?? [], detail: PhoneDrafts.shared.homeDetail(for: m, recordings: recordings, model: model))
-                            }
-                            .buttonStyle(RowButtonStyle())
-                            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                if m.trashedAt == nil {
-                                    Button(role: .destructive) { trash(m.id) } label: { Label(S.trash, systemImage: "trash") }
-                                }
-                            }
-                        }
+                        ForEach(day.meetings) { m in meetingRow(m, filed: filed, recordings: recordings) }
                     }
                 }
             }
@@ -145,7 +142,10 @@ struct HomeView: View {
         .onChange(of: shown) { _, value in filter = value }
         .scrollIndicators(.hidden)
         .background(Theme.bg)
-        .refreshable { await model.engine.syncNow() }
+        .refreshable {
+            await model.engine.syncNow()
+            _ = try? await model.syncServer()
+        }
         .safeAreaBar(edge: .top) { header }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             recordButton
@@ -159,6 +159,59 @@ struct HomeView: View {
                         .allowsHitTesting(false)
                 }
         }
+    }
+
+    private func meetingRow(_ m: Meeting, filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
+        // a button, not a NavigationLink: inside a List that would add a chevron the design has no room for
+        Button { path.append(.meeting(m.id)) } label: {
+            MeetingRow(meeting: m, folders: filed[m.id] ?? [], detail: PhoneDrafts.shared.homeDetail(for: m, recordings: recordings, model: model))
+        }
+        .buttonStyle(RowButtonStyle())
+        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            if m.trashedAt == nil {
+                Button(role: .destructive) { trash(m.id) } label: { Label(S.trash, systemImage: "trash") }
+            }
+        }
+    }
+
+    /// Today at a glance: what was recorded today, and the open tasks due first.
+    @ViewBuilder private func overview(_ tasks: [TaskItem], filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
+        let today = model.store.meetings().filter { Calendar.current.isDateInToday($0.startedAt) }
+        sectionHeader(S.today)
+        if today.isEmpty {
+            overviewEmpty(S.nothingToday)
+        }
+        ForEach(today) { m in meetingRow(m, filed: filed, recordings: recordings) }
+        sectionHeader(S.openTasks)
+        if tasks.isEmpty {
+            overviewEmpty(S.noOpenTasks)
+        }
+        ForEach(tasks.prefix(5)) { t in
+            TaskRow(task: t, meetingTitle: t.meetingId.flatMap { model.store.meeting($0) }.map { $0.title.isEmpty ? S.personalNotes : $0.title }) {
+                send(.toggleTask(t.id, done: true))
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+        }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .textCase(.uppercase)
+            .tracking(0.6)
+            .foregroundStyle(Theme.muted)
+            .padding(.top, 22).padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+    }
+
+    private func overviewEmpty(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
+            .padding(.vertical, 10)
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
     }
 
     /// The computer's open tasks, and a field to add one of the person's own (it goes to the computer's Inbox).
@@ -252,7 +305,8 @@ struct HomeView: View {
 
     private var recordButton: some View {
         Button { showRecord = true } label: {
-            Label(S.record, systemImage: "mic.fill")
+            // in Notes it says what it's for there: a thought, by voice
+            Label(filter == .notes ? S.captureIdea : S.record, systemImage: filter == .notes ? "lightbulb" : "mic.fill")
         }
         .buttonStyle(PrimaryButtonStyle())
         .background {
@@ -330,8 +384,21 @@ struct IconButton: View {
     }
 }
 
+/// The optional views on Home, switched in Settings › Display. Meetings and notes always show.
+enum HomeSections {
+    static let overview = "showOverview"
+    static let tasks = "showTasks"
+    static let folders = "showFolders"
+}
+
+extension Meeting {
+    /// A thought captured by voice, not a meeting: the team server says ideation, or (where nobody says) no one else
+    /// is on it and no call app recorded it.
+    var isNote: Bool { noteKind == "ideation" || (noteKind == nil && attendees.isEmpty && app == nil) }
+}
+
 private enum MeetingFilter: Equatable {
-    case all, folder(String), trash, tasks
+    case all, folder(String), trash, tasks, overview, notes
 
     var folderID: String? {
         if case .folder(let id) = self { return id }
@@ -343,13 +410,16 @@ private struct FolderFilter: View {
     let folders: [Folder]
     let hasTrash: Bool
     let hasTasks: Bool
+    let hasOverview: Bool
     let selected: MeetingFilter
     let pick: (MeetingFilter) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                if hasOverview { chip(S.overview, id: .overview) }
                 chip(S.allMeetings, id: .all)
+                chip(S.notes, id: .notes)
                 if hasTasks { chip(S.tasks, id: .tasks) }
                 ForEach(folders) { chip($0.name, id: .folder($0.id)) }
                 if hasTrash { chip(S.trash, id: .trash) }
@@ -444,21 +514,22 @@ struct TaskRow: View {
 struct EmptyMeetings: View {
     let inFolder: Bool
     var alone = false
+    var notes = false
     @ScaledMetric(relativeTo: .title) private var tile: CGFloat = 64
     var body: some View {
         VStack(spacing: 0) {
-            Image(systemName: inFolder ? "folder" : "doc.text")
+            Image(systemName: inFolder ? "folder" : notes ? "lightbulb" : "doc.text")
                 .font(.title.weight(.light))
                 .foregroundStyle(Theme.written)
                 .frame(width: tile, height: tile)
                 .background(Theme.card, in: Circle())
                 .accessibilityHidden(true)
                 .padding(.bottom, 16)
-            Text(inFolder ? S.emptyFolder : S.emptyTitle)
+            Text(inFolder ? S.emptyFolder : notes ? S.emptyNotes : S.emptyTitle)
                 .font(.headline)
                 .foregroundStyle(Theme.heading)
             if !inFolder {
-                Text(alone ? S.emptyBodyAlone : S.emptyBody)
+                Text(notes ? S.emptyNotesBody : alone ? S.emptyBodyAlone : S.emptyBody)
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)

@@ -21,7 +21,7 @@ public final class Store {
         // no stored data to carry over before 1.0: version 0 is a new file
         let version = try db.query("PRAGMA user_version").first?.first?.int ?? 0
         // a file from a newer build (the app went back a version): reading it as this one could lose data
-        guard version <= 7 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
+        guard version <= 9 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
         if version == 1 { try addOneMic() }
         if (1...3).contains(version) { try upgradeSearch() }
         if version == 4 {
@@ -33,6 +33,8 @@ public final class Store {
         if version == 0 { try create() }
         if version < 6 { try addTasks() }
         if version < 7 { try addTaskDetails() }
+        if version < 8 { try addServerMirror() }
+        if version < 9 { try addNoteKind() }
     }
 
     private func create() throws {
@@ -137,6 +139,8 @@ public final class Store {
                 try db.run("DELETE FROM \(table)")
             }
             try db.run("DELETE FROM meta WHERE key IN ('cursor', 'epoch')")
+            // the team server's rows went with the rest: its cursor goes too, so the next server pull brings them back
+            try forgetServerCursors()
             // a task added or ticked here and not yet answered still shows; the pull from 0 brings the rest under the same ids
             try applyPendingTaskEdits(nil)
             // one the computer already has stays there (its audio here is let go): it doesn't come back as a draft
@@ -208,6 +212,7 @@ public final class Store {
             touched.insert(id)
         case .folder(let r):
             try db.run("INSERT OR REPLACE INTO folders (id, name, created_at) VALUES (?, ?, ?)", [.text(id), .text(r.name), .int(ms(r.createdAt))])
+            try computerOwns("folder", id)
         case .folderMembers(let r):
             try db.run("DELETE FROM folder_members WHERE folder_id = ?", [.text(id)])
             for (i, m) in r.meetingIds.enumerated() {
@@ -226,6 +231,7 @@ public final class Store {
                         .of(r.hasDueTime == true ? 1 : 0), .of(r.owner)])
             // a tick made here and not yet answered is newer than this record
             try applyPendingTaskEdits(id)
+            try computerOwns("task", id)
         case nil:
             guard change.deleted else { return }
             switch change.entity {
@@ -343,12 +349,13 @@ public final class Store {
     }
 
     static let meetingColumns = "m.id, m.title, m.started_at, m.ended_at, m.attendees, m.app, m.trashed_at, m.language, "
-        + "EXISTS (SELECT 1 FROM one_mic o WHERE o.meeting_id = m.id)"
+        + "EXISTS (SELECT 1 FROM one_mic o WHERE o.meeting_id = m.id), m.note_kind"
 
     func meeting(row r: [SQLValue]) -> Meeting {
         Meeting(id: r[0].string ?? "", title: r[1].string ?? "", startedAt: date(r[2].int ?? 0), endedAt: r[3].int.map(date),
                 attendees: (try? JSONDecoder().decode([Attendee].self, from: Data((r[4].string ?? "[]").utf8))) ?? [],
-                app: r[5].string, trashedAt: r[6].int.map(date), language: r[7].string, oneMic: r[8].int == 1)
+                app: r[5].string, trashedAt: r[6].int.map(date), language: r[7].string, oneMic: r[8].int == 1,
+                noteKind: r.count > 9 ? r[9].string : nil)
     }
 
     // MARK: - Edits made here
@@ -363,6 +370,9 @@ public final class Store {
     public func enqueue(_ pending: PendingOp) throws {
         try db.transaction {
             var op = pending.op
+            // the team server's own meeting or task: shown here, and sent to the server (if it shares it), never to
+            // the computer, which doesn't have it and would only refuse it
+            if try applyServerOwnedEdit(op, at: pending.createdAt) { return }
             // a recording made here and not sent yet keeps the edit too, so its upload carries the newest
             try foldIntoRecording(op)
             if op.kind == .setMine {
@@ -406,7 +416,7 @@ public final class Store {
     }
 
     /// The newest rename and trash/restore still waiting for the desktop, laid over the meeting row.
-    private func applyPendingMeetingEdits(_ meetingId: String) throws {
+    func applyPendingMeetingEdits(_ meetingId: String) throws {
         let rows = try db.query("SELECT kind, title, created_at FROM pending_ops WHERE meeting_id = ? AND kind IN ('rename', 'trash', 'restore') ORDER BY seq",
                                 [.text(meetingId)])
         if let title = rows.last(where: { $0[0].string == "rename" })?[1].string {
@@ -423,7 +433,7 @@ public final class Store {
 
     /// Task adds and ticks still waiting for the desktop, laid over the tasks table (one task, or all of them): an add
     /// the desktop hasn't sent back yet is a row of its own, the newest tick sets done.
-    private func applyPendingTaskEdits(_ taskId: String?) throws {
+    func applyPendingTaskEdits(_ taskId: String?) throws {
         let rows = try db.query("SELECT kind, task_id, meeting_id, text, done FROM pending_ops WHERE kind IN ('addTask', 'toggleTask')"
                                 + (taskId == nil ? "" : " AND task_id = ?") + " ORDER BY seq", taskId.map { [.text($0)] } ?? [])
         for r in rows {
@@ -440,7 +450,8 @@ public final class Store {
 
     /// The desktop refused a task added here for good (an older desktop, a meeting gone): it goes from the list.
     public func dropTask(_ taskId: String) throws {
-        try db.run("DELETE FROM tasks WHERE id = ?", [.text(taskId)])
+        // unless the team server took it (a task added to one of its meetings): that copy stays
+        try db.run("DELETE FROM tasks WHERE id = ? AND id NOT IN (SELECT id FROM server_state WHERE entity = 'task' AND from_server = 1)", [.text(taskId)])
     }
 
     /// Oldest first, the order to send them in.
@@ -582,7 +593,7 @@ public final class Store {
 
     // MARK: - Helpers
 
-    private func writeSegments(_ meetingId: String, _ lines: [(Int, Int, String?, String)]) throws {
+    func writeSegments(_ meetingId: String, _ lines: [(Int, Int, String?, String)]) throws {
         try db.run("DELETE FROM segments WHERE meeting_id = ?", [.text(meetingId)])
         for (i, l) in lines.enumerated() {
             try db.run("INSERT INTO segments (meeting_id, idx, start_ms, end_ms, speaker, text) VALUES (?, ?, ?, ?, ?, ?)",
@@ -590,20 +601,20 @@ public final class Store {
         }
     }
 
-    private func setOneMic(_ meetingId: String, _ on: Bool) throws {
+    func setOneMic(_ meetingId: String, _ on: Bool) throws {
         try db.run(on ? "INSERT OR IGNORE INTO one_mic (meeting_id) VALUES (?)" : "DELETE FROM one_mic WHERE meeting_id = ?", [.text(meetingId)])
     }
 
     /// The newest My notes queued for the desktop, if any.
-    private func pendingMine(_ meetingId: String) throws -> String? {
+    func pendingMine(_ meetingId: String) throws -> String? {
         try db.query("SELECT text FROM pending_ops WHERE meeting_id = ? AND kind = 'setMine' ORDER BY seq DESC LIMIT 1", [.text(meetingId)]).first?[0].string
     }
 
-    private func meta(_ key: String) -> String? {
+    func meta(_ key: String) -> String? {
         (try? db.query("SELECT value FROM meta WHERE key = ?", [.text(key)]))?.first?[0].string
     }
 
-    private func setMeta(_ key: String, _ value: String) throws {
+    func setMeta(_ key: String, _ value: String) throws {
         try db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [.text(key), .text(value)])
     }
 }

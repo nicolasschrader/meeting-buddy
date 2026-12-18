@@ -103,6 +103,9 @@ final class AppModel {
     /// the real sync with the paired computer
     let sync: SyncEngine
     @ObservationIgnored private var watchReceiver: WatchReceiver?
+    /// the optional team server, beside the computer sync; nil while signed out or no team is picked
+    @ObservationIgnored private(set) var serverSync: ServerSync?
+    static let serverOutboxURL = URL.applicationSupportDirectory.appending(path: "server-outbox.json")
     #if DEBUG
     /// "Try with sample meetings" and the screenshot launch arguments, in a file of their own
     let preview: PreviewSyncEngine
@@ -166,10 +169,12 @@ final class AppModel {
         let model = AppModel(library: library, sync: sync, preview: PreviewSyncEngine(store: samples.store), samples: samples)
         model.applyLaunchArguments()
         model.startWatchReceiver()
+        model.reloadServerAccount()
         return model
         #else
         let model = AppModel(library: library, sync: sync)
         model.startWatchReceiver()
+        model.reloadServerAccount()
         return model
         #endif
     }
@@ -229,7 +234,43 @@ final class AppModel {
         try store.enqueue(PendingOp(op))
         edited()
         Task { await engine.syncNow() }
+        syncServerQuietly()
         return waitsToSync(op.meetingId) ? S.changeQueued : nil
+    }
+
+    // MARK: Team server
+
+    /// Reads the team server sign-in again (after sign-in, a team picked, or Disconnect). Always the real meetings,
+    /// never the sample file.
+    func reloadServerAccount() {
+        guard let credentials = ServerAccountKeychain().load()?.credentials else { serverSync = nil; return }
+        if serverSync?.credentials == credentials { return }
+        guard let outbox = try? ServerSyncOutbox(fileURL: Self.serverOutboxURL) else { serverSync = nil; return }
+        serverSync = ServerSync(store: library.store, credentials: credentials, outbox: outbox, transport: URLSessionServerTransport.cookieless())
+    }
+
+    /// Sends edits to the team server and pulls what it has; nil when no team server is set up.
+    @discardableResult
+    func syncServer() async throws -> ServerSync.Report? {
+        guard let serverSync else { return nil }
+        let report = try await serverSync.sync()
+        // pulled meetings, notes and tasks show at once
+        edited()
+        return report
+    }
+
+    func syncServerQuietly() {
+        guard serverSync != nil else { return }
+        Task { _ = try? await syncServer() }
+    }
+
+    /// Signed out, or another team: what came from the old one, and what was waiting for it, goes.
+    func forgetServer() async {
+        if let outbox = serverSync?.outbox { try? await outbox.clear() }
+        try? FileManager.default.removeItem(at: Self.serverOutboxURL)
+        serverSync = nil
+        try? library.store.forgetServer()
+        edited()
     }
 
     func registerTrashUndo(_ id: String, with manager: UndoManager, notice: @escaping (String) -> Void) {
@@ -269,7 +310,7 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, now in
             lock.phaseChanged(now)
             // sync runs only while Yogurt is on screen; a brief inactive (Control Centre) keeps the connection
-            if now == .active { model.resumeWatchTransfers(); model.sync.setForeground(true) }
+            if now == .active { model.resumeWatchTransfers(); model.sync.setForeground(true); model.syncServerQuietly() }
             if now == .background { model.sync.setForeground(false); ShareFiles.clearOld() }
         }
     }

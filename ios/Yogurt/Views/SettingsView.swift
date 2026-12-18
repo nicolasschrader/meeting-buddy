@@ -18,6 +18,9 @@ struct SettingsView: View {
     @State private var access: [Permission: Permission.Access] = [:]
     @State private var lockAvailable = LockController.available
     @State private var teamServer: ServerAccountState?
+    @AppStorage(HomeSections.overview) private var showOverview = false
+    @AppStorage(HomeSections.tasks) private var showTasks = false
+    @AppStorage(HomeSections.folders) private var showFolders = true
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
@@ -28,6 +31,7 @@ struct SettingsView: View {
             List {
                 computer(status, name: name)
                 teamServerRow
+                display
                 spokenLanguage
                 permissions
                 Section {
@@ -156,6 +160,20 @@ struct SettingsView: View {
         .onAppear { teamServer = ServerAccountKeychain().load() }
     }
 
+    /// Which views Home shows besides meetings and notes: off by default, so Home stays plain.
+    private var display: some View {
+        Section {
+            Toggle(isOn: $showOverview) { rowLabel(S.showOverview, icon: "square.grid.2x2") }
+                .accessibilityIdentifier("settings-show-overview")
+            Toggle(isOn: $showTasks) { rowLabel(S.showTasks, icon: "checklist") }
+                .accessibilityIdentifier("settings-show-tasks")
+            Toggle(isOn: $showFolders) { rowLabel(S.showFolders, icon: "folder") }
+                .accessibilityIdentifier("settings-show-folders")
+        } header: { sectionTitle(S.display) } footer: { Text(S.displayFooter) }
+        .tint(Theme.accent)
+        .listRowBackground(Theme.card)
+    }
+
     /// Where the app comes from: it's open source under the MIT licence, built on Yogurt by Frigade.
     private var attribution: some View {
         Section {
@@ -271,7 +289,7 @@ struct SettingsView: View {
 struct TeamServerView: View {
     private static let keychain = ServerAccountKeychain()
     private static let transport = URLSessionServerTransport.cookieless()
-    private static let outboxURL = URL.applicationSupportDirectory.appending(path: "server-outbox.json")
+    @Environment(AppModel.self) private var model
     @AppStorage("teamServerAddress") private var address = ""
     @State private var account = TeamServerView.keychain.load()
     @State private var email = ""
@@ -459,6 +477,7 @@ struct TeamServerView: View {
         try Self.keychain.save(state)
         orgs = grant.orgs
         account = state
+        model.reloadServerAccount()
     }
 
     private func connect(_ url: URL, token: String, email: String?) async throws {
@@ -468,6 +487,7 @@ struct TeamServerView: View {
         try Self.keychain.save(state)
         orgs = found
         account = state
+        model.reloadServerAccount()
     }
 
     private func loadOrgs(_ account: ServerAccountState) async throws {
@@ -475,37 +495,34 @@ struct TeamServerView: View {
     }
 
     private func pick(_ orgId: String?) {
-        guard var state = account, let org = orgs.first(where: { $0.id == orgId }) else { return }
+        guard var state = account, let org = orgs.first(where: { $0.id == orgId }), org.id != state.orgId else { return }
+        let switching = state.orgId != nil
         state.orgId = org.id
         state.orgName = org.name
         try? Self.keychain.save(state)
         account = state
+        Task {
+            // another team's meetings and unsent edits don't belong to this one
+            if switching { await model.forgetServer() }
+            model.reloadServerAccount()
+        }
     }
 
-    /// Sends what waits in the outbox, then reads what the server has.
+    /// Sends edits made here, then merges what the server has into the meetings on this iPhone.
     private func syncNow() async throws {
-        guard let credentials = account?.credentials else { return }
-        let outbox = try ServerSyncOutbox(fileURL: Self.outboxURL)
-        let client = ServerSyncClient(credentials: credentials, outbox: outbox, transport: Self.transport)
-        let sent = try await client.pushOutbox().count
-        // the cursor isn't kept: nothing merges pulled changes into Store yet, and a saved cursor would skip them later
-        var received = 0
-        for _ in 0..<50 {
-            let page = try await client.pull(limit: 1000)
-            received += page.changes.count
-            if !page.more { break }
-        }
+        model.reloadServerAccount()
+        guard let report = try await model.syncServer() else { return }
         failed = false
-        message = S.serverSynced(sent, received)
+        message = S.serverSynced(report.sent, report.received)
     }
 
     private func disconnect() {
         Self.keychain.delete()
-        // unsent changes belong to this account's team, not to whichever one comes next
-        try? FileManager.default.removeItem(at: Self.outboxURL)
         account = nil
         orgs = []
         message = nil
+        // unsent changes and the team's meetings belong to this account's team, not to whichever one comes next
+        Task { await model.forgetServer() }
     }
 
     private func show(_ error: Error) {

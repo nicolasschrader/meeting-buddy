@@ -21,11 +21,13 @@ public struct Meeting: Sendable, Codable, Identifiable, Hashable {
     public var language: String?
     /// one microphone in a room (a phone recording, an uploaded file): nobody is named, each line stands alone
     public var oneMic: Bool
+    /// what the team server says it is: "meeting", or "ideation" for a thought spoken alone; nil when nobody said
+    public var noteKind: String?
 
     public init(id: String, title: String, startedAt: Date, endedAt: Date?, attendees: [Attendee], app: String?,
-                trashedAt: Date?, language: String?, oneMic: Bool = false) {
+                trashedAt: Date?, language: String?, oneMic: Bool = false, noteKind: String? = nil) {
         self.id = id; self.title = title; self.startedAt = startedAt; self.endedAt = endedAt; self.attendees = attendees
-        self.app = app; self.trashedAt = trashedAt; self.language = language; self.oneMic = oneMic
+        self.app = app; self.trashedAt = trashedAt; self.language = language; self.oneMic = oneMic; self.noteKind = noteKind
     }
 }
 
