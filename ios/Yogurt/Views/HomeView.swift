@@ -24,6 +24,8 @@ struct HomeView: View {
     @State private var showConnect = false
     @AccessibilityFocusState private var recordFocused: Bool
     @State private var showRecord = false
+    /// set only by the Capture idea tap, so a relaunch or a recording opened again never becomes an idea
+    @State private var recordKind: String?
     @Environment(\.scenePhase) private var phase
     @AppStorage(HomeSections.overview) private var showOverview = false
     @AppStorage(HomeSections.tasks) private var showTasks = false
@@ -55,9 +57,11 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showConnect) { ConnectSheet() }
-        .fullScreenCover(isPresented: $showRecord) {
+        // captured here, so the cover is built with the kind the tap just set
+        .fullScreenCover(isPresented: $showRecord, onDismiss: { recordKind = nil }) { [recordKind] in
             RecordView(saved: { path.append(.meeting($0)) },
-                       preview: RecordingController.active == nil && UserDefaults.standard.bool(forKey: "previewRecording"), trashed: didTrash)
+                       preview: RecordingController.active == nil && UserDefaults.standard.bool(forKey: "previewRecording"), trashed: didTrash,
+                       noteKind: recordKind)
         }
         .onAppear(perform: applyLaunch)
         // recordings a crash left behind, and notes not written yet
@@ -304,7 +308,10 @@ struct HomeView: View {
     }
 
     private var recordButton: some View {
-        Button { showRecord = true } label: {
+        Button {
+            recordKind = filter == .notes ? "ideation" : nil
+            showRecord = true
+        } label: {
             // in Notes it says what it's for there: a thought, by voice
             Label(filter == .notes ? S.captureIdea : S.record, systemImage: filter == .notes ? "lightbulb" : "mic.fill")
         }

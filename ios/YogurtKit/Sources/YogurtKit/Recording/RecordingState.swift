@@ -135,6 +135,8 @@ public struct RecordingInProgress: Sendable, Codable, Equatable {
     public var trashedAt: Date?
     /// Zero is distinct from a writer that never finished before a crash.
     public var finishedDurationMs: Int?
+    /// "ideation" when started from Capture idea in Notes; nil for a meeting (and from an older build)
+    public var noteKind: String?
 
     public init(id: String, startedAt: Date, audioFile: String) {
         self.id = id; self.startedAt = startedAt; self.audioFile = audioFile
@@ -159,7 +161,7 @@ public struct RecordingInProgress: Sendable, Codable, Equatable {
         let ms = durationMs ?? lines.map(\.endMs).max() ?? 0
         return LocalRecording(id: id, title: title, startedAt: startedAt, endedAt: startedAt.addingTimeInterval(Double(ms) / 1000),
                               attendees: [], audioURL: folder.appendingPathComponent(audioFile), myNotes: myNotes,
-                              transcript: lines, summary: nil, language: language)
+                              transcript: lines, summary: nil, language: language, noteKind: noteKind)
     }
 }
 

@@ -590,3 +590,52 @@ let pageOne = """
         #expect(emoji.last == "🥝")
     }
 }
+
+@Suite struct IdeationCaptureTests {
+    static func idea(_ id: String = "idea-1") -> LocalRecording {
+        var rec = StoreFinalFixTests.rec(id)
+        rec.noteKind = "ideation"
+        return rec
+    }
+
+    @Test func aCapturedIdeaIsAnIdeationNoteAndStaysOne() throws {
+        let store = try Store(url: tempStoreURL())
+        try store.finishRecording(Self.idea(), trashedAt: nil, hasAudio: true)
+        #expect(store.meeting("idea-1")?.noteKind == "ideation")
+        #expect(try store.localRecording("idea-1")?.noteKind == "ideation")
+        // its draft notes and title are saved again later
+        var rec = try #require(try store.localRecording("idea-1"))
+        rec.title = "Pricing thoughts"
+        try store.saveLocalRecording(rec)
+        try store.enqueue(PendingOp(Op(kind: .rename, meetingId: "idea-1", title: "Pricing")))
+        #expect(store.meeting("idea-1")?.noteKind == "ideation" && store.meeting("idea-1")?.title == "Pricing")
+        // the computer's copy, which says nothing about the kind, takes over the row
+        try store.apply(changes(#"[{"entity":"meeting","id":"idea-1","record":{"id":"idea-1","title":"Pricing","startedAt":10000,"attendees":[]}}]"#), cursor: 1)
+        #expect(store.meeting("idea-1")?.noteKind == "ideation")
+    }
+
+    @Test func aPlainRecordingSaysNothingAboutItsKind() throws {
+        let store = try Store(url: tempStoreURL())
+        try store.finishRecording(StoreFinalFixTests.rec("p9"), trashedAt: nil, hasAudio: true)
+        #expect(store.meeting("p9")?.noteKind == nil)
+    }
+
+    @Test func recordingsAndJournalsFromAnOlderBuildStillLoad() throws {
+        let saved = #"{"id":"old","audioPath":"/tmp/old.m4a","title":"Walk","startedAt":0,"attendees":[],"myNotes":"","transcript":[]}"#
+        let rec = try JSONDecoder().decode(LocalRecording.self, from: Data(saved.utf8))
+        #expect(rec.noteKind == nil)
+        let journal = #"{"id":"old","startedAt":0,"audioFile":"old.m4a","myNotes":"","lines":[]}"#
+        let p = try JSONDecoder().decode(RecordingInProgress.self, from: Data(journal.utf8))
+        #expect(p.noteKind == nil)
+    }
+
+    @Test func aCrashedIdeaIsRecoveredAsAnIdea() throws {
+        var p = RecordingInProgress(id: "idea-2", startedAt: Date(timeIntervalSince1970: 10), audioFile: "idea-2.m4a")
+        p.noteKind = "ideation"
+        let back = try JSONDecoder().decode(RecordingInProgress.self, from: JSONEncoder().encode(p))
+        let rec = back.recording(in: URL(fileURLWithPath: "/tmp"), title: "Idea", durationMs: 1000)
+        #expect(rec.noteKind == "ideation")
+        let again = try JSONDecoder().decode(LocalRecording.self, from: JSONEncoder().encode(rec))
+        #expect(again.noteKind == "ideation")
+    }
+}

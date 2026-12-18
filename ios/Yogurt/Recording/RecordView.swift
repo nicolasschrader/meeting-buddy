@@ -10,6 +10,8 @@ struct RecordView: View {
     let saved: (String) -> Void
     var preview = false
     var trashed: (String) -> Void = { _ in }
+    /// "ideation" when opened from Capture idea; an ongoing recording keeps what it started as
+    var noteKind: String?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var recording = RecordingController()
@@ -77,6 +79,7 @@ struct RecordView: View {
                 recording = active
             } else {
                 recording = RecordingController.acquire(model: model)
+                recording.noteKind = noteKind
                 await recording.start(model: model)
             }
         }

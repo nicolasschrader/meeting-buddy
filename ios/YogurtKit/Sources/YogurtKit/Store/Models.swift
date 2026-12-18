@@ -23,11 +23,14 @@ public struct Meeting: Sendable, Codable, Identifiable, Hashable {
     public var oneMic: Bool
     /// what the team server says it is: "meeting", or "ideation" for a thought spoken alone; nil when nobody said
     public var noteKind: String?
+    /// how the server shapes an ideation note's summary ("brain_dump", "scamper", ...); nil for a meeting
+    public var ideationFramework: String?
 
     public init(id: String, title: String, startedAt: Date, endedAt: Date?, attendees: [Attendee], app: String?,
-                trashedAt: Date?, language: String?, oneMic: Bool = false, noteKind: String? = nil) {
+                trashedAt: Date?, language: String?, oneMic: Bool = false, noteKind: String? = nil, ideationFramework: String? = nil) {
         self.id = id; self.title = title; self.startedAt = startedAt; self.endedAt = endedAt; self.attendees = attendees
         self.app = app; self.trashedAt = trashedAt; self.language = language; self.oneMic = oneMic; self.noteKind = noteKind
+        self.ideationFramework = ideationFramework
     }
 }
 
@@ -84,11 +87,29 @@ public struct TaskItem: Sendable, Codable, Identifiable, Hashable {
     public var hasDueTime: Bool
     /// who it is for, as the desktop names them; nil when no one is set
     public var owner: String?
+    /// Eisenhower quadrant as the team server keeps it: "do_first", "schedule", "delegate", "backlog"
+    public var urgency: String?
+    public var urgencyReason: String?
+    public var subtasks: [Subtask]
+    /// the words in the recording it came from, who said them, and where (ms into the recording)
+    public var sourceQuote: String?
+    public var sourceSpeaker: String?
+    public var sourceTsMs: Int?
     public init(id: String, meetingId: String?, dayKey: String?, text: String, done: Bool, dueAt: Date?, priority: Int,
-                hasDueTime: Bool = false, owner: String? = nil) {
+                hasDueTime: Bool = false, owner: String? = nil, urgency: String? = nil, urgencyReason: String? = nil, subtasks: [Subtask] = [],
+                sourceQuote: String? = nil, sourceSpeaker: String? = nil, sourceTsMs: Int? = nil) {
         self.id = id; self.meetingId = meetingId; self.dayKey = dayKey; self.text = text; self.done = done; self.dueAt = dueAt; self.priority = priority
-        self.hasDueTime = hasDueTime; self.owner = owner
+        self.hasDueTime = hasDueTime; self.owner = owner; self.urgency = urgency; self.urgencyReason = urgencyReason; self.subtasks = subtasks
+        self.sourceQuote = sourceQuote; self.sourceSpeaker = sourceSpeaker; self.sourceTsMs = sourceTsMs
     }
+}
+
+/// One step of a multi-step task (app/src/shared/structuredTask.ts).
+public struct Subtask: Sendable, Codable, Hashable, Identifiable {
+    public var id: String
+    public var text: String
+    public var done: Bool
+    public init(id: String, text: String, done: Bool) { self.id = id; self.text = text; self.done = done }
 }
 
 /// The wire `op` body.
@@ -204,8 +225,10 @@ public struct LocalRecording: Sendable, Codable, Identifiable, Hashable {
     public var uploadedAt: Date?
     /// the spoken language (BCP-47) it was transcribed in, for its notes and the computer; nil from an older build
     public var language: String?
+    /// "ideation" for a thought captured from Notes; nil for a meeting (and from an older build)
+    public var noteKind: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, titleSource, source, startedAt, endedAt, attendees, audioPath, myNotes, transcript, summary, uploadedAt, language }
+    enum CodingKeys: String, CodingKey { case id, title, titleSource, source, startedAt, endedAt, attendees, audioPath, myNotes, transcript, summary, uploadedAt, language, noteKind }
 
     /// The app container's path changes with updates and restores, so the audio is kept relative to it.
     public func encode(to encoder: Encoder) throws {
@@ -225,6 +248,7 @@ public struct LocalRecording: Sendable, Codable, Identifiable, Hashable {
         try c.encodeIfPresent(summary, forKey: .summary)
         try c.encodeIfPresent(uploadedAt, forKey: .uploadedAt)
         try c.encodeIfPresent(language, forKey: .language)
+        try c.encodeIfPresent(noteKind, forKey: .noteKind)
     }
 
     /// Every field but the id and audio has a default, so a recording saved by an older build still loads.
@@ -246,13 +270,14 @@ public struct LocalRecording: Sendable, Codable, Identifiable, Hashable {
         summary = try c.decodeIfPresent(String.self, forKey: .summary)
         uploadedAt = try c.decodeIfPresent(Date.self, forKey: .uploadedAt)
         language = try c.decodeIfPresent(String.self, forKey: .language)
+        noteKind = try c.decodeIfPresent(String.self, forKey: .noteKind)
     }
 
     public init(id: String, title: String, startedAt: Date, endedAt: Date?, attendees: [Attendee], audioURL: URL,
-                myNotes: String, transcript: [Line], summary: String?, uploadedAt: Date? = nil, language: String? = nil) {
+                myNotes: String, transcript: [Line], summary: String?, uploadedAt: Date? = nil, language: String? = nil, noteKind: String? = nil) {
         self.id = id; self.title = title; self.startedAt = startedAt; self.endedAt = endedAt; self.attendees = attendees
         self.audioURL = audioURL; self.myNotes = myNotes; self.transcript = transcript; self.summary = summary; self.uploadedAt = uploadedAt
-        self.language = language
+        self.language = language; self.noteKind = noteKind
     }
 }
 

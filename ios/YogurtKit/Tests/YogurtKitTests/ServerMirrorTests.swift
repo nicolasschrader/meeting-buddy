@@ -287,7 +287,7 @@ private func sync(_ store: Store, _ server: MirrorServer, credentials: ServerCre
         try old.db.run("ALTER TABLE meetings DROP COLUMN note_kind")
         try old.db.run("PRAGMA user_version = 8")
         let upgraded = try Store(url: url)
-        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 9)
+        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 10)
         #expect(upgraded.meetings().map(\.id) == ["m2", "m1"])
     }
 
@@ -298,5 +298,104 @@ private func sync(_ store: Store, _ server: MirrorServer, credentials: ServerCre
         try store.enqueue(PendingOp(.toggleTask("t9", done: true)))
         // the computer relays it to the server: the phone sending too would only make a conflict
         #expect(store.serverDirtyKeys.isEmpty)
+    }
+}
+
+// Ideation notes and structured tasks, as the updated server (server/src/types.ts) writes them.
+private let ideation = #"""
+{"seq":5,"entity":"meeting","id":"i1","deleted":false,"data":{"id":"i1","orgId":"org-1","ownerUserId":"u1","recordedByUserId":"u1","folderId":null,
+ "visibility":"shared","icalUid":null,"recurrenceStartUtc":null,"title":"Pricing idea","startedAt":"2026-12-18T08:00:00.000Z","endedAt":"2026-12-18T08:05:00.000Z",
+ "attendees":[],"calendarEvent":null,"transcript":null,"audioObjectKey":null,"noteKind":"ideation","ideationFramework":"scamper",
+ "version":4,"updatedAt":"2026-12-18T08:05:00.000Z","deletedAt":null}}
+"""#
+
+private let structuredTask = #"""
+{"seq":6,"entity":"task","id":"s1","deleted":false,"data":{"id":"s1","orgId":"org-1","meetingId":"i1","creatorUserId":"u1","assigneeUserId":null,
+ "assignmentStatus":"accepted","text":"Draft the pricing page","ownerLabel":null,"dueAt":null,"hasDueTime":false,"priority":"medium",
+ "estimatedMinutes":45,"scheduledStart":null,"scheduledEnd":null,"scheduledTz":null,"googleEventId":null,
+ "subtasks":[{"id":"st-1","text":"List tiers","done":true},{"id":"st-2","text":"Write copy","done":false},{"text":"no id"},"not a step",{"id":"st-3","text":""}],
+ "sourceQuote":"we should really rethink the tiers","sourceSpeaker":"me","sourceTsMs":0,
+ "urgency":"do_first","urgencyReason":"launch is Friday","done":false,"version":7,"updatedAt":"2026-12-18T08:06:00.000Z","deletedAt":null}}
+"""#
+
+/// The same task with every new field null, as the server sends one made by an older client.
+private let plainTask = #"""
+{"seq":7,"entity":"task","id":"s2","deleted":false,"data":{"id":"s2","orgId":"org-1","meetingId":"i1","creatorUserId":"u1","assigneeUserId":null,
+ "assignmentStatus":"accepted","text":"Plain task","ownerLabel":null,"dueAt":null,"hasDueTime":false,"priority":null,
+ "subtasks":null,"sourceQuote":null,"sourceSpeaker":null,"sourceTsMs":null,"urgency":null,"urgencyReason":null,
+ "done":false,"version":1,"updatedAt":"2026-12-18T08:06:00.000Z","deletedAt":null}}
+"""#
+
+@MainActor @Suite struct ServerIdeationAndStructuredTaskTests {
+    @Test func aPullPageWithTheNewColumnsDecodes() throws {
+        let decoded = try JSONDecoder().decode(SyncPullResponse.self, from: Data(page([ideation, structuredTask, plainTask], cursor: 12).utf8))
+        #expect(decoded.cursor == 12 && decoded.changes.map(\.id) == ["i1", "s1", "s2"])
+        #expect(decoded.changes[0].data["noteKind"]?.stringValue == "ideation" && decoded.changes[0].data["ideationFramework"]?.stringValue == "scamper")
+        #expect(decoded.changes[1].data["subtasks"]?.arrayValue?.count == 5 && decoded.changes[1].data["sourceTsMs"]?.intValue == 0)
+        #expect(decoded.changes[2].data["urgency"] == .null)
+    }
+
+    @Test func anIdeationNoteAndItsStructuredTasksAreMirrored() async throws {
+        let store = try Store(url: tempStoreURL())
+        let report = try await sync(store, MirrorServer { r in isPull(r) ? (200, page([plainTask, structuredTask, ideation], cursor: 12)) : (500, "{}") })
+        #expect(report.received == 3)
+
+        let m = try #require(store.meeting("i1"))
+        #expect(m.noteKind == "ideation" && m.ideationFramework == "scamper" && m.title == "Pricing idea")
+
+        let tasks = store.tasks(forMeeting: "i1")
+        let s1 = try #require(tasks.first { $0.id == "s1" })
+        #expect(s1.urgency == "do_first" && s1.urgencyReason == "launch is Friday")
+        // only whole steps are kept: an id and words
+        #expect(s1.subtasks == [Subtask(id: "st-1", text: "List tiers", done: true), Subtask(id: "st-2", text: "Write copy", done: false)])
+        #expect(s1.sourceQuote == "we should really rethink the tiers" && s1.sourceSpeaker == "me" && s1.sourceTsMs == 0)
+        #expect(s1.priority == 2 && s1.text == "Draft the pricing page")
+
+        let s2 = try #require(tasks.first { $0.id == "s2" })
+        #expect(s2.urgency == nil && s2.urgencyReason == nil && s2.subtasks.isEmpty)
+        #expect(s2.sourceQuote == nil && s2.sourceSpeaker == nil && s2.sourceTsMs == nil && s2.priority == 0)
+    }
+
+    @Test func aNewerServerVersionClearsWhatItNoLongerHas() async throws {
+        let store = try Store(url: tempStoreURL())
+        _ = try await sync(store, MirrorServer { r in isPull(r) ? (200, page([ideation, structuredTask], cursor: 12)) : (500, "{}") })
+        let cleared = plainTask.replacingOccurrences(of: #""id":"s2""#, with: #""id":"s1""#)
+            .replacingOccurrences(of: #""version":1"#, with: #""version":8"#)
+        let meeting = ideation.replacingOccurrences(of: #""noteKind":"ideation","ideationFramework":"scamper""#, with: #""noteKind":"meeting","ideationFramework":null"#)
+            .replacingOccurrences(of: #""version":4"#, with: #""version":5"#)
+        _ = try await sync(store, MirrorServer { r in isPull(r) ? (200, page([meeting, cleared], cursor: 14)) : (500, "{}") })
+        let m = try #require(store.meeting("i1"))
+        #expect(m.noteKind == "meeting" && m.ideationFramework == nil)
+        let t = try #require(store.tasks(forMeeting: "i1").first { $0.id == "s1" })
+        #expect(t.text == "Plain task" && t.urgency == nil && t.subtasks.isEmpty && t.sourceQuote == nil && t.sourceTsMs == nil)
+    }
+
+    @Test func tickingAStructuredTaskSendsOnlyTheTick() async throws {
+        let store = try Store(url: tempStoreURL())
+        _ = try await sync(store, MirrorServer { r in isPull(r) ? (200, page([ideation, structuredTask], cursor: 12)) : (500, "{}") })
+        try store.enqueue(PendingOp(.toggleTask("s1", done: true)))
+        let server = MirrorServer { r in isPull(r) ? (200, page([], cursor: 12)) : (200, okAll(r, version: 8)) }
+        _ = try await sync(store, server)
+        let sent = try #require(server.pushes.first?.first)
+        // the server's steps, urgency and source stay as they are: a patch names only what changed
+        #expect(sent["id"] as? String == "s1" && sent["baseVersion"] as? Int == 7)
+        #expect((sent["data"] as? [String: Any])?.keys.sorted() == ["done"])
+        let t = try #require(store.tasks(forMeeting: "i1").first { $0.id == "s1" })
+        #expect(t.done && t.urgency == "do_first" && t.subtasks.count == 2)
+    }
+
+    @Test func aVersionNineFileGainsTheStructuredColumnsAndKeepsItsTasks() async throws {
+        let url = tempStoreURL()
+        let old = try Store(url: url)
+        _ = try await sync(old, MirrorServer { r in isPull(r) ? (200, page([ideation, task("t1", meetingId: "i1", text: "Keep me")], cursor: 12)) : (500, "{}") })
+        for column in ["urgency", "urgency_reason", "subtasks", "source_quote", "source_speaker", "source_ts_ms"] {
+            try old.db.run("ALTER TABLE tasks DROP COLUMN \(column)")
+        }
+        try old.db.run("ALTER TABLE meetings DROP COLUMN ideation_framework")
+        try old.db.run("PRAGMA user_version = 9")
+        let upgraded = try Store(url: url)
+        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 10)
+        #expect(upgraded.tasks(forMeeting: "i1").map(\.text) == ["Keep me"])
+        #expect(upgraded.meeting("i1")?.noteKind == "ideation" && upgraded.meeting("i1")?.ideationFramework == nil)
     }
 }

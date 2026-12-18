@@ -660,6 +660,8 @@ public final class SyncEngine: SyncEngineProtocol {
         if let trashedAt = store.meeting(rec.id)?.trashedAt { meeting["trashedAt"] = ms(trashedAt) }
         // the computer transcribes it again in the language it was spoken in, instead of its own setting
         if let language = rec.language { meeting["language"] = language }
+        // a thought captured from Notes: the computer keeps it as an ideation note, not a meeting
+        if let noteKind = rec.noteKind { meeting["noteKind"] = noteKind }
         var body: [String: Any] = ["meeting": meeting, "myNotes": rec.myNotes,
                                    "transcript": rec.transcript.map { ["startMs": $0.startMs, "endMs": $0.endMs, "text": $0.text] }]
         if let summary = rec.summary { body["summary"] = summary }

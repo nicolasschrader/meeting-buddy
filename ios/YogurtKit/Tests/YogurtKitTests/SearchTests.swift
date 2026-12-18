@@ -220,7 +220,7 @@ import Testing
         try old.db.run("PRAGMA user_version = \(version)")
 
         let upgraded = try Store(url: url)
-        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 9)
+        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 10)
         #expect(upgraded.search("rowan@example.test", limit: 5).first?.field == .attendees)
         #expect(upgraded.search("mango", limit: 5).first?.snippet == "Mango & pear")
         #expect(upgraded.meeting("m")?.attendees == old.meeting("m")?.attendees)
@@ -241,7 +241,7 @@ import Testing
         try old.db.run("PRAGMA user_version = 4")
 
         let upgraded = try Store(url: url)
-        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 9)
+        #expect(try upgraded.db.query("PRAGMA user_version").first?.first?.int == 10)
         #expect(upgraded.search("pricing", limit: 1).first?.snippet == "…Share the pricing proposal before Friday.")
         #expect(upgraded.notes("m")?.summary == summary)
         #expect(upgraded.notes("m")?.mine == "Keep this edit")

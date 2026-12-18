@@ -580,5 +580,21 @@ import Testing
         let meeting = try #require(rig.desktop.requests("uploadMeeting").first?["meeting"] as? [String: Any])
         #expect(meeting["title"] as? String == "Budget walk")
         #expect(meeting["titleSource"] as? String == "model")
+        // a meeting says nothing about its kind
+        #expect(meeting["noteKind"] == nil)
+    }
+
+    @Test func aCapturedIdeaIsUploadedAsAnIdeationNote() async throws {
+        let rig = try Rig()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("idea-\(UUID().uuidString).m4a")
+        try Data([1, 2, 3]).write(to: url)
+        var rec = LocalRecording(id: "idea-1", title: "Idea at 3:04 PM", startedAt: Date(timeIntervalSince1970: 10), endedAt: Date(timeIntervalSince1970: 20),
+                                 attendees: [], audioURL: url, myNotes: "", transcript: [], summary: nil)
+        rec.noteKind = "ideation"
+        try rig.store.finishRecording(rec, trashedAt: nil, hasAudio: true)
+        rig.engine.setForeground(true)
+        #expect(await eventually { rig.desktop.imported["idea-1"] != nil })
+        let meeting = try #require(rig.desktop.requests("uploadMeeting").first?["meeting"] as? [String: Any])
+        #expect(meeting["noteKind"] as? String == "ideation")
     }
 }

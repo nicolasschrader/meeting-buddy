@@ -50,6 +50,8 @@ final class RecordingController {
     @ObservationIgnored private var activityRefreshPending = false
     @ObservationIgnored private var resuming: Task<Void, Never>?
     @ObservationIgnored private weak var model: AppModel?
+    /// "ideation" for a thought captured from Notes, kept with it so it stays a note on every device
+    @ObservationIgnored var noteKind: String?
     #if DEBUG
     @ObservationIgnored private var previewLevel: Double?
     #endif
@@ -369,6 +371,7 @@ final class RecordingController {
         p.myNotes = myNotes
         p.lines = transcript.settled
         p.language = language.identifier(.bcp47)
+        p.noteKind = noteKind
         return p
     }
 

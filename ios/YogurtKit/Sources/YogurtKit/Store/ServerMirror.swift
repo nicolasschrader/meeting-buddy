@@ -62,6 +62,22 @@ extension Store {
         }
     }
 
+    /// Version 10: an ideation note's framework, and a task's urgency, steps and source, as the team server keeps them.
+    /// Rows kept before get them with the server's next version of that meeting or task.
+    func addStructuredTasks() throws {
+        try db.transaction {
+            let meetings = Set(try db.query("PRAGMA table_info(meetings)").compactMap { $0[1].string })
+            if !meetings.contains("ideation_framework") { try db.run("ALTER TABLE meetings ADD COLUMN ideation_framework TEXT") }
+            let tasks = Set(try db.query("PRAGMA table_info(tasks)").compactMap { $0[1].string })
+            // subtasks: a JSON list of {id, text, done}
+            for column in ["urgency TEXT", "urgency_reason TEXT", "subtasks TEXT", "source_quote TEXT", "source_speaker TEXT", "source_ts_ms INTEGER"]
+            where !tasks.contains(String(column.split(separator: " ")[0])) {
+                try db.run("ALTER TABLE tasks ADD COLUMN \(column)")
+            }
+            try db.run("PRAGMA user_version = 10")
+        }
+    }
+
     // MARK: - Cursor
 
     /// Where pulling from this server and team stands, kept across launches.
@@ -177,12 +193,14 @@ extension Store {
         let attendees: [Attendee] = (d["attendees"]?.arrayValue ?? []).map { Attendee(name: $0["name"]?.stringValue, email: $0["email"]?.stringValue) }
         let started = serverDate(d["startedAt"]) ?? serverDate(d["updatedAt"]) ?? Date()
         try db.run("""
-            INSERT INTO meetings (id, title, started_at, ended_at, attendees, app, trashed_at, language, source, note_kind)
-            VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, 'server', ?)
+            INSERT INTO meetings (id, title, started_at, ended_at, attendees, app, trashed_at, language, source, note_kind, ideation_framework)
+            VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, 'server', ?, ?)
             ON CONFLICT (id) DO UPDATE SET title = excluded.title, started_at = excluded.started_at, ended_at = excluded.ended_at,
-              attendees = excluded.attendees, trashed_at = excluded.trashed_at, note_kind = excluded.note_kind
+              attendees = excluded.attendees, trashed_at = excluded.trashed_at, note_kind = excluded.note_kind,
+              ideation_framework = excluded.ideation_framework
             """, [.text(id), .text(d["title"]?.stringValue ?? ""), .int(ms(started)), .of(serverDate(d["endedAt"]).map(ms)), .text(json(attendees)),
-                  trashed ? .int(ms(serverDate(d["deletedAt"]) ?? Date())) : .null, .of(d["noteKind"]?.stringValue)])
+                  trashed ? .int(ms(serverDate(d["deletedAt"]) ?? Date())) : .null, .of(d["noteKind"]?.stringValue),
+                  .of(d["ideationFramework"]?.stringValue)])
         if case .array(let lines)? = d["transcript"], !hasSegments(id) {
             let segments: [(Int, Int, String?, String)] = lines.compactMap { l in
                 guard let text = l["text"]?.stringValue else { return nil }
@@ -244,13 +262,23 @@ extension Store {
         try setServerState("task", id, version: version, visibility: nil, fromServer: fromServer)
         guard fromServer, let text = d["text"]?.stringValue else { return false }
         let priority = ["high": 1, "medium": 2, "low": 3][d["priority"]?.stringValue ?? ""] ?? 0
+        // the server keeps subtasks as the clients wrote them: only whole steps (an id and words) are kept
+        let subtasks: [Subtask] = (d["subtasks"]?.arrayValue ?? []).compactMap { s in
+            guard let sid = s["id"]?.stringValue, !sid.isEmpty, let text = s["text"]?.stringValue, !text.isEmpty else { return nil }
+            return Subtask(id: sid, text: text, done: s["done"]?.boolValue == true)
+        }
         // an upsert keeps the task's place in its list, as the computer's records do
         try db.run("""
-            INSERT INTO tasks (id, meeting_id, day_key, text, done, due_at, priority, has_due_time, owner) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)
+            INSERT INTO tasks (id, meeting_id, day_key, text, done, due_at, priority, has_due_time, owner,
+              urgency, urgency_reason, subtasks, source_quote, source_speaker, source_ts_ms) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET meeting_id = excluded.meeting_id, text = excluded.text, done = excluded.done, due_at = excluded.due_at,
-            priority = excluded.priority, has_due_time = excluded.has_due_time, owner = excluded.owner
+            priority = excluded.priority, has_due_time = excluded.has_due_time, owner = excluded.owner,
+            urgency = excluded.urgency, urgency_reason = excluded.urgency_reason, subtasks = excluded.subtasks,
+            source_quote = excluded.source_quote, source_speaker = excluded.source_speaker, source_ts_ms = excluded.source_ts_ms
             """, [.text(id), .of(d["meetingId"]?.stringValue), .text(text), .of(d["done"]?.boolValue == true ? 1 : 0),
-                  .of(serverDate(d["dueAt"]).map(ms)), .of(priority), .of(d["hasDueTime"]?.boolValue == true ? 1 : 0), .of(d["ownerLabel"]?.stringValue)])
+                  .of(serverDate(d["dueAt"]).map(ms)), .of(priority), .of(d["hasDueTime"]?.boolValue == true ? 1 : 0), .of(d["ownerLabel"]?.stringValue),
+                  .of(d["urgency"]?.stringValue), .of(d["urgencyReason"]?.stringValue), subtasks.isEmpty ? .null : .text(json(subtasks)),
+                  .of(d["sourceQuote"]?.stringValue), .of(d["sourceSpeaker"]?.stringValue), .of(d["sourceTsMs"]?.intValue.map(Int64.init))])
         return true
     }
 

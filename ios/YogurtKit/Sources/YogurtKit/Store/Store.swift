@@ -21,7 +21,7 @@ public final class Store {
         // no stored data to carry over before 1.0: version 0 is a new file
         let version = try db.query("PRAGMA user_version").first?.first?.int ?? 0
         // a file from a newer build (the app went back a version): reading it as this one could lose data
-        guard version <= 9 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
+        guard version <= 10 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
         if version == 1 { try addOneMic() }
         if (1...3).contains(version) { try upgradeSearch() }
         if version == 4 {
@@ -35,6 +35,7 @@ public final class Store {
         if version < 7 { try addTaskDetails() }
         if version < 8 { try addServerMirror() }
         if version < 9 { try addNoteKind() }
+        if version < 10 { try addStructuredTasks() }
     }
 
     private func create() throws {
@@ -341,21 +342,25 @@ public final class Store {
 
     private func tasks(where condition: String, _ args: [SQLValue] = [], order: String) -> [TaskItem] {
         ((try? db.query("""
-            SELECT id, meeting_id, day_key, text, done, due_at, priority, has_due_time, owner FROM tasks WHERE \(condition) ORDER BY \(order)
+            SELECT id, meeting_id, day_key, text, done, due_at, priority, has_due_time, owner,
+              urgency, urgency_reason, subtasks, source_quote, source_speaker, source_ts_ms FROM tasks WHERE \(condition) ORDER BY \(order)
             """, args)) ?? []).map {
             TaskItem(id: $0[0].string ?? "", meetingId: $0[1].string, dayKey: $0[2].string, text: $0[3].string ?? "", done: $0[4].int == 1,
-                     dueAt: $0[5].int.map(date), priority: Int($0[6].int ?? 0), hasDueTime: $0[7].int == 1, owner: $0[8].string)
+                     dueAt: $0[5].int.map(date), priority: Int($0[6].int ?? 0), hasDueTime: $0[7].int == 1, owner: $0[8].string,
+                     urgency: $0[9].string, urgencyReason: $0[10].string,
+                     subtasks: (try? JSONDecoder().decode([Subtask].self, from: Data(($0[11].string ?? "[]").utf8))) ?? [],
+                     sourceQuote: $0[12].string, sourceSpeaker: $0[13].string, sourceTsMs: $0[14].int.map { Int($0) })
         }
     }
 
     static let meetingColumns = "m.id, m.title, m.started_at, m.ended_at, m.attendees, m.app, m.trashed_at, m.language, "
-        + "EXISTS (SELECT 1 FROM one_mic o WHERE o.meeting_id = m.id), m.note_kind"
+        + "EXISTS (SELECT 1 FROM one_mic o WHERE o.meeting_id = m.id), m.note_kind, m.ideation_framework"
 
     func meeting(row r: [SQLValue]) -> Meeting {
         Meeting(id: r[0].string ?? "", title: r[1].string ?? "", startedAt: date(r[2].int ?? 0), endedAt: r[3].int.map(date),
                 attendees: (try? JSONDecoder().decode([Attendee].self, from: Data((r[4].string ?? "[]").utf8))) ?? [],
                 app: r[5].string, trashedAt: r[6].int.map(date), language: r[7].string, oneMic: r[8].int == 1,
-                noteKind: r.count > 9 ? r[9].string : nil)
+                noteKind: r.count > 9 ? r[9].string : nil, ideationFramework: r.count > 10 ? r[10].string : nil)
     }
 
     // MARK: - Edits made here
@@ -578,8 +583,8 @@ public final class Store {
             }
             return
         }
-        try db.run("INSERT OR REPLACE INTO meetings (id, title, started_at, ended_at, attendees, app, trashed_at, language, source) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 'phone')",
-                   [.text(rec.id), .text(rec.title), .int(ms(rec.startedAt)), .of(rec.endedAt.map(ms)), .text(json(rec.attendees))])
+        try db.run("INSERT OR REPLACE INTO meetings (id, title, started_at, ended_at, attendees, app, trashed_at, language, source, note_kind) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 'phone', ?)",
+                   [.text(rec.id), .text(rec.title), .int(ms(rec.startedAt)), .of(rec.endedAt.map(ms)), .text(json(rec.attendees)), .of(rec.noteKind)])
         try applyPendingMeetingEdits(rec.id)
         // the desktop imports the uploaded My notes, so a setMine made on the draft starts from their hash: the desktop
         // then applies it cleanly instead of adding it again under "From your iPhone"
