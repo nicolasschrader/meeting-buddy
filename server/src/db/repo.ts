@@ -1,4 +1,10 @@
 import type {
+  CoworkerActivity,
+  CoworkerArtifact,
+  CoworkerArtifactWithContent,
+  CoworkerSession,
+  CoworkerSessionRecord,
+  CoworkerStatus,
   Ctx,
   Folder,
   FolderMember,
@@ -97,6 +103,20 @@ export interface TimelineWrite {
   atText?: string | null;
 }
 
+export interface CoworkerSessionWrite {
+  status?: CoworkerStatus;
+  screenSharing?: boolean;
+  error?: string | null;
+  endedAt?: string | null;
+  /** Appended; the stored log keeps the newest COWORKER_ACTIVITY_CAP entries. */
+  activity?: CoworkerActivity[];
+}
+
+export const COWORKER_ACTIVITY_CAP = 200;
+
+/** Decoded byte count of a (validated, padded) base64 string. */
+export const base64Size = (b64Length: number, padding: number) => Math.floor((b64Length * 3) / 4) - padding;
+
 export interface ListOpts {
   /** Keyset paging on (timestamp, id): rows after (since, afterId), or after `since` when afterId is absent. */
   since?: string;
@@ -189,6 +209,21 @@ export interface Repo {
   touchPat(id: string): Promise<void>;
   revokePat(ctx: Ctx, id: string): Promise<boolean>;
   listPats(ctx: Ctx): Promise<PersonalAccessToken[]>;
+
+  // co-worker bot (org-wide: any org member sees and controls the org's sessions)
+  createCoworkerSession(ctx: Ctx, input: { id: string; meetingId: string; meetUrl: string; previewUrl: string | null; callbackTokenHash: Buffer }): Promise<CoworkerSession>;
+  getCoworkerSession(ctx: Ctx, id: string): Promise<CoworkerSession | null>;
+  listCoworkerSessions(ctx: Ctx, meetingId?: string): Promise<CoworkerSession[]>;
+  /** Returns null when the session is not visible to the caller. */
+  updateCoworkerSession(ctx: Ctx, id: string, patch: CoworkerSessionWrite): Promise<CoworkerSession | null>;
+  /** System: worker callbacks run before any user is known. */
+  lookupCoworkerSession(id: string): Promise<Pick<CoworkerSessionRecord, 'id' | 'orgId' | 'startedBy' | 'callbackTokenHash'> | null>;
+  insertCoworkerArtifact(
+    ctx: Ctx,
+    input: { id: string; sessionId: string; meetingId: string; kind: string; title: string; fileName: string; mimeType: string; contentBase64: string },
+  ): Promise<CoworkerArtifact>;
+  listCoworkerArtifacts(ctx: Ctx, sessionId: string): Promise<CoworkerArtifact[]>;
+  getCoworkerArtifact(ctx: Ctx, sessionId: string, artifactId: string): Promise<CoworkerArtifactWithContent | null>;
 
   // sync
   pull(ctx: Ctx, cursor: number, limit: number): Promise<PullResult>;

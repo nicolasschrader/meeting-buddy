@@ -27,6 +27,10 @@ const EnvSchema = z.object({
   S3_SECRET_ACCESS_KEY: optional,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
   MB_RELEASES_DIR: z.string().min(1).default('/data/releases'),
+  COWORKER_WORKER_URL: optional,
+  COWORKER_WORKER_SECRET: optional,
+  COWORKER_PUBLIC_VNC_URL: optional,
+  COWORKER_CALLBACK_URL: optional,
 });
 
 export interface S3Config {
@@ -54,6 +58,13 @@ export interface Config {
   s3: S3Config | null;
   /** Directory holding latest.json and the app builds it points to. */
   releasesDir: string;
+  /** Co-worker bot worker (optional). Unset = feature off. */
+  coworkerUrl?: string;
+  coworkerSecret?: string;
+  /** Browser-reachable noVNC page showing the bot's screen. */
+  coworkerPublicVncUrl: string;
+  /** Base URL the worker uses to call back into this server (in Docker: http://server:8787). */
+  coworkerCallbackUrl: string;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -86,6 +97,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         }
       : null,
     releasesDir: e.MB_RELEASES_DIR,
+    coworkerUrl: e.COWORKER_WORKER_URL?.replace(/\/+$/, ''),
+    coworkerSecret: e.COWORKER_WORKER_SECRET,
+    coworkerPublicVncUrl: e.COWORKER_PUBLIC_VNC_URL ?? 'http://localhost:6080/vnc.html',
+    coworkerCallbackUrl: (e.COWORKER_CALLBACK_URL ?? e.PUBLIC_URL).replace(/\/+$/, ''),
   };
 }
 

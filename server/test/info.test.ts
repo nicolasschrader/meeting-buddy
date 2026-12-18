@@ -13,7 +13,7 @@ describe('GET /v1/server/info', () => {
       app: 'Meeting Buddy Server',
       version: '0.1.0-test',
       mode: 'self-hosted',
-      features: { teamFolders: true, googleCalendar: true, recordingLeases: true, audioStorage: false, agentApi: true },
+      features: { teamFolders: true, googleCalendar: true, recordingLeases: true, audioStorage: false, agentApi: true, coworker: false },
       auth: { pkce: true, providers: ['email', 'magic-link'] },
     });
   });

@@ -23,6 +23,8 @@ export interface Deps {
   /** better-auth's request handler, mounted at /api/auth/*. Absent in tests. */
   authHandler?: (req: Request) => Promise<Response>;
   now: () => Date;
+  /** HTTP client for the co-worker worker; defaults to global fetch. Injected in tests. */
+  fetch?: typeof fetch;
   leaseTtlMs: number;
   heartbeatMs: number;
 }

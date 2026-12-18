@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type {
+  CoworkerActivity,
+  CoworkerArtifact,
+  CoworkerSession,
+  CoworkerStatus,
   Ctx,
   Folder,
   FolderMember,
@@ -25,7 +29,7 @@ import type {
   TimelineItem,
   User,
 } from '../types.js';
-import type { FolderWrite, ListOpts, MeetingWrite, Repo, TaskWrite, TimeEntryWrite, TimelineWrite } from './repo.js';
+import { base64Size, COWORKER_ACTIVITY_CAP, type CoworkerSessionWrite, type FolderWrite, type ListOpts, type MeetingWrite, type Repo, type TaskWrite, type TimeEntryWrite, type TimelineWrite } from './repo.js';
 
 // ---------------------------------------------------------------------------------------------
 // Minimal SQL boundary: node-postgres in production, PGlite (real Postgres in WASM) in tests.
@@ -201,6 +205,37 @@ const mapPat = (r: Row): PersonalAccessToken => ({
   revokedAt: ts(r.revoked_at),
   createdAt: tsr(r.created_at),
 });
+
+const mapCoworkerSession = (r: Row): CoworkerSession => ({
+  id: String(r.id),
+  orgId: String(r.org_id),
+  meetingId: String(r.meeting_id),
+  startedBy: String(r.started_by),
+  meetUrl: String(r.meet_url),
+  status: r.status as CoworkerStatus,
+  screenSharing: Boolean(r.screen_sharing),
+  previewUrl: str(r.preview_url),
+  activity: (r.activity_json ?? []) as CoworkerActivity[],
+  error: str(r.error),
+  createdAt: tsr(r.created_at),
+  updatedAt: tsr(r.updated_at),
+  endedAt: ts(r.ended_at),
+});
+/** Expects the metadata columns plus b64_len / b64_pad (content is only loaded for downloads). */
+const mapCoworkerArtifact = (r: Row): CoworkerArtifact => ({
+  id: String(r.id),
+  orgId: String(r.org_id),
+  sessionId: String(r.session_id),
+  meetingId: String(r.meeting_id),
+  kind: String(r.kind),
+  title: String(r.title),
+  fileName: String(r.file_name),
+  mimeType: String(r.mime_type),
+  sizeBytes: base64Size(num(r.b64_len), num(r.b64_pad)),
+  createdAt: tsr(r.created_at),
+});
+const ARTIFACT_META = `id, org_id, session_id, meeting_id, kind, title, file_name, mime_type, created_at,
+  length(content_base64) AS b64_len, length(content_base64) - length(rtrim(content_base64, '=')) AS b64_pad`;
 
 function parseTextArray(v: unknown): string[] {
   if (Array.isArray(v)) return v.map(String);
@@ -947,6 +982,91 @@ export class PgRepo implements Repo {
   }
   async listPats(ctx: Ctx) {
     return this.as(ctx, async (c) => (await c.query(`SELECT * FROM personal_access_tokens ORDER BY created_at`)).rows.map(mapPat));
+  }
+
+  // ---- co-worker ----
+  async createCoworkerSession(ctx: Ctx, input: { id: string; meetingId: string; meetUrl: string; previewUrl: string | null; callbackTokenHash: Buffer }) {
+    return this.as(ctx, async (c) => {
+      const now = this.iso();
+      const { rows } = await c.query(
+        `INSERT INTO coworker_sessions (id, org_id, meeting_id, started_by, meet_url, preview_url, callback_token_hash, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING *`,
+        [input.id, ctx.orgId, input.meetingId, ctx.userId, input.meetUrl, input.previewUrl, input.callbackTokenHash, now],
+      );
+      return mapCoworkerSession(rows[0]!);
+    });
+  }
+  async getCoworkerSession(ctx: Ctx, id: string) {
+    return this.as(ctx, async (c) => {
+      const r = (await c.query(`SELECT * FROM coworker_sessions WHERE id = $1`, [id])).rows[0];
+      return r ? mapCoworkerSession(r) : null;
+    });
+  }
+  async listCoworkerSessions(ctx: Ctx, meetingId?: string) {
+    return this.as(ctx, async (c) =>
+      (await c.query(`SELECT * FROM coworker_sessions WHERE ($1::text IS NULL OR meeting_id = $1) ORDER BY created_at DESC, id LIMIT 200`, [meetingId ?? null])).rows.map(
+        mapCoworkerSession,
+      ),
+    );
+  }
+  async updateCoworkerSession(ctx: Ctx, id: string, patch: CoworkerSessionWrite) {
+    return this.as(ctx, async (c) => {
+      const cur = (await c.query(`SELECT activity_json FROM coworker_sessions WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      if (!cur) return null;
+      const activity = patch.activity?.length ? [...((cur.activity_json ?? []) as CoworkerActivity[]), ...patch.activity].slice(-COWORKER_ACTIVITY_CAP) : null;
+      const { rows } = await c.query(
+        `UPDATE coworker_sessions SET
+           status = COALESCE($2, status),
+           screen_sharing = COALESCE($3, screen_sharing),
+           error = CASE WHEN $4::boolean THEN $5 ELSE error END,
+           ended_at = CASE WHEN $6::boolean THEN $7::timestamptz ELSE ended_at END,
+           activity_json = COALESCE($8::jsonb, activity_json),
+           updated_at = $9
+         WHERE id = $1 RETURNING *`,
+        [
+          id,
+          patch.status ?? null,
+          patch.screenSharing ?? null,
+          patch.error !== undefined,
+          patch.error ?? null,
+          patch.endedAt !== undefined,
+          patch.endedAt ?? null,
+          activity ? JSON.stringify(activity) : null,
+          this.iso(),
+        ],
+      );
+      return rows[0] ? mapCoworkerSession(rows[0]) : null;
+    });
+  }
+  async lookupCoworkerSession(id: string) {
+    return this.sys(async (c) => {
+      const r = (await c.query(`SELECT * FROM mb_coworker_session_lookup($1)`, [id])).rows[0];
+      return r ? { id: String(r.id), orgId: String(r.org_id), startedBy: String(r.started_by), callbackTokenHash: Buffer.from(r.callback_token_hash as Uint8Array) } : null;
+    });
+  }
+  async insertCoworkerArtifact(
+    ctx: Ctx,
+    input: { id: string; sessionId: string; meetingId: string; kind: string; title: string; fileName: string; mimeType: string; contentBase64: string },
+  ) {
+    return this.as(ctx, async (c) => {
+      const { rows } = await c.query(
+        `INSERT INTO coworker_artifacts (id, org_id, session_id, meeting_id, kind, title, file_name, mime_type, content_base64, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${ARTIFACT_META}`,
+        [input.id, ctx.orgId, input.sessionId, input.meetingId, input.kind, input.title, input.fileName, input.mimeType, input.contentBase64, this.iso()],
+      );
+      return mapCoworkerArtifact(rows[0]!);
+    });
+  }
+  async listCoworkerArtifacts(ctx: Ctx, sessionId: string) {
+    return this.as(ctx, async (c) =>
+      (await c.query(`SELECT ${ARTIFACT_META} FROM coworker_artifacts WHERE session_id = $1 ORDER BY created_at, id`, [sessionId])).rows.map(mapCoworkerArtifact),
+    );
+  }
+  async getCoworkerArtifact(ctx: Ctx, sessionId: string, artifactId: string) {
+    return this.as(ctx, async (c) => {
+      const r = (await c.query(`SELECT ${ARTIFACT_META}, content_base64 FROM coworker_artifacts WHERE id = $1 AND session_id = $2`, [artifactId, sessionId])).rows[0];
+      return r ? { ...mapCoworkerArtifact(r), contentBase64: String(r.content_base64) } : null;
+    });
   }
 
   // ---- sync ----

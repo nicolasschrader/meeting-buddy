@@ -3,6 +3,7 @@ import type { AppEnv, Deps } from './deps.js';
 import { ApiError } from './errors.js';
 import { agentRoutes } from './routes/agent.js';
 import { audioRoutes } from './routes/audio.js';
+import { coworkerRoutes } from './routes/coworker.js';
 import { infoRoutes } from './routes/info.js';
 import { leaseRoutes } from './routes/leases.js';
 import { orgRoutes } from './routes/orgs.js';
@@ -41,5 +42,6 @@ export function createApp(deps: Deps) {
   app.route('/', audioRoutes(deps));
   app.route('/', tokenRoutes(deps));
   app.route('/', agentRoutes(deps, sync));
+  app.route('/', coworkerRoutes(deps));
   return app;
 }

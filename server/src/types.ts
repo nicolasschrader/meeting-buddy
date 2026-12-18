@@ -210,3 +210,53 @@ export interface PullResult {
   cursor: number;
   more: boolean;
 }
+
+/** 'starting' is the server's own (worker not yet answered); the rest is the worker's vocabulary. */
+export const COWORKER_STATUSES = ['starting', 'joining', 'needs_login', 'awaiting_admit', 'active', 'stopping', 'stopped', 'error'] as const;
+export type CoworkerStatus = (typeof COWORKER_STATUSES)[number];
+/** Statuses after which the session is over (endedAt set). */
+export const COWORKER_TERMINAL: readonly CoworkerStatus[] = ['stopped', 'error'];
+
+export interface CoworkerActivity {
+  at: string;
+  kind: string;
+  text: string;
+}
+
+export interface CoworkerSession {
+  id: string;
+  orgId: string;
+  meetingId: string;
+  startedBy: string;
+  meetUrl: string;
+  status: CoworkerStatus;
+  screenSharing: boolean;
+  previewUrl: string | null;
+  activity: CoworkerActivity[];
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+  endedAt: string | null;
+}
+
+/** Only the worker-callback path sees the hash. */
+export interface CoworkerSessionRecord extends CoworkerSession {
+  callbackTokenHash: Buffer;
+}
+
+export interface CoworkerArtifact {
+  id: string;
+  orgId: string;
+  sessionId: string;
+  meetingId: string;
+  kind: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface CoworkerArtifactWithContent extends CoworkerArtifact {
+  contentBase64: string;
+}

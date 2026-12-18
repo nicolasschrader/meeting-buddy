@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { canWrite, folderRole as folderRoleOf, meetingRole as meetingRoleOf, maxRole } from '../access.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type {
+  CoworkerArtifactWithContent,
+  CoworkerSession,
+  CoworkerSessionRecord,
   Ctx,
   Folder,
   FolderMember,
@@ -24,7 +27,7 @@ import type {
   TimelineItem,
   User,
 } from '../types.js';
-import type { FolderWrite, ListOpts, MeetingWrite, Repo, TaskWrite, TimeEntryWrite, TimelineWrite } from './repo.js';
+import { base64Size, COWORKER_ACTIVITY_CAP, type CoworkerSessionWrite, type FolderWrite, type ListOpts, type MeetingWrite, type Repo, type TaskWrite, type TimeEntryWrite, type TimelineWrite } from './repo.js';
 
 interface LogRow {
   seq: number;
@@ -54,6 +57,8 @@ export class MemRepo implements Repo {
   private timeEntries = new Map<string, TimeEntry>();
   private leases = new Map<string, Lease>();
   private pats = new Map<string, PatRecord>();
+  private coworkerSessions = new Map<string, CoworkerSessionRecord>();
+  private coworkerArtifacts = new Map<string, CoworkerArtifactWithContent>();
   private log: LogRow[] = [];
   private receipts = new Map<string, unknown>();
   readonly auditLog: Array<{ orgId: string; actorUserId: string; action: string; targetType: string; targetId: string; meta: unknown }> = [];
@@ -615,6 +620,89 @@ export class MemRepo implements Repo {
     return [...this.pats.values()].filter((p) => p.userId === ctx.userId && p.orgId === ctx.orgId).map(publicPat);
   }
 
+  // ---- co-worker ----
+  /** Same rule as the RLS policies: org members of the session's org, in that org's context. */
+  private coworkerVisible(ctx: Ctx, orgId: string): boolean {
+    return orgId === ctx.orgId && !!this.orgRole(ctx.orgId, ctx.userId);
+  }
+  async createCoworkerSession(ctx: Ctx, input: { id: string; meetingId: string; meetUrl: string; previewUrl: string | null; callbackTokenHash: Buffer }) {
+    if (!this.orgRole(ctx.orgId, ctx.userId)) throw new PolicyError();
+    if (this.coworkerSessions.has(input.id)) throw new DuplicateIdError();
+    const now = this.iso();
+    const rec: CoworkerSessionRecord = {
+      id: input.id,
+      orgId: ctx.orgId,
+      meetingId: input.meetingId,
+      startedBy: ctx.userId,
+      meetUrl: input.meetUrl,
+      status: 'starting',
+      screenSharing: false,
+      previewUrl: input.previewUrl,
+      activity: [],
+      error: null,
+      createdAt: now,
+      updatedAt: now,
+      endedAt: null,
+      callbackTokenHash: Buffer.from(input.callbackTokenHash),
+    };
+    this.coworkerSessions.set(rec.id, rec);
+    return publicCoworkerSession(rec);
+  }
+  async getCoworkerSession(ctx: Ctx, id: string) {
+    const s = this.coworkerSessions.get(id);
+    return s && this.coworkerVisible(ctx, s.orgId) ? publicCoworkerSession(s) : null;
+  }
+  async listCoworkerSessions(ctx: Ctx, meetingId?: string) {
+    return [...this.coworkerSessions.values()]
+      .filter((s) => this.coworkerVisible(ctx, s.orgId) && (meetingId === undefined || s.meetingId === meetingId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+      .slice(0, 200)
+      .map(publicCoworkerSession);
+  }
+  async updateCoworkerSession(ctx: Ctx, id: string, patch: CoworkerSessionWrite) {
+    const s = this.coworkerSessions.get(id);
+    if (!s || !this.coworkerVisible(ctx, s.orgId)) return null;
+    if (patch.status !== undefined) s.status = patch.status;
+    if (patch.screenSharing !== undefined) s.screenSharing = patch.screenSharing;
+    if (patch.error !== undefined) s.error = patch.error;
+    if (patch.endedAt !== undefined) s.endedAt = patch.endedAt;
+    if (patch.activity?.length) s.activity = [...s.activity, ...clone(patch.activity)].slice(-COWORKER_ACTIVITY_CAP);
+    s.updatedAt = this.iso();
+    return publicCoworkerSession(s);
+  }
+  async lookupCoworkerSession(id: string) {
+    const s = this.coworkerSessions.get(id);
+    return s ? { id: s.id, orgId: s.orgId, startedBy: s.startedBy, callbackTokenHash: Buffer.from(s.callbackTokenHash) } : null;
+  }
+  async insertCoworkerArtifact(
+    ctx: Ctx,
+    input: { id: string; sessionId: string; meetingId: string; kind: string; title: string; fileName: string; mimeType: string; contentBase64: string },
+  ) {
+    const s = this.coworkerSessions.get(input.sessionId);
+    if (!s || !this.coworkerVisible(ctx, s.orgId)) throw new PolicyError();
+    if (this.coworkerArtifacts.has(input.id)) throw new DuplicateIdError();
+    const pad = input.contentBase64.length - input.contentBase64.replace(/=+$/, '').length;
+    const a: CoworkerArtifactWithContent = {
+      ...input,
+      orgId: ctx.orgId,
+      sizeBytes: base64Size(input.contentBase64.length, pad),
+      createdAt: this.iso(),
+    };
+    this.coworkerArtifacts.set(a.id, a);
+    const { contentBase64: _content, ...meta } = a;
+    return clone(meta);
+  }
+  async listCoworkerArtifacts(ctx: Ctx, sessionId: string) {
+    return [...this.coworkerArtifacts.values()]
+      .filter((a) => a.sessionId === sessionId && this.coworkerVisible(ctx, a.orgId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      .map(({ contentBase64: _content, ...meta }) => clone(meta));
+  }
+  async getCoworkerArtifact(ctx: Ctx, sessionId: string, artifactId: string) {
+    const a = this.coworkerArtifacts.get(artifactId);
+    return a && a.sessionId === sessionId && this.coworkerVisible(ctx, a.orgId) ? clone(a) : null;
+  }
+
   // ---- sync ----
   private entityFor(ctx: Ctx, entity: SyncEntity, id: string): unknown | null {
     switch (entity) {
@@ -684,4 +772,9 @@ function publicPat(p: PatRecord): PersonalAccessToken {
 
 function stripUndefined<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
+function publicCoworkerSession(s: CoworkerSessionRecord): CoworkerSession {
+  const { callbackTokenHash: _hash, ...rest } = s;
+  return structuredClone(rest);
 }

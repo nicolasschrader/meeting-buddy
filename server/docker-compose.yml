@@ -31,6 +31,11 @@ services:
       MB_MODE: ${MB_MODE:-self-hosted}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8787}
       PORT: 8787
+      # Co-worker bot: empty = feature off. With `--profile coworker` set COWORKER_WORKER_URL=http://coworker:8790 (and a secret) in .env.
+      COWORKER_WORKER_URL: ${COWORKER_WORKER_URL:-}
+      COWORKER_WORKER_SECRET: ${COWORKER_WORKER_SECRET:-}
+      COWORKER_PUBLIC_VNC_URL: ${COWORKER_PUBLIC_VNC_URL:-http://localhost:${MB_COWORKER_VNC_PORT:-6080}/vnc.html}
+      COWORKER_CALLBACK_URL: ${COWORKER_CALLBACK_URL:-http://server:8787}
     ports:
       - "${MB_PORT:-8787}:8787"
     volumes:
@@ -43,5 +48,24 @@ services:
       start_period: 20s
       retries: 5
 
+  # Optional live co-worker bot (headless Chrome in Google Meet + noVNC preview).
+  # Off by default; start with:  docker compose --profile coworker up -d
+  coworker:
+    profiles: ["coworker"]
+    build: ../worker
+    image: meeting-buddy-coworker:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      COWORKER_WORKER_SECRET: ${COWORKER_WORKER_SECRET:-}
+    ports:
+      - "${MB_COWORKER_VNC_PORT:-6080}:6080"
+    volumes:
+      - coworker_profile:/data/browser-profile
+    shm_size: '2gb'
+
 volumes:
   pgdata:
+  coworker_profile:

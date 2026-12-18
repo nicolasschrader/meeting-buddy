@@ -15,6 +15,7 @@ export function infoRoutes(deps: Deps) {
         recordingLeases: true,
         audioStorage: Boolean(deps.config.s3),
         agentApi: true,
+        coworker: Boolean(deps.config.coworkerUrl),
       },
       auth: { pkce: true, providers: authProviders(deps.config) },
     }),

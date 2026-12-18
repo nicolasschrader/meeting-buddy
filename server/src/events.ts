@@ -1,4 +1,4 @@
-export type EventType = 'task.updated' | 'task.proposed' | 'meeting.ready' | 'lease.updated';
+export type EventType = 'task.updated' | 'task.proposed' | 'meeting.ready' | 'lease.updated' | 'coworker.updated' | 'coworker.artifact';
 
 export interface ServerEvent {
   type: EventType;

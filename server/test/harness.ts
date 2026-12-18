@@ -38,7 +38,7 @@ export interface TestUser {
   name: string;
 }
 
-export async function harness(kind: RepoKind, opts: { env?: Record<string, string>; heartbeatMs?: number } = {}) {
+export async function harness(kind: RepoKind, opts: { env?: Record<string, string>; heartbeatMs?: number; fetch?: typeof fetch } = {}) {
   let current = new Date('2026-12-16T10:00:00.000Z');
   const now = () => new Date(current);
   const repo: Repo = kind === 'memory' ? new MemRepo(now) : new PgRepo((await pglite()).db, now);
@@ -56,6 +56,7 @@ export async function harness(kind: RepoKind, opts: { env?: Record<string, strin
     },
     mintSession: async (userId) => `session:${userId}`,
     now,
+    fetch: opts.fetch,
     leaseTtlMs: 30_000,
     heartbeatMs: opts.heartbeatMs ?? 25_000,
   };

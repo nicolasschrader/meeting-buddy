@@ -304,6 +304,42 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS audit_log_org_idx ON audit_log (org_id, created_at);
 
+-- Live co-worker bot sessions (a headless browser that joins a Google Meet). meeting_id has no FK:
+-- the meeting may exist only on the client. The worker authenticates callbacks with a per-session
+-- token; only its SHA-256 is stored.
+CREATE TABLE IF NOT EXISTS coworker_sessions (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  meeting_id TEXT NOT NULL,
+  started_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  meet_url TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'starting'
+    CHECK (status IN ('starting', 'joining', 'needs_login', 'awaiting_admit', 'active', 'stopping', 'stopped', 'error')),
+  screen_sharing BOOLEAN NOT NULL DEFAULT false,
+  preview_url TEXT,
+  callback_token_hash BYTEA NOT NULL CHECK (length(callback_token_hash) = 32),
+  activity_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS coworker_sessions_meeting_idx ON coworker_sessions (org_id, meeting_id, created_at);
+
+CREATE TABLE IF NOT EXISTS coworker_artifacts (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL REFERENCES coworker_sessions(id) ON DELETE CASCADE,
+  meeting_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  content_base64 TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS coworker_artifacts_session_idx ON coworker_artifacts (session_id, created_at);
+
 -- ---------------------------------------------------------------------------------------------
 -- Access helpers (SECURITY DEFINER, owner-owned, fixed search_path). Mirror src/access.ts.
 -- ---------------------------------------------------------------------------------------------
@@ -379,6 +415,15 @@ $$;
 
 REVOKE ALL ON FUNCTION mb_pat_lookup(TEXT) FROM PUBLIC;
 
+-- Worker callbacks arrive with no user context: one session row by id, for the token check.
+CREATE OR REPLACE FUNCTION mb_coworker_session_lookup(p_id TEXT)
+RETURNS TABLE (id TEXT, org_id TEXT, started_by TEXT, callback_token_hash BYTEA)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT s.id, s.org_id, s.started_by, s.callback_token_hash FROM coworker_sessions s WHERE s.id = p_id
+$$;
+
+REVOKE ALL ON FUNCTION mb_coworker_session_lookup(TEXT) FROM PUBLIC;
+
 -- ---------------------------------------------------------------------------------------------
 -- Privileges for mb_app (only what request paths need)
 -- ---------------------------------------------------------------------------------------------
@@ -389,6 +434,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON recording_leases TO mb_app;
 GRANT SELECT, INSERT, UPDATE ON personal_access_tokens TO mb_app;
 GRANT SELECT, INSERT ON sync_log, audit_log TO mb_app;
 GRANT SELECT, INSERT ON push_receipts TO mb_app;
+GRANT SELECT, INSERT, UPDATE ON coworker_sessions TO mb_app;
+GRANT SELECT, INSERT ON coworker_artifacts TO mb_app;
 GRANT USAGE ON SEQUENCE sync_log_seq_seq, audit_log_id_seq TO mb_app;
 
 -- ---------------------------------------------------------------------------------------------
@@ -408,6 +455,8 @@ ALTER TABLE personal_access_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sync_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE push_receipts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE coworker_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE coworker_artifacts ENABLE ROW LEVEL SECURITY;
 
 -- Recreate policies on every run so edits here take effect.
 DO $$
@@ -538,3 +587,18 @@ CREATE POLICY mb_audit_insert ON audit_log FOR INSERT TO mb_app
   WITH CHECK (org_id = mb_org() AND actor_user_id = mb_uid());
 CREATE POLICY mb_audit_select ON audit_log FOR SELECT TO mb_app
   USING (org_id = mb_org() AND mb_org_role(org_id) = 'admin');
+
+-- co-worker: the whole org sees and controls its bot sessions; you only start one as yourself.
+-- Artifacts must belong to a session of the same org.
+CREATE POLICY mb_coworker_sessions_select ON coworker_sessions FOR SELECT TO mb_app
+  USING (org_id = mb_org() AND mb_org_role(org_id) IS NOT NULL);
+CREATE POLICY mb_coworker_sessions_insert ON coworker_sessions FOR INSERT TO mb_app
+  WITH CHECK (org_id = mb_org() AND started_by = mb_uid() AND mb_org_role(org_id) IS NOT NULL);
+CREATE POLICY mb_coworker_sessions_update ON coworker_sessions FOR UPDATE TO mb_app
+  USING (org_id = mb_org() AND mb_org_role(org_id) IS NOT NULL)
+  WITH CHECK (org_id = mb_org());
+CREATE POLICY mb_coworker_artifacts_select ON coworker_artifacts FOR SELECT TO mb_app
+  USING (org_id = mb_org() AND mb_org_role(org_id) IS NOT NULL);
+CREATE POLICY mb_coworker_artifacts_insert ON coworker_artifacts FOR INSERT TO mb_app
+  WITH CHECK (org_id = mb_org() AND mb_org_role(org_id) IS NOT NULL
+              AND EXISTS (SELECT 1 FROM coworker_sessions s WHERE s.id = session_id AND s.org_id = mb_org()));
