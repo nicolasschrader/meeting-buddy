@@ -1,3 +1,4 @@
+import { SidebarPages } from './SidebarChoices'
 import { settingsRoute } from '../../../shared/routes'
 import { sections, shownSections } from '../settingsSections'
 import { useDialogFocus } from '../useDialogFocus'
@@ -6,7 +7,7 @@ import { Dialog } from '@animate-ui/react/primitives/base-ui/dialog'
 import { MotionPopup } from './MotionPopup'
 import { motion } from '../motion'
 import { FolderGlyph } from './FolderAppearance'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search as SearchIcon, AudioLines, CalendarDays, FileText, LineTasks, Folder as FolderIcon, Keyboard, LogIn, MessageCircle, Monitor, Moon, PanelLeft, Settings, Star, Sun, Trash2, UserRound, X } from './Icons'
 import type { MeetingSearch, SearchPerson, SearchResult, SnippetPart, Folder, Person } from '../../../shared/types'
 import { t, language } from '../../../shared/i18n'
@@ -73,6 +74,8 @@ export function Search({ task = false, onSearchAll, initial, recent, inSettings 
   inSettings?: boolean; folder?: Folder; folders?: Folder[]; onOpen: (id: string) => void; onNavigate: (route: string, agendaDate?: number) => void; onSettingsChange: () => void; onShortcuts: () => void; onClose: () => void
   sidebarCollapsed: boolean; onToggleSidebar?: () => void
 }) {
+  const pages = useContext(SidebarPages)
+  const meetings = pages.indexOf('meetings')
   const [open, setOpen] = useState(true)
   const [anchor, setAnchor] = useState<ReturnType<typeof pillRect>>()
   // measured before the first paint, so the panel never shows centred first
@@ -175,11 +178,11 @@ export function Search({ task = false, onSearchAll, initial, recent, inSettings 
     id: string; label: string; group: string; Icon: typeof Settings; run(): void | Promise<void>
     query?: string; synonyms?: string[]; shortcut?: string; folder?: Folder
   }[] = [
-    { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: keysOf('meetings') },
+    { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: meetings < 0 ? undefined : keys(`⌘${meetings + 1}`) },
     { id: 'chat', synonyms: ['chat'], label: t('Ask Buddy'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keysOf(onMac() ? 'ask' : 'ask-toggle') },
     { id: 'favorites', label: t('Favorites'), group: t('Go to'), Icon: Star, run: () => navigate('/favorites') },
     // in Settings its own section's command takes the word
-    ...(inSettings ? [] : [{ id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keysOf('trash') }]),
+    ...(inSettings ? [] : [{ id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash') }]),
     { id: 'settings', synonyms: ['preferences', 'prefs'], label: t('Settings'), group: t('Go to'), Icon: Settings, run: () => navigate('/settings'), shortcut: keysOf('settings') },
     ...sectionCommands,
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Go to'), Icon: Keyboard, run: onShortcuts, shortcut: keysOf('shortcuts') },

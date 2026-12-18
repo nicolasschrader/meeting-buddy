@@ -103,7 +103,7 @@ export function SettingsSidebar({ focus, go, onFilter }: {
         const { icon: Icon, label } = sections[id]
         return <Fragment key={id}>
           {!searching && id === 'recording' && <h2>{t('Audio')}</h2>}
-          {!searching && id === 'calendar' && <h2>{t('Workspace')}</h2>}
+          {!searching && id === (window.yogurt.capabilities.calendar ? 'calendar' : 'tasks') && <h2>{t('Workspace')}</h2>}
           {!searching && id === 'storage' && <h2>{t('More')}</h2>}
           <button className="workspace-nav" data-testid={`settings-nav-${id}`} aria-current={id === section ? 'page' : undefined} onClick={() => go(settingsRoute(id))}>
             <Icon size={16} aria-hidden="true" />{label()}

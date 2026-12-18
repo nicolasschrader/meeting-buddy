@@ -4,6 +4,7 @@ import { DictationSettings } from '../components/DictationSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { ModelsSettings } from '../components/ModelsSettings'
 import { NotesProviderSettings } from '../components/NotesProviderSettings'
+import { RemindersSyncCard } from '../components/RemindersSyncCard'
 import { LocalApiSettings } from '../components/LocalApiSettings'
 import { ContactsConnect } from '../components/ContactsConnect'
 import { ConnectionsV2Settings } from '../components/ConnectionsV2Settings'
@@ -224,6 +225,13 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
             </div>
           </LoadingContent></div>
           <Updates />
+          <RemindersSyncCard />
+          <ContactsConnect settings />
+          <AgentStatusOverview />
+          <AiApps />
+          <LocalApiSettings />
+          <ConnectionsV2Settings />
+          {go && <AgentsSettings go={go} />}
         </>)}
         {page('appearance', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
@@ -288,17 +296,11 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('shortcuts', () => <ShortcutsPage open={shortcuts} />)}
         {page('calendar', () => <>
           {window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar-link'} access={perms?.calendar} onAccessChanged={reload} />}
-          <ContactsConnect settings />
-          <ConnectionsV2Settings />
-          {go && <AgentsSettings go={go} />}
         </>)}
         {page('tasks', () => <TasksPage />)}
         {page('ai', () => <>
           <ModelsSettings />
-          <AgentStatusOverview />
           <AssistantChanges />
-          <AiApps />
-          <LocalApiSettings />
         </>)}
         {page('data', () => <DataPage />)}
         {page('analytics', () => <Analytics />)}

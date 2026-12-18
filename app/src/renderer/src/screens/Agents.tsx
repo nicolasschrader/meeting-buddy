@@ -1,20 +1,15 @@
 import { useContext, useState, type ReactNode } from 'react'
 import { FolderGlyph } from '../components/FolderAppearance'
-import { Agents, Bell, CalendarDays, ChevronRight, FileText, Globe, Mail, Plug, Share, Webhook } from '../components/Icons'
-import { sendTaskToAgent } from '../components/TaskActionMenu'
-import { TasksCard } from '../components/TasksCard'
-import { toasts } from '../components/TrashToast'
+import { Agents, Bell, CalendarDays, FileText, Globe, Mail, Plug, Webhook } from '../components/Icons'
 import { WorkspaceSettingsDialog } from '../components/WorkspaceSettingsDialog'
-import { agentRows, refreshAgentStatus, smartOf, useAgentStatus, useTaskList, type AgentTone } from '../buddyData'
+import { agentRows, smartOf, useAgentStatus, type AgentTone } from '../buddyData'
 import { WorkspaceFolders } from '../folders'
 import { t } from '../../../shared/i18n'
-import type { Folder, MeetingTask } from '../../../shared/types'
+import type { Folder } from '../../../shared/types'
 
-const DISPATCH_LIMIT = 8
 const TONE_LABEL: Record<AgentTone, () => string> = { ready: () => t('Ready'), configured: () => t('Set up'), warn: () => t('Needs a look'), off: () => t('Off') }
-const failed = () => { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
 
-/** Settings → Agents & Connections, first: whether each door into the meetings is open right now. Their switches and fields are the sections below it. */
+/** Settings → General: whether each door into the meetings is open right now. Their switches and fields are the sections below it. */
 export function AgentStatusOverview() {
   const status = useAgentStatus()
   const rows = Object.fromEntries(agentRows(status).map(row => [row.id, row]))
@@ -35,20 +30,13 @@ export function AgentStatusOverview() {
   </>
 }
 
-/** Settings → Agents & Connections, last: the workspaces that act by themselves, and a place to try a hand-off. */
+/** Settings → General: workspace automation rules. */
 export function AgentsSettings({ go }: { go: (route: string) => void }) {
   const folders = useContext(WorkspaceFolders)
   const automated = (folders ?? []).filter(folder => smartOf(folder).automated)
   // the only place to give a workspace its AGENT.md or webhook: every folder is listed, the ones that act by themselves first
   const listed = [...automated, ...(folders ?? []).filter(folder => !smartOf(folder).automated)]
   const [editing, setEditing] = useState<Folder>()
-  const tasks = useTaskList({ open: true })
-  const [sending, setSending] = useState<string>()
-  const dispatch = (task: MeetingTask) => {
-    if (sending) return
-    setSending(task.id)
-    void sendTaskToAgent(task, go).catch(failed).finally(() => { setSending(undefined); refreshAgentStatus() })
-  }
   return <div data-testid="agents-page">
     <h2 id="agents-automations" className="settings-section-heading">{t('Active workspace automations')}{folders && <span className="buddy-count ms-2">{automated.length}</span>}</h2>
     {!folders ? <div aria-hidden="true"><div className="buddy-skeleton" /></div>
@@ -78,15 +66,6 @@ export function AgentsSettings({ go }: { go: (route: string) => void }) {
             </li>
           })}
         </ul>}
-
-    <h2 id="agents-dispatch" className="settings-section-heading">{t('Quick dispatch')}</h2>
-    <TasksCard title={t('Send an open task to your agent')} testId="agents-dispatch" list={tasks} tasks={tasks.tasks?.slice(0, DISPATCH_LIMIT)} go={go} foldKey="buddy.agentsDispatchOpen"
-      empty={t('Nothing open to hand over. Tasks from your summaries show up here.')}
-      rowAction={task => <button type="button" className="workspace-button agent-send" data-testid="agents-send" disabled={!!sending} aria-label={t('Send “{task}” to your agent', { task: task.text })} onClick={() => dispatch(task)}>
-        <Share size={13} aria-hidden="true" />{sending === task.id ? t('Sending…') : t('Send to agent')}
-      </button>}
-      footer={(tasks.tasks?.length ?? 0) > DISPATCH_LIMIT ? <button type="button" className="ghost-btn rail-link" data-testid="agents-all-tasks" onClick={() => go('/timeline')}>{t('All tasks')}<ChevronRight size={12} className="rtl:-scale-x-100" aria-hidden="true" /></button> : undefined} />
-    <p className="buddy-brief-note mt-2">{t('The task goes to its workspace’s webhook with that workspace’s AGENT.md, or to the webhook above.')}</p>
     {editing && <WorkspaceSettingsDialog folder={editing} agentFields onDone={() => setEditing(undefined)} />}
   </div>
 }

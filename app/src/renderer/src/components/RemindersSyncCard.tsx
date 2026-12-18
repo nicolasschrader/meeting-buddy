@@ -34,7 +34,7 @@ export function RemindersButton({ go }: { go(route: string): void }) {
   const { status, run, busy } = useReminders()
   if (!status?.supported) return null
   const sync = async () => {
-    if (!status.enabled) return go('/settings/tasks')
+    if (!status.enabled) return go('/settings')
     const result = await run()
     toasts.add({ title: result ? result.lastError || 'Reminders synced' : failure })
   }

@@ -96,17 +96,19 @@ export function Tasks({ go }: { go: (route: string) => void }) {
         </div>
       </header>
       {pane === 'timeline' ? <TimelineRail go={go} /> : <>
-        <div className="tasks-views" role="tablist" aria-label={t('View')} data-testid="tasks-views">
-          <button type="button" role="tab" aria-selected={!active} data-testid="tasks-view-tab" onClick={() => setActiveId(undefined)}>{t('All tasks')}</button>
-          {saved.map(v => <button key={v.id} type="button" role="tab" aria-selected={v.id === activeId} data-testid="tasks-view-tab" onClick={() => setActiveId(v.id)}>{v.name}</button>)}
-          {naming ? <form onSubmit={saveAs} className="tasks-view-name"><input name="name" autoFocus maxLength={60} aria-label={t('Name')} placeholder={t('Name')} onBlur={e => { if (!e.currentTarget.value.trim()) setNaming(false) }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setNaming(false) } }} /></form>
-            : saved.length < MAX_VIEWS && <button type="button" className="ghost-btn workspace-icon" data-testid="tasks-view-save" aria-label={t('Save view')} title={t('Save view')} onClick={() => setNaming(true)}><Plus size={14} aria-hidden="true" /></button>}
+        <div className="tasks-filters">
+          <div className="tasks-views" role="tablist" aria-label={t('View')} data-testid="tasks-views">
+            <button type="button" role="tab" aria-selected={!active} data-testid="tasks-view-tab" onClick={() => setActiveId(undefined)}>{t('All tasks')}</button>
+            {saved.map(v => <button key={v.id} type="button" role="tab" aria-selected={v.id === activeId} data-testid="tasks-view-tab" onClick={() => setActiveId(v.id)}>{v.name}</button>)}
+            {naming ? <form onSubmit={saveAs} className="tasks-view-name"><input name="name" autoFocus maxLength={60} aria-label={t('Name')} placeholder={t('Name')} onBlur={e => { if (!e.currentTarget.value.trim()) setNaming(false) }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setNaming(false) } }} /></form>
+              : saved.length < MAX_VIEWS && <button type="button" className="ghost-btn workspace-icon" data-testid="tasks-view-save" aria-label={t('Save view')} title={t('Save view')} onClick={() => setNaming(true)}><Plus size={14} aria-hidden="true" /></button>}
+          </div>
+          <select className="wave-select" aria-label={t('Urgency')} value={urgency} onChange={e => setUrgency(e.target.value)}>
+            <option value="">{t('All urgencies')}</option>
+            <option value="sort">{t('Sort by urgency')}</option>
+            {urgencies.map(u => <option key={u} value={u}>{urgencyLabel(u)}</option>)}
+          </select>
         </div>
-        <select className="wave-select" aria-label={t('Urgency')} value={urgency} onChange={e => setUrgency(e.target.value)}>
-          <option value="">{t('All urgencies')}</option>
-          <option value="sort">{t('Sort by urgency')}</option>
-          {urgencies.map(u => <option key={u} value={u}>{urgencyLabel(u)}</option>)}
-        </select>
         {list.failed && !list.tasks && <InlineError testId="tasks-read-error" className="mt-4" retry={list.reload} />}
         {!list.tasks ? !list.failed && <div aria-hidden="true" className="mt-4"><div className="buddy-skeleton" /><div className="buddy-skeleton" /></div>
           : board ? <TaskBoard columns={columns} isDone={list.isDone} toggle={toggle} />

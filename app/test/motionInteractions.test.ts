@@ -2,7 +2,7 @@ import { CalendarDays, Check, ICON_STROKE_WIDTH } from '../src/renderer/src/comp
 import { renderToStaticMarkup } from 'react-dom/server'
 import { App } from '../src/renderer/src/App'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { useDialogFocus } from '../src/renderer/src/useDialogFocus'
 import { useMeetingDateJump } from '../src/renderer/src/meetingDateJump'
 import { useSearchRecents } from '../src/renderer/src/useSearchRecents'
@@ -21,6 +21,8 @@ import { SettingsToggle } from '../src/renderer/src/components/SettingsToggle'
 import { toasts } from '../src/renderer/src/components/TrashToast'
 import { InlineError } from '../src/renderer/src/components/InlineError'
 import { Agenda } from '../src/renderer/src/components/Agenda'
+import { SidebarPages } from '../src/renderer/src/components/SidebarChoices'
+import { DEFAULT_SIDEBAR_VISIBILITY, SIDEBAR_ITEMS } from '../src/shared/sidebar'
 
 vi.mock('react', async original => ({
   ...await original<typeof import('react')>(), useState: vi.fn(), useRef: vi.fn(), useEffect: vi.fn(), useLayoutEffect: vi.fn(),
@@ -30,6 +32,8 @@ vi.mock('react', async original => ({
 vi.mock('motion/react', async original => ({ ...await original<typeof import('motion/react')>(), useDragControls: () => ({ start: vi.fn() }) }))
 vi.mock('react-dom', async original => ({ ...await original<typeof import('react-dom')>(), createPortal: (children: ReactNode) => children }))
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers() })
+// the sidebar pages App provides; every other context stays unset as before
+vi.mocked(useContext).mockImplementation(context => context === SidebarPages ? SIDEBAR_ITEMS.filter(id => DEFAULT_SIDEBAR_VISIBILITY[id]) : undefined)
 
 // Exercise the component's handlers and state without starting Electron or a browser.
 function renderer(component: () => ReactNode) {
@@ -561,7 +565,7 @@ it.each([false, true])('retries the last requested AI access setting (reopen Set
   const set = vi.fn(async (enabled: boolean) => (saved = { ...saved, enabled }))
     .mockImplementationOnce(() => new Promise((_, no) => { reject = no }))
   vi.stubGlobal('window', { yogurt: { capabilities: {}, mcp: { status: async () => saved, onClients: () => () => {}, set } } })
-  const panel = find(renderer(() => Settings({ focus: 'ai' }))(), 'AiApps')
+  const panel = find(renderer(() => Settings({ focus: 'general' }))(), 'AiApps')
   const mount = async () => {
     const render = renderer(() => (panel.type as Function)(panel.props))
     render()
@@ -602,7 +606,7 @@ it('offers letting AI apps make changes only once they can read, off until turne
   let saved = { enabled: false, changes: false, command: 'test', clients: [] as string[] }
   const setChanges = vi.fn(async (changes: boolean) => (saved = { ...saved, changes }))
   vi.stubGlobal('window', { yogurt: { capabilities: {}, mcp: { status: async () => saved, onClients: () => () => {}, set: vi.fn(), setChanges } } })
-  const panel = find(renderer(() => Settings({ focus: 'ai' }))(), 'AiApps')
+  const panel = find(renderer(() => Settings({ focus: 'general' }))(), 'AiApps')
   const mount = async () => {
     const render = renderer(() => (panel.type as Function)(panel.props))
     render()
@@ -636,12 +640,12 @@ it.each([false, true])('opens a pending command-search question as a draft when 
 
 it.each([
   ['General', '/settings'], ['Notifications', '/settings/notifications'], ['Recording & notes', '/settings/recording'],
-  ['Account & Sync', '/settings/connections'], ['Calendars & Connections', '/settings/calendar'], ['Models & AI', '/settings/ai'], ['Storage & backup', '/settings/storage'], ['Beta', '/settings/beta'],
+  ['Account & Sync', '/settings/connections'], ['Calendars', '/settings/calendar'], ['Models & AI', '/settings/ai'], ['Storage & backup', '/settings/storage'], ['Beta', '/settings/beta'],
 ])('opens Settings: %s from the palette inside Settings with Enter', async (name, route) => {
   vi.useFakeTimers()
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('HTMLButtonElement', class {})
-  vi.stubGlobal('window', { yogurt: { capabilities: {}, search: { query: async () => [] } } })
+  vi.stubGlobal('window', { yogurt: { capabilities: { calendar: true }, search: { query: async () => [] } } })
   const onNavigate = vi.fn()
   const draw = renderer(() => Search({ onSearchAll() {}, inSettings: true, onOpen() {}, onNavigate, onSettingsChange() {}, onShortcuts() {}, onClose() {}, sidebarCollapsed: false }))
   find(draw(), 'search-input').props.onChange({ target: { value: name } })

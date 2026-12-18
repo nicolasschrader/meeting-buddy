@@ -1,7 +1,6 @@
 import { Modal as TaskModal } from './Modal'
 import { TaskPeek } from './Peek'
-import { useSidebarChoices, useSidebarOrder } from './SidebarChoices'
-import type { SidebarItem } from '../../../shared/types'
+import { SidebarPages, sidebarLabels, sidebarRoutes } from './SidebarChoices'
 import { TaskTimer } from '../components/TaskTimer'
 import { WorkspaceFolders } from '../folders'
 import { AudioUploadHost } from './AudioUpload'
@@ -11,7 +10,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SIDEBAR_WIDTH, useSidebarWidth } from '../sidebarWidth'
 import { LineCalendar, LineChevronLeft, LineChevronRight, LineContacts, LineEvents, LineInbox, LineNotes, LineSearch, LineSparkle, LineTasks, LineToday, LineUpcoming, Mic, RailToggle, SidebarToggle } from './Icons'
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
@@ -28,7 +27,6 @@ import { CornerMenu } from './CornerMenu'
 import { useRailView } from './InboxAgentRail'
 import { RightPanel } from './RightPanel'
 import { useBuddyCounts } from '../buddyData'
-import { useCalendarPages } from '../calendarData'
 
 const RAIL_KEY = 'workspace.railOpen'
 /** below this the window has no room for a third column */
@@ -56,9 +54,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   }, [])
   const covered = !!settings || undefined
   const counts = useBuddyCounts(route)
-  const calendarPages = useCalendarPages()
-  const visible = useSidebarChoices()
-  const order = useSidebarOrder()
+  const pages = useContext(SidebarPages)
   const [taskTitle, setTaskTitle] = useState('')
   // the Inbox rail: open unless closed by hand, and only where the window has room for it
   const [railWanted, setRailWanted] = useState(() => { try { return window.localStorage.getItem(RAIL_KEY) !== 'false' } catch { return true } })
@@ -136,21 +132,22 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     window.addEventListener('keydown', key)
     return () => { off(); cancelAnimationFrame(waiting); window.removeEventListener('keydown', key) }
   }, [route, go, dismissDialogs])
-  const sidebarKey = (route: string): SidebarItem => route === '' ? 'meetings' : route === '/timeline' ? 'tasks' : route === '/chat' ? 'ask' : route.slice(1) as SidebarItem
+  const labels = sidebarLabels()
   const links: Array<{ route: string; label: string; Icon: typeof LineNotes; testId: string; count?: number; countLabel?: string }> = [
-    { route: '/today', label: t('Today'), Icon: LineToday, testId: 'nav-today', count: counts.today, countLabel: t('{count} meetings and open tasks today', { count: counts.today ?? 0 }) },
-    ...(calendarPages ? [{ route: '/upcoming', label: t('Upcoming'), Icon: LineUpcoming, testId: 'nav-upcoming' }, { route: '/calendar', label: t('Calendar'), Icon: LineCalendar, testId: 'nav-calendar' }] : []),
-    { route: '/notes', label: t('Notes'), Icon: LineNotes, testId: 'nav-notes' },
-    { route: '/timeline', label: t('Tasks'), Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },
-    { route: '', label: t('Meetings'), Icon: LineEvents, testId: 'nav-home' },
-    { route: '/people', label: t('People'), Icon: LineContacts, testId: 'nav-people' },
-    { route: '/chat', label: t('Ask Buddy'), Icon: LineSparkle, testId: 'nav-chat' },
+    { route: sidebarRoutes.today, label: labels.today, Icon: LineToday, testId: 'nav-today', count: counts.today, countLabel: t('{count} meetings and open tasks today', { count: counts.today ?? 0 }) },
+    { route: sidebarRoutes.upcoming, label: labels.upcoming, Icon: LineUpcoming, testId: 'nav-upcoming' },
+    { route: sidebarRoutes.calendar, label: labels.calendar, Icon: LineCalendar, testId: 'nav-calendar' },
+    { route: sidebarRoutes.notes, label: labels.notes, Icon: LineNotes, testId: 'nav-notes' },
+    { route: sidebarRoutes.tasks, label: labels.tasks, Icon: LineTasks, testId: 'nav-timeline', count: counts.openTasks, countLabel: t('{count} open tasks', { count: counts.openTasks ?? 0 }) },
+    { route: sidebarRoutes.meetings, label: labels.meetings, Icon: LineEvents, testId: 'nav-home' },
+    { route: sidebarRoutes.people, label: labels.people, Icon: LineContacts, testId: 'nav-people' },
+    { route: sidebarRoutes.ask, label: labels.ask, Icon: LineSparkle, testId: 'nav-chat' },
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)
   const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route === '/favorites' ? t('Favorites') : route === '/search' ? t('Search meetings') : current?.label ?? t('Meetings')
-  const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.testId}
-    data-sidebar="menu-button" title={link.route === '/timeline' ? t('Timeline & Tasks') : undefined} aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
+  const nav = (link: typeof links[number], shortcut: string) => <button key={link.route} data-testid={link.testId}
+    data-sidebar="menu-button" title={`${link.route === '/timeline' ? t('Timeline & Tasks') : link.label} (${shortcut})`} aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
     <link.Icon size={18} aria-hidden="true" /><span>{link.label}</span>
     {!!link.count && <span className="workspace-nav-count" data-testid={`${link.testId}-count`} title={link.countLabel}>{link.count > 99 ? '99+' : link.count}</span>}
   </button>
@@ -165,28 +162,29 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   </Tooltip.Root>
 
   return <div className={`workspace ${collapsed ? 'sidebar-collapsed' : ''}`} data-testid="workspace" data-shell="card" data-rail={rail} {...peek.buttonPathHandlers} data-sidebar-motion={sidebarMotion} data-peeking={peek.open} data-peek-motion={peek.pointerMotion}>
+    <div className="workspace-window-bar" inert={covered} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
+      <div className="workspace-drag-region drag" data-testid="titlebar" aria-hidden="true" />
+      <Tooltip.Root>
+        <Tooltip.Trigger ref={peek.toggle} {...peek.buttonHandlers} className="ghost-btn workspace-icon workspace-sidebar-toggle no-drag" data-testid={collapsed ? 'sidebar-expand' : 'sidebar-collapse'}
+          onClick={e => { peek.cancel(); toggleSidebar(e.detail > 0) }}
+          onKeyDown={e => { if (collapsed && e.key === 'ArrowDown') { e.preventDefault(); peek.keyboard() } }}
+          aria-expanded={sidebarVisible} aria-controls="workspace-sidebar" aria-keyshortcuts={onMac() ? 'Control+Meta+S' : 'Control+Shift+S'}
+          aria-label={sidebarLabel} delay={1000}>
+          <SidebarToggle className="flex-none sidebar-toggle-glyph rtl:-scale-x-100" size={16} aria-hidden="true" />
+        </Tooltip.Trigger>
+        <ActionTooltipPopup label={`${sidebarLabel} (${keys('⌃⌘S')})`} />
+      </Tooltip.Root>
+    </div>
     <Sidebar.Gap className="workspace-sidebar-gap" transition={sidebarTransition} ref={sidebar.gap} style={{ '--sidebar-width': `${sidebar.width}px` } as CSSProperties}>
-      <div className="workspace-window-bar" inert={covered} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
-        <div className="workspace-drag-region drag" data-testid="titlebar" aria-hidden="true" />
-        <Tooltip.Root>
-          <Tooltip.Trigger ref={peek.toggle} {...peek.buttonHandlers} className="ghost-btn workspace-icon workspace-sidebar-toggle no-drag" data-testid={collapsed ? 'sidebar-expand' : 'sidebar-collapse'}
-            onClick={e => { peek.cancel(); toggleSidebar(e.detail > 0) }}
-            onKeyDown={e => { if (collapsed && e.key === 'ArrowDown') { e.preventDefault(); peek.keyboard() } }}
-            aria-expanded={sidebarVisible} aria-controls="workspace-sidebar" aria-keyshortcuts={onMac() ? 'Control+Meta+S' : 'Control+Shift+S'}
-            aria-label={sidebarLabel} delay={1000}>
-            <SidebarToggle className="flex-none sidebar-toggle-glyph rtl:-scale-x-100" size={16} aria-hidden="true" />
-          </Tooltip.Trigger>
-          <ActionTooltipPopup label={`${sidebarLabel} (${keys('⌃⌘S')})`} />
-        </Tooltip.Root>
-      </div>
       <div ref={peek.panel} id="workspace-sidebar" className="workspace-sidebar" role="complementary" aria-label={t('Main navigation')}
         inert={!sidebarVisible || !!settings} aria-hidden={!sidebarVisible} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
         <div className="workspace-sidebar-inner">
           <div className="workspace-sidebar-body">
-            <nav aria-label={t('Workspace')}>{order.filter(id => visible[id]).map(id => {
-              if (id === 'favorites') return <FavoritesNav key={id} route={route} go={navigate} />
-              const link = links.find(item => sidebarKey(item.route) === id)
-              return link && nav(link)
+            <nav aria-label={t('Workspace')}>{pages.map((id, index) => {
+              const shortcut = keys(`⌘${index + 1}`)
+              if (id === 'favorites') return <FavoritesNav shortcut={shortcut} key={id} route={route} go={navigate} />
+              const link = links.find(item => item.route === sidebarRoutes[id])
+              return link && nav(link, shortcut)
             })}</nav>
             <FoldersNav folders={folders} route={route} go={navigate} />
           </div>

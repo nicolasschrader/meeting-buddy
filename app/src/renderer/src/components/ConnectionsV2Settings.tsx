@@ -115,7 +115,7 @@ function OtterIntegration() {
   </>
 }
 
-/** Settings → Connections: where summaries and tasks go when they leave the app. */
+/** Settings → General: where summaries and tasks go when they leave the app. */
 export function ConnectionsV2Settings() {
   return <><AgentWebhooks /><OtterIntegration /></>
 }

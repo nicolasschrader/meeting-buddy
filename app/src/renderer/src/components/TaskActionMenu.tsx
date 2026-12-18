@@ -2,7 +2,7 @@ import { urgencies, urgencyLabel } from './TaskDetails'
 import { TimeBlock } from './TimeBlock'
 import { useRef, useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Bell, Check, Clock, Copy, Ellipsis, MeetingFile, Pencil, Star, Trash2 } from './Icons'
+import { Bell, Check, Clock, Copy, Ellipsis, MeetingFile, Pencil, Share, Star, Trash2 } from './Icons'
 import { Modal, ModalClose } from './Modal'
 import { toasts } from './TrashToast'
 import { t } from '../../../shared/i18n'
@@ -17,15 +17,15 @@ export async function sendTaskToAgent(task: MeetingTask, go: (route: string) => 
   if (r.ok) { say(t('Sent to your agent'), 'task-agent-sent'); return true }
   // no address anywhere: say where to set one
   if (!r.url) {
-    const id = toasts.add({ title: t('Add a webhook in Settings → Connections to send tasks to an agent.'), timeout: 8000, data: { testId: 'task-agent-setup' },
-      actionProps: { children: t('Settings'), onClick: () => { go('/settings/calendar'); toasts.close(id) } } })
+    const id = toasts.add({ title: [t('Settings'), t('General'), t('Agent webhooks')].join(' → '), timeout: 8000, data: { testId: 'task-agent-setup' },
+      actionProps: { children: t('Settings'), onClick: () => { go('/settings'); toasts.close(id) } } })
     return false
   }
   say(r.error ? t("The agent didn't take it: {error}", { error: r.error }) : t("The agent didn't take it (status {status}).", { status: r.status ?? '?' }), 'task-agent-failed')
   return false
 }
 
-/** What can be done with a task: waiting on someone, a reminder, a follow-up email, its meeting, or deleting it (agents are handed tasks in Settings only). */
+/** What can be done with a task: waiting on someone, a reminder, a follow-up email, its meeting, or deleting it. */
 export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: string) => void }) {
   const [planning, setPlanning] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
@@ -88,6 +88,7 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
             {window.yogurt.platform === 'darwin' && <Menu.Item data-testid="task-reminder" onClick={remind}>
               {task.reminderId ? <Check size={14} aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}{task.reminderId ? t('Create another reminder') : t('Create Apple Reminder')}
             </Menu.Item>}
+            {!task.done && <Menu.Item data-testid="task-send-agent" onClick={() => run(async () => { await sendTaskToAgent(task, go) })}><Share size={14} aria-hidden="true" />{t('Send to agent')}</Menu.Item>}
             <Menu.Item data-testid="task-draft-email" onClick={openDraft}><Pencil size={14} aria-hidden="true" />{t('Draft follow-up email')}</Menu.Item>
             <Menu.Item data-testid="task-copy-email" onClick={copyEmail}><Copy size={14} aria-hidden="true" />{t('Copy email')}</Menu.Item>
             <Menu.Item data-testid="task-favorite" onClick={favorite}><Star size={14} fill={task.favoritedAt == null ? 'none' : 'currentColor'} aria-hidden="true" />{task.favoritedAt == null ? t('Add to Favorites') : t('Remove from Favorites')}</Menu.Item>

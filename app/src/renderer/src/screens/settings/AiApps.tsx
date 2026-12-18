@@ -9,7 +9,7 @@ import { Swap, SwapText } from '../../components/Swap'
 import { osWords } from '../../keys'
 import { useSettingSave } from './useSettingSave'
 
-/** Settings › AI: AI apps on this computer reading (and, when allowed, changing) meetings through MCP */
+/** Settings › General: AI apps on this computer reading (and, when allowed, changing) meetings through MCP */
 export function AiApps() {
   const [status, setStatus] = useState<McpStatus>()
   const [copied, setCopied] = useState(false)

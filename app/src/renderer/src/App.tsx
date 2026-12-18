@@ -17,6 +17,7 @@ import { PeekContext, TranscriptJump } from './peek'
 import { People, Person } from './screens/People'
 import { personOfRoute, routeOf, type PeekTarget } from '../../shared/links'
 import { shortcutOf } from './keys'
+import { SidebarPages, sidebarRoutes, useSidebarPages } from './components/SidebarChoices'
 import { useCalendarPages } from './calendarData'
 import { showShortcutsHint } from './shortcutsHint'
 import { TrashToast, toasts } from './components/TrashToast'
@@ -168,6 +169,9 @@ export function App() {
   }
   const calendarPages = useRef(false)
   calendarPages.current = useCalendarPages()
+  const pages = useSidebarPages(calendarPages.current)
+  const sidebarPages = useRef(pages)
+  sidebarPages.current = pages
   const dismissDialogs = useCallback(() => { setSearching(undefined); setShortcuts(false) }, [])
   const [indexSettings, setIndexSettings] = useState(false)
   const [settingsRevision, setSettingsRevision] = useState(0)
@@ -212,10 +216,12 @@ export function App() {
       // in a note's editor ⌘/ is More blocks (Editor.tsx)
       if (id === 'shortcuts') { if (!document.activeElement?.closest('[data-blocks]')) handle(openShortcuts); return }
       if (shortcut.route !== undefined && !document.querySelector('[aria-modal="true"]:not([data-testid="search"], .settings-sheet)')) {
-        // Upcoming and Calendar are pages only with a calendar
-        if ((id === 'upcoming' || id === 'calendar') && !calendarPages.current) return
+        const position = /^⌘([1-9])$/.exec(shortcut.keys)
+        const page = position && sidebarPages.current[Number(position[1]) - 1]
+        if (position && !page) return
+        const destination = page ? sidebarRoutes[page] : shortcut.route
         // ⌘, over the open sheet leaves it as it is, as its item in the corner menu does
-        handle(() => { if (!(id === 'settings' && isSettingsRoute(routeRef.current))) { setSearching(undefined); go(shortcut.route!) } })
+        handle(() => { if (!(id === 'settings' && isSettingsRoute(routeRef.current))) { setSearching(undefined); go(destination) } })
         return
       }
       if (document.querySelector('[aria-modal="true"]:not(.settings-sheet)')) return
@@ -317,7 +323,7 @@ export function App() {
         </SettingsOverlay>}
         collapsed={sidebarCollapsed} sidebarMotion={sidebarMotion} toggleSidebar={toggleSidebar} peekTarget={peekTarget} closePeek={closePeek}>{screen}</Workspace>
     : <><TitleBar />{setup.phase === 'checking' && firstRunDone ? boot : <Onboarding state={setup} plan={plan} onDone={() => setPlan({ intro: false, steps: [] })} />}</>
-  return <AskRecordingWait value={recordingWait}>
+  return <SidebarPages.Provider value={pages}><AskRecordingWait value={recordingWait}>
     {mac && <MacLaunch active={launching} />}
     <div data-testid="app-shell" inert={launching || undefined} className={starting ? 'app-shell flex h-full flex-col bg-bg' : `app-shell h-full text-ink ${ready ? 'bg-transparent' : 'bg-bg'}`}>
       <PeekContext.Provider value={peek}><TranscriptJump.Provider value={(id, ms, match) => { closePeek(); jumpTo(id, ms, match) }}>{page}</TranscriptJump.Provider></PeekContext.Provider>
@@ -325,7 +331,7 @@ export function App() {
       {inWorkspace && shortcuts && <Shortcuts onClose={() => setShortcuts(false)} />}
       {inWorkspace && <TrashToast go={go} />}
     </div>
-  </AskRecordingWait>
+  </AskRecordingWait></SidebarPages.Provider>
 }
 
 /** Keep the native traffic-light strip clear during setup; draggable, and the page's own colour so first run reads as one surface. */

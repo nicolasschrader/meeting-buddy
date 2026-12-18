@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { t } from '../../../../shared/i18n'
 import { TRASH_DAYS } from '../../../../shared/trash'
 import type { MarkdownImportFile } from '../../../../shared/types'
-import { RemindersSyncCard } from '../../components/RemindersSyncCard'
 import { Checkbox } from '../../components/Checkbox'
 import { Download, Upload } from '../../components/Icons'
 
@@ -22,7 +21,6 @@ export function TasksPage() {
     else if (r.error !== 'cancelled') setSaid({ kind: 'error', text: t("Couldn't save the file. Try again, or pick another place.") })
   }
   return <>
-    <RemindersSyncCard />
     <div className="settings-group">
       <div className="settings-row">
         <div className="settings-row-copy">

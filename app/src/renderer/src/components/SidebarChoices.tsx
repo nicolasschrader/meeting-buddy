@@ -1,10 +1,22 @@
 import { SettingsToggle } from './SettingsToggle'
 import { ArrowDown, ArrowUp } from './Icons'
 import { sidebarOrderOf, type SidebarNavId } from '../../../shared/sidebar'
-import { useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 import { DEFAULT_SIDEBAR_VISIBILITY, SIDEBAR_ITEMS, sidebarVisibilityOf, type SidebarVisibility } from '../../../shared/sidebar'
 import { t } from '../../../shared/i18n'
 import { toasts } from './TrashToast'
+
+export const sidebarLabels = () => ({ today: t('Today'), upcoming: t('Upcoming'), calendar: t('Calendar'), notes: t('Notes'), tasks: t('Tasks'), meetings: t('Meetings'), people: t('People'), ask: t('Ask Buddy'), favorites: t('Favorites') })
+export const sidebarRoutes: Record<SidebarNavId, string> = {
+  today: '/today', upcoming: '/upcoming', calendar: '/calendar', notes: '/notes', tasks: '/timeline',
+  meetings: '', people: '/people', ask: '/chat', favorites: '/favorites',
+}
+export const SidebarPages = createContext<SidebarNavId[]>(SIDEBAR_ITEMS.filter(id => DEFAULT_SIDEBAR_VISIBILITY[id]))
+
+export function useSidebarPages(calendar: boolean) {
+  const visible = useSidebarChoices()
+  return useSidebarOrder().filter(id => visible[id] && (calendar || (id !== 'calendar' && id !== 'upcoming')))
+}
 
 const changed = 'sidebar-visibility'
 export function useSidebarChoices() {
@@ -52,7 +64,7 @@ export function SidebarChoices() {
   }
   const items = useSidebarChoices()
   const [busy, setBusy] = useState(false)
-  const labels = { today: t('Today'), upcoming: t('Upcoming'), calendar: t('Calendar'), notes: t('Notes'), tasks: t('Tasks'), meetings: t('Meetings'), people: t('People'), ask: t('Ask Buddy'), favorites: t('Favorites') }
+  const labels = sidebarLabels()
   const save = async (patch: Partial<SidebarVisibility>) => {
     setBusy(true)
     try {

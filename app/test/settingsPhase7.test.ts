@@ -36,7 +36,9 @@ describe('Settings › the Phase 7 sections', () => {
     // each shortcut row too, found by its name or its keys
     const html = renderToStaticMarkup(createElement(ShortcutsPage, {}))
     const rows = [...html.matchAll(/<dt ([^>]*)>([^<]+)</g)].filter(m => m[1].includes('data-settings-item')).map(m => [m[2], /data-settings-keywords="([^"]*)"/.exec(m[1])?.[1]])
-    expect(rows, html.slice(0, 600)).toContainEqual(['Analytics', '⌘7'])
+    // ⌘1…⌘9 follow the sidebar's visible pages in order
+    expect(rows, html.slice(0, 600)).toContainEqual(['Today', '⌘1'])
+    expect(rows).toContainEqual(['Settings', '⌘,'])
     expect(rows.length).toBeGreaterThan(10)
   })
 })

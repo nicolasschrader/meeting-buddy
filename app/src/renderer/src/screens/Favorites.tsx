@@ -72,10 +72,10 @@ export function FavoriteToggle({ kind, id, on, onChange, testId = 'favorite-togg
 }
 
 /** The sidebar's Favorites: the page, and the first few starred things */
-export function FavoritesNav({ route, go }: { route: string; go(route: string): void }) {
+export function FavoritesNav({ route, go, shortcut }: { shortcut: string; route: string; go(route: string): void }) {
   const { list } = useFavorites()
   return <nav className="workspace-favorites" aria-label={t('Favorites')} data-testid="sidebar-favorites">
-    <button className="workspace-nav" data-sidebar="menu-button" data-testid="sidebar-favorites-open" aria-current={route === '/favorites' ? 'page' : undefined} onClick={() => go('/favorites')}>
+    <button className="workspace-nav" data-sidebar="menu-button" data-testid="sidebar-favorites-open" title={`${t('Favorites')} (${shortcut})`} aria-current={route === '/favorites' ? 'page' : undefined} onClick={() => go('/favorites')}>
       <LineFavorites size={18} aria-hidden="true" /><span>{t('Favorites')}</span>
     </button>
     {list?.slice(0, 5).map(f => {

@@ -13,7 +13,7 @@ export const sections = {
   beta: { label: () => t('Beta'), icon: FlaskConical },
   appearance: { label: () => t('Appearance'), icon: Palette },
   shortcuts: { label: () => t('Shortcuts'), icon: Keyboard },
-  calendar: { label: () => t('Calendars & Connections'), icon: CalendarDays },
+  calendar: { label: () => t('Calendars'), icon: CalendarDays },
   tasks: { label: () => t('Tasks'), icon: ListChecks },
   ai: { label: () => t('Models & AI'), icon: Sparkles },
   data: { label: () => t('Import & export'), icon: FileDown },
@@ -24,7 +24,7 @@ export const sections = {
 
 export const shownSections = (): (typeof settingsSections[number])[] => [
   'connections', 'general', 'appearance', 'notifications', 'shortcuts',
-  'recording', 'dictation', 'ai', 'calendar', 'tasks', 'analytics', 'storage', 'data', 'trash', 'beta', 'about',
+  'recording', 'dictation', 'ai', ...(window.yogurt.capabilities.calendar ? ['calendar' as const] : []), 'tasks', 'analytics', 'storage', 'data', 'trash', 'beta', 'about',
 ]
 
 export function sectionFor(focus?: string) {
