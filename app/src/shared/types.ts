@@ -488,7 +488,7 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility; /** every sidebar page, in the person's order */ sidebarOrder: SidebarNavId[]; /** the city Today shows the weather of; '' none (weather.current() is then null) */ weatherCity: string } & AlwaysThere>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; /** Settings → Beta: the Co-Worker bot, off unless turned on */ coworkerBeta: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility; /** every sidebar page, in the person's order */ sidebarOrder: SidebarNavId[]; /** the city Today shows the weather of; '' none (weather.current() is then null) */ weatherCity: string } & AlwaysThere>
     /** shows or hides sidebar pages (only the keys given change); gives back the whole set */
     setSidebarVisibility(patch: Partial<SidebarVisibility>): Promise<SidebarVisibility>
     /** saves the sidebar's order (unknown and repeated ids dropped, missing pages appended); gives back the saved order */
@@ -521,6 +521,8 @@ export type YogurtApi = {
     setCleanTranscript(on: boolean): Promise<void>
     /** switches a beta feature on or off (shared/beta.ts) */
     setBeta(key: import('./beta').BetaKey, on: boolean): Promise<void>
+    /** Settings → Beta: the Co-Worker bot (off unless turned on) */
+    setCoworkerBeta(enabled: boolean): Promise<void>
     setKeepRecordings(on: boolean): Promise<void>
     /** saves the whole list; gives back what was kept */
     setJargon(terms: string[]): Promise<string[]>
@@ -730,6 +732,23 @@ export type YogurtApi = {
     uploadMeetingAudio(meetingId: string): Promise<TeamResult<{ objectKey: string }>>
     onChange(cb: (event: TeamEvent) => void): () => void
     onLeaseChange(cb: (leases: TeamLease[]) => void): () => void
+  }
+  /** the Co-Worker bot (beta): nothing reaches the network unless availability().available, and a session starts only from startSession */
+  coworker: {
+    /** read here, no request */
+    availability(): Promise<CoworkerAvailability>
+    listSessions(meetingId?: string): Promise<TeamResult<CoworkerSession[]>>
+    getSession(sessionId: string): Promise<TeamResult<CoworkerSession>>
+    /** sends the bot into the call; meetUrl must be https://meet.google.com/… */
+    startSession(o: { meetingId: string; meetUrl: string; title?: string }): Promise<TeamResult<CoworkerSession>>
+    sendCommand(sessionId: string, text: string): Promise<TeamResult<boolean>>
+    pushTranscript(sessionId: string, chunks: CoworkerTranscriptChunk[]): Promise<TeamResult<boolean>>
+    setScreenShare(sessionId: string, enabled: boolean): Promise<TeamResult<CoworkerSession>>
+    /** the bot leaves the call */
+    stopSession(sessionId: string): Promise<TeamResult<CoworkerSession>>
+    /** downloads it to Downloads and shows it in Finder; path: where it went */
+    saveArtifact(sessionId: string, artifactId: string, fileName: string): Promise<TeamResult<{ path: string }>>
+    onChange(cb: (event: CoworkerEvent) => void): () => void
   }
   /** starred meetings, notes, tasks and people */
   favorites: {
@@ -1020,8 +1039,24 @@ export type TeamRole = 'admin' | 'editor' | 'viewer'
 export type TeamScope = 'meetings:read' | 'meetings:write' | 'tasks:read' | 'tasks:write' | 'time:read'
 /** GET /v1/server/info: what the server offers, read before any team feature is shown */
 export type TeamServerInfo = { app: string; version: string; mode: 'hosted' | 'self-hosted'
-  features: { teamFolders: boolean; googleCalendar: boolean; recordingLeases: boolean; audioStorage: boolean; agentApi: boolean }
+  features: { teamFolders: boolean; googleCalendar: boolean; recordingLeases: boolean; audioStorage: boolean; agentApi: boolean
+    /** the Co-Worker bot (server/src/routes/coworker.ts); absent on servers from before it */
+    coworker?: boolean }
   auth: { pkce: boolean; providers: string[] } }
+/** the server's capability flags, as GET /v1/server/info sends them */
+export type ServerCapabilities = TeamServerInfo['features']
+/** the Co-Worker bot in a Google Meet call (main/teamSync/coworker.ts, server/src/routes/coworker.ts) */
+export type CoworkerSessionStatus = 'joining' | 'needs_login' | 'awaiting_admit' | 'active' | 'stopping' | 'stopped' | 'error'
+export type CoworkerActivity = { id: string; at: string; kind: string; text: string }
+export type CoworkerArtifact = { id: string; sessionId: string; fileName: string; mimeType: string | null; sizeBytes: number | null; createdAt: string; title?: string | null }
+/** previewUrl: the bot's desktop live (noVNC), when the server offers one */
+export type CoworkerSession = { id: string; meetingId: string | null; meetUrl: string; title: string | null; status: CoworkerSessionStatus; screenSharing: boolean
+  previewUrl?: string | null; error?: string | null; createdAt: string; updatedAt: string; activity?: CoworkerActivity[]; artifacts?: CoworkerArtifact[] }
+/** available only with all three: the beta switch on, a connected team (session and org) and a server with features.coworker */
+export type CoworkerAvailability = { enabled: boolean; serverSupported: boolean; connected: boolean; available: boolean }
+export type CoworkerTranscriptChunk = { text: string; speaker?: string; tsMs?: number }
+/** what coworker:changed carries: the server's live events, passed on while the beta is on */
+export type CoworkerEvent = { type: 'coworker.updated'; session: CoworkerSession } | { type: 'coworker.artifact'; sessionId: string; artifact: CoworkerArtifact }
 export type TeamOrg = { id: string; name: string; slug: string; createdAt: string; role?: TeamRole }
 /** a folder on the server as the signed-in person sees it (myRole) */
 export type TeamFolder = { id: string; orgId: string; name: string; icon: string | null; color: string | null; isShared: boolean; audioSyncEnabled: boolean

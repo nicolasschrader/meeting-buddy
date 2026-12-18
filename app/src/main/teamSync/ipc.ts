@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type { TeamRole, TeamScope } from '../../shared/types'
 import { isId, text } from '../ipcArgs'
+import type { Coworker } from './coworker'
 import type { TeamSync } from './engine'
 import { leaseKey } from './leases'
 
@@ -75,4 +76,34 @@ export function hookTeamSync(team: TeamSync) {
   })
   ipcMain.handle('team:revoke-token', (_e, tokenId: unknown) => serverId(tokenId) ? team.revokeToken(tokenId) : bad)
   ipcMain.handle('team:upload-meeting-audio', (_e, meetingId: unknown) => isId(meetingId) ? team.uploadMeetingAudio(meetingId) : bad)
+}
+
+/** window.yogurt.coworker: arguments checked here; coworker.ts checks the beta, the team and the server before any request */
+export function hookCoworker(coworker: Coworker) {
+  const meetingRef = (x: unknown): x is string => isId(x) || serverId(x)
+  ipcMain.handle('coworker:availability', () => coworker.availability())
+  ipcMain.handle('coworker:list-sessions', (_e, meetingId: unknown) =>
+    meetingId === undefined || meetingId === null ? coworker.listSessions() : meetingRef(meetingId) ? coworker.listSessions(meetingId) : bad)
+  ipcMain.handle('coworker:get-session', (_e, id: unknown) => serverId(id) ? coworker.getSession(id) : bad)
+  ipcMain.handle('coworker:start-session', (_e, raw: unknown) => {
+    const o = obj(raw), title = o.title === undefined ? undefined : text(o.title, 300)
+    if (!meetingRef(o.meetingId) || typeof o.meetUrl !== 'string' || (o.title !== undefined && title === undefined)) return bad
+    return coworker.startSession({ meetingId: o.meetingId, meetUrl: o.meetUrl, ...(title ? { title } : {}) })
+  })
+  ipcMain.handle('coworker:send-command', (_e, id: unknown, t: unknown) => {
+    const command = typeof t === 'string' && t.length <= 4000 ? t.trim() : ''
+    return serverId(id) && command ? coworker.sendCommand(id, command) : bad
+  })
+  ipcMain.handle('coworker:push-transcript', (_e, id: unknown, raw: unknown) => {
+    const chunks = Array.isArray(raw) && raw.length && raw.length <= 200 ? raw.map((c) => {
+      const o = obj(c), t = typeof o.text === 'string' && o.text.length <= 8000 ? o.text : undefined
+      if (t === undefined || (o.speaker !== undefined && typeof o.speaker !== 'string') || (o.tsMs !== undefined && !(Number.isFinite(o.tsMs) && Number(o.tsMs) >= 0))) return null
+      return { text: t, ...(typeof o.speaker === 'string' ? { speaker: o.speaker.slice(0, 200) } : {}), ...(o.tsMs !== undefined ? { tsMs: Number(o.tsMs) } : {}) }
+    }) : null
+    return serverId(id) && chunks && chunks.every((c) => c) ? coworker.pushTranscript(id, chunks as NonNullable<typeof chunks[number]>[]) : bad
+  })
+  ipcMain.handle('coworker:set-screen-share', (_e, id: unknown, on: unknown) => serverId(id) && typeof on === 'boolean' ? coworker.setScreenShare(id, on) : bad)
+  ipcMain.handle('coworker:stop-session', (_e, id: unknown) => serverId(id) ? coworker.stopSession(id) : bad)
+  ipcMain.handle('coworker:save-artifact', (_e, id: unknown, artifactId: unknown, fileName: unknown) =>
+    serverId(id) && serverId(artifactId) && typeof fileName === 'string' && fileName.length <= 500 ? coworker.saveArtifact(id, artifactId, fileName) : bad)
 }

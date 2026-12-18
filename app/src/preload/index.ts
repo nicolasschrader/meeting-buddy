@@ -8,7 +8,7 @@ import type { SidebarNavId } from '../shared/sidebar'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
-import type { AutoExportState, ChatView, ContactsStatus, GoogleCalendarStatus, RemindersStatus, TeamEvent, TeamLease, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
+import type { AutoExportState, ChatView, ContactsStatus, GoogleCalendarStatus, RemindersStatus, TeamEvent, TeamLease, CoworkerEvent, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
 
 function onLevel(channel: 'widget:level' | 'dictation:level', cb: (packet: MeterPacket) => void) {
   const on = (_event: unknown, packet: MeterPacket) => cb(packet)
@@ -381,6 +381,7 @@ const api: YogurtApi = {
     setIncludeRecordingCredit: (on) => ipcRenderer.invoke('settings:recording-credit', on),
     setCleanTranscript: (on) => ipcRenderer.invoke('settings:clean-transcript', on),
     setBeta: (key, on) => ipcRenderer.invoke('settings:beta', key, on),
+    setCoworkerBeta: (enabled) => ipcRenderer.invoke('settings:coworker-beta', enabled),
     setLiveTranscript: on => ipcRenderer.invoke('settings:live-transcript', on),
     setTranscriptionTiming: value => ipcRenderer.invoke('settings:transcription-timing', value),
     setSummaryTiming: value => ipcRenderer.invoke('settings:summary-timing', value),
@@ -592,6 +593,18 @@ const api: YogurtApi = {
     uploadMeetingAudio: (meetingId) => ipcRenderer.invoke('team:upload-meeting-audio', meetingId),
     onChange: (cb) => { const h = (_e: unknown, e: TeamEvent) => cb(e); ipcRenderer.on('team:changed', h); return () => { ipcRenderer.off('team:changed', h) } },
     onLeaseChange: (cb) => { const h = (_e: unknown, l: TeamLease[]) => cb(l); ipcRenderer.on('team:lease-changed', h); return () => { ipcRenderer.off('team:lease-changed', h) } },
+  },
+  coworker: {
+    availability: () => ipcRenderer.invoke('coworker:availability'),
+    listSessions: (meetingId) => ipcRenderer.invoke('coworker:list-sessions', meetingId),
+    getSession: (sessionId) => ipcRenderer.invoke('coworker:get-session', sessionId),
+    startSession: (o) => ipcRenderer.invoke('coworker:start-session', o),
+    sendCommand: (sessionId, text) => ipcRenderer.invoke('coworker:send-command', sessionId, text),
+    pushTranscript: (sessionId, chunks) => ipcRenderer.invoke('coworker:push-transcript', sessionId, chunks),
+    setScreenShare: (sessionId, enabled) => ipcRenderer.invoke('coworker:set-screen-share', sessionId, enabled),
+    stopSession: (sessionId) => ipcRenderer.invoke('coworker:stop-session', sessionId),
+    saveArtifact: (sessionId, artifactId, fileName) => ipcRenderer.invoke('coworker:save-artifact', sessionId, artifactId, fileName),
+    onChange: (cb) => { const h = (_e: unknown, e: CoworkerEvent) => cb(e); ipcRenderer.on('coworker:changed', h); return () => { ipcRenderer.off('coworker:changed', h) } },
   },
   favorites: {
     list: () => ipcRenderer.invoke('favorites:list'),

@@ -1,3 +1,4 @@
+import { SendBuddy, openBuddyNote } from '../components/CoworkerPanel'
 import { computeDayTimeStats } from '../../../shared/dayTimeStats'
 import { isAllDay } from '../../../shared/calendarLayout'
 import type { WeatherNow } from '../../../shared/types'
@@ -330,6 +331,8 @@ function Brief({ item, brief, go, isDone, toggle }: {
     <div className="buddy-brief-head">
       <h3>{t('Meeting brief')}</h3>
       {join && <a className="workspace-button primary" href={join} target="_blank" rel="noopener noreferrer"><Video size={15} />{t('Join meeting')}</a>}
+      {event && join && <SendBuddy meetingId={event.noteId ?? event.id} meetUrl={join} title={event.title}
+        opened={() => openBuddyNote(event, event.noteId ?? undefined, go)} />}
     </div>
     {(event?.calendarName || event?.location || join) && <div className="brief-details">
       {event?.calendarName && <div><CalendarDays size={16} /><span>{t('Calendar')}</span>

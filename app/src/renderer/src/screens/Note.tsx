@@ -1,3 +1,4 @@
+import { CoworkerPanel } from '../components/CoworkerPanel'
 import { IdeationControls } from '../components/Ideation'
 import { RecordingLeaseBanner, MeetingVisibility } from '../components/RecordingLeaseBanner'
 import { PreCallStatus, PreparedRecording, usePreCall } from '../components/PreparedRecording'
@@ -527,6 +528,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               </div>
             )}
 
+          {!trashed && <CoworkerPanel key={id} meeting={m} />}
           {m.noteKind === 'ideation' && !trashed && <IdeationControls key={id} id={id} framework={m.ideationFramework ?? undefined}
             summary={primary === 'notes' && shown === 'enhanced' ? notes.enhanced ?? undefined : undefined}
             disabled={recording || summarizing || transcribing} save={saveAll} show={() => pickTab('notes', 'enhanced')} />}

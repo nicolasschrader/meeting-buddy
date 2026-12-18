@@ -1,3 +1,4 @@
+import { useCoworkerAvailability } from '../components/CoworkerPanel'
 import { ConnectionsTileGrid } from '../components/ConnectionsTileGrid'
 import { SidebarChoices } from '../components/SidebarChoices'
 import { DictationSettings } from '../components/DictationSettings'
@@ -120,6 +121,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
   const refreshGeneral = useCallback(() => {
     void window.yogurt.settings.get().then(p => { setPrefs(p); setName(p.myName) })
   }, [])
+  const coworker = useCoworkerAvailability()
   const general = useSettingSave('settings-save-retry', refreshGeneral)
   const always = <K extends keyof AlwaysThere>(key: K, value: AlwaysThere[K]) => general.save(async () => {
     await window.yogurt.settings.setAlwaysThere(key, value)
@@ -452,6 +454,22 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('beta', () => <>
           <p data-testid="settings-beta-intro" className="settings-description settings-beta-intro">{t('Try things we’re still working on. They may change or have rough edges.')}</p>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <label htmlFor="beta-coworker" className="settings-label">{t('Live Co-Worker Bot')} <span className="cw-badge">{t('Beta')}</span></label>
+                <p id="cw-description" className="settings-description">{t('Manually invite a Meeting Buddy Co-Worker into Google Meet calls to research, draft specs, and build spreadsheets live.')}</p>
+                <p id="cw-hint" className="settings-description">{coworker?.connected && coworker.serverSupported ? t('Ready on your connected server') : t('Requires a connected Team Server with the coworker profile')}</p>
+              </div>
+              <SettingsToggle id="beta-coworker" role="switch" aria-checked={!!prefs?.coworkerBeta} aria-describedby="cw-description cw-hint"
+                disabled={!prefs} className="settings-toggle" onClick={() => general.save(async () => {
+                  const coworkerBeta = !prefs?.coworkerBeta
+                  await window.yogurt.settings.setCoworkerBeta(coworkerBeta)
+                  setPrefs(p => p && { ...p, coworkerBeta })
+                  const channel = new BroadcastChannel('coworker-beta')
+                  channel.postMessage(coworkerBeta)
+                  channel.close()
+                }, 'beta-coworker-retry')}><span className="settings-toggle-knob" /></SettingsToggle>
+            </div>
             {BETA_FEATURES.map(({ key, title, description }) => {
               const on = !!prefs?.beta?.[key]
               return (

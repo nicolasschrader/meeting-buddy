@@ -1,3 +1,4 @@
+import { SendBuddy, openBuddyNote } from '../components/CoworkerPanel'
 import { Menu } from '@base-ui/react/menu'
 import { createPortal } from 'react-dom'
 import { FavoriteToggle } from '../screens/Favorites'
@@ -175,6 +176,8 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
     </div>
     <div className="peek-event-actions">
       {join && <a className="workspace-button primary" href={join} target="_blank" rel="noopener noreferrer">{t('Join meeting')}</a>}
+      {event && join && <SendBuddy meetingId={event.note?.id ?? event.id} meetUrl={join} title={event.title}
+        opened={() => openBuddyNote(event, event.note?.id, route => { close(); go(route) })} />}
       <button type="button" className={join ? 'workspace-button' : 'workspace-button primary'} data-testid={event.note ? 'peek-event-open' : 'peek-event-prepare'} disabled={busy}
         onClick={() => { if (event.note) { close(); go('/note/' + event.note.id) } else void prepare() }}>{event.note ? t('Open') : t('Prepare note')}</button>
       {editableEvent(event) && <button className="ghost-btn workspace-icon" aria-label={t('Edit')} disabled={busy} onClick={() => { focusLocation(false); edit(true); setError('') }}><Pencil size={15} /></button>}

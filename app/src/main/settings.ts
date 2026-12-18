@@ -96,6 +96,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   /** beta (shared/beta.ts): after a meeting the speakers are told apart by voice (voices/); off unless turned on */
   tellSpeakersApart?: boolean
   /** Beta Ask, off unless enabled in Settings. */
+  /** Settings → Beta: the Co-Worker bot (teamSync/coworker.ts); off unless turned on, and even then it joins a call only from its button */
+  coworkerBeta?: boolean
   /** Credit on copied summaries and saved Markdown; on unless turned off. */
   includeRecordingCredit?: boolean
   /** the transcript reads clean (no um, uh or stutters) on screen, in copies and exports; on unless turned off (Verbatim) */
@@ -193,6 +195,8 @@ export const readsClean = (s: Settings): boolean => s.cleanTranscript !== false
 export const includesRecordingCredit = (s: Settings): boolean => s.includeRecordingCredit !== false
 /** "Tell speakers apart", in Settings → Beta: off unless the person turned it on */
 export const tellsSpeakersApart = (s: Settings): boolean => betaOn(s, 'tellSpeakersApart')
+/** the Co-Worker bot's beta: off unless the person turned it on */
+export const coworkerBetaOn = (s: Settings): boolean => s.coworkerBeta === true
 export const recordingReminderOn = (s: Settings): boolean => s.recordingReminder !== false
 /** Phase 6's switches as the person sees them: the panel, due-task notifications and the badge on, the briefing off */
 export const alwaysThereSettings = (s: Settings) => ({ menuPanel: s.menuPanel !== false, panelShortcut: s.panelShortcut === true,

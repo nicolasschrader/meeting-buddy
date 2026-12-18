@@ -45,7 +45,7 @@ import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { logToFile } from './log'
-import { agentConfigSetting, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, weatherCitySetting } from './settings'
+import { agentConfigSetting, coworkerBetaOn, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, weatherCitySetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -76,7 +76,8 @@ import { createWeather } from './weather'
 import { hookGoogleCalendar } from './googleCalendar/ipc'
 import { isAuthCallback } from './teamSync/client'
 import { createTeamSync } from './teamSync/engine'
-import { hookTeamSync } from './teamSync/ipc'
+import { hookCoworker, hookTeamSync } from './teamSync/ipc'
+import { createCoworker } from './teamSync/coworker'
 import { createTimeTracking, TICK_MS } from './timeTracking'
 import { hookTime } from './timeTrackingIpc'
 import { createCalendarLinks } from './calendarLink'
@@ -1590,7 +1591,13 @@ app.whenReady().then(() => {
     audioFile: async (id) => {
       const sized = await Promise.all((await recordingFiles(id)).map(async (f) => ({ path: f.path, size: (await stat(f.path).catch(() => null))?.size ?? 0 })))
       return sized.sort((a, b) => b.size - a.size)[0]?.path ?? null
-    } })
+    },
+    coworkerEvent: (event, data) => coworker.onServerEvent(event, data) })
+  // the Co-Worker bot (beta): joins a call only from its button, never from a recording or a calendar event
+  const coworker = createCoworker({ team: teamSync, beta: () => coworkerBetaOn(loadSettings(settingsFile)),
+    emit: (e) => { if (win && !win.isDestroyed()) win.webContents.send('coworker:changed', e) },
+    downloadsDir: () => app.getPath('downloads'), reveal: (path) => { if (!isFake()) shell.showItemInFolder(path) } })
+  hookCoworker(coworker)
   teamAuthCallback = (url) => { teamSync.handleAuthCallback(url) }
   // a calendar meeting's recording holds the team's lease for it; alone or offline this does nothing and never holds up recording
   onMeetingStart((m) => { void teamSync.recordingStarted(m.id).catch((e) => console.warn('TEAM lease failed', e instanceof Error ? e.message : e)) })

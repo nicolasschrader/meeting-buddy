@@ -207,6 +207,37 @@ export class TeamClient {
     return new Uint8Array(await res.arrayBuffer())
   }
 
+  // ---- co-worker bot (server/src/routes/coworker.ts; only ever called from coworker.ts) ----
+  async coworkerSessions(meetingId?: string) {
+    const q = meetingId ? `?meetingId=${encodeURIComponent(meetingId)}` : ''
+    return (await this.call<{ sessions: unknown[] }>('GET', `/v1/coworker/sessions${q}`)).sessions
+  }
+  /** the session with its artifacts in it (the server sends them beside it) */
+  async coworkerSession(id: string) {
+    const r = await this.call<{ session: unknown; artifacts?: unknown }>('GET', `/v1/coworker/sessions/${encodeURIComponent(id)}`)
+    return r.session && typeof r.session === 'object' && Array.isArray(r.artifacts) ? { ...r.session, artifacts: r.artifacts } : r.session
+  }
+  async startCoworker(input: { meetingId: string; meetUrl: string; title?: string }) { return (await this.call<{ session: unknown }>('POST', '/v1/coworker/sessions', { body: input })).session }
+  async coworkerCommand(id: string, text: string) { await this.call('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/command`, { body: { text } }) }
+  async coworkerTranscript(id: string, chunks: unknown[]) { await this.call('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/transcript`, { body: { chunks } }) }
+  async coworkerScreenShare(id: string, enabled: boolean) {
+    return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/screen-share`, { body: { enabled } })).session
+  }
+  async stopCoworker(id: string) { return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/stop`)).session }
+  /** an artifact's bytes: straight from the server, or through the presigned { url } it answers with */
+  async coworkerArtifact(sessionId: string, artifactId: string): Promise<Uint8Array> {
+    const url = `${this.o.serverUrl}/v1/coworker/sessions/${encodeURIComponent(sessionId)}/artifacts/${encodeURIComponent(artifactId)}/download`
+    let res: Response
+    try { res = await this.o.fetch(url, { method: 'GET', headers: { ...this.headers({}), accept: '*/*' } }) } catch (e) { throw new TeamHttpError(0, 'network', e instanceof Error ? e.message : String(e)) }
+    if (!res.ok) throw new TeamHttpError(res.status, res.status === 404 ? 'not_found' : `http_${res.status}`)
+    if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+      const body = await res.json().catch(() => null) as { url?: unknown } | null
+      if (typeof body?.url === 'string' && body.url.startsWith('https://')) return this.getObject(body.url)
+      throw new TeamHttpError(502, 'bad_artifact')
+    }
+    return new Uint8Array(await res.arrayBuffer())
+  }
+
   // ---- live events ----
   async *events(signal: AbortSignal): AsyncGenerator<SseEvent> {
     let res: Response

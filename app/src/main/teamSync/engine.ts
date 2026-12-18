@@ -50,6 +50,8 @@ export type TeamSyncDeps = {
   emitLeases?(leases: TeamLease[]): void
   /** the meeting's recording to upload (one file: the server keeps one per meeting) */
   audioFile?(meetingId: string): Promise<string | null>
+  /** the co-worker bot's live events, as the server sent them (coworker.ts decides what reaches the window) */
+  coworkerEvent?(event: 'coworker.updated' | 'coworker.artifact', data: unknown): void
 }
 
 export type TeamSync = ReturnType<typeof createTeamSync>
@@ -647,6 +649,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       if (changed) d.localChanged?.({ meetings: false, tasks: true })
       d.emit?.({ type: ev.event, taskId: t.id, task: (d.store.task(t.id) as MeetingTask | undefined) ?? null })
     } else if (ev.event === 'lease.updated') leases.onEvent(data)
+    else if (ev.event === 'coworker.updated' || ev.event === 'coworker.artifact') d.coworkerEvent?.(ev.event, data)
     else if (ev.event === 'meeting.ready' || ev.event === 'meeting.updated') {
       const id = (data as { id?: unknown } | null)?.id
       if (typeof id !== 'string') return
@@ -843,6 +846,8 @@ export function createTeamSync(d: TeamSyncDeps) {
 
   return {
     status,
+    /** the client while bound (a session and an org), for the co-worker's calls; null otherwise */
+    client: () => bound(),
     /** at launch: resumes a saved connection; with none, nothing at all happens (no timer, no request) */
     start() {
       const s = state()
