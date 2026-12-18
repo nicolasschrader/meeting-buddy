@@ -12,7 +12,7 @@ import { t } from '../../../../shared/i18n'
 import type { AgendaEvent, CalendarStatus, MeetingTask } from '../../../../shared/types'
 
 /** an event in its calendar's colour: a light tint with a dot of the colour itself (grey for a calendar without one) */
-export const calendarTint = (event: AgendaEvent) => ({ '--cal': event.calendar?.color ?? 'var(--cal-none)' }) as CSSProperties
+export const calendarTint = (event: AgendaEvent) => ({ '--cal': event.calendarColor ?? event.calendar?.color ?? 'var(--cal-none)' }) as CSSProperties
 
 /**
  * A calendar event; a click opens it in the peek (Record, Prepare). A window too narrow for the peek opens its notes, or
@@ -23,7 +23,7 @@ export function EventCard({ event, variant = 'card', style }: { event: AgendaEve
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const compact = variant === 'chip'
-  const click = () => window.innerWidth < RAIL_MIN_WIDTH && !event.note ? setOpen(true) : peek({ kind: 'event', id: event.id, event })
+  const click = () => window.innerWidth < RAIL_MIN_WIDTH ? setOpen(true) : peek({ kind: 'event', id: event.id, event })
   return <><button ref={button} type="button" className="cal-event" data-testid="cal-event" data-variant={variant} data-compact={compact || undefined} data-noted={!!event.note || undefined}
     style={{ ...calendarTint(event), ...style }} title={event.title || t('Meeting')} onClick={click}>
     <i className="cal-dot" aria-hidden="true" />

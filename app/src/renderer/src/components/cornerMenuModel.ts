@@ -11,7 +11,7 @@ export const cornerLinks = {
 }
 
 export function restartState(status: UpdateStatus | undefined, recording: boolean) {
-  if (status?.state !== 'ready') return 'hidden'
+  if (status?.state !== 'ready' && !(status?.next && status.directDownloadUrl)) return 'hidden'
   return recording ? 'after-recording' : 'ready'
 }
 

@@ -13,7 +13,7 @@ import { Shortcuts } from './components/Shortcuts'
 import { Search } from './components/Search'
 import { MeetingSearch } from './screens/MeetingSearch'
 import { RAIL_MIN_WIDTH, Workspace } from './components/Workspace'
-import { PeekContext } from './peek'
+import { PeekContext, TranscriptJump } from './peek'
 import { People, Person } from './screens/People'
 import { personOfRoute, routeOf, type PeekTarget } from '../../shared/links'
 import { shortcutOf } from './keys'
@@ -258,9 +258,9 @@ export function App() {
   const peek = (target: PeekTarget) => {
     const full = target.kind === 'task' ? undefined : target.kind === 'event' ? target.event.note && `/note/${target.event.note.id}` : routeOf(target)
     if (full && full === routeRef.current) return
-    // no room beside the page: it opens in full; a task (no page of its own) stays where it is, and an event without
+    // no room beside the page: it opens in full; a task opens in a dialog, and an event without
     // notes shows its card's own popover (calendar/CalendarItems.tsx), so a click never writes anything
-    if (window.innerWidth < RAIL_MIN_WIDTH) { if (full) go(full); return }
+    if (window.innerWidth < RAIL_MIN_WIDTH && target.kind !== 'task') { if (full) go(full); return }
     if (!peekTarget) peekOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setPeekTarget(target)
   }
@@ -273,9 +273,10 @@ export function App() {
   useEffect(() => { if (peekTarget && peekTarget.kind !== 'task' && peekTarget.kind !== 'event' && routeOf(peekTarget) === route) setPeekTarget(undefined) }, [route])
   /** A citation opens its matching notes paragraph or transcript segment. */
   const [jump, setJump] = useState<{ id: string; ms: number | null; match?: string; seq: number }>()
-  const openSource = (s: LibrarySource, match?: string) => {
-    setJump((cur) => ({ id: s.meetingId, ms: s.atMs, match, seq: (cur?.seq ?? 0) + 1 }))
-    open(s.meetingId)
+  const openSource = (s: LibrarySource, match?: string) => jumpTo(s.meetingId, s.atMs, match)
+  const jumpTo = (id: string, ms: number | null, match?: string) => {
+    setJump((cur) => ({ id, ms, match, seq: (cur?.seq ?? 0) + 1 }))
+    open(id)
   }
 
   // Settings is a sheet over the page it was opened from, which stays mounted beneath it.
@@ -319,7 +320,7 @@ export function App() {
   return <AskRecordingWait value={recordingWait}>
     {mac && <MacLaunch active={launching} />}
     <div data-testid="app-shell" inert={launching || undefined} className={starting ? 'app-shell flex h-full flex-col bg-bg' : `app-shell h-full text-ink ${ready ? 'bg-transparent' : 'bg-bg'}`}>
-      <PeekContext.Provider value={peek}>{page}</PeekContext.Provider>
+      <PeekContext.Provider value={peek}><TranscriptJump.Provider value={(id, ms, match) => { closePeek(); jumpTo(id, ms, match) }}>{page}</TranscriptJump.Provider></PeekContext.Provider>
       {inWorkspace && searching && <Search key={searching.task ? 'task' : 'search'} task={searching.task} onSearchAll={searchAll} recent={searchRecents} inSettings={settings} folder={folder} folders={folders} onOpen={open} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(undefined)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={settings ? undefined : toggleSidebar} />}
       {inWorkspace && shortcuts && <Shortcuts onClose={() => setShortcuts(false)} />}
       {inWorkspace && <TrashToast go={go} />}

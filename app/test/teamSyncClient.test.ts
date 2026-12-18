@@ -997,3 +997,49 @@ describe('time entries', () => {
     expect(queue(store)).toEqual([])
   })
 })
+
+describe('structured tasks and voice ideation over sync', () => {
+  it('a shared meeting sends its note kind, framework, and its tasks\' steps, provenance and urgency; a change to them goes up again', async () => {
+    const { store, server, team } = await connected()
+    const m = meeting(store, 'Ideas')
+    store.setNoteKind(m.id, 'ideation', 'scamper')
+    const task = store.tasks({ meetingId: m.id })[0]
+    store.setTaskSubtasks(task.id, [{ id: 's1', text: 'Draft it', done: false }])
+    store.setTaskUrgency(task.id, 'do_first', 'blocks launch')
+    expect(await team.setMeetingVisibility(m.id, 'shared')).toEqual({ ok: true, value: 'shared' })
+    await team.syncNow()
+    expect(server.pushed.find((x) => x.type === 'meeting')).toMatchObject({ data: { noteKind: 'ideation', ideationFramework: 'scamper' } })
+    expect(server.pushed.find((x) => x.type === 'task')).toMatchObject({ data: { subtasks: [{ id: 's1', text: 'Draft it', done: false }], urgency: 'do_first', urgencyReason: 'blocks launch', sourceQuote: null } })
+    server.pushed.length = 0
+    store.toggleSubtask(task.id, 's1', true)
+    store.setNoteKind(m.id, 'meeting')
+    await team.syncNow()
+    expect(server.pushed.find((x) => x.type === 'task')).toMatchObject({ data: { subtasks: [{ id: 's1', done: true }] } })
+    expect(server.pushed.find((x) => x.type === 'meeting')).toMatchObject({ data: { noteKind: 'meeting', ideationFramework: null } })
+  })
+
+  it('pulled records set the new fields only when they carry them, checked: an older server never wipes them', async () => {
+    const server = fakeServer()
+    const mtg = { id: 'srv-m2', ownerUserId: 'u_ana', folderId: null, visibility: 'shared', icalUid: null, recurrenceStartUtc: null, title: 'Riffing', startedAt: '2026-12-16T10:00:00.000Z',
+      endedAt: null, attendees: [], transcript: [], version: 3, deletedAt: null }
+    const task = { id: 'srv-t2', meetingId: 'srv-m2', creatorUserId: 'u_ana', assigneeUserId: null, assignmentStatus: 'accepted', text: 'Ship it', ownerLabel: null, dueAt: null, hasDueTime: false,
+      priority: null, estimatedMinutes: null, scheduledStart: null, scheduledEnd: null, scheduledTz: null, googleEventId: null, done: false, version: 4, deletedAt: null }
+    let page = 0
+    server.onPull = () => page++ === 0
+      ? { epoch: 'e1', cursor: 2, serverTime: '', more: false, changes: [
+        { seq: 1, entity: 'meeting', id: 'srv-m2', deleted: false, data: { ...mtg, noteKind: 'ideation', ideationFramework: 'nonsense' } },
+        { seq: 2, entity: 'task', id: 'srv-t2', deleted: false, data: { ...task, subtasks: [{ text: 'Step one' }, 'junk'], sourceQuote: 'we ship it Friday', sourceTsMs: 61_000, urgency: 'whenever', urgencyReason: 'launch' } }] }
+      : { epoch: 'e1', cursor: 4, serverTime: '', more: false, changes: [
+        { seq: 3, entity: 'meeting', id: 'srv-m2', deleted: false, data: { ...mtg, version: 5 } },
+        { seq: 4, entity: 'task', id: 'srv-t2', deleted: false, data: { ...task, version: 6, text: 'Ship it now' } }] }
+    const { store, team } = await connected(server)
+    expect(store.meeting('srv-m2')).toMatchObject({ noteKind: 'ideation', ideationFramework: null })
+    const pulled = store.task('srv-t2')!
+    expect(pulled).toMatchObject({ sourceQuote: 'we ship it Friday', sourceTsMs: 61_000, subtasks: [{ text: 'Step one', done: false }] })
+    expect(pulled.urgency).toBeUndefined()
+    await team.syncNow()
+    expect(store.meeting('srv-m2')).toMatchObject({ noteKind: 'ideation' })
+    expect(store.task('srv-t2')).toMatchObject({ text: 'Ship it now', sourceQuote: 'we ship it Friday', subtasks: [{ text: 'Step one' }] })
+    expect(queue(store)).toEqual([])
+  })
+})

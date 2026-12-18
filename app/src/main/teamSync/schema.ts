@@ -28,6 +28,9 @@ const changed = (cols: string[]) => `(${cols.map((c) => `OLD.${c} IS NOT NEW.${c
 // them, which SQLite refuses while a trigger reads them. Their triggers fire on UPDATE OF alone
 const MEETING_COLS = ['title', 'started_at', 'ended_at', 'attendees', 'visibility', 'ical_uid', 'recurrence_start_utc']
 const TASK_COLS = ['meeting_id', 'text', 'owner', 'email', 'due_at', 'has_due_time', 'priority', 'done', 'deleted', 'trashed_at', 'estimated_minutes', 'scheduled_start', 'scheduled_end', 'scheduled_tz', 'google_event_id']
+// structured tasks and voice ideation: written only when they change (store.ts), so their triggers fire on UPDATE OF alone
+const TASK_STRUCTURE_COLS = ['subtasks_json', 'source_quote', 'source_speaker', 'source_ts_ms', 'urgency', 'urgency_reason']
+const MEETING_KIND_COLS = ['note_kind', 'ideation_framework']
 const FOLDER_COLS = ['name', 'is_shared', 'audio_sync_enabled', 'audio_retention_days']
 // never updated_at: a running timer's heartbeat writes it every 30 s (timeTracking.ts)
 const TIME_COLS = ['task_id', 'meeting_id', 'workspace_id', 'label', 'started_at', 'ended_at', 'source', 'note']
@@ -43,6 +46,7 @@ const TRIGGERS = `
       WHERE OLD.visibility != 'shared' AND NEW.visibility = 'shared' AND t.meeting_id = NEW.id AND t.trashed_at IS NULL AND ${open('task', 't.id')};
   END;
   CREATE TRIGGER sync_meetings_trash_au AFTER UPDATE OF trashed_at ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
+  CREATE TRIGGER sync_meetings_kind_au AFTER UPDATE OF ${MEETING_KIND_COLS.join(', ')} ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
   CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND ${ON} BEGIN
     ${tombstone('meeting', 'OLD.id', "json_object('type', 'meeting', 'id', COALESCE(OLD.canonical_server_id, OLD.id), 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
   END;
@@ -57,6 +61,8 @@ const TRIGGERS = `
   CREATE TRIGGER sync_tasks_ai AFTER INSERT ON meeting_tasks WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN ${enqueue('task', 'NEW.id')} END;
   CREATE TRIGGER sync_tasks_au AFTER UPDATE OF ${TASK_COLS.join(', ')} ON meeting_tasks
     WHEN ${ON} AND (${sharedMeeting('NEW.meeting_id')} OR NEW.version IS NOT NULL) AND ${changed(TASK_COLS)} BEGIN ${enqueue('task', 'NEW.id')} END;
+  CREATE TRIGGER sync_tasks_structure_au AFTER UPDATE OF ${TASK_STRUCTURE_COLS.join(', ')} ON meeting_tasks
+    WHEN ${ON} AND (${sharedMeeting('NEW.meeting_id')} OR NEW.version IS NOT NULL) BEGIN ${enqueue('task', 'NEW.id')} END;
   CREATE TRIGGER sync_tasks_ad AFTER DELETE ON meeting_tasks WHEN OLD.version IS NOT NULL AND ${ON} BEGIN
     ${tombstone('task', 'OLD.id', "json_object('type', 'task', 'id', OLD.id, 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
   END;

@@ -55,7 +55,7 @@ it('has no Agents destination in the sidebar and no agent status in the Inbox ra
   vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), innerWidth: 1200, addEventListener() {}, removeEventListener() {}, yogurt: { platform: 'darwin', capabilities: { calendar: true, calendarLink: false } } })
   const html = renderToStaticMarkup(createElement(Workspace, { route: '/today', folders, go() {}, search() {}, shortcuts() {}, dismissDialogs() {}, collapsed: false, sidebarMotion: false, toggleSidebar() {}, children: null }))
   const sidebar = html.match(/<nav aria-label="Workspace">[\s\S]*?<\/nav>/)![0]
-  expect([...sidebar.matchAll(/data-testid="(nav-[\w-]+)"/g)].map(m => m[1]).filter(id => !id.endsWith('-count'))).toEqual(['nav-today', 'nav-upcoming', 'nav-calendar', 'nav-notes', 'nav-timeline', 'nav-home', 'nav-people', 'nav-chat'])
+  expect([...sidebar.matchAll(/data-testid="(nav-[\w-]+)"/g)].map(m => m[1]).filter(id => !id.endsWith('-count'))).toEqual(['nav-today', 'nav-calendar', 'nav-notes', 'nav-timeline', 'nav-home', 'nav-chat'])
   expect(sidebar).not.toContain('Agents')
   const rail = html.match(/<aside id="workspace-rail"[\s\S]*?<\/aside>/)![0]
   // the Inbox is one list of the panel's switcher

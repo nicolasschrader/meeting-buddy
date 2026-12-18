@@ -4,6 +4,8 @@ import type { MeetingTask, TeamEvent, TeamFolder, TeamFolderMember, TeamLease, T
 import { GOOGLE_PREFIX } from '../googleCalendar/sync'
 import { isId } from '../ipcArgs'
 import { indexNoteWords, type Folder, type Store } from '../store'
+import { isIdeationFramework, isNoteKind } from '../../shared/ideation'
+import { cleanSubtasks, isTaskUrgency, readSubtasks } from '../../shared/structuredTask'
 import { uploadAudio } from './audio'
 import {
   TeamClient, TeamHttpError, authorizeUrl, isAuthCallback, netFetch, normalizeServerUrl, parseAuthCallback, pkcePair,
@@ -130,6 +132,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       attendees: people.slice(0, 500).map((p) => ({ email: str(p.email, 320), name: str(p.name, 300) })),
       icalUid: str(m.ical_uid, 1000), recurrenceStartUtc: m.recurrence_start_utc == null ? null : String(m.recurrence_start_utc),
       folderId: sharedFolderOf(id), deleted: m.trashed_at != null,
+      noteKind: m.note_kind === 'ideation' ? 'ideation' : 'meeting', ideationFramework: m.note_kind === 'ideation' && isIdeationFramework(m.ideation_framework) ? m.ideation_framework : null,
       transcript: (db.prepare('SELECT track, start_ms, end_ms, text, speaker FROM segments WHERE meeting_id = ? AND hidden = 0 ORDER BY start_ms, id').all(id) as Row[])
         .map((s) => ({ track: s.track, startMs: Number(s.start_ms), endMs: Number(s.end_ms), text: String(s.text), speaker: s.speaker ?? null })),
       timeline: (db.prepare('SELECT id, label, detail, kind, at_text FROM meeting_timeline WHERE meeting_id = ? ORDER BY position LIMIT 1000').all(id) as Row[])
@@ -174,7 +177,9 @@ export function createTeamSync(d: TeamSyncDeps) {
         ...(m ? { meetingId: wireId(m) } : {}), text, ownerLabel: str(t.owner ?? t.email, 320), dueAt: iso(t.due_at), hasDueTime: Number(t.has_due_time) === 1,
         priority: PRIORITY_OUT[Number(t.priority)] ?? null, estimatedMinutes: t.estimated_minutes == null ? null : Math.max(0, Math.min(100_000, Math.round(Number(t.estimated_minutes)))),
         scheduledStart: iso(t.scheduled_start), scheduledEnd: iso(t.scheduled_end), scheduledTz: str(t.scheduled_tz, 100), googleEventId: str(t.google_event_id, 1000),
-        done: Number(t.done) === 1, deleted: Number(t.deleted) === 1 } }
+        done: Number(t.done) === 1, deleted: Number(t.deleted) === 1,
+        subtasks: readSubtasks(t.subtasks_json), sourceQuote: str(t.source_quote, 1000), sourceSpeaker: str(t.source_speaker, 200),
+        sourceTsMs: t.source_ts_ms == null ? null : Math.max(0, Math.round(Number(t.source_ts_ms))), urgency: isTaskUrgency(t.urgency) ? t.urgency : null, urgencyReason: str(t.urgency_reason, 300) } }
     }
     if (type === 'time_entry') {
       // personal on the server (only its owner reads it, RLS), so every entry goes, a private meeting's title as its label too
@@ -217,16 +222,39 @@ export function createTeamSync(d: TeamSyncDeps) {
     return { status: t.assignmentStatus, by: t.creatorUserId !== t.assigneeUserId ? t.creatorUserId : null }
   }
 
+  /** a server that stores what a note is for: written only when the record says (an older server's silence changes nothing) */
+  const writeNoteKind = (id: string, w: WireMeeting) => {
+    if (!('noteKind' in w) || !isNoteKind(w.noteKind)) return
+    db.prepare('UPDATE meetings SET note_kind = ?, ideation_framework = ? WHERE id = ?')
+      .run(w.noteKind, w.noteKind === 'ideation' && isIdeationFramework(w.ideationFramework) ? w.ideationFramework : null, id)
+  }
+  /** the same for a task's steps, provenance and urgency: each only when its key is in the record, checked first */
+  const writeTaskStructure = (id: string, t: WireTask) => {
+    const sets: string[] = [], vals: Array<string | number | null> = []
+    const put = (key: keyof WireTask, col: string, value: string | number | null | undefined) => { if (key in t && value !== undefined) { sets.push(`${col} = ?`); vals.push(value) } }
+    const subtasks = cleanSubtasks(t.subtasks, randomUUID)
+    put('subtasks', 'subtasks_json', t.subtasks === null ? null : subtasks && (subtasks.length ? JSON.stringify(subtasks) : null))
+    const text = (v: unknown, max: number) => (v === null ? null : typeof v === 'string' ? (v.trim() ? v.trim().slice(0, max) : null) : undefined)
+    put('sourceQuote', 'source_quote', text(t.sourceQuote, 1000))
+    put('sourceSpeaker', 'source_speaker', text(t.sourceSpeaker, 200))
+    put('sourceTsMs', 'source_ts_ms', t.sourceTsMs === null ? null : typeof t.sourceTsMs === 'number' && Number.isFinite(t.sourceTsMs) && t.sourceTsMs >= 0 ? Math.round(t.sourceTsMs) : undefined)
+    put('urgency', 'urgency', t.urgency === null ? null : isTaskUrgency(t.urgency) ? t.urgency : undefined)
+    put('urgencyReason', 'urgency_reason', text(t.urgencyReason, 300))
+    if (sets.length) db.prepare(`UPDATE meeting_tasks SET ${sets.join(', ')} WHERE id = ?`).run(...vals, id)
+  }
+
   function writeMeeting(w: WireMeeting, local: Row | undefined): string {
     const attendees = JSON.stringify((w.attendees ?? []).map((a) => ({ name: a.name ?? a.email ?? '', email: a.email ?? null })))
     if (local) {
       // its visibility here is this Mac's to choose: a server record never makes a private meeting shared
       db.prepare('UPDATE meetings SET title = ?, ended_at = ?, attendees = ?, ical_uid = ?, recurrence_start_utc = ?, version = ?, server_owner_id = COALESCE(?, server_owner_id), updated_at = ? WHERE id = ?')
         .run(w.title, ms(w.endedAt), attendees, w.icalUid ?? null, w.recurrenceStartUtc ?? null, w.version, w.ownerUserId ?? null, now(), String(local.id))
+      writeNoteKind(String(local.id), w)
       return String(local.id)
     }
     db.prepare("INSERT INTO meetings (id, title, started_at, ended_at, attendees, state, kind, title_source, visibility, ical_uid, recurrence_start_utc, version, server_owner_id, updated_at) VALUES (?, ?, ?, ?, ?, 'done', 'meeting', 'user', ?, ?, ?, ?, ?, ?)")
       .run(w.id, w.title, ms(w.startedAt) ?? now(), ms(w.endedAt), attendees, w.visibility === 'shared' ? 'shared' : 'private', w.icalUid ?? null, w.recurrenceStartUtc ?? null, w.version, w.ownerUserId ?? null, now())
+    writeNoteKind(w.id, w)
     if (Array.isArray(w.transcript)) {
       const add = db.prepare('INSERT INTO segments (meeting_id, track, start_ms, end_ms, text, speaker) VALUES (?, ?, ?, ?, ?, ?)')
       for (const s of w.transcript as Row[]) if (s && typeof s.text === 'string') add.run(w.id, s.track === 'me' ? 'me' : 'them', Number(s.startMs) || 0, Number(s.endMs) || 0, s.text, typeof s.speaker === 'string' ? s.speaker : null)
@@ -283,6 +311,7 @@ export function createTeamSync(d: TeamSyncDeps) {
         VALUES (?, ?, ?, ?, ?, 'action', ?, 'manual', 0, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(t.id, meetingId, t.text, isEmail ? null : label, isEmail ? label : null, done, at, at, ms(t.dueAt), t.hasDueTime ? 1 : 0, PRIORITY_IN[t.priority ?? ''] ?? 0,
           t.estimatedMinutes, ms(t.scheduledStart), ms(t.scheduledEnd), t.scheduledTz, t.googleEventId, done ? at : null, t.version, a.status, a.by)
+      writeTaskStructure(t.id, t)
       return true
     }
     db.prepare(`UPDATE meeting_tasks SET meeting_id = COALESCE(?, meeting_id), text = ?, owner = ?, email = ?, done = ?, deleted = ?, updated_at = ?, due_at = ?, has_due_time = ?, priority = ?,
@@ -290,6 +319,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       version = ?, assignment_status = ?, assigned_by = ? WHERE id = ?`)
       .run(meetingId, t.text, isEmail ? null : label, isEmail ? label : null, done, gone, at, ms(t.dueAt), t.hasDueTime ? 1 : 0, PRIORITY_IN[t.priority ?? ''] ?? 0,
         t.estimatedMinutes, ms(t.scheduledStart), ms(t.scheduledEnd), t.scheduledTz, t.googleEventId, done, at, t.version, a.status, a.by, t.id)
+    writeTaskStructure(t.id, t)
     return true
   }
 

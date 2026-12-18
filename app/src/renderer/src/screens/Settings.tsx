@@ -1,3 +1,4 @@
+import { SidebarChoices } from '../components/SidebarChoices'
 import { TeamServerSettings } from '../components/TeamServerSettings'
 import { DictationSettings } from '../components/DictationSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
@@ -273,6 +274,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
               </span>
             </div>
           </LoadingContent></div>
+          <div className="settings-group"><SidebarChoices /></div>
         </>)}
         {page('appearance', () => <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
             <div className="settings-row">

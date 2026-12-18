@@ -30,6 +30,14 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
   const [entering, setEntering] = useState(false)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [detail, setDetail] = useState('')
+  const checking = status?.state === 'checking' || status?.state === 'downloading'
+  const check = async () => {
+    setPending(true); setDetail('')
+    try { await window.yogurt.updates.check() }
+    catch { setDetail(t('Could not check for updates. Try again.')) }
+    finally { setPending(false) }
+  }
   const restarting = useRef(false)
   const button = useRef<HTMLButtonElement>(null)
   const destination = useRef<'shortcuts' | 'settings' | 'trash' | null>(null)
@@ -71,14 +79,17 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
   }
   const restart = restartState(status, recording)
   const showRestart = restart !== 'hidden' || !!downloaded
-  const updateVersion = downloaded || status?.next
+  const updateVersion = status?.next || downloaded
   const install = async () => {
     if (restart !== 'ready' || restarting.current) return
-    restarting.current = true; setPending(true); setFailed(false)
+    setDetail(''); restarting.current = true; setPending(true); setFailed(false)
     try {
-      if (await window.yogurt.updates.restart()) setOpen(false)
+      if (status?.directDownloadUrl) {
+        const result = await window.yogurt.updates.installDirect()
+        if (!result.ok) setDetail(result.message || t('Update failed. Try again.'))
+      } else if (await window.yogurt.updates.restart()) setOpen(false)
       else setFailed(true)
-    } catch { setFailed(true) }
+    } catch { if (status?.directDownloadUrl) setDetail(t('Update failed. Try again.')); else setFailed(true) }
     finally { restarting.current = false; setPending(false) }
   }
   const finishTransition = (isOpen: boolean) => {
@@ -137,10 +148,14 @@ export function CornerMenu({ visible, section, recording, go, shortcuts }: { vis
                 </Menu.LinkItem>
               })}
               {showRestart && <Menu.Item closeOnClick={false} data-testid="update-restart" disabled={restart !== 'ready' || pending} onClick={() => void install()}>
-                <RotateCw size={15} aria-hidden="true" /><span>{updateVersion ? t('Restart to update · {version}', { version: updateVersion }) : t('Restart')}
+                <RotateCw size={15} aria-hidden="true" /><span>{pending ? t('Installing…') : updateVersion ? t('Update to v{version} & Restart', { version: updateVersion }) : t('Restart')}
                   {recording && <span className="corner-detail">{t('You can restart after recording')}</span>}</span>
                 {rowDot}
               </Menu.Item>}
+              {!showRestart && <Menu.Item closeOnClick={false} data-testid="update-check" disabled={pending || checking} onClick={() => void check()}>
+                <RotateCw size={15} /><span>{pending || checking ? t('Checking…') : status?.state === 'latest' ? t('Up to date') : t('Check for updates')}</span>
+              </Menu.Item>}
+              {(detail || status?.state === 'error') && <p className="corner-detail" role="alert">{detail || status?.errorMessage || t('Could not check for updates. Try again.')}</p>}
               {restart === 'ready' && failed && <p className="corner-detail" role="alert">{t("Yogurt couldn't restart. Try again.")}</p>}
             </Menu.Popup>
           </Menu.Positioner>

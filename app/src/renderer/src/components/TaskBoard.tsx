@@ -1,3 +1,4 @@
+import { UrgencyBadge } from './TaskDetails'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CalendarDays, Flag } from './Icons'
 import { TaskCheck } from './Tasks'
@@ -118,8 +119,9 @@ const BoardCard = memo(function BoardCard({ task, done, lifted, on }: { task: Me
 /** a card's date (red once overdue), time and meeting */
 export function CardMeta({ task }: { task: MeetingTask }) {
   const overdue = task.dueAt != null && !task.done && task.dueAt < new Date(new Date().toDateString()).getTime()
-  if (task.dueAt == null && !task.meetingTitle && !task.priority) return null
+  if (task.dueAt == null && !task.meetingTitle && !task.priority && !task.urgency) return null
   return <div className="task-card-meta">
+    <UrgencyBadge task={task} />
     {task.dueAt != null && <span className="task-card-date" data-overdue={overdue || undefined}><CalendarDays size={12} aria-hidden="true" />{dayLabel(task.dueAt)}{task.hasDueTime && ` ${timeOf(task.dueAt)}`}</span>}
     {!!task.priority && <span className="task-card-date"><Flag size={12} aria-hidden="true" className="buddy-priority-flag" data-priority={task.priority} /></span>}
     {task.meetingTitle && task.meetingKind !== 'day' && <span className="buddy-chip quiet"><span>{task.meetingTitle}</span></span>}

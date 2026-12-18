@@ -1,0 +1,17 @@
+import { t } from '../../../shared/i18n'
+import type { AgendaEvent, EventMeta } from '../../../shared/types'
+import { usePeek } from '../peek'
+
+export function EventDetails({ event }: { event: Partial<EventMeta> & Pick<AgendaEvent, 'attendees' | 'calendar'> }) {
+  const peek = usePeek()
+  const name = event.calendarName || event.calendar?.name
+  const url = event.joinUrl
+  return <div className="peek-meta event-details">
+    {name && <span className="buddy-chip quiet"><i className="cal-dot" style={{ background: event.calendarColor || event.calendar?.color || 'var(--muted)' }} />{name}</span>}
+    {event.attendees.filter(p => p.name.trim() || p.email).map((p, i) => p.email
+      ? <button key={i} type="button" className="buddy-chip quiet" title={p.email} data-testid="peek-person" onClick={() => peek({ kind: 'person', id: p.email! })}>{p.name || p.email}</button>
+      : <span key={i} className="buddy-chip quiet">{p.name}</span>)}
+    {event.location && event.location !== url && <span className="event-location">{event.location}</span>}
+    {url && /^https?:\/\//i.test(url) && <a className="workspace-button primary" href={url} target="_blank" rel="noopener noreferrer">{t('Join meeting')}</a>}
+  </div>
+}

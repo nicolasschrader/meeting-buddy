@@ -1,3 +1,4 @@
+import { IdeationControls } from '../components/Ideation'
 import { RecordingLeaseBanner, MeetingVisibility } from '../components/RecordingLeaseBanner'
 import { PreCallStatus, PreparedRecording, usePreCall } from '../components/PreparedRecording'
 import { NoteCover } from '../components/NoteCover'
@@ -517,6 +518,9 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               </div>
             )}
 
+          {!isNote && !trashed && <IdeationControls id={id} active={m.noteKind === 'ideation'} framework={m.ideationFramework ?? undefined}
+            summary={primary === 'notes' && shown === 'enhanced' ? notes.enhanced ?? undefined : undefined}
+            disabled={recording || summarizing || transcribing} save={saveAll} show={() => pickTab('notes', 'enhanced')} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
             <div role="tablist" aria-label={t('Meeting view')} className="contents">
             {!isNote && <button ref={transcriptButton} id="note-transcript-tab" data-testid="note-transcript-toggle" role="tab" aria-selected={primary === 'transcript'} aria-controls="note-transcript-panel"
@@ -537,7 +541,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             </div>
             {hasEnhanced && summaryPending && <span id="note-summary-phase" hidden>{finishingTranscript ? t('Transcribing…') : notes.status === 'waiting' ? t('Preparing…') : t('Writing the summary')}</span>}
             {primary === 'transcript' && <div ref={setTranscriptToolbar} className="note-primary-tools" />}
-            {primary === 'notes' && shown === 'enhanced' && hasEnhanced && !trashed && <div className="note-summary-tools"><SummaryTemplatePicker meetingId={id} hasSummary={hasSummary} onRewrite={generation && !generation.reason ? requestRewrite : undefined} /></div>}
+            {primary === 'notes' && shown === 'enhanced' && hasEnhanced && !trashed && m.noteKind !== 'ideation' && <div className="note-summary-tools" ><SummaryTemplatePicker meetingId={id} hasSummary={hasSummary} onRewrite={generation && !generation.reason ? requestRewrite : undefined} /></div>}
             <span data-testid="note-tab-indicator" className="note-tab-indicator" aria-hidden="true" />
           </div>
         </header>

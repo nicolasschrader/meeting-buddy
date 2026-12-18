@@ -1,10 +1,13 @@
+import { TaskActionMenu } from './TaskActionMenu'
+import { TaskDetails, UrgencyBadge } from './TaskDetails'
+import { EventDetails } from './EventDetails'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { NoteCover } from './NoteCover'
 import { Editor } from './Editor'
 import { Link, LineCalendar, LineClose, LineContacts, LineNotes, LineOpenExternal, LineTasks, MeetingFile, Mic } from './Icons'
 import { InlineError } from './InlineError'
 import { LinkedFrom } from './LinkedFrom'
-import { TaskRow, useTaskToggle } from './Tasks'
+import { TaskCheck, TaskRow, useTaskToggle } from './Tasks'
 import { toasts } from './TrashToast'
 import { useTaskList } from '../buddyData'
 import { dayLabel, noteDateLabel } from '../dates'
@@ -65,7 +68,7 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
     <h2 id="peek-title" ref={heading} tabIndex={-1} className="peek-title" data-testid="peek-title">{title}</h2>
     <div className="peek-scroll" tabIndex={-1}>
       {target.kind === 'person' ? <PersonPeek email={target.id} setTitle={setTitle} go={go} />
-        : target.kind === 'task' ? <TaskPeek id={target.id} setTitle={setTitle} setOpenRoute={setOpenRoute} go={go} />
+        : target.kind === 'task' ? <TaskPeek id={target.id} setTitle={setTitle} setOpenRoute={setOpenRoute} go={route => { close(); go(route) }} />
         : target.kind === 'event' ? <EventPeek event={target.event} setTitle={setTitle} go={go} close={close} />
         : <MeetingPeek id={target.id} setTitle={setTitle} go={go} />}
     </div>
@@ -74,7 +77,12 @@ export function Peek({ target, go, close }: { target: PeekTarget; go: (route: st
 
 /** A calendar event: when, which calendar, who; Record while it is still today, else Prepare (or Open, once it has notes) */
 export function EventPeek({ event, setTitle, go, close }: { event: AgendaEvent; setTitle: (s: string) => void; go: (route: string) => void; close: () => void }) {
-  const peek = usePeek()
+  const day = new Date(event.start)
+  const key = [day.getFullYear(), String(day.getMonth()+1).padStart(2,'0'), String(day.getDate()).padStart(2,'0')].join('-')
+  const brief = useRead(() => window.yogurt.tasks.todayBrief(key), key).value
+  const past = brief?.pastByAttendee[event.id] ?? []
+  const related = brief?.openTasks.filter(task => task.meetingId && (task.meetingId === event.note?.id || past.some(p => p.meetingId === task.meetingId))) ?? []
+  const toggles = useTaskToggle()
   const [busy, setBusy] = useState(false)
   useEffect(() => setTitle(event.title || t('Meeting')), [event.title])
   const now = Date.now()
@@ -96,17 +104,20 @@ export function EventPeek({ event, setTitle, go, close }: { event: AgendaEvent; 
   return <>
     <div className="peek-meta">
       <span className="buddy-chip quiet" data-testid="peek-event-time">{dayLabel(event.start, { weekday: true })} · {eventTimeRange(event.start, event.end)}</span>
-      {event.calendar && <span className="buddy-chip quiet"><i className="cal-dot" style={{ background: event.calendar.color ?? 'var(--muted)' }} aria-hidden="true" />{event.calendar.name}</span>}
-      {event.attendees.filter(p => p.name.trim() || p.email).map((p, i) => p.email
-        ? <button key={i} type="button" className="buddy-chip quiet" data-testid="peek-person" onClick={() => peek({ kind: 'person', id: p.email! })}>{p.name || p.email}</button>
-        : <span key={i} className="buddy-chip quiet">{p.name}</span>)}
     </div>
+    <EventDetails event={event} />
     <div className="peek-event-actions">
       {note ? <button type="button" className="workspace-button primary" data-testid="peek-event-open" onClick={() => { close(); go(`/note/${note.id}`) }}>{t('Open')}</button> : <>
         {recordable && <button type="button" className="workspace-button primary" data-testid="peek-event-record" disabled={busy} onClick={() => void run('record')}><Mic size={14} aria-hidden="true" />{t('Record')}</button>}
         <button type="button" className={`workspace-button ${recordable ? '' : 'primary'}`} data-testid="peek-event-prepare" disabled={busy} onClick={() => void run('prepare')}>{event.note ? t('Open') : t('Prepare note')}</button>
       </>}
     </div>
+    {past.length > 0 && <section><h3 className="linked-from-head">{t('Earlier with these people')}</h3>
+      {past.map(p => <button key={p.meetingId} className="linked-from-row" onClick={() => { close(); go(`/note/${p.meetingId}`) }}>
+        <MeetingFile size={15} aria-hidden="true" /><span className="linked-from-title">{p.title || t('Meeting')}</span><time>{noteDateLabel(p.startedAt)}</time>
+      </button>)}</section>}
+    {related.length > 0 && <section><h3 className="linked-from-head">{t('Still open with them')}</h3>
+      <ul className="rail-tasks">{related.map(task => <TaskRow key={task.id} task={task} done={toggles.doneOf(task)} go={go} onToggle={toggles.toggle} />)}</ul></section>}
   </>
 }
 
@@ -143,7 +154,7 @@ function MeetingPeek({ id, setTitle, go }: { id: string; setTitle: (s: string) =
   </>
 }
 
-function TaskPeek({ id, setTitle, setOpenRoute, go }: { id: string; setTitle: (s: string) => void; setOpenRoute: (r: string | undefined) => void; go: (route: string) => void }) {
+export function TaskPeek({ id, setTitle, setOpenRoute, go }: { id: string; setTitle: (s: string) => void; setOpenRoute: (r: string | undefined) => void; go: (route: string) => void }) {
   const list = useTaskList()
   const task = list.tasks?.find(x => x.id === id)
   useEffect(() => { setTitle(task?.text ?? ''); setOpenRoute(task?.meetingId ? `/note/${task.meetingId}` : '/timeline') }, [task?.text, task?.meetingId])
@@ -151,7 +162,14 @@ function TaskPeek({ id, setTitle, setOpenRoute, go }: { id: string; setTitle: (s
   if (!list.tasks) return <div aria-hidden="true"><div className="buddy-skeleton" /></div>
   if (!task) return <Missing />
   return <>
-    <ul className="rail-tasks"><TaskRow task={task} done={list.isDone(task)} go={go} onToggle={list.toggle} /></ul>
+    <div className="flex items-center gap-2">
+      <TaskCheck checked={list.isDone(task)} priority={task.priority ?? 0} onChange={done => list.toggle(task, done)}
+        label={list.isDone(task) ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
+      <span className="text-sm">{list.isDone(task) ? t('Done') : t('Open')}</span>
+      <UrgencyBadge task={task} />
+      <div className="ms-auto"><TaskActionMenu task={task} go={go} /></div>
+    </div>
+    <TaskDetails key={id} task={task} go={go} />
     {task.body?.trim() && <Editor key={id} testId="peek-task-body" label={t('Description')} markdown={task.body} editable={false} className="peek-prose" />}
   </>
 }

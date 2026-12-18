@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process'
 import type { EmailDraft, MeetingTask, ReminderResult, TaskKind, TaskScheduleResult, TimelineKind, TodayBrief, WebhookDelivery } from '../shared/types'
 import { eventIds } from '../shared/calendarIdentity'
-import type { CalEvent } from './calendar'
+import { eventMeta, type CalEvent } from './calendar'
 import type { Meeting, Person, Store } from './store'
 import { splitAnchor, stripAnchors } from '../shared/markdown'
 import { plainMentions } from '../shared/links'
 import { dateParsers } from '../shared/searchQuery'
+import { isTaskUrgency, type TaskUrgency } from '../shared/structuredTask'
 
 /**
  * Tasks and the timeline, read out of a summary's Markdown, and what can be done with a task: an Apple Reminder,
@@ -15,7 +16,13 @@ import { dateParsers } from '../shared/searchQuery'
 /** checkbox: it came from a "- [ ]" line, whose box is the truth about done (ticked or unticked in the editor) */
 export type ExtractedTask = { text: string; owner: string | null; email: string | null; dueDate: string | null; kind: TaskKind; done: boolean; checkbox?: true
   /** the line's hidden id (shared/markdown.ts), and its index in the Markdown */
-  anchor?: string; line?: number }
+  anchor?: string; line?: number
+  /** a Next steps bullet's own sub-bullets: its steps */
+  subtasks?: string[]
+  /** [quote: "…"]: the transcript's words it came from; [speaker: …] who said them, when the summary says */
+  sourceQuote?: string; sourceSpeaker?: string
+  /** [urgency: do_first|schedule|delegate|backlog] and [why: …] */
+  urgency?: TaskUrgency; urgencyReason?: string }
 export type ExtractedTimeline = { label: string; detail: string | null; kind: TimelineKind; atText: string | null }
 
 /** "Next steps" in the languages summaries are written in, and the usual other names for it */
@@ -55,12 +62,73 @@ export function parseTask(raw: string, done = false): ExtractedTask | undefined 
     return ''
   })
   body = body.replace(/\s*\\?\[([^\]\\\s]+@[^\]\\\s]+)\\?\]/g, (_m, v: string) => { email = v; return '' })
+  // structured tasks: provenance and urgency, out before the due date (it is read from the end of the line)
+  const meta: Pick<ExtractedTask, 'sourceQuote' | 'sourceSpeaker' | 'urgency' | 'urgencyReason'> = {}
+  body = body.replace(TASK_TAG, (_m, key: string, value: string) => {
+    const v = plainInline(value)
+    const k = key.toLowerCase()
+    if (k === 'quote' || k === 'source') { const q = unquote(v).slice(0, 1000); if (q) meta.sourceQuote = q }
+    else if (k === 'speaker' || k === 'said by') { if (v) meta.sourceSpeaker = v.slice(0, 200) }
+    else if (k === 'urgency') { const u = v.toLowerCase().replace(/[\s-]+/g, '_'); if (isTaskUrgency(u)) meta.urgency = u }
+    else if (v) meta.urgencyReason = v.slice(0, 300)
+    return ''
+  })
   let text = plainInline(body)
   const due = /,?\s+\b(?:by|until|before|due|bis(?: zum| spätestens)?|avant|antes de|entro)\s+([^,;]{2,40}?)\.?$/i.exec(text)
   if (due) { dueDate = due[1].trim(); text = text.slice(0, due.index).trim() }
   text = text.replace(/[.;]\s*$/, '').trim()
   if (!text) return undefined
-  return { text, owner, email, dueDate, kind: taskKind(text), done }
+  return { text, owner, email, dueDate, kind: taskKind(text), done, ...meta }
+}
+
+/** a structured task's tags ([quote: …], [urgency: …], [why: …] and their other names), escaped by the editor or not */
+const TASK_TAG = /\s*\\?\[(quote|source|speaker|said by|urgency|why|reason)\s*:\s*((?:\\[^\]]|[^\]\\])+)\\?\]/gi
+
+/**
+ * The summary as it is saved and shown: Next steps bullets without the structured tags, once read into their tasks
+ * (store.ts setNotes). Lines stay where they were, so task anchors still find theirs.
+ */
+export function withoutTaskTags(md: string): string {
+  let tasks = false
+  return md.split('\n').map((line) => {
+    const h = HEADING.exec(line)
+    if (h) { tasks = NEXT_STEPS.test(plainInline(h[1]).replace(/[:：]\s*$/, '').trim()); return line }
+    return tasks && ITEM.exec(line) ? line.replace(TASK_TAG, '') : line
+  }).join('\n')
+}
+
+/** a quote without the quote marks the model put around it */
+const unquote = (s: string) => s.trim().replace(/^["'“”‘’«»„]+|["'“”‘’«»„]+$/g, '').trim()
+
+/** one transcript line, as quotes are looked for in it: who said it (as the summary's transcript named them) and when */
+export type QuoteLine = { who: string; text: string; startMs: number }
+const quoteWords = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean)
+
+/**
+ * Where in the transcript a task's quote was said: where its words run in order (across lines too; the line it starts
+ * in), else the line holding most of them (at least 60%, of three words or more). Worked out here, never by the model:
+ * the transcript it reads has no times. undefined: not found.
+ */
+export function locateQuote(quote: string, lines: QuoteLine[]): { speaker: string; startMs: number } | undefined {
+  const want = quoteWords(quote)
+  if (!want.length || !lines.length) return undefined
+  const words = lines.map((l) => quoteWords(l.text))
+  // every word of the transcript with the line it is in: the quote, word for word, may run across lines
+  const flat = words.flatMap((ws, i) => ws.map((w) => ({ w, i })))
+  for (let k = 0; k + want.length <= flat.length; k++) {
+    if (want.every((w, j) => flat[k + j].w === w)) return { speaker: lines[flat[k].i].who, startMs: lines[flat[k].i].startMs }
+  }
+  // else the one line holding most of its words (a quote copied not quite word for word)
+  let best: { score: number; line: QuoteLine } | undefined
+  words.forEach((have, i) => {
+    const bag = new Map<string, number>()
+    for (const w of have) bag.set(w, (bag.get(w) ?? 0) + 1)
+    let hit = 0
+    for (const w of want) { const n = bag.get(w) ?? 0; if (n) { hit++; bag.set(w, n - 1) } }
+    const score = hit / want.length
+    if (!best || score > best.score) best = { score, line: lines[i] }
+  })
+  return best && best.score >= 0.6 && want.length >= 3 ? { speaker: best.line.who, startMs: best.line.startMs } : undefined
 }
 
 const DATEISH = /\d|\b(today|tomorrow|yesterday|week|month|quarter|q[1-4]|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|heute|morgen|woche|monat|ende|end|eod|eow|next|nächste)/i
@@ -88,20 +156,36 @@ export function parseTimeline(raw: string): ExtractedTimeline | undefined {
 export function extractSummaryItems(md: string, o: { /** each task's line index too */ lines?: boolean } = {}): { tasks: ExtractedTask[]; timeline: ExtractedTimeline[] } {
   const tasks: ExtractedTask[] = [], timeline: ExtractedTimeline[] = []
   let section: 'tasks' | 'timeline' | null = null
+  /** the Next steps task the sub-bullets below belong to */
+  let parent: ExtractedTask | undefined
   for (const [index, line] of (md ?? '').replace(/\r\n?/g, '\n').split('\n').entries()) {
     const h = HEADING.exec(line)
     if (h) {
       const name = plainInline(h[1]).replace(/[:：]\s*$/, '').trim()
       section = NEXT_STEPS.test(name) ? 'tasks' : TIMELINE.test(name) ? 'timeline' : null
+      parent = undefined
       continue
     }
     const item = ITEM.exec(line)
-    if (!item || item[1].replace(/\t/g, '  ').length > 1) continue
+    if (!item) { if (line.trim()) parent = undefined; continue }
+    if (item[1].replace(/\t/g, '  ').length > 1) {
+      // a Next steps bullet's sub-bullets are its steps ("- [ ] step" or "- step")
+      if (parent) {
+        const step = plainInline(stripAnchors(splitAnchor(item[2]).text).replace(CHECKBOX, ''))
+        if (step) (parent.subtasks ??= []).push(step.slice(0, 500))
+      }
+      continue
+    }
+    parent = undefined
     const { text: body, anchor } = splitAnchor(item[2])
     const where = { ...(o.lines ? { line: index } : {}), ...(anchor ? { anchor } : {}) }
     const box = CHECKBOX.exec(body)
-    if (box) { const t = parseTask(body.slice(box[0].length), box[1] !== ' '); if (t) tasks.push({ ...t, checkbox: true, ...where }); continue }
-    if (section === 'tasks') { const t = parseTask(body); if (t) tasks.push({ ...t, ...where }) }
+    if (box) {
+      const t = parseTask(body.slice(box[0].length), box[1] !== ' ')
+      if (t) { const task: ExtractedTask = { ...t, checkbox: true, ...where }; tasks.push(task); if (section === 'tasks') parent = task }
+      continue
+    }
+    if (section === 'tasks') { const t = parseTask(body); if (t) { parent = { ...t, ...where }; tasks.push(parent) } }
     else if (section === 'timeline') { const e = parseTimeline(item[2]); if (e) timeline.push(e) }
   }
   return { tasks, timeline }
@@ -331,7 +415,7 @@ export function todayBrief(store: BriefStore, events: CalEvent[], at: number, ow
   }
   return {
     date: new Date(start).toISOString(),
-    events: dayEvents.map((e) => ({ id: e.id, title: e.title, start: e.start, end: e.end, url: e.url, attendees: e.attendees, noteId: eventIds(e).map((id) => store.meetingForEvent(id)).find(Boolean)?.id ?? null })),
+    events: dayEvents.map((e) => ({ id: e.id, title: e.title, start: e.start, end: e.end, url: e.url, ...eventMeta(e), noteId: eventIds(e).map((id) => store.meetingForEvent(id)).find(Boolean)?.id ?? null })),
     meetings: store.meetingsBetween(start, end).map((m) => ({ id: m.id, title: m.title, startedAt: m.startedAt, endedAt: m.endedAt, state: m.state, attendees: m.attendees })),
     openTasks: store.tasks({ done: false }),
     dueTasks: store.dueTasks(start, end),

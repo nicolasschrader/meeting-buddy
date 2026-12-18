@@ -1,3 +1,5 @@
+import { EventDetails } from '../components/EventDetails'
+import { CalendarPicker } from '../components/calendar/CalendarPicker'
 import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion as m } from 'motion/react'
@@ -7,7 +9,7 @@ import { FolderGlyph } from '../components/FolderAppearance'
 import { InlineError } from '../components/InlineError'
 import { RolloverCard } from '../components/RolloverCard'
 import { DayNote } from '../components/DayNote'
-import { QuickAddTask, Segmented, TaskCheck, TaskRow, thumbSpring, useTaskToggle } from '../components/Tasks'
+import { QuickAddTask, TaskRow, thumbSpring, useTaskToggle } from '../components/Tasks'
 import { toasts } from '../components/TrashToast'
 import { itemsOf, type DayItem } from '../buddyData'
 import { timeOf, noteDateLabel, useDay } from '../dates'
@@ -15,7 +17,6 @@ import { tx } from '../i18n'
 import { motion as tokens, useReducedMotion } from '../motion'
 import { language, t } from '../../../shared/i18n'
 import { initials } from '../../../shared/people'
-import type { CommunicationFramework } from '../../../shared/templates'
 import type { Folder, MeetingTask, OtterStatus, TodayBrief } from '../../../shared/types'
 
 const DAY = 86_400_000
@@ -36,17 +37,6 @@ function weekStart(d: Date): Date {
 type Item = DayItem
 /** the strip shows two weeks at a time */
 const STRIP_DAYS = 14
-
-/** What was ticked in a meeting's brief, kept on this computer so it is still there after a look at the note. */
-type BriefChoice = { framework?: string; done: string[] }
-const briefKey = (item: Item) => `buddy.brief.${item.key}.${ymd(new Date(item.start))}`
-function readChoice(item: Item): BriefChoice {
-  try {
-    const saved = JSON.parse(localStorage.getItem(briefKey(item)) ?? 'null') as BriefChoice | null
-    if (saved && Array.isArray(saved.done)) return { framework: typeof saved.framework === 'string' ? saved.framework : undefined, done: saved.done.filter(x => typeof x === 'string') }
-  } catch { /* a fresh brief */ }
-  return { done: [] }
-}
 
 /** Today: the day at a glance, its meetings with a brief for each and the tasks due, then the day's own note. */
 export function Today({ go }: { go: (route: string) => void }) {
@@ -106,10 +96,8 @@ export function Today({ go }: { go: (route: string) => void }) {
 
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer) }, [])
-  const [frameworks, setFrameworks] = useState<CommunicationFramework[]>([])
   const [otter, setOtter] = useState<OtterStatus>()
   useEffect(() => {
-    void window.yogurt.templates.frameworks().then(setFrameworks, () => {})
     void window.yogurt.otter.status().then(setOtter, () => {})
   }, [])
   const [recordingId, setRecordingId] = useState<string | null>(null)
@@ -189,6 +177,7 @@ export function Today({ go }: { go: (route: string) => void }) {
           <p className="buddy-head-sub">{fullDate}</p>
         </div>
         <div className="buddy-head-actions">
+          {window.yogurt.capabilities.calendar && <CalendarPicker />}
           <button type="button" className="ghost-btn workspace-icon" aria-label={t('Previous day')} title={t('Previous day')} onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={15} className="rtl:-scale-x-100" /></button>
           <button type="button" data-testid="today-jump" className="workspace-button" disabled={isToday} onClick={jump}>{t('Today')}</button>
           <button type="button" className="ghost-btn workspace-icon" aria-label={t('Next day')} title={t('Next day')} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
@@ -263,7 +252,7 @@ export function Today({ go }: { go: (route: string) => void }) {
                   <AnimatePresence initial={false}>
                     {shown && brief && <m.div key="brief" id={`brief-${item.key}`} className="buddy-brief-clip" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: reduced ? 0 : tokens.surface / 1000, ease: tokens.out }}>
-                      <Brief item={item} upcoming={!!item.eventId && !past} brief={brief} frameworks={frameworks} otter={otter} go={go} isDone={isDone} toggle={toggle} />
+                      <Brief item={item} upcoming={!!item.eventId && !past} brief={brief} otter={otter} go={go} isDone={isDone} toggle={toggle} />
                     </m.div>}
                   </AnimatePresence>
                 </li>
@@ -289,15 +278,12 @@ export function Today({ go }: { go: (route: string) => void }) {
 }
 
 /** Before the meeting: who was met before and what came of it, what is still open with them, and a checklist to go in prepared. */
-function Brief({ item, upcoming, brief, frameworks, otter, go, isDone, toggle }: {
-  item: Item; /** on the calendar and not over yet */ upcoming: boolean; brief: TodayBrief; frameworks: CommunicationFramework[]; otter?: OtterStatus
+function Brief({ item, upcoming, brief, otter, go, isDone, toggle }: {
+  item: Item; /** on the calendar and not over yet */ upcoming: boolean; brief: TodayBrief; otter?: OtterStatus
   go: (route: string) => void; isDone: (task: MeetingTask) => boolean; toggle: (task: MeetingTask, done: boolean) => void
 }) {
   const past = item.eventId ? brief.pastByAttendee[item.eventId] ?? [] : []
   const related = brief.openTasks.filter(task => task.meetingId && (task.meetingId === item.noteId || past.some(p => p.meetingId === task.meetingId)))
-  const [choice, setChoice] = useState(() => readChoice(item))
-  const save = (next: BriefChoice) => { setChoice(next); try { localStorage.setItem(briefKey(item), JSON.stringify(next)) } catch { /* kept for this visit only */ } }
-  const framework = frameworks.find(f => f.id === choice.framework) ?? frameworks[0]
   return <div className="buddy-brief" data-testid="today-brief">
     <div className="buddy-brief-head">
       <h3>{upcoming ? t('Before this meeting') : t('Meeting brief')}</h3>
@@ -307,39 +293,20 @@ function Brief({ item, upcoming, brief, frameworks, otter, go, isDone, toggle }:
       </span>}
     </div>
 
-    {item.eventId && <div className="buddy-brief-block">
+    <EventDetails event={brief.events.find(e => e.id === item.eventId) ?? item} />
+    {past.length > 0 && <div className="buddy-brief-block">
       <h3>{t('Earlier with these people')}</h3>
-      {past.length ? <div className="buddy-past">
+      <div className="buddy-past">
         {past.map(p => <button key={p.meetingId} type="button" data-testid="today-past-meeting" onClick={() => go(`/note/${p.meetingId}`)}>
           <strong>{p.title || t('Meeting')}</strong><time>{noteDateLabel(p.startedAt)}</time>
           {(p.preview || p.sharedWith.length > 0) && <p>{p.sharedWith.length > 0 && <>{t('With {people}', { people: p.sharedWith.join(', ') })}{p.preview && ' · '}</>}{p.preview}</p>}
         </button>)}
-      </div> : <p className="buddy-brief-note">{t('No earlier meetings with these people yet.')}</p>}
+      </div>
     </div>}
 
-    <div className="buddy-brief-block">
+    {related.length > 0 && <div className="buddy-brief-block">
       <h3>{item.eventId ? t('Still open with them') : t('Open tasks from this meeting')}</h3>
-      {related.length ? <ul className="buddy-list">{related.map(task => <TaskRow key={task.id} task={task} done={isDone(task)} go={go} onToggle={toggle} />)}</ul>
-        : <p className="buddy-brief-note">{item.eventId ? t('No open tasks from those meetings.') : t('No open tasks from this meeting.')}</p>}
-    </div>
-
-    {framework && <div className="buddy-brief-block">
-      <h3>{t('Communication framework')}</h3>
-      <Segmented bare label={t('Communication framework')} layoutId={`framework-${item.key}`} value={framework.id} onChange={id => save({ ...choice, framework: id })}
-        options={frameworks.map(f => ({ value: f.id, label: f.name, title: f.tagline }))} />
-      <p className="buddy-brief-note">{framework.tagline}</p>
-      <div className="buddy-framework-sections" data-testid="today-framework">
-        {framework.sections.map((section, s) => <div key={section.title}>
-          <h4>{section.title}</h4>
-          {section.prompts.map((prompt, p) => {
-            const id = `${framework.id}/${s}/${p}`, done = choice.done.includes(id)
-            return <div key={id} className="buddy-prompt" data-done={done}>
-              <TaskCheck checked={done} label={prompt} onChange={next => save({ ...choice, framework: framework.id, done: next ? [...choice.done, id] : choice.done.filter(x => x !== id) })} />
-              <span>{prompt}</span>
-            </div>
-          })}
-        </div>)}
-      </div>
+      <ul className="buddy-list">{related.map(task => <TaskRow key={task.id} task={task} done={isDone(task)} go={go} onToggle={toggle} />)}</ul>
     </div>}
   </div>
 }

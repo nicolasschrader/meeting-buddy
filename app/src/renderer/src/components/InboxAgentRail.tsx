@@ -1,3 +1,6 @@
+import { EventCard } from './calendar/CalendarItems'
+import { useCalendarRange } from '../calendarData'
+import { useDay, dayLabel } from '../dates'
 import { useTeam } from '../team'
 import { useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
@@ -37,7 +40,7 @@ export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailVi
   if (team?.connected && view === 'inbox') {
     tasks?.sort((a, b) => Number(b.assignmentStatus === 'proposed') - Number(a.assignmentStatus === 'proposed'))
   }
-  const count = view === 'ai' ? undefined : view === 'inbox' ? inbox.openCount : tasks?.filter(task => !inbox.isDone(task)).length
+  const count = view === 'ai' || view === 'upcoming' || view === 'today' ? undefined : view === 'inbox' ? inbox.openCount : tasks?.filter(task => !inbox.isDone(task)).length
   return <section className="rail-section rail-inbox" data-testid="inbox-rail" data-view={view} aria-labelledby="rail-inbox-title">
     <Menu.Root modal={false}>
       <header className="rail-head">
@@ -70,6 +73,7 @@ export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailVi
     {/* a task added here has no date, so only the Inbox would show it */}
     {view === 'inbox' && <QuickAddTask compact placeholder={t('New task')} />}
     <div className="rail-scroll" tabIndex={-1}>
+      {(view === 'today' || view === 'upcoming') && window.yogurt.capabilities.calendar && <RailEvents upcoming={view === 'upcoming'} />}
       {inbox.failed && !inbox.tasks ? <InlineError testId="rail-read-error" retry={inbox.reload} />
         : !tasks ? <div aria-hidden="true"><div className="buddy-skeleton" /><div className="buddy-skeleton" /></div>
         : !tasks.length ? view === 'inbox' ? <p className="rail-empty" data-testid="rail-no-tasks"><strong>{t('Inbox zero')}</strong>{t('Next steps from your summaries land here.')}</p>
@@ -78,4 +82,21 @@ export function InboxRail({ go, route, view, pick }: ReturnType<typeof useRailVi
     </div>
     </>}
   </section>
+}
+
+function RailEvents({ upcoming }: { upcoming: boolean }) {
+  const start = new Date(useDay())
+  const end = new Date(start)
+  end.setDate(start.getDate() + (upcoming ? 7 : 1))
+  const cal = useCalendarRange(+start, +end)
+  if (cal.failed) return <InlineError testId="rail-calendar-error" retry={cal.reload} />
+  if (!cal.fresh) return <div className="buddy-skeleton" />
+  const events = cal.events?.filter(e => !upcoming || e.end > Date.now()) ?? []
+  return events.length ? <div className="rail-events">
+    {events.map((event, i) => <div key={event.id + event.start}>
+      {(!i || dayLabel(events[i-1].start) !== dayLabel(event.start)) && <h3 className="linked-from-head">{dayLabel(event.start)}</h3>}
+      <EventCard event={event} />
+    </div>)}
+    <h3 className="linked-from-head">{t('Tasks')}</h3>
+  </div> : null
 }

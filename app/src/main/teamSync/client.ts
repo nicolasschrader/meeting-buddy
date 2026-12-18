@@ -93,11 +93,15 @@ export type MutationResult =
 export type SyncChange = { seq: number; entity: string; id: string; deleted: boolean; data: unknown }
 export type PullPage = { epoch: string; cursor: number; serverTime: string; changes: SyncChange[]; more: boolean }
 export type WireMeeting = { id: string; ownerUserId: string; folderId: string | null; visibility: 'private' | 'shared'; icalUid: string | null; recurrenceStartUtc: string | null
-  title: string; startedAt: string | null; endedAt: string | null; attendees: Array<{ email?: string | null; name?: string | null }>; transcript: unknown; version: number; deletedAt: string | null }
+  title: string; startedAt: string | null; endedAt: string | null; attendees: Array<{ email?: string | null; name?: string | null }>; transcript: unknown; version: number; deletedAt: string | null
+  /** present only from a server that stores them: an absent key leaves the local value as it is */
+  noteKind?: unknown; ideationFramework?: unknown }
 export type WireNote = { id: string; meetingId: string; userId: string; kind: 'mine' | 'summary' | 'conflict'; markdown: string; version: number }
 export type WireTask = { id: string; meetingId: string | null; creatorUserId: string; assigneeUserId: string | null; assignmentStatus: 'accepted' | 'proposed' | 'declined'
   text: string; ownerLabel: string | null; dueAt: string | null; hasDueTime: boolean; priority: string | null; estimatedMinutes: number | null; scheduledStart: string | null
-  scheduledEnd: string | null; scheduledTz: string | null; googleEventId: string | null; done: boolean; version: number; deletedAt: string | null }
+  scheduledEnd: string | null; scheduledTz: string | null; googleEventId: string | null; done: boolean; version: number; deletedAt: string | null
+  /** structured tasks, present only from a server that stores them: an absent key leaves the local value as it is */
+  subtasks?: unknown; sourceQuote?: unknown; sourceSpeaker?: unknown; sourceTsMs?: unknown; urgency?: unknown; urgencyReason?: unknown }
 export type WireTimeEntry = { id: string; userId: string; taskId: string | null; meetingId: string | null; workspaceId: string | null; label: string; startedAt: string
   endedAt: string | null; source: 'timer' | 'meeting'; note: string | null; updatedAt: string; deletedAt: string | null }
 export type WireFolder = { id: string; name: string; icon: string | null; color: string | null; isShared: boolean; audioSyncEnabled: boolean; audioRetentionDays: number; deletedAt: string | null }

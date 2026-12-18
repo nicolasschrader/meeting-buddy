@@ -7,6 +7,7 @@ import type { UpdateStatus } from '../src/shared/types'
 
 vi.mock('react', async original => ({ ...await original<typeof import('react')>(), useState: vi.fn(), useRef: vi.fn(), useEffect: vi.fn() }))
 const ready: UpdateStatus = { version: '0.3.9', next: '0.3.10', state: 'ready', available: true, on: true }
+const check = vi.fn(), installDirect = vi.fn()
 const off = vi.fn(), restart = vi.fn(), go = vi.fn(), shortcuts = vi.fn()
 let notify: (s: UpdateStatus) => void, initial: (s: UpdateStatus) => void
 let values: unknown[], cursor: number, tree: ReactNode
@@ -38,7 +39,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
   vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), yogurt: { updates: {
     status: () => new Promise<UpdateStatus>(resolve => { initial = resolve }),
-    onStatus: (fn: typeof notify) => { notify = fn; return off }, restart,
+    onStatus: (fn: typeof notify) => { notify = fn; return off }, restart, check, installDirect,
   } } })
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -49,7 +50,7 @@ it('uses the approved seven rows and appends the downloaded version nearest the 
   const items = nodes(tree).filter(n => n.type === Menu.Item || n.type === Menu.LinkItem)
   expect(items.slice(0,-1).map(n => n.props.label)).toEqual(["What's new",'Star us on GitHub','Join Discord','Keyboard shortcuts','Send feedback','Settings','Trash'])
   expect(items.at(-1)?.props['data-testid']).toBe('update-restart')
-  expect(JSON.stringify(tree)).toContain('Restart to update · 0.3.10')
+  expect(JSON.stringify(tree)).toContain('Update to v0.3.10 & Restart')
   const links = items.filter(n => n.type === Menu.LinkItem)
   for (const link of links) {
     const trailing = Children.toArray(link.props.children).slice(2) // after the leading icon and label
@@ -197,4 +198,21 @@ it('enables pointer highlighting on movement or entry completion', () => {
     expect(props('corner-menu')!['data-suppress-hover']).toBeUndefined()
     root().onOpenChange(false); render()
   }
+})
+
+it('checks on demand and installs an idle direct update with retry feedback', async () => {
+  mount()
+  notify({ ...ready, state: 'idle', next: undefined }); render()
+  props('update-check')!.onClick()
+  expect(check).toHaveBeenCalledOnce()
+  await Promise.resolve()
+  notify({ ...ready, state: 'idle', directDownloadUrl: 'https://example.org/release.dmg' }); render()
+  expect(props('corner-notice-dot')).toBeDefined()
+  installDirect.mockResolvedValueOnce({ ok: false, error: 'failed', message: 'Download interrupted' })
+  props('update-restart')!.onClick()
+  expect(installDirect).toHaveBeenCalledOnce()
+  expect(restart).not.toHaveBeenCalled()
+  await Promise.resolve(); render()
+  expect(JSON.stringify(tree)).toContain('Download interrupted')
+  expect(props('update-restart')!.disabled).toBe(false)
 })

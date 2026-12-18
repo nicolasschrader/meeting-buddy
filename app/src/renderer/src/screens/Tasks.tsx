@@ -1,3 +1,4 @@
+import { urgencies, urgencyLabel, byUrgency } from '../components/TaskDetails'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown, Plus } from '../components/Icons'
@@ -73,8 +74,10 @@ export function Tasks({ go }: { go: (route: string) => void }) {
     if (view.show === 'open') setKept(ids => done ? [...ids, task.id] : ids.filter(id => id !== task.id))
     list.toggle(task, done)
   }
-  const shown = useMemo(() => (list.tasks ?? []).filter(task => shows(task, view.show) || kept.includes(task.id)), [list.tasks, view.show, kept])
-  const groups = useMemo(() => groupTasks(shown, view), [shown, view.groupBy, view.sortBy, day])
+  const [urgency, setUrgency] = useState('')
+  const urgencySort = urgency === 'sort'
+  const shown = useMemo(() => (list.tasks ?? []).filter(task => (!urgency || urgencySort || urgency === task.urgency) && (shows(task, view.show) || kept.includes(task.id))), [list.tasks, view.show, kept, urgency])
+  const groups = useMemo(() => groupTasks(shown, view).map(g => urgencySort ? { ...g, tasks: g.tasks.sort(byUrgency) } : g), [shown, urgencySort, view.groupBy, view.sortBy, day])
   const columns: BoardColumn[] = groups.filter(g => g.tasks.length || (isDropTarget(g.key) && (view.show === 'open' || view.show === 'all')))
     .map(g => ({ key: g.key, label: bucketLabel(g.key), tasks: g.tasks, accent: g.key === 'day:0' }))
   const board = view.layout === 'board'
@@ -99,11 +102,16 @@ export function Tasks({ go }: { go: (route: string) => void }) {
           {naming ? <form onSubmit={saveAs} className="tasks-view-name"><input name="name" autoFocus maxLength={60} aria-label={t('Name')} placeholder={t('Name')} onBlur={e => { if (!e.currentTarget.value.trim()) setNaming(false) }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setNaming(false) } }} /></form>
             : saved.length < MAX_VIEWS && <button type="button" className="ghost-btn workspace-icon" data-testid="tasks-view-save" aria-label={t('Save view')} title={t('Save view')} onClick={() => setNaming(true)}><Plus size={14} aria-hidden="true" /></button>}
         </div>
+        <select className="wave-select" aria-label={t('Urgency')} value={urgency} onChange={e => setUrgency(e.target.value)}>
+          <option value="">{t('All urgencies')}</option>
+          <option value="sort">{t('Sort by urgency')}</option>
+          {urgencies.map(u => <option key={u} value={u}>{urgencyLabel(u)}</option>)}
+        </select>
         {list.failed && !list.tasks && <InlineError testId="tasks-read-error" className="mt-4" retry={list.reload} />}
         {!list.tasks ? !list.failed && <div aria-hidden="true" className="mt-4"><div className="buddy-skeleton" /><div className="buddy-skeleton" /></div>
           : board ? <TaskBoard columns={columns} isDone={list.isDone} toggle={toggle} />
           : !shown.length ? <div className="buddy-empty mt-4" data-testid="tasks-empty">{EMPTY[view.show]()}</div>
-          : view.layout === 'table' ? <TaskTable tasks={shown} sortBy={view.sortBy} isDone={list.isDone} toggle={toggle} />
+          : view.layout === 'table' ? <TaskTable urgencySort={urgencySort} tasks={shown} sortBy={view.sortBy} isDone={list.isDone} toggle={toggle} />
           : <TaskGroups groups={withWaiting(groups).filter(g => g.tasks.length)} isDone={list.isDone} toggle={toggle} go={go} />}
       </>}
     </div>

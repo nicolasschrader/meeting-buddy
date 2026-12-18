@@ -1,3 +1,4 @@
+import { SidebarChoices } from '../components/SidebarChoices'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { LoaderCircle } from '../components/Icons'
 import type { OnboardingPlan, OnboardingStep, PermissionKind, SetupState } from '../../../shared/types'
@@ -181,7 +182,8 @@ function Welcome({ state, progress, onDone }: { state: SetupState; progress: Pro
   return (
     <Layout
       testId="intro-page" step="welcome" motionKey="welcome" art={<WelcomeArt />} title={c.title} text={c.text} progress={progress} state={state}
-      actions={<button ref={primary} data-testid="intro-next" onClick={onDone} className="ob-button primary no-drag">{t('Get started')}</button>}
+      note={<details className="sidebar-setup no-drag"><summary>{t('Choose your sidebar')}</summary><SidebarChoices /></details>}
+      actions={<button ref={primary} data-testid="intro-next"  onClick={onDone} className="ob-button primary no-drag">{t('Get started')}</button>}
     />
   )
 }

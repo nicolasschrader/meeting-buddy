@@ -31,6 +31,12 @@ import type { FolderAppearance } from './folderAppearance'
 import type { CommunicationFramework, SummaryTemplate } from './templates'
 import type { LiveWord } from './liveWords'
 import type { SavedTaskView } from './taskViews'
+import type { IdeationFramework, NoteKind } from './ideation'
+import type { Subtask, TaskUrgency } from './structuredTask'
+import type { SidebarVisibility } from './sidebar'
+export type { IdeationFramework, NoteKind } from './ideation'
+export type { Subtask, TaskUrgency } from './structuredTask'
+export type { SidebarItem, SidebarVisibility } from './sidebar'
 import type { Meeting, MeetingCard as StoredMeetingCard, Person, Segment, SnippetPart, Folder } from '../main/store'
 import type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
 /** a connected calendar link, as the window sees it: never its address */
@@ -200,6 +206,15 @@ export type YogurtApi = {
     /** status, the draft as it is written, and the saved notes; returns the way to stop listening */
     onChange(cb: (v: NoteView) => void): () => void
   }
+  /** Voice ideation: thinking out loud alone, summarised with a framework instead of as a meeting */
+  ideation: {
+    /** starts recording a new ideation note (brain_dump when left out) and opens it; while a recording runs: that one (alreadyRecording), untouched */
+    startIdeation(framework?: IdeationFramework): Promise<StartResult>
+    /** a meeting's notes or a voice ideation note (with its framework; brain_dump when left out); false: no such note */
+    setNoteKind(meetingId: string, kind: NoteKind, framework?: IdeationFramework | null): Promise<boolean>
+    /** marks the note as ideation with this framework and writes its summary again with it; false: no such note, or it is recording */
+    generateIdeationSummary(meetingId: string, framework: IdeationFramework): Promise<boolean>
+  }
   /** Today as a note: one per local day ("2026-12-13") */
   days: {
     /** the day's note, made when create is on (the first keystroke); null when there is none yet */
@@ -314,6 +329,11 @@ export type YogurtApi = {
     restart(): Promise<boolean>
     /** hides this version in the title bar until the app restarts; installation is unchanged */
     later(): Promise<void>
+    /**
+     * macOS builds Squirrel can't update (ad-hoc signed): downloads status.directDownloadUrl, checks its SHA-256 and bundle id,
+     * then quits and a helper script puts it in /Applications and reopens it. ok false: why not (nothing changed)
+     */
+    installDirect(): Promise<DirectInstallResult>
     onStatus(fn: (s: UpdateStatus) => void): () => void
   }
   /** Settings → Backup: a copy of each meeting in a folder */
@@ -462,7 +482,9 @@ export type YogurtApi = {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
     setMeetingReminders(value: MeetingReminders): Promise<void>
     setDetectMeetingsAutomatically(on: boolean): Promise<void>
-    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string } & AlwaysThere>
+    get(): Promise<{ meetingReminders: MeetingReminders; detectMeetingsAutomatically: boolean; theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; recordingIndicator: RecordingIndicator; notchAvailable: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; liveTranscript: boolean; transcriptionTiming: TranscriptionTiming; summaryTiming: SummaryTiming; notesProvider: NotesProvider; agentProviders: Record<AgentProviderId, AgentProviderConfig>; includeRecordingCredit: boolean; /** the transcript shows Clean (on) or Verbatim */ cleanTranscript: boolean; /** Settings → Beta: which of the things still being worked on are switched on */ beta: Record<import('./beta').BetaKey, boolean>; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** which sidebar pages show (hidden ones stay reachable) */ visibleSidebarItems: SidebarVisibility } & AlwaysThere>
+    /** shows or hides sidebar pages (only the keys given change); gives back the whole set */
+    setSidebarVisibility(patch: Partial<SidebarVisibility>): Promise<SidebarVisibility>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     setTheme(v: Theme): Promise<void>
@@ -618,6 +640,11 @@ export type YogurtApi = {
     schedule(taskId: string, block: TaskScheduleInput): Promise<TaskScheduleResult>
     /** takes it out of its block; removeFromGoogle also deletes the Google Calendar event */
     unschedule(taskId: string, o?: { removeFromGoogle?: boolean }): Promise<TaskScheduleResult>
+    /** replaces its steps (a step without an id gets one); null back: no such task or not a list */
+    setSubtasks(taskId: string, subtasks: Array<{ id?: string; text: string; done?: boolean }>): Promise<MeetingTask | null>
+    toggleSubtask(taskId: string, subtaskId: string, done: boolean): Promise<MeetingTask | null>
+    /** null clears it (and its reason) */
+    setUrgency(taskId: string, urgency: TaskUrgency | null, reason?: string | null): Promise<MeetingTask | null>
   }
   /** Time tracking: one running timer at a time, an entry for every recording, plan vs. actual */
   time: {
@@ -758,7 +785,13 @@ export type SetupState = {
 export type { Meeting, Person, Segment, SnippetPart, Folder } from '../main/store'
 export type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
 /** Calendar occurrence with its saved note, if one exists. No inferred or sample meetings. */
-export type AgendaEvent = CalEvent & { note?: { id: string; state: Meeting['state']; source?: string } }
+export type AgendaEvent = CalEvent & Partial<EventMeta> & { note?: { id: string; state: Meeting['state']; source?: string } }
+/**
+ * What every calendar surface (calendar.day, calendar.range, Today) says of an event, flat (always set by main; optional on
+ * AgendaEvent only so the window can make placeholder events): its calendar, where it is,
+ * the link that joins its call (url's twin) and who is invited. null: the calendar didn't say.
+ */
+export type EventMeta = { calendarId: string | null; calendarName: string | null; calendarColor: string | null; location: string | null; joinUrl: string | null; attendees: Person[] }
 /** Start notes: the meeting's id, or why it didn't start (gone: the event left the calendar) */
 export type StartResult = { id: string; alreadyRecording?: true; resumeRequested?: true } | { error: 'gone' | 'failed' }
 /** one meeting found: parts is a piece of its notes or transcript, hit on the words matched */
@@ -927,7 +960,13 @@ export type MeetingTask = { id: string; meetingId: string | null; text: string; 
   /** the Google Calendar event mirroring its block ("Busy", extendedProperties.private.meetingBuddyTaskId = id) */
   googleEventId?: string; googleCalendarId?: string
   /** a team task (teamSync): proposed to this person by assignedBy (a server user id), then accepted or declined */
-  assignmentStatus?: 'proposed' | 'accepted' | 'declined'; assignedBy?: string }
+  assignmentStatus?: 'proposed' | 'accepted' | 'declined'; assignedBy?: string
+  /** the steps of a multi-step task, in order (none: left out) */
+  subtasks?: Subtask[]
+  /** where it was said: the transcript's own words, who said them, and when (ms from the recording's start) to jump to */
+  sourceQuote?: string; sourceSpeaker?: string; sourceTsMs?: number
+  /** Eisenhower matrix (do_first: urgent and important; schedule: important; delegate: urgent; backlog: neither), and why in a few words */
+  urgency?: TaskUrgency; urgencyReason?: string }
 /** tasks.schedule: the block, in UTC ms; syncToGoogle: mirror it as a "Busy" event (calendarId: the primary one when left out) */
 export type TaskScheduleInput = { start: number; end: number; tz?: string; syncToGoogle?: boolean; calendarId?: string }
 /**
@@ -1032,7 +1071,7 @@ export type OtterStatus = { installed: boolean; appPath: string | null; devRepo:
 /** Today: calendar events, meetings recorded that day, open tasks, and past meetings with the same people (pre-meeting briefs) */
 export type TodayBrief = {
   date: string
-  events: Array<{ id: string; title: string; start: number; end: number; url: string | null; attendees: Person[]; noteId: string | null }>
+  events: Array<{ id: string; title: string; start: number; end: number; url: string | null; attendees: Person[]; noteId: string | null } & EventMeta>
   meetings: Array<Pick<Meeting, 'id' | 'title' | 'startedAt' | 'endedAt' | 'state' | 'attendees'>>
   openTasks: MeetingTask[]
   /** open tasks due on the day */
@@ -1048,8 +1087,15 @@ export type UpdateStatus = { version: string; available: boolean; on: boolean; s
   /** while downloading: 0–100 */
   downloadPercent?: number
   /** after an error: what went wrong, in words for the person (updates.ts describeError) */
-  errorMessage?: string }
+  errorMessage?: string
+  /** a newer version (next) installUpdate can download and put in place directly (macOS builds Squirrel can't update) */
+  directDownloadUrl?: string
+  /** the release's notes, as the server or GitHub gave them (Markdown) */
+  releaseNotes?: string
+  /** where next was found: the connected team server, GitHub Releases, or electron-updater (Squirrel) */
+  source?: 'server' | 'github' | 'squirrel' }
 
+export type DirectInstallResult = { ok: true } | { ok: false; error: 'unsupported' | 'recording' | 'nothing-new' | 'download-failed' | 'checksum' | 'bundle' | 'failed'; message?: string }
 /** Phase 6 switches (Settings → General and Notifications) */
 export type AlwaysThere = { menuPanel: boolean; panelShortcut: boolean; dueTaskNotifications: boolean; dailyBriefing: boolean; dailyBriefingTime: string; dockBadge: boolean }
 /** the panel's Now tab: the recording on now */

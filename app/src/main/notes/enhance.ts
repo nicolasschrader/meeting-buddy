@@ -5,6 +5,8 @@ import type { Person, Segment } from '../store'
 import { LOCALES } from '../../shared/i18n'
 import { respell, spellingLine, type MeetingWords } from '../vocab'
 import { NEXT_STEPS_HEADING, TIMELINE_HEADING, templateInstructions, type SummaryTemplate } from '../../shared/templates'
+import type { IdeationFramework } from '../../shared/ideation'
+import { ideationPrompt } from './ideation'
 
 /**
  * Enhanced notes: the person's own notes plus the transcript, written up by the notes model as Markdown.
@@ -80,7 +82,9 @@ type PromptInput = {
  * structured on, the notes always end with "## Timeline" and "## Next steps" under those exact English headings, so
  * tasks.ts can read them back in any language. All of it goes after the transcript (read-ahead keeps its start).
  */
-export type SummaryContext = { structured?: boolean; template?: SummaryTemplate; agentMd?: string; attachments?: string }
+export type SummaryContext = { structured?: boolean; template?: SummaryTemplate; agentMd?: string; attachments?: string
+  /** a voice ideation note: summarised with this framework (ideation.ts) instead of as a meeting */
+  ideation?: IdeationFramework }
 
 /**
  * How every prompt that reads a whole transcript starts (the notes, and naming the voices), the transcript right
@@ -111,6 +115,7 @@ function onlyOther(attendees: Person[], me = ''): string | undefined {
  */
 export function enhancePrompt(i: PromptInput): string {
   const lang = i.summaryLanguage || i.language || 'the language most of the transcript is in'
+  if (i.ideation) return ideationPrompt({ framework: i.ideation, transcript: i.transcript, parts: i.parts, title: i.title, mine: i.mine, language: lang, spelling: i.spelling, rewrite: rewriteInstruction(i.note) }, transcriptHead)
   const people = i.attendees.map((a) => a.name).filter(Boolean)
   const other = onlyOther(i.attendees, i.me)
   const mine = i.mine.trim()
@@ -160,6 +165,8 @@ export function enhancePrompt(i: PromptInput): string {
     ...(i.structured ? [
       `- Before the next steps, "## ${TIMELINE_HEADING}" (this exact heading, in English, whatever the language of the rest): one bullet per dated or sequenced milestone, decision or follow-up, in order, as "- **<when>:** <what>" (when as said, like "Friday" or "Q3"; "Next" when no time was said). Leave the section out if there is nothing to put in it.`,
       `- After a "## ${NEXT_STEPS_HEADING}" bullet you may add "[owner: Name]" or "[email: address]", only when said in the meeting or in the attached files.`,
+      // notes on a long meeting's parts hold no transcript words to quote
+      ...structuredTaskRules(!i.parts),
     ] : []),
     `- Last, "## Next steps" (${i.structured ? 'this exact English heading; the bullets in ' : 'in '}${i.summaryLanguage ? 'the same language as the rest of the notes' : lang}) only if someone said they would do something after the meeting: one bullet each, as "- **Name:** what they will do, by when" (when only if it was said),${noYou ? '' : ' "**You:**" for the person these notes are for,'} plain words for someone without a name, like "**The designer:**". Leave out jokes, personal errands and what was already done during the meeting. Otherwise leave the section out.`,
     '',
@@ -171,7 +178,8 @@ export function enhancePrompt(i: PromptInput): string {
     '- <point>',
     ...(i.structured ? [`## ${TIMELINE_HEADING}`, '- **<when>:** <milestone, decision or follow-up>'] : []),
     '## Next steps',
-    '- **<Name>:** <task>, by <when>',
+    ...(i.structured ? [`- **<Name>:** <verb-first task>, by <when> [urgency: schedule] [why: <reason>]${i.parts ? '' : ' [quote: "<exact words from the transcript>"]'}`, '  - <first step>', '  - <second step>']
+      : ['- **<Name>:** <task>, by <when>']),
     ...rewriteInstruction(i.note),
   ].join('\n')
 }
@@ -335,8 +343,21 @@ const OWNER = /^\s*[-*]\s+\*\*[^*\n]+:\*\*/m
 /** a room whose voices were told apart and none is "You" (enhancePrompt noYou) */
 export const noYouIn = (transcript: string): boolean => /^Speaker \d+: /m.test(transcript) && !/^You: /m.test(transcript)
 
-const nextStepsPrompt = (language: string, noYou = false, structured = false) =>
-  `Now write only the "## Next steps" section (${structured ? 'this exact English heading; the bullets in ' : 'heading in '}${language || 'the same language'}): one bullet per thing someone will do after the meeting, as "- **Name:** what they will do, by when" (the when only if it was said),${noYou ? ' the voice\'s "Speaker" label for a voice with no name (nobody here is "You")' : ' "You" for the person these notes are for'}, and plain words for who they are for someone without a name ("Them" is not a name). If nobody is to do anything, answer only NONE. Nothing else.`
+const nextStepsPrompt = (language: string, noYou = false, structured = false, quotes = true) =>
+  `Now write only the "## Next steps" section (${structured ? 'this exact English heading; the bullets in ' : 'heading in '}${language || 'the same language'}): one bullet per thing someone will do after the meeting, as "- **Name:** what they will do, by when" (the when only if it was said),${noYou ? ' the voice\'s "Speaker" label for a voice with no name (nobody here is "You")' : ' "You" for the person these notes are for'}, and plain words for who they are for someone without a name ("Them" is not a name).${structured ? `\n${structuredTaskRules(quotes).join('\n')}\n` : ' '}If nobody is to do anything, answer only NONE. Nothing else.`
+
+/**
+ * Structured tasks (tasks.ts parseTask reads them back): verb-first, steps as sub-bullets, and per task its urgency on
+ * the Eisenhower matrix and the transcript's own words it came from. Where that was said (who, when) is found in the
+ * transcript afterwards (tasks.ts locateQuote): the model reads no times.
+ */
+export const structuredTaskRules = (quotes: boolean): string[] => quotes ? STRUCTURED_TASK_RULES : STRUCTURED_TASK_RULES.slice(0, -1)
+export const STRUCTURED_TASK_RULES = [
+  '- Each "## Next steps" task is specific and concise and starts with a verb after the name ("Send the revised quote to Acme", never "Quote stuff" or "Maybe look into pricing"); one task per bullet.',
+  '- A task with several steps gets them as "  - " sub-bullets right under it, each a short verb-first step, in order. A one-step task has none.',
+  '- End each "## Next steps" bullet with "[urgency: do_first]", "[urgency: schedule]", "[urgency: delegate]" or "[urgency: backlog]" (Eisenhower matrix: do_first is urgent and important, schedule is important but not urgent, delegate is urgent but better done by someone else, backlog is neither), then "[why: <the reason in a few words>]".',
+  '- Then "[quote: \"<exact words>\"]": the words from the transcript where the task was asked for or promised, copied exactly as written there (at most about 25 words). Leave the quote out when no single line says it; never paraphrase inside it.',
+]
 
 export type EnhanceInput = {
   signal?: AbortSignal
@@ -451,7 +472,8 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   }
 
   const prompt = enhancePrompt({ ...base, noYou, transcript, parts })
-  let md = tidyNotes(await llm.chat(prompt, (text) => { if (!input.signal?.aborted) onToken(text) }, { maxTokens: NOTES_TOKENS }), !!input.note?.trim())
+  // an ideation summary has prose of its own (a TL;DR, a prompt's parts): kept whole, as a rewrite's is
+  let md = tidyNotes(await llm.chat(prompt, (text) => { if (!input.signal?.aborted) onToken(text) }, { maxTokens: NOTES_TOKENS }), !!input.note?.trim() || !!input.context?.ideation)
   input.signal?.throwIfAborted()
   const written = md
   // the model sometimes stops before the next steps (it samples): ask for just that part, after what it wrote. Notes
@@ -461,7 +483,8 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   const nextSteps = structured ? md.search(new RegExp(`^## ${NEXT_STEPS_HEADING}\\s*$`, 'm')) : 0
   const owned = nextSteps !== -1 && OWNER.test(md.slice(nextSteps))
   const topics = (md.match(/^## /gm) ?? []).length - (structured && new RegExp(`^## ${TIMELINE_HEADING}\\s*$`, 'm').test(md) ? 1 : 0)
-  if (md && !owned && topics < 3) {
+  // an ideation note has a next best step of its own, never meeting next steps
+  if (md && !owned && topics < 3 && !input.context?.ideation) {
     // shown as it is written only once it starts like the section, so a chatty answer never flashes up
     let held = '', showing = false
     const show = (t: string) => {
@@ -470,7 +493,8 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
       held += t
       if (held.trimStart().startsWith('#')) { showing = true; onToken(`\n${held.trimStart()}`) }
     }
-    const more = tidyNotes(await llm.chat([nextStepsPrompt(summaryLanguage ? 'the same language as the notes; write the bullets in that language too' : language, noYou, !!input.context?.structured), ...rewriteInstruction(input.note), ...(input.note?.trim() ? ['If that instruction excludes next steps, answer only NONE.'] : [])].join('\n'), show, { maxTokens: 400, before: [prompt, md] }))
+    // structured tasks carry steps, urgency and quotes: room for them
+    const more = tidyNotes(await llm.chat([nextStepsPrompt(summaryLanguage ? 'the same language as the notes; write the bullets in that language too' : language, noYou, structured, !parts), ...rewriteInstruction(input.note), ...(input.note?.trim() ? ['If that instruction excludes next steps, answer only NONE.'] : [])].join('\n'), show, { maxTokens: structured ? 1200 : 400, before: [prompt, md] }))
     input.signal?.throwIfAborted()
     // only a real next-steps list is kept; anything else it said is dropped
     if (OWNER.test(more)) md = `${md}\n${more}`

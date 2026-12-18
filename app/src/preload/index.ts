@@ -315,6 +315,7 @@ const api: YogurtApi = {
     check: () => ipcRenderer.invoke('updates:check'),
     restart: () => ipcRenderer.invoke('updates:restart'),
     later: () => ipcRenderer.invoke('updates:later'),
+    installDirect: () => ipcRenderer.invoke('updates:install-direct'),
     onStatus: (fn) => { const f = (_e: unknown, s: UpdateStatus) => fn(s); ipcRenderer.on('updates:status', f); return () => { ipcRenderer.off('updates:status', f) } },
   },
   autoExport: {
@@ -386,6 +387,7 @@ const api: YogurtApi = {
     setRecordingReminder: (on) => ipcRenderer.invoke('settings:recording-reminder', on),
     setAlwaysThere: (key, value) => ipcRenderer.invoke('settings:always-there', key, value),
     setKeepRecordings: (on) => ipcRenderer.invoke('settings:keep-recordings', on),
+    setSidebarVisibility: (patch) => ipcRenderer.invoke('settings:sidebar-visibility', patch),
     setJargon: (terms) => ipcRenderer.invoke('settings:jargon', terms),
     onJargon: (cb) => { const f = (_e: unknown, terms: string[]) => cb(terms); ipcRenderer.on('settings:jargon-changed', f); return () => { ipcRenderer.off('settings:jargon-changed', f) } },
     setLanguage: (id) => ipcRenderer.invoke('settings:language', id),
@@ -473,6 +475,11 @@ const api: YogurtApi = {
     getDefault: () => ipcRenderer.invoke('templates:get-default'),
     setDefault: (templateId) => ipcRenderer.invoke('templates:set-default', templateId),
   },
+  ideation: {
+    startIdeation: (framework) => ipcRenderer.invoke('ideation:start', framework),
+    setNoteKind: (meetingId, kind, framework) => ipcRenderer.invoke('ideation:set-note-kind', meetingId, kind, framework),
+    generateIdeationSummary: (meetingId, framework) => ipcRenderer.invoke('ideation:generate-summary', meetingId, framework),
+  },
   days: {
     note: (dayKey, create) => ipcRenderer.invoke('days:note', dayKey, create),
   },
@@ -528,6 +535,9 @@ const api: YogurtApi = {
     setEstimate: (taskId, minutes) => ipcRenderer.invoke('tasks:set-estimate', taskId, minutes),
     schedule: (taskId, block) => ipcRenderer.invoke('tasks:schedule', taskId, block),
     unschedule: (taskId, o) => ipcRenderer.invoke('tasks:unschedule', taskId, o),
+    setSubtasks: (taskId, subtasks) => ipcRenderer.invoke('tasks:set-subtasks', taskId, subtasks),
+    toggleSubtask: (taskId, subtaskId, done) => ipcRenderer.invoke('tasks:toggle-subtask', taskId, subtaskId, done),
+    setUrgency: (taskId, urgency, reason) => ipcRenderer.invoke('tasks:set-urgency', taskId, urgency, reason),
   },
   time: {
     active: () => ipcRenderer.invoke('time:active'),

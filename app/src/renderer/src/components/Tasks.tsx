@@ -1,3 +1,4 @@
+import { UrgencyBadge } from './TaskDetails'
 import { TimeBlock } from './TimeBlock'
 import { result, useTeam, useTeamAction } from '../team'
 import { TaskTimer } from '../components/TaskTimer'
@@ -124,6 +125,7 @@ export function TaskRow({ task, done = task.done, go, onToggle, showMeeting = tr
       <button type="button" className="buddy-task-text" data-testid="task-peek" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
       {task.assignmentStatus === 'proposed' && <Proposal task={task} />}
       <div className="buddy-task-meta">
+        <UrgencyBadge task={task} />
         {task.owner && <span className="buddy-chip quiet"><UserRound size={12} /><span>{task.owner}</span></span>}
         {task.dueDate && task.dueAt == null && <span className="buddy-chip buddy-tint" data-hue="amber"><Clock size={12} /><span>{task.dueDate}</span></span>}
         <TaskChips task={task} set />

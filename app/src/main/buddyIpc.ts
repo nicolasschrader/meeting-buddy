@@ -14,6 +14,8 @@ import { loadSettings, updateSettings } from './settings'
 import type { Store } from './store'
 import { cleanBlock, createReminder, draftEmail, noonOf, scheduleTask, taskDispatchPayload, todayBrief, unscheduleTask, type BlockMirror, type ScriptRunner } from './tasks'
 import { isWebhookUrl, type Webhooks } from './webhooks'
+import { randomUUID } from 'node:crypto'
+import { MAX_SUBTASKS, cleanSubtasks, isTaskUrgency } from '../shared/structuredTask'
 
 /** The custom templates from settings, cleaned */
 export const customTemplates = (file: string): SummaryTemplate[] => (loadSettings(file).summaryTemplates ?? []).flatMap((t) => cleanTemplate(t) ?? [])
@@ -119,6 +121,26 @@ export function hookBuddy(d: {
   ipcMain.handle('tasks:set-estimate', (_e, id: unknown, minutes: unknown) => {
     if (!taskOf(id) || (minutes !== null && !(Number.isInteger(minutes) && (minutes as number) >= 1 && (minutes as number) <= 1440))) return null
     const t = store.setTaskEstimate(id as string, minutes as number | null)
+    tasksChanged()
+    return t ?? null
+  })
+  // structured tasks: its steps, and its Eisenhower urgency
+  ipcMain.handle('tasks:set-subtasks', (_e, id: unknown, raw: unknown) => {
+    const subtasks = Array.isArray(raw) && raw.length <= MAX_SUBTASKS ? cleanSubtasks(raw, randomUUID) : undefined
+    if (!taskOf(id) || !subtasks) return null
+    const t = store.setTaskSubtasks(id as string, subtasks)
+    tasksChanged()
+    return t ?? null
+  })
+  ipcMain.handle('tasks:toggle-subtask', (_e, id: unknown, subtaskId: unknown, done: unknown) => {
+    if (!taskOf(id) || typeof subtaskId !== 'string' || typeof done !== 'boolean') return null
+    const t = store.toggleSubtask(id as string, subtaskId, done)
+    if (t) tasksChanged()
+    return t ?? null
+  })
+  ipcMain.handle('tasks:set-urgency', (_e, id: unknown, urgency: unknown, reason?: unknown) => {
+    if (!taskOf(id) || (urgency !== null && !isTaskUrgency(urgency)) || (reason != null && typeof reason !== 'string')) return null
+    const t = store.setTaskUrgency(id as string, urgency, reason as string | null | undefined)
     tasksChanged()
     return t ?? null
   })

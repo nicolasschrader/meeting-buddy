@@ -1,3 +1,4 @@
+import { UrgencyBadge, byUrgency } from './TaskDetails'
 import { TaskTimer } from './TaskTimer'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Flag } from './Icons'
@@ -11,12 +12,13 @@ import type { MeetingTask } from '../../../shared/types'
 export const priorityLabel = (p: number) => [t('No priority'), t('High'), t('Medium'), t('Low')][p] ?? t('No priority')
 
 /** Every task as a row; a column's head sorts by it, again to turn the order round */
-export function TaskTable({ tasks, sortBy, isDone, toggle }: { tasks: MeetingTask[]; sortBy: TaskSortBy; isDone: (task: MeetingTask) => boolean; toggle: (task: MeetingTask, done: boolean) => void }) {
+export function TaskTable({ tasks, urgencySort, sortBy, isDone, toggle }: { tasks: MeetingTask[]; urgencySort?: boolean; sortBy: TaskSortBy; isDone: (task: MeetingTask) => boolean; toggle: (task: MeetingTask, done: boolean) => void }) {
   const peek = usePeek()
   const [sort, setSort] = useState<{ by: TaskSortBy; desc: boolean }>({ by: sortBy, desc: false })
   const [seen, setSeen] = useState(sortBy)
   if (seen !== sortBy) { setSeen(sortBy); setSort({ by: sortBy, desc: false }) }
   const rows = sortTasks(tasks, sort.by, sort.desc)
+  if (urgencySort) rows.sort(byUrgency)
   const head = (by: TaskSortBy, label: string) => <th scope="col" aria-sort={sort.by === by ? (sort.desc ? 'descending' : 'ascending') : undefined}>
     <button type="button" data-testid={`task-table-sort-${by}`} onClick={() => setSort(s => ({ by, desc: s.by === by ? !s.desc : false }))}>
       {label}{sort.by === by && (sort.desc ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronUp size={12} aria-hidden="true" />)}
@@ -31,7 +33,7 @@ export function TaskTable({ tasks, sortBy, isDone, toggle }: { tasks: MeetingTas
           <td><span className="task-table-title">
             <TaskCheck checked={done} priority={task.priority ?? 0} onChange={next => toggle(task, next)} label={done ? t('Mark “{task}” as open', { task: task.text }) : t('Mark “{task}” as done', { task: task.text })} />
             <button type="button" className="buddy-task-text" onClick={() => peek({ kind: 'task', id: task.id })}>{task.text}</button>
-            <TaskTimer task={task} />
+            <UrgencyBadge task={task} /><TaskTimer task={task} />
           </span></td>
           <td className="task-table-muted">{task.dueAt != null ? `${dayLabel(task.dueAt)}${task.hasDueTime ? ` ${timeOf(task.dueAt)}` : ''}` : task.dueDate ?? ''}</td>
           <td>{!!task.priority && <span className="task-table-priority"><Flag size={14} className="buddy-priority-flag" data-priority={task.priority} aria-hidden="true" />{priorityLabel(task.priority)}</span>}</td>

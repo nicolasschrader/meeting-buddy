@@ -1,8 +1,14 @@
+import { execFile, spawn } from 'node:child_process'
+import { createWriteStream } from 'node:fs'
+import { chmod, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { app, BrowserWindow, ipcMain, net, Notification } from 'electron'
 import type { AppUpdater } from 'electron-updater'
 import { t } from '../shared/i18n'
-import type { UpdateStatus } from '../shared/types'
+import type { DirectInstallResult, UpdateStatus } from '../shared/types'
 import { autoUpdateOn, loadSettings, updateSettings } from './settings'
+import { findDirectUpdate, newerVersion, prepareDirectInstall, type DirectInstallDeps, type DirectUpdate, type FetchJson } from './updateDirect'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -70,22 +76,85 @@ export function finishQuit(): void {
   else app.quit()
 }
 
+const run = (file: string, args: string[]) => new Promise<string>((resolve, reject) =>
+  execFile(file, args, { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => (err ? reject(new Error(String(stderr || err.message).trim())) : resolve(String(stdout)))))
+
+/** signed with an Apple Developer ID, so Squirrel.Mac can install updates; an ad-hoc signed copy installs them directly */
+export async function signedWithDeveloperId(execPath = process.execPath): Promise<boolean> {
+  const bundle = execPath.replace(/\/Contents\/MacOS\/[^/]+$/, '')
+  try {
+    const out = await new Promise<string>((resolve) => execFile('codesign', ['-dv', '--verbose=2', bundle], { timeout: 20_000 }, (_err, stdout, stderr) => resolve(`${stdout}${stderr}`)))
+    return /Authority=Developer ID Application/.test(out)
+  } catch { return false }
+}
+
+const fetchJson: FetchJson = async (url, headers = {}) => {
+  const r = await net.fetch(url, { cache: 'no-store', headers: { 'user-agent': 'MeetingBuddy-Updater', ...headers } })
+  if (!r.ok) return { ok: false }
+  try { return { ok: true, json: await r.json() } } catch { return { ok: false } }
+}
+
+/** the real system for direct installs: Electron's network, hdiutil, PlistBuddy and a detached bash */
+const systemDirect = (): DirectInstallDeps => ({
+  async download(url, path, onPercent) {
+    const r = await net.fetch(url, { cache: 'no-store', headers: { 'user-agent': 'MeetingBuddy-Updater' } })
+    if (!r.ok || !r.body) return false
+    // a file or link already at that path in /tmp is never written through: removed, then made new (wx)
+    await rm(path, { force: true })
+    const total = Number(r.headers.get('content-length')) || 0
+    let got = 0, last = -1
+    const counted = Readable.fromWeb(r.body as import('node:stream/web').ReadableStream<Uint8Array>).on('data', (c: Buffer) => {
+      got += c.length
+      const p = total ? Math.min(100, Math.floor((got / total) * 100)) : 0
+      if (p !== last) { last = p; onPercent(p) }
+    })
+    await pipeline(counted, createWriteStream(path, { flags: 'wx', mode: 0o600 }))
+    return true
+  },
+  attach: async (dmg, mount) => { await run('hdiutil', ['attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount, dmg]) },
+  detach: async (mount) => { await run('hdiutil', ['detach', mount, '-quiet']) },
+  apps: async (mount) => (await readdir(mount)).filter((f) => f.endsWith('.app')).map((f) => `${mount}/${f}`),
+  plist: (bundle, key) => run('/usr/libexec/PlistBuddy', ['-c', `Print :${key}`, `${bundle}/Contents/Info.plist`]),
+  makeMount: () => mkdtemp('/tmp/mb-update-mount-'),
+  async writeScript(contents) {
+    const dir = await mkdtemp('/tmp/mb-update-script-'), file = `${dir}/install.sh`
+    await writeFile(file, contents, { mode: 0o700 })
+    await chmod(file, 0o700)
+    return file
+  },
+  spawnDetached: (script, args) => { spawn('/bin/bash', [script, ...args], { detached: true, stdio: 'ignore' }).unref() },
+  remove: (path) => rm(path, { force: true }),
+  pid: process.pid,
+})
+
 /**
  * Settings → Updates: the version, what the updater is doing, the on/off switch, and Restart Yogurt once a version is ready.
  * available: false in a build that never updates (see updatesOn); Settings then shows only the version.
  * DOES NOT WORK WHILE RECORDING.
  */
-export async function hookUpdates(d: { file: string; available: boolean; recording(): boolean; /** started by an AI app and not opened yet: no notification (#147) */ quiet?(): boolean; /** fake mode: a version already downloaded */ fake?: { version: string; restarted(): void }; /** tests */ now?(): number; jitterMs?: number; ping?(url: string): Promise<{ ok: boolean }> }): Promise<void> {
+export async function hookUpdates(d: { file: string; available: boolean; recording(): boolean; /** started by an AI app and not opened yet: no notification (#147) */ quiet?(): boolean; /** fake mode: a version already downloaded */ fake?: { version: string; restarted(): void }; /** tests */ now?(): number; jitterMs?: number; ping?(url: string): Promise<{ ok: boolean }>
+  /** a packaged Mac copy that may install directly when it isn't signed with a Developer ID (no release feed needed: local builds have none) */
+  directAvailable?: boolean
+  /** the connected team server's address, asked for /v1/app/update before GitHub (null: none connected) */
+  serverUrl?(): string | null
+  /** tests: whether this copy is signed with a Developer ID, and the network and system a direct install uses */
+  direct?: { developerId: boolean; fetchJson?: FetchJson; system?: DirectInstallDeps } }): Promise<void> {
+  // an ad-hoc or locally signed Mac copy: Squirrel.Mac refuses every version for it, so it finds and installs them directly
+  const mac = process.platform === 'darwin'
+  const directOn = mac && !d.fake && !!d.directAvailable && !(d.direct ? d.direct.developerId : await signedWithDeveloperId())
   const now = d.now ?? Date.now
   const jitterMs = d.jitterMs ?? Math.floor(Math.random() * HOUR_MS)
   let runningVersion = app.getVersion()
   let state: UpdateStatus['state'] = 'idle'
   let next: string | undefined, dismissedVersion: string | undefined
   let downloadPercent: number | undefined, errorMessage: string | undefined
+  /** a version found for a direct install (directOn), or Squirrel's notes and source */
+  let direct: DirectUpdate | undefined, releaseNotes: string | undefined, source: UpdateStatus['source']
   const status = (): UpdateStatus => {
     const on = autoUpdateOn(loadSettings(d.file))
-    return { version: runningVersion, available: d.available || !!d.fake, on, state, next, dismissed: !!next && next === dismissedVersion,
-      ...(downloadPercent != null ? { downloadPercent } : {}), ...(errorMessage ? { errorMessage } : {}) }
+    return { version: runningVersion, available: d.available || !!d.fake || directOn, on, state, next, dismissed: !!next && next === dismissedVersion,
+      ...(downloadPercent != null ? { downloadPercent } : {}), ...(errorMessage ? { errorMessage } : {}),
+      ...(direct ? { directDownloadUrl: direct.url } : {}), ...(releaseNotes ? { releaseNotes } : {}), ...(source ? { source } : {}) }
   }
   const broadcast = () => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', status()) }
   // a new state starts clean: no progress or error left over from the one before
@@ -107,6 +176,7 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
     return status()
   })
   ipcMain.handle('updates:check', () => { check() })
+  ipcMain.handle('updates:install-direct', () => installDirect())
   ipcMain.handle('updates:later', () => {
     if (state !== 'ready' || !next) return
     dismissedVersion = next
@@ -126,8 +196,54 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
     app.quit()
     return true
   })
+  // the team server's build first, else GitHub's newest release: found here, installed only by installDirect
+  let looking = false
+  const lookDirect = async () => {
+    if (looking) return
+    looking = true
+    try {
+      set('checking')
+      const found = await findDirectUpdate({ current: runningVersion, serverUrl: d.serverUrl?.() ?? null, github: true, repo: feedRepo(), arch: process.arch, fetchJson: d.direct?.fetchJson ?? fetchJson })
+      checked()
+      direct = found; releaseNotes = found?.notes; source = found?.source
+      if (found) set('idle', found.version)
+      else { next = undefined; set('latest') }
+    } catch (e) {
+      console.warn('checking for a direct update failed', e instanceof Error ? e.message : e)
+      set('error', undefined, { error: describeError(e) })
+    } finally { looking = false }
+  }
   // right away: at start (when due), Check for updates, and turning updates back on
-  const check = () => { if (!d.fake && updater && autoUpdateOn(loadSettings(d.file)) && state !== 'ready') updater.checkForUpdates().catch(() => {}) }
+  const check = () => {
+    if (d.fake || !autoUpdateOn(loadSettings(d.file)) || state === 'ready' || state === 'downloading') return
+    if (directOn) void lookDirect()
+    else updater?.checkForUpdates().catch(() => {})
+  }
+  async function installDirect(): Promise<DirectInstallResult> {
+    if (!directOn) return { ok: false, error: 'unsupported' }
+    if (d.recording()) return { ok: false, error: 'recording' }
+    const u = direct
+    if (!u || !newerVersion(u.version, runningVersion) || state === 'downloading') return { ok: false, error: 'nothing-new' }
+    set('downloading', u.version, { percent: 0 })
+    // a recording started during the download: nothing installs (the app would quit under it)
+    const r = await prepareDirectInstall(u, { ...(d.direct?.system ?? systemDirect()), ready: () => !d.recording() }, (percent) => {
+      if (state !== 'downloading' || percent === downloadPercent) return
+      downloadPercent = percent
+      broadcast()
+    })
+    if (!r.ok && r.error === 'recording') { set('idle', u.version); return { ok: false, error: 'recording' } }
+    if (!r.ok) {
+      // a checksum or bundle that doesn't match: never installed, said in the words a damaged model download uses
+      const message = r.error === 'checksum' || r.error === 'bundle' ? t('The downloaded file is damaged.')
+        : r.error === 'download-failed' ? t('Download interrupted. Check your connection and try again.') : t("Couldn't check for updates.")
+      set('error', undefined, { error: message })
+      return { ok: false, error: r.error, message }
+    }
+    // the script waits for this copy to quit, puts the new one in /Applications and opens it
+    installOnQuit = false
+    app.quit()
+    return { ok: true }
+  }
   // any feed that arrived counts as the day's check, a click on Check for updates too; a failed one is tried again next tick
   const checked = () => updateSettings(d.file, { lastUpdateCheck: now() })
   // A copy with a version downloaded and waiting for a restart doesn't ask the updater again, so it would drop out of the
@@ -147,6 +263,11 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
     else check()
   }
   if (d.fake) { set('ready', d.fake.version); return }
+  if (directOn) {
+    setTimeout(checkIfDue, 30_000)
+    setInterval(checkIfDue, TICK_MS)
+    return
+  }
   if (!d.available) return
 
   // loaded here: it reads Electron's app as it loads, which tests don't have
@@ -161,7 +282,13 @@ export async function hookUpdates(d: { file: string; available: boolean; recordi
   }
   updater.on('checking-for-update', () => set('checking'))
   updater.on('update-not-available', () => { checked(); set('latest') })
-  updater.on('update-available', (info) => { checked(); set('downloading', info.version, { percent: 0 }) })
+  updater.on('update-available', (info) => {
+    checked()
+    source = 'squirrel'
+    const notes = typeof info.releaseNotes === 'string' ? info.releaseNotes : Array.isArray(info.releaseNotes) ? info.releaseNotes.map((n) => n.note ?? '').join('\n\n') : ''
+    releaseNotes = notes.trim() ? notes.trim().slice(0, 20_000) : releaseNotes
+    set('downloading', info.version, { percent: 0 })
+  })
   // whole percents only, so the windows hear about it at most a hundred times
   updater.on('download-progress', (p) => {
     const percent = Math.max(0, Math.min(100, Math.floor(p.percent)))

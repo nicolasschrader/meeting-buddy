@@ -70,7 +70,7 @@ import { killStale, parakeetServerPath, vadModelPath, whisperServerPath } from '
 import { asrKillSwitch, needsWhisper } from './asr/parakeet'
 import { createRereads } from './asr/reread'
 import { openStore, type Store } from './store'
-import { calendars, isHexColor, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, setGoogleCalendarSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
+import { calendars, eventMeta, isHexColor, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, setGoogleCalendarSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createGoogleCalendar } from './googleCalendar'
 import { hookGoogleCalendar } from './googleCalendar/ipc'
 import { isAuthCallback } from './teamSync/client'
@@ -155,6 +155,7 @@ import { hookCompanion } from './companion/ipc'
 import { companionWanted } from './companion/gate'
 import { copyFile, mkdir, rename, stat } from 'node:fs/promises'
 import type { ContactsStatus, RecordingIndicator, NoteEdit, NoteEditResult, NoteSaveResult, StartResult } from '../shared/types'
+import { DEFAULT_IDEATION_FRAMEWORK, isIdeationFramework, isNoteKind, type IdeationFramework } from '../shared/ideation'
 
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
 protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
@@ -697,6 +698,13 @@ function startDetection(refreshCalendarLinks: () => void) {
       return { error: 'failed' }
     }
   }
+  ipcMain.handle('ideation:start', async (_e, framework?: unknown): Promise<StartResult> => {
+    if (framework !== undefined && !isIdeationFramework(framework)) return { error: 'failed' }
+    const r = await startNotes({})
+    // a recording already running is that one, as it was: never made an ideation note
+    if ('id' in r && !r.alreadyRecording && storeRef?.setNoteKind(r.id, 'ideation', framework ?? DEFAULT_IDEATION_FRAMEWORK)) win?.webContents.send('meetings:changed')
+    return r
+  })
   ipcMain.handle('meetings:start', (_e, eventId: unknown, folderId?: unknown): Promise<StartResult> | StartResult => {
     if (folderId !== undefined && !isId(folderId)) return { error: 'failed' }
     return startNotes({ eventId: typeof eventId === 'string' ? eventId : undefined, folderId })
@@ -1309,7 +1317,12 @@ app.whenReady().then(() => {
   const notes = hookNotes({
     voiced: (id) => voices.forSummary(id),
     summarized: id => { folderSuggestions.schedule(id); void removeRecording(id, true); summaryReady(id) },
-    context: (id) => ({ structured: true, template: templateForMeeting(store, settingsFile, id), agentMd: agentMdFor(store, id), attachments: store.attachmentsText(id) }),
+    context: (id) => {
+      const m = store.meeting(id)
+      // a voice ideation note is summarised with its framework, never as a meeting
+      if (m?.noteKind === 'ideation') return { ideation: m.ideationFramework ?? DEFAULT_IDEATION_FRAMEWORK }
+      return { structured: true, template: templateForMeeting(store, settingsFile, id), agentMd: agentMdFor(store, id), attachments: store.attachmentsText(id) }
+    },
     // Windows and Linux: a note waiting while the model loads says so (a Mac shows what it always did)
     showLoading: platform !== 'darwin',
     summaryLanguage: () => summaryLanguageSetting(loadSettings(settingsFile)),
@@ -1671,6 +1684,18 @@ app.whenReady().then(() => {
     return true
   }
   ipcMain.handle('notes:write-again', (_e, id: unknown, note: unknown) => { writeAgain(id, note) })
+  // voice ideation: a recording of one person thinking out loud, summarised with a framework (notes/ideation.ts)
+  const setNoteKind = (id: unknown, kind: unknown, framework?: unknown): boolean => {
+    if (!known(id) || !isNoteKind(kind) || (framework != null && !isIdeationFramework(framework))) return false
+    const ok = store.setNoteKind(id, kind, framework as IdeationFramework | null | undefined)
+    if (ok) win?.webContents.send('meetings:changed')
+    return ok
+  }
+  ipcMain.handle('ideation:set-note-kind', (_e, id: unknown, kind: unknown, framework?: unknown) => setNoteKind(id, kind, framework))
+  ipcMain.handle('ideation:generate-summary', (_e, id: unknown, framework: unknown) => {
+    if (!isIdeationFramework(framework) || !known(id) || activeMeeting()?.id === id) return false
+    return setNoteKind(id, 'ideation', framework) && writeAgain(id, undefined)
+  })
   app.on('will-quit', () => engine.dispose())
   // an earlier quit or crash may have left parts unjoined: try again now
   const rejoined = rejoinInterrupted(join(userDataDir(), 'meetings'), async dir => {
@@ -1969,7 +1994,8 @@ app.whenReady().then(() => {
     const events = (await eventsOn(at, purpose === 'link-event' ? 'link-event' : undefined, unavailable)).map((event) => {
       const meeting = eventIds(event).map((id) => store.meetingForEvent(id)).find(Boolean)
       const note = meeting && withStopState(meeting)
-      return { ...event, attendees: resolvePeople(store.db, event.attendees), ...(note ? { note: { id: note.id, state: note.state, ...(note.source ? { source: note.source } : {}) } } : {}) }
+      const attendees = resolvePeople(store.db, event.attendees)
+      return { ...event, ...eventMeta({ ...event, attendees }), ...(note ? { note: { id: note.id, state: note.state, ...(note.source ? { source: note.source } : {}) } } : {}) }
     })
     return { status: calendarStatus(), events, unavailable }
   }
@@ -1980,7 +2006,8 @@ app.whenReady().then(() => {
     const events = (await calendarRanges.get(from, to, fresh === true)).map((event) => {
       const meeting = eventIds(event).map((id) => store.meetingForEvent(id)).find(Boolean)
       const note = meeting && withStopState(meeting)
-      return { ...event, attendees: resolvePeople(store.db, event.attendees), ...(note ? { note: { id: note.id, state: note.state, ...(note.source ? { source: note.source } : {}) } } : {}) }
+      const attendees = resolvePeople(store.db, event.attendees)
+      return { ...event, ...eventMeta({ ...event, attendees }), ...(note ? { note: { id: note.id, state: note.state, ...(note.source ? { source: note.source } : {}) } } : {}) }
     })
     return { status: calendarStatus(), events }
   })
@@ -2036,10 +2063,15 @@ app.whenReady().then(() => {
   startDetection(() => calendarLinks?.invalidate())
   void setup.start()
   // new versions from GitHub Releases, downloaded in the background and installed on quit
-  const updatesAvailable = updatesOn({ packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA, platform: process.platform, appImage: !!process.env.APPIMAGE,
-    feed: app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')),
-    preview: app.isPackaged && isPreviewBuild((() => { try { return readFileSync(join(app.getAppPath(), 'package.json'), 'utf8') } catch { return '' } })()) })
+  const updateBuild = { packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA,
+    preview: app.isPackaged && isPreviewBuild((() => { try { return readFileSync(join(app.getAppPath(), 'package.json'), 'utf8') } catch { return '' } })()) }
+  const updatesAvailable = updatesOn({ ...updateBuild, platform: process.platform, appImage: !!process.env.APPIMAGE,
+    feed: app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')) })
   hookUpdates({ file: join(userDataDir(), 'settings.json'), available: updatesAvailable, recording: () => !!activeMeeting(), quiet: () => !!quietStart?.quiet(),
+    // a Mac copy not signed with a Developer ID updates itself directly, release feed or not (a local build has none)
+    directAvailable: process.platform === 'darwin' && updatesOn({ ...updateBuild, feed: true }),
+    // a connected team server can offer builds of its own (GET /v1/app/update), asked before GitHub
+    serverUrl: () => { const t = teamSync.status(); return t.connected ? t.serverUrl : null },
     // fake mode: a test pretends a version downloaded
     fake: isFake() && process.env.YOGURT_FAKE_UPDATE ? { version: process.env.YOGURT_FAKE_UPDATE, restarted: () => { updateRestarts++ } } : undefined })
     .catch((err) => console.warn("couldn't start looking for new versions", err))

@@ -20,9 +20,11 @@ import { teamSyncTables } from './teamSync/schema'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
 import { mdToDoc, newAnchor, notesWithoutAnchors, setBoxByAnchor, setLineByAnchor, splitAnchor, stripAnchors, taskLineBody, type PMNode } from '../shared/markdown'
 import type { Backlink, Favorite, FavoriteKind, LinkSuggestion, MeetingAttachment, MeetingTask, NoteSide, PersonCard, PersonPatch, PersonView, TaskFilter, TaskKind, TaskPatch, TaskPriority, TimelineEntry, TimelineKind, WorkspaceConfig } from '../shared/types'
-import { dueAtOf, extractNoteTasks, extractSummaryItems, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask } from './tasks'
+import { dueAtOf, extractNoteTasks, extractSummaryItems, locateQuote, withoutTaskTags, looseTaskKey, noonOf, taskDistance, taskKey, sameTask, typo, type ExtractedTask, type QuoteLine } from './tasks'
 import { appEvents } from './events'
 import { linksIn, plainMentions } from '../shared/links'
+import { DEFAULT_IDEATION_FRAMEWORK, isIdeationFramework, type IdeationFramework, type NoteKind } from '../shared/ideation'
+import { isTaskUrgency, readSubtasks, type Subtask, type TaskUrgency } from '../shared/structuredTask'
 
 type Row = Record<string, unknown>
 
@@ -70,6 +72,9 @@ export type Meeting = {
   kind?: MeetingKind
   /** shared with the connected team (teamSync); a meeting is private, on this Mac only, unless set */
   visibility?: 'shared'
+  /** 'ideation': a voice ideation note, summarised with ideationFramework (notes/ideation.ts); a meeting's notes when left out */
+  noteKind?: NoteKind
+  ideationFramework?: IdeationFramework | null
 }
 export type MeetingKind = 'meeting' | 'note' | 'day'
 /** speaker: 'me' on the mic; on the other side the name the call app showed talking (callNames), null for Them */
@@ -109,6 +114,7 @@ const toMeeting = (r: Row): Meeting => ({
   ...(r.trashed_at == null ? {} : { trashedAt: Number(r.trashed_at) }),
   ...(r.favorited_at == null ? {} : { favoritedAt: Number(r.favorited_at) }),
   ...(r.kind === 'note' || r.kind === 'day' ? { kind: r.kind } : {}),
+  ...(r.note_kind === 'ideation' ? { noteKind: 'ideation' as const, ideationFramework: isIdeationFramework(r.ideation_framework) ? r.ideation_framework : null } : {}),
 })
 const draftLine = (s: Omit<Segment, 'id'>) => ({ ...s, speaker: segmentSpeaker(s.speaker) })
 export const readDraftLines = (payload: unknown): Omit<Segment, 'id'>[] => JSON.parse(String(payload)).map(draftLine)
@@ -160,7 +166,11 @@ const toTask = (r: Row): MeetingTask => ({ id: String(r.id), meetingId: r.meetin
   ...(r.scheduled_start == null || r.scheduled_end == null ? {} : { scheduledStart: Number(r.scheduled_start), scheduledEnd: Number(r.scheduled_end), ...(r.scheduled_tz == null ? {} : { scheduledTz: String(r.scheduled_tz) }) }),
   ...(r.google_event_id == null ? {} : { googleEventId: String(r.google_event_id), ...(r.google_calendar_id == null ? {} : { googleCalendarId: String(r.google_calendar_id) }) }),
   ...(r.assignment_status === 'proposed' || r.assignment_status === 'accepted' || r.assignment_status === 'declined'
-    ? { assignmentStatus: r.assignment_status, ...(r.assigned_by == null ? {} : { assignedBy: String(r.assigned_by) }) } : {}) })
+    ? { assignmentStatus: r.assignment_status, ...(r.assigned_by == null ? {} : { assignedBy: String(r.assigned_by) }) } : {}),
+  ...(r.subtasks_json == null ? {} : { subtasks: readSubtasks(r.subtasks_json) }),
+  ...(r.source_quote == null ? {} : { sourceQuote: String(r.source_quote) }), ...(r.source_speaker == null ? {} : { sourceSpeaker: String(r.source_speaker) }),
+  ...(r.source_ts_ms == null ? {} : { sourceTsMs: Number(r.source_ts_ms) }),
+  ...(isTaskUrgency(r.urgency) ? { urgency: r.urgency, ...(r.urgency_reason == null ? {} : { urgencyReason: String(r.urgency_reason) }) } : {}) })
 /** what a task event says of a change: completed on an open→done flip; updated on another change a reader sees (never its place, box or side) */
 const taskChange = (was: MeetingTask, now: MeetingTask): 'task.completed' | 'task.updated' | undefined =>
   !was.done && now.done ? 'task.completed'
@@ -498,6 +508,9 @@ ${NOTES_INDEX}
     // Notes of their own (kind 'note') live in meetings too, so they keep search, folders, Trash, backup and the phone.
     if (!meetingCols.includes('kind')) this.db.exec("ALTER TABLE meetings ADD COLUMN kind TEXT NOT NULL DEFAULT 'meeting'")
     if (!meetingCols.includes('favorited_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN favorited_at INTEGER')
+    // voice ideation: what the note is for and which framework writes its summary
+    if (!meetingCols.includes('note_kind')) this.db.exec("ALTER TABLE meetings ADD COLUMN note_kind TEXT NOT NULL DEFAULT 'meeting'")
+    if (!meetingCols.includes('ideation_framework')) this.db.exec('ALTER TABLE meetings ADD COLUMN ideation_framework TEXT')
     // Once: hand-written notes from before (no event, never recorded) become notes.
     if (Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version) < 3) {
       this.db.exec(`UPDATE meetings SET kind = 'note' WHERE state = 'prepared' AND event_id IS NULL
@@ -513,7 +526,9 @@ ${NOTES_INDEX}
     for (const [name, type] of [['anchor', 'TEXT'], ['side', 'TEXT'], ['due_at', 'INTEGER'], ['has_due_time', 'INTEGER NOT NULL DEFAULT 0'], ['priority', 'INTEGER NOT NULL DEFAULT 0'],
       ['body', 'TEXT'], ['waiting_since', 'INTEGER'], ['favorited_at', 'INTEGER'], ['trashed_at', 'INTEGER'], ['binned_at', 'INTEGER'],
       // timeblocking: an estimate, the block it is planned in (UTC ms, its IANA zone) and the Google Calendar event that mirrors it
-      ['estimated_minutes', 'INTEGER'], ['scheduled_start', 'INTEGER'], ['scheduled_end', 'INTEGER'], ['scheduled_tz', 'TEXT'], ['google_event_id', 'TEXT'], ['google_calendar_id', 'TEXT']]) {
+      ['estimated_minutes', 'INTEGER'], ['scheduled_start', 'INTEGER'], ['scheduled_end', 'INTEGER'], ['scheduled_tz', 'TEXT'], ['google_event_id', 'TEXT'], ['google_calendar_id', 'TEXT'],
+      // structured tasks: steps, where in the transcript it was said (verbatim, who, when) and its Eisenhower urgency
+      ['subtasks_json', 'TEXT'], ['source_quote', 'TEXT'], ['source_speaker', 'TEXT'], ['source_ts_ms', 'INTEGER'], ['urgency', 'TEXT'], ['urgency_reason', 'TEXT']]) {
       if (!taskCols.includes(name)) this.db.exec(`ALTER TABLE meeting_tasks ADD COLUMN ${name} ${type}`)
     }
     // trashed_at marks a line taken out while typing (hidden, purged on settle); binned_at is the Trash: a tombstone
@@ -664,7 +679,7 @@ ${NOTES_INDEX}
   updateMeeting(id: string, patch: Partial<Omit<Meeting, 'id'>>) {
     if (patch.ownEmail) this.rememberOwnEmail(patch.ownEmail)
     if (patch.attendees) rememberPeople(this.db, patch.attendees)
-    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', sourceId: 'source_id', eventCalendarId: 'event_calendar_id', templateId: 'template_id', updatedAt: 'updated_at', kind: 'kind' }
+    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', sourceId: 'source_id', eventCalendarId: 'event_calendar_id', templateId: 'template_id', updatedAt: 'updated_at', kind: 'kind', noteKind: 'note_kind', ideationFramework: 'ideation_framework' }
     const keys = Object.keys(patch).filter((k) => k in col && (patch as Row)[k] !== undefined)
     if (!keys.length) return
     const vals = keys.map(k => {
@@ -947,14 +962,16 @@ ${NOTES_INDEX}
   setNotes(meetingId: string, patch: Partial<Notes>, o: { typing?: boolean } = {}) {
     const cur = this.notes(meetingId)
     const mine = patch.mine ?? cur.mine
-    const enhanced = patch.enhanced === undefined ? cur.enhanced : patch.enhanced
+    const written = patch.enhanced === undefined ? cur.enhanced : patch.enhanced
+    // a structured task's tags are read into it, then left out of the summary as saved and shown
+    const enhanced = written == null ? written : withoutTaskTags(written)
     const edited = patch.edited ?? cur.edited
     this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited) VALUES (?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited')
       .run(meetingId, mine, enhanced, edited ? 1 : 0)
     indexNoteWords(this.db, meetingId)
     // every way a summary is saved (written, edited, an API or MCP write, an import) keeps its tasks and timeline in step
-    if (enhanced !== cur.enhanced) {
-      try { this.syncSummaryItems(meetingId, enhanced ?? '') } catch (e) { console.error('could not read tasks from the summary', meetingId, e) }
+    if (written !== cur.enhanced) {
+      try { this.syncSummaryItems(meetingId, written ?? '') } catch (e) { console.error('could not read tasks from the summary', meetingId, e) }
     }
     if (mine !== cur.mine) {
       try { this.syncNoteItems(meetingId, mine, { stable: !o.typing, rewrite: !o.typing }) } catch (e) { console.error('could not read tasks from the notes', meetingId, e) }
@@ -1384,6 +1401,13 @@ ${NOTES_INDEX}
     const { tasks, timeline } = extractSummaryItems(md)
     const now = Date.now()
     const created: string[] = [], changed: MeetingTask[] = []
+    // a quote is looked up in the transcript once per sync, and only when a task has one
+    let quoteLines: QuoteLine[] | undefined
+    const where = (t: ExtractedTask) => {
+      if (!t.sourceQuote) return undefined
+      quoteLines ??= this.segments(meetingId).map((x) => ({ who: x.track === 'me' ? 'You' : x.speaker || 'Them', text: x.text, startMs: x.startMs }))
+      return locateQuote(t.sourceQuote, quoteLines)
+    }
     this.writeAtomically(() => {
       // live tasks first, so a tie goes to the task still on the lists rather than a tombstone
       const free = (this.db.prepare("SELECT * FROM meeting_tasks WHERE meeting_id = ? AND source = 'summary' ORDER BY deleted, position").all(meetingId) as Row[])
@@ -1420,6 +1444,7 @@ ${NOTES_INDEX}
           this.db.prepare('UPDATE meeting_tasks SET text = ?, owner = ?, email = ?, due_date = ?, kind = ?, position = ?, done = ?, box_done = ?, updated_at = CASE WHEN text = ? AND owner IS ? AND due_date IS ? AND kind = ? AND position = ? AND done = ? THEN updated_at ELSE ? END, completed_at = CASE WHEN ? = 0 THEN NULL WHEN done = 1 THEN completed_at ELSE ? END WHERE id = ?')
             .run(t.text, t.owner, t.email ?? old.task.email, t.dueDate, t.kind, position, done ? 1 : 0, box, t.text, t.owner, t.dueDate, t.kind, position, done ? 1 : 0, now, done ? 1 : 0, now, old.task.id)
           if (done) this.endWaiting(old.task.id)
+          this.writeStructure(old.task, t, where(t))
         } else {
           const id = randomUUID()
           const anchor = t.anchor && !taken.has(t.anchor) ? t.anchor : null
@@ -1427,6 +1452,7 @@ ${NOTES_INDEX}
           const due = t.dueDate ? dueAtOf(t.dueDate, now) : undefined
           this.db.prepare("INSERT INTO meeting_tasks (id, meeting_id, text, owner, email, due_date, kind, done, source, position, box_done, created_at, updated_at, completed_at, anchor, side, due_at, has_due_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'summary', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
             .run(id, meetingId, t.text, t.owner, t.email, t.dueDate, t.kind, t.done ? 1 : 0, position, box, now, now, t.done ? now : null, anchor, anchor ? 'enhanced' : null, due?.at ?? null, due?.hasTime ? 1 : 0)
+          this.writeStructure(undefined, t, where(t), id)
           created.push(id)
         }
       })
@@ -1438,6 +1464,58 @@ ${NOTES_INDEX}
     })
     this.tellTasks(changed)
     return { created: created.map((id) => this.task(id)!).filter(Boolean) }
+  }
+  /**
+   * A summary task's steps, provenance and urgency as the summary first gives them. Later saves and rewrites never
+   * change what is there: its steps, a quote found in the transcript (with speaker and time), and an urgency, set by
+   * the summary or by hand; they only fill in what is still missing.
+   */
+  private writeStructure(old: MeetingTask | undefined, t: ExtractedTask, at: { speaker: string; startMs: number } | undefined, id = old?.id) {
+    if (!id) return
+    // steps come from the summary only while the task has none: after that they are the person's (ticked, edited, removed)
+    const was = old?.subtasks ?? []
+    const subtasks = was.length || !t.subtasks?.length ? was : t.subtasks.map((text) => ({ id: randomUUID(), text, done: false }))
+    // a quote is kept only once it is found in the transcript (it is shown as said there), with who said it and when
+    const found = at && t.sourceQuote ? { quote: t.sourceQuote, speaker: at.speaker, ts: at.startMs } : undefined
+    const next = {
+      subtasks: subtasks.length ? JSON.stringify(subtasks) : null,
+      quote: found?.quote ?? old?.sourceQuote ?? null, speaker: found?.speaker ?? old?.sourceSpeaker ?? null, ts: found?.ts ?? old?.sourceTsMs ?? null,
+      urgency: old?.urgency ?? t.urgency ?? null, reason: old?.urgency ? old.urgencyReason ?? null : t.urgency ? t.urgencyReason ?? null : null,
+    }
+    const now = { subtasks: was.length ? JSON.stringify(was) : null, quote: old?.sourceQuote ?? null, speaker: old?.sourceSpeaker ?? null, ts: old?.sourceTsMs ?? null,
+      urgency: old?.urgency ?? null, reason: old?.urgencyReason ?? null }
+    // the summary saves on every pause in typing: only a real change is written (and synced)
+    if (JSON.stringify(next) === JSON.stringify(now)) return
+    this.db.prepare('UPDATE meeting_tasks SET subtasks_json = ?, source_quote = ?, source_speaker = ?, source_ts_ms = ?, urgency = ?, urgency_reason = ? WHERE id = ?')
+      .run(next.subtasks, next.quote, next.speaker, next.ts, next.urgency, next.reason, id)
+  }
+  /** replaces a task's steps; undefined: no such task */
+  setTaskSubtasks(id: string, subtasks: Subtask[]): MeetingTask | undefined {
+    const before = this.task(id)
+    if (!before) return undefined
+    this.db.prepare('UPDATE meeting_tasks SET subtasks_json = ?, updated_at = ? WHERE id = ?').run(subtasks.length ? JSON.stringify(subtasks) : null, Date.now(), id)
+    this.tellTasks([before])
+    return this.task(id)
+  }
+  /** ticks or unticks one step; undefined: no such task or step */
+  toggleSubtask(id: string, subtaskId: string, done: boolean): MeetingTask | undefined {
+    const task = this.task(id)
+    if (!task?.subtasks?.some((s) => s.id === subtaskId)) return undefined
+    return this.setTaskSubtasks(id, task.subtasks.map((s) => (s.id === subtaskId ? { ...s, done } : s)))
+  }
+  /** its Eisenhower urgency and why; null clears both. undefined: no such task */
+  setTaskUrgency(id: string, urgency: TaskUrgency | null, reason?: string | null): MeetingTask | undefined {
+    const before = this.task(id)
+    if (!before) return undefined
+    const why = urgency && typeof reason === 'string' && reason.trim() ? reason.replace(/\s+/g, ' ').trim().slice(0, 300) : null
+    this.db.prepare('UPDATE meeting_tasks SET urgency = ?, urgency_reason = ?, updated_at = ? WHERE id = ?').run(urgency, why, Date.now(), id)
+    this.tellTasks([before])
+    return this.task(id)
+  }
+  /** what a note is for (and its ideation framework, brain_dump when left out); false: no such note */
+  setNoteKind(id: string, kind: NoteKind, framework?: IdeationFramework | null): boolean {
+    const f = kind === 'ideation' ? (framework && isIdeationFramework(framework) ? framework : DEFAULT_IDEATION_FRAMEWORK) : null
+    return Number(this.db.prepare('UPDATE meetings SET note_kind = ?, ideation_framework = ?, updated_at = ? WHERE id = ?').run(kind, f, Date.now(), id).changes) > 0
   }
   /** task.created for the meeting's tasks not announced yet (once each); the tasks announced. Their lines get their anchors first */
   announceTasks(meetingId: string): MeetingTask[] {

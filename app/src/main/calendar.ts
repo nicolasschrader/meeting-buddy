@@ -7,9 +7,12 @@ import type { Person } from './store'
 import type { Settings } from './settings'
 import { noteOwnEmail } from './vocab'
 import { normalizedEmail } from '../shared/people'
+import type { EventMeta } from '../shared/types'
 
 /** One meeting on the calendar, times in ms */
 export type CalEvent = { id: string; title: string; start: number; end: number; attendees: Person[]; url: string | null; calendar?: CalendarSource; aliases?: string[]; ownEmail?: string | null; declined?: boolean; solo?: boolean
+  /** where it is, as the calendar says (a room, an address, sometimes a link); left out when it says nothing */
+  location?: string | null
   /** Google Calendar: the event's iCalUID, and for one occurrence of a series the start it has in the series (UTC ms) */
   icalUid?: string; recurrenceStartUtc?: number
   /** a task's timeblock (extendedProperties.private.meetingBuddyTaskId): the task, so it is neither planned nor shown twice */
@@ -183,6 +186,8 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
     copies.push({
       id, ...(ownEmail ? { ownEmail } : {}), ...(r.declined === true ? { declined: true } : {}), ...(r.solo === true ? { solo: true } : {}), title: str(r.title) ?? '', start, end, attendees,
       url: meetingLink(str(r.url)) ?? meetingLink(str(r.conference)) ?? meetingLink(str(r.location)) ?? meetingLink(str(r.notes)),
+      // a place; a location that is only a link is the call's (url), not where it is
+      ...(str(r.location)?.trim() && !/^https?:\/\/\S+$/i.test(str(r.location)!.trim()) ? { location: str(r.location)!.trim().slice(0, 1000) } : {}),
       ...(calendarId ? { calendar: { id: calendarId, name: str(r.calendar) ?? '', source: str(r.calendarSource) ?? '' } } : {}),
       ...(str(r.icalUid) ? { icalUid: r.icalUid as string } : {}), ...(typeof r.recurrenceStartUtc === 'number' ? { recurrenceStartUtc: r.recurrenceStartUtc } : {}),
       ...(str(r.taskId) ? { taskId: r.taskId as string } : {}),
@@ -190,13 +195,20 @@ export function parseEvents(raw: unknown, hidden: string[] = []): CalEvent[] {
     groups.set(key, copies)
   }
   return [...groups.values()].flatMap((copies) => {
-    const visible = copies.filter((e) => !e.calendar || !hidden.includes(e.calendar.id))
+    const visible = copies.filter((e) => visibleEvent(e, hidden))
     const [event] = visible
     if (!event) return []
     const aliases = [...new Set(copies.map((e) => e.id))].filter((id) => id !== event.id)
     return [{ ...event, ...(aliases.length ? { aliases } : {}), ...(visible.some(copy => copy.declined) ? { declined: true } : {}) }]
   })
 }
+
+/** an event on no calendar turned off in Settings (one without a calendar id can't be on one) */
+export const visibleEvent = (e: Pick<CalEvent, 'calendar'>, hidden: readonly string[] = []): boolean => !e.calendar || !hidden.includes(e.calendar.id)
+
+/** what every calendar surface says of an event, flat (EventMeta): its calendar, where, the call link and who is invited */
+export const eventMeta = (e: CalEvent): EventMeta => ({ calendarId: e.calendar?.id ?? null, calendarName: e.calendar?.name || null, calendarColor: e.calendar?.color ?? null,
+  location: e.location ?? null, joinUrl: e.url, attendees: e.attendees })
 
 export type CalendarDiagnostics = {
   source(source: 'eventkit' | 'links', status: CalendarStatus, inWindow: number): void
@@ -233,7 +245,8 @@ export async function upcoming(fromMs: number, toMs: number, keep?: 'link-event'
       }
     }
     if (!colorsListed) await calendars().catch(() => [])
-    const events = colorEvents(parseEvents(raw, selection.hiddenCalendarIds))
+    // hidden calendars are out of every answer, whichever source it came from (read again: one turned off during this read too)
+    const events = colorEvents(parseEvents(raw, selection.hiddenCalendarIds)).filter((e) => visibleEvent(e, calendarSelection().hiddenCalendarIds))
     if (keep === 'link-event' || selection.hideEventsWithoutCallLink !== true) return events
     return events.filter(event => event.url !== null || keep?.(event))
   } catch { status = 'error'; return [] }

@@ -1,3 +1,5 @@
+import { FrameworkPicker } from '../components/Ideation'
+import type { IdeationFramework } from '../../../shared/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NoteCover } from '../components/NoteCover'
 import { LineNotes, Plus } from '../components/Icons'
@@ -32,6 +34,17 @@ export function Notes({ open }: { open: (id: string) => void }) {
     catch { toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }) }
     finally { setCreating(false) }
   }
+  const [framework, setFramework] = useState<IdeationFramework>('brain_dump')
+  const start = async () => {
+    setCreating(true)
+    try {
+      const result = await window.yogurt.ideation.startIdeation(framework)
+      if ('error' in result) throw new Error()
+      if (result.alreadyRecording) toasts.add({ title: t('Stop the recording first, then try again.') })
+      else open(result.id)
+    } catch { toasts.add({ title: t("Yogurt couldn't start the notes. Try again in a moment.") }) }
+    finally { setCreating(false) }
+  }
   const newNote = <button type="button" data-testid="notes-new" disabled={creating} onClick={() => void create()}><LineNotes size={15} aria-hidden="true" /><span>{t('New note')}</span></button>
 
   if (failed && !cards) return <ReadError testId="notes-read-error" retry={load} />
@@ -39,7 +52,10 @@ export function Notes({ open }: { open: (id: string) => void }) {
     <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
       <header className="buddy-head">
         <h1 data-testid="notes-heading">{t('Notes')}</h1>
-        {!!cards?.length && <div className="buddy-head-actions"><button type="button" className="ghost-btn workspace-icon" aria-label={t('New note')} disabled={creating} onClick={() => void create()}><Plus size={15} /></button></div>}
+        <div className="wave-controls">
+          <FrameworkPicker value={framework} change={setFramework} />
+          <button type="button" disabled={creating} className="workspace-button primary" onClick={() => void start()}>{t('New Voice Ideation')}</button>
+          {!!cards?.length && <button type="button" className="ghost-btn workspace-icon" aria-label={t('New note')} disabled={creating} onClick={() => void create()}><Plus size={15} /></button>}</div>
       </header>
       {!cards ? <div className="notes-grid" aria-busy="true" data-testid="notes-loading">
         {[0, 1, 2].map((i) => <div key={i} className="notes-card" aria-hidden="true"><span className="loading-bar" style={{ width: 120 }} /><span className="loading-bar" style={{ width: '90%' }} /></div>)}

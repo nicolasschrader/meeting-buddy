@@ -1,3 +1,7 @@
+import { Modal as TaskModal } from './Modal'
+import { TaskPeek } from './Peek'
+import { useSidebarChoices } from './SidebarChoices'
+import type { SidebarItem } from '../../../shared/types'
 import { TaskTimer } from '../components/TaskTimer'
 import { WorkspaceFolders } from '../folders'
 import { AudioUploadHost } from './AudioUpload'
@@ -53,6 +57,8 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const covered = !!settings || undefined
   const counts = useBuddyCounts(route)
   const calendarPages = useCalendarPages()
+  const visible = useSidebarChoices()
+  const [taskTitle, setTaskTitle] = useState('')
   // the Inbox rail: open unless closed by hand, and only where the window has room for it
   const [railWanted, setRailWanted] = useState(() => { try { return window.localStorage.getItem(RAIL_KEY) !== 'false' } catch { return true } })
   const [roomy, setRoomy] = useState(() => (globalThis.window?.innerWidth ?? 0) >= RAIL_MIN_WIDTH)
@@ -129,6 +135,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     window.addEventListener('keydown', key)
     return () => { off(); cancelAnimationFrame(waiting); window.removeEventListener('keydown', key) }
   }, [route, go, dismissDialogs])
+  const sidebarKey = (route: string): SidebarItem => route === '' ? 'meetings' : route === '/timeline' ? 'tasks' : route === '/chat' ? 'ask' : route.slice(1) as SidebarItem
   const links: Array<{ route: string; label: string; Icon: typeof LineNotes; testId: string; count?: number; countLabel?: string }> = [
     { route: '/today', label: t('Today'), Icon: LineToday, testId: 'nav-today', count: counts.today, countLabel: t('{count} meetings and open tasks today', { count: counts.today ?? 0 }) },
     ...(calendarPages ? [{ route: '/upcoming', label: t('Upcoming'), Icon: LineUpcoming, testId: 'nav-upcoming' }, { route: '/calendar', label: t('Calendar'), Icon: LineCalendar, testId: 'nav-calendar' }] : []),
@@ -175,8 +182,8 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         inert={!sidebarVisible || !!settings} aria-hidden={!sidebarVisible} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
         <div className="workspace-sidebar-inner">
           <div className="workspace-sidebar-body">
-            <nav aria-label={t('Workspace')}>{links.map(nav)}</nav>
-            <FavoritesNav route={route} go={navigate} />
+            <nav aria-label={t('Workspace')}>{links.filter(link => visible[sidebarKey(link.route)]).map(nav)}</nav>
+            {visible.favorites && <FavoritesNav route={route} go={navigate} />}
             <FoldersNav folders={folders} route={route} go={navigate} />
           </div>
           <div className="workspace-sidebar-footer">
@@ -240,6 +247,9 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         <ActionTooltipPopup label={railLabel} />
       </Tooltip.Root>}
     </div>
+    {!roomy && peekTarget?.kind === 'task' && closePeek && <TaskModal title={taskTitle || t('Task')} onCancel={closePeek}>
+      <TaskPeek key={peekTarget.id} id={peekTarget.id} setTitle={setTaskTitle} setOpenRoute={() => {}} go={route => { closePeek(); go(route) }} />
+    </TaskModal>}
     {settings && <WorkspaceFolders value={folders}>{settings}</WorkspaceFolders>}
   </div>
 }

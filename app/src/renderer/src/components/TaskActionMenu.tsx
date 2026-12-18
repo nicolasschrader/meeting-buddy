@@ -1,3 +1,4 @@
+import { urgencies, urgencyLabel } from './TaskDetails'
 import { TimeBlock } from './TimeBlock'
 import { useRef, useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
@@ -74,6 +75,14 @@ export function TaskActionMenu({ task, go }: { task: MeetingTask; go: (route: st
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="ask-menu-positioner">
           <Menu.Popup className="menu-entry ask-actions-menu buddy-menu" aria-label={t('Task actions')} finalFocus={preview || deleting || planning ? false : button}>
+            <Menu.SubmenuRoot>
+              <Menu.SubmenuTrigger><Clock size={14} />{t('Urgency')} ›</Menu.SubmenuTrigger>
+              <Menu.Portal><Menu.Positioner className="buddy-popover-positioner"><Menu.Popup className="menu-entry ask-actions-menu buddy-menu">
+                {[...urgencies, null].map(u => <Menu.Item key={u ?? 'none'} onClick={() => run(async () => {
+                  if (!await window.yogurt.tasks.setUrgency(task.id, u)) throw new Error()
+                })}>{(task.urgency ?? null) === u && <Check size={14} />}{u ? urgencyLabel(u) : t('No urgency')}</Menu.Item>)}
+              </Menu.Popup></Menu.Positioner></Menu.Portal>
+            </Menu.SubmenuRoot>
             <Menu.Item onClick={() => setPlanning(true)}><Clock size={14} />{t('Plan time')}</Menu.Item>
             {!task.done && <Menu.Item data-testid="task-waiting" onClick={wait}><Clock size={14} aria-hidden="true" />{task.waitingSince == null ? t('Mark waiting') : t('No longer waiting')}</Menu.Item>}
             {window.yogurt.platform === 'darwin' && <Menu.Item data-testid="task-reminder" onClick={remind}>
