@@ -10,6 +10,7 @@ import { pageRoutes } from './routes/pages.js';
 import { pkceRoutes } from './routes/pkce.js';
 import { syncRoutes } from './routes/sync.js';
 import { tokenRoutes } from './routes/tokens.js';
+import { updateRoutes } from './routes/updates.js';
 import { SyncService } from './services/sync.js';
 
 export function createApp(deps: Deps) {
@@ -33,6 +34,7 @@ export function createApp(deps: Deps) {
 
   app.route('/', pageRoutes(deps));
   app.route('/', infoRoutes(deps));
+  app.route('/', updateRoutes(deps));
   app.route('/', syncRoutes(deps, sync));
   app.route('/', orgRoutes(deps, sync));
   app.route('/', leaseRoutes(deps));

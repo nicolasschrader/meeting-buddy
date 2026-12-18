@@ -26,6 +26,7 @@ const EnvSchema = z.object({
   S3_ACCESS_KEY_ID: optional,
   S3_SECRET_ACCESS_KEY: optional,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  MB_RELEASES_DIR: z.string().min(1).default('/data/releases'),
 });
 
 export interface S3Config {
@@ -51,6 +52,8 @@ export interface Config {
   google: { clientId: string; clientSecret: string } | null;
   apple: { clientId: string; clientSecret: string; appBundleIdentifier?: string } | null;
   s3: S3Config | null;
+  /** Directory holding latest.json and the app builds it points to. */
+  releasesDir: string;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -82,6 +85,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
           forcePathStyle: e.S3_FORCE_PATH_STYLE === 'true',
         }
       : null,
+    releasesDir: e.MB_RELEASES_DIR,
   };
 }
 

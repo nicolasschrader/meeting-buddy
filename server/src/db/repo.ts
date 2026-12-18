@@ -37,6 +37,8 @@ export interface MeetingWrite {
   transcript?: unknown;
   audioObjectKey?: string | null;
   recordedByUserId?: string | null;
+  noteKind?: string;
+  ideationFramework?: string | null;
   deleted?: boolean;
 }
 
@@ -54,6 +56,12 @@ export interface TaskWrite {
   scheduledEnd?: string | null;
   scheduledTz?: string | null;
   googleEventId?: string | null;
+  subtasks?: unknown[] | null;
+  sourceQuote?: string | null;
+  sourceSpeaker?: string | null;
+  sourceTsMs?: number | null;
+  urgency?: string | null;
+  urgencyReason?: string | null;
   done?: boolean;
   deleted?: boolean;
 }

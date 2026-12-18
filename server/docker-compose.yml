@@ -33,6 +33,9 @@ services:
       PORT: 8787
     ports:
       - "${MB_PORT:-8787}:8787"
+    volumes:
+      # Self-hosted app updates: latest.json + the .dmg/.zip it names (served by /v1/app/update).
+      - ./releases:/data/releases:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8787/healthz >/dev/null || exit 1"]
       interval: 10s

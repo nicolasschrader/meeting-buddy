@@ -35,6 +35,8 @@ const MeetingData = z.object({
     .array(z.object({ id, label: z.string().max(500), detail: z.string().max(5000).nullable().optional(), kind: z.string().max(50).nullable().optional(), atText: z.string().max(50).nullable().optional() }))
     .max(1000)
     .optional(),
+  noteKind: z.string().min(1).max(50).optional(),
+  ideationFramework: z.string().max(100).nullable().optional(),
   deleted: z.boolean().optional(),
 });
 
@@ -50,6 +52,14 @@ const TaskData = z.object({
   scheduledEnd: isoN,
   scheduledTz: z.string().max(100).nullable().optional(),
   googleEventId: z.string().max(1000).nullable().optional(),
+  // Shape is owned by the clients; the server stores it as opaque JSON.
+  subtasks: z.array(z.unknown()).max(500).nullable().optional(),
+  sourceQuote: z.string().max(5000).nullable().optional(),
+  sourceSpeaker: z.string().max(300).nullable().optional(),
+  // INTEGER column: offset into the recording, so int32 bounds it.
+  sourceTsMs: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
+  urgency: z.string().max(50).nullable().optional(),
+  urgencyReason: z.string().max(2000).nullable().optional(),
   done: z.boolean().optional(),
   deleted: z.boolean().optional(),
 });

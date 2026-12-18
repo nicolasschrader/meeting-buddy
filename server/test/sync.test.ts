@@ -285,6 +285,72 @@ describe.each(REPO_KINDS)('sync engine [%s]', (kind) => {
     expect(r.json.timeline[0]).toMatchObject({ label: 'Decision', atText: '12:30' });
   });
 
+  describe('ideation notes and structured tasks', () => {
+    const task = (id: string, data: Record<string, unknown>, baseVersion: number | null = null) => ({ mutationId: uid('mu'), type: 'task', id, baseVersion, data });
+    const pulled = async (entity: string, id: string) => {
+      const r = await h.call('GET', '/v1/sync/pull?cursor=0&limit=500', { as: ana, org });
+      return r.json.changes.filter((c: any) => c.entity === entity && c.id === id).at(-1).data;
+    };
+
+    it('round-trips noteKind and ideationFramework, defaulting to a plain meeting', async () => {
+      const plain = uid('m');
+      const idea = uid('m');
+      const [p] = await h.push(ana, org, [meeting(plain, { title: 'Standup' })]);
+      expect(p.record).toMatchObject({ noteKind: 'meeting', ideationFramework: null });
+
+      await h.push(ana, org, [meeting(idea, { title: 'Brainstorm', noteKind: 'ideation', ideationFramework: 'scamper' })]);
+      expect(await pulled('meeting', idea)).toMatchObject({ noteKind: 'ideation', ideationFramework: 'scamper' });
+
+      const [u] = await h.push(ana, org, [meeting(idea, { ideationFramework: 'six_hats' }, 1)]);
+      expect(u.record).toMatchObject({ noteKind: 'ideation', ideationFramework: 'six_hats', version: 2 });
+      await h.push(ana, org, [meeting(idea, { ideationFramework: null }, 2)]);
+      expect(await pulled('meeting', idea)).toMatchObject({ noteKind: 'ideation', ideationFramework: null, version: 3 });
+      expect(await pulled('meeting', plain)).toMatchObject({ noteKind: 'meeting', ideationFramework: null });
+    });
+
+    it('round-trips subtasks, source quote and urgency on tasks', async () => {
+      const t = uid('t');
+      const plain = uid('t');
+      const subtasks = [
+        { id: 's1', text: 'Draft outline', done: false },
+        { id: 's2', text: 'Review with Ben', done: true, nested: { estimate: 15 } },
+      ];
+      await h.push(ana, org, [task(plain, { text: 'Plain' })]);
+      expect(await pulled('task', plain)).toMatchObject({ subtasks: null, sourceQuote: null, sourceSpeaker: null, sourceTsMs: null, urgency: null, urgencyReason: null });
+
+      const [ins] = await h.push(ana, org, [
+        task(t, {
+          text: 'Write the launch post',
+          subtasks,
+          sourceQuote: 'Can you write the launch post by Friday?',
+          sourceSpeaker: 'Ben',
+          sourceTsMs: 754_321,
+          urgency: 'high',
+          urgencyReason: 'Launch is Monday',
+        }),
+      ]);
+      expect(ins.status).toBe('ok');
+      const got = await pulled('task', t);
+      expect(got.subtasks).toEqual(subtasks);
+      expect(got).toMatchObject({ sourceQuote: 'Can you write the launch post by Friday?', sourceSpeaker: 'Ben', sourceTsMs: 754_321, urgency: 'high', urgencyReason: 'Launch is Monday' });
+
+      const next = [{ id: 's1', text: 'Draft outline', done: true }];
+      const [upd] = await h.push(ana, org, [task(t, { subtasks: next, urgency: 'low', urgencyReason: null }, 1)]);
+      expect(upd.status).toBe('ok');
+      const after = await pulled('task', t);
+      expect(after.subtasks).toEqual(next);
+      expect(after).toMatchObject({ urgency: 'low', urgencyReason: null, sourceQuote: 'Can you write the launch post by Friday?', sourceTsMs: 754_321, version: 2 });
+
+      await h.push(ana, org, [task(t, { subtasks: null }, 2)]);
+      expect((await pulled('task', t)).subtasks).toBeNull();
+    });
+
+    it('rejects an out-of-range sourceTsMs instead of failing in the database', async () => {
+      const r = await h.call('POST', '/v1/sync/push', { as: ana, org, body: { mutations: [task(uid('t'), { text: 'x', sourceTsMs: Date.now() })] } });
+      expect(r.status).toBe(400);
+    });
+  });
+
   it('validates the push body', async () => {
     const r = await h.call('POST', '/v1/sync/push', { as: ana, org, body: { mutations: [{ type: 'meeting' }] } });
     expect(r.status).toBe(400);

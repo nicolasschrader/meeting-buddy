@@ -106,6 +106,8 @@ const mapMeeting = (r: Row): Meeting => ({
   calendarEvent: r.calendar_event ?? null,
   transcript: r.transcript ?? null,
   audioObjectKey: str(r.audio_object_key),
+  noteKind: str(r.note_kind) ?? 'meeting',
+  ideationFramework: str(r.ideation_framework),
   version: num(r.version),
   updatedAt: tsr(r.updated_at),
   deletedAt: ts(r.deleted_at),
@@ -143,6 +145,12 @@ const mapTask = (r: Row): Task => ({
   scheduledEnd: ts(r.scheduled_end),
   scheduledTz: str(r.scheduled_tz),
   googleEventId: str(r.google_event_id),
+  subtasks: (r.subtasks as unknown[] | null) ?? null,
+  sourceQuote: str(r.source_quote),
+  sourceSpeaker: str(r.source_speaker),
+  sourceTsMs: r.source_ts_ms == null ? null : num(r.source_ts_ms),
+  urgency: str(r.urgency),
+  urgencyReason: str(r.urgency_reason),
   done: Boolean(r.done),
   version: num(r.version),
   updatedAt: tsr(r.updated_at),
@@ -215,6 +223,8 @@ const MEETING_COLS: Record<keyof Omit<MeetingWrite, 'deleted'>, ColSpec> = {
   transcript: { col: 'transcript', json: true },
   audioObjectKey: { col: 'audio_object_key' },
   recordedByUserId: { col: 'recorded_by_user_id' },
+  noteKind: { col: 'note_kind' },
+  ideationFramework: { col: 'ideation_framework' },
 };
 const TASK_COLS: Record<keyof Omit<TaskWrite, 'deleted'>, ColSpec> = {
   meetingId: { col: 'meeting_id' },
@@ -230,6 +240,12 @@ const TASK_COLS: Record<keyof Omit<TaskWrite, 'deleted'>, ColSpec> = {
   scheduledEnd: { col: 'scheduled_end', ts: true },
   scheduledTz: { col: 'scheduled_tz' },
   googleEventId: { col: 'google_event_id' },
+  subtasks: { col: 'subtasks', json: true },
+  sourceQuote: { col: 'source_quote' },
+  sourceSpeaker: { col: 'source_speaker' },
+  sourceTsMs: { col: 'source_ts_ms' },
+  urgency: { col: 'urgency' },
+  urgencyReason: { col: 'urgency_reason' },
   done: { col: 'done' },
 };
 const FOLDER_COLS: Record<keyof Omit<FolderWrite, 'deleted'>, ColSpec> = {
@@ -519,8 +535,8 @@ export class PgRepo implements Repo {
       return await this.as(ctx, async (c) => {
         const { rows } = await c.query(
           `INSERT INTO meetings (id, org_id, owner_user_id, recorded_by_user_id, folder_id, visibility, ical_uid, recurrence_start_utc, title, started_at, ended_at,
-                                 attendees, calendar_event, transcript, audio_object_key, version, updated_at, deleted_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9, $10::timestamptz, $11::timestamptz, $12::jsonb, $13::jsonb, $14::jsonb, $15, 1, $16, $17)
+                                 attendees, calendar_event, transcript, audio_object_key, note_kind, ideation_framework, version, updated_at, deleted_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9, $10::timestamptz, $11::timestamptz, $12::jsonb, $13::jsonb, $14::jsonb, $15, $16, $17, 1, $18, $19)
            RETURNING *`,
           [
             id,
@@ -538,6 +554,8 @@ export class PgRepo implements Repo {
             json(input.calendarEvent),
             json(input.transcript),
             input.audioObjectKey ?? null,
+            input.noteKind ?? 'meeting',
+            input.ideationFramework ?? null,
             now,
             input.deleted ? now : null,
           ],
@@ -690,8 +708,10 @@ export class PgRepo implements Repo {
       return await this.as(ctx, async (c) => {
         const { rows } = await c.query(
           `INSERT INTO meeting_tasks (id, org_id, meeting_id, creator_user_id, assignee_user_id, assignment_status, text, owner_label, due_at, has_due_time, priority,
-                                      estimated_minutes, scheduled_start, scheduled_end, scheduled_tz, google_event_id, done, version, updated_at, deleted_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10, $11, $12, $13::timestamptz, $14::timestamptz, $15, $16, $17, 1, $18, $19) RETURNING *`,
+                                      estimated_minutes, scheduled_start, scheduled_end, scheduled_tz, google_event_id,
+                                      subtasks, source_quote, source_speaker, source_ts_ms, urgency, urgency_reason, done, version, updated_at, deleted_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10, $11, $12, $13::timestamptz, $14::timestamptz, $15, $16,
+                   $17::jsonb, $18, $19, $20, $21, $22, $23, 1, $24, $25) RETURNING *`,
           [
             id,
             ctx.orgId,
@@ -709,6 +729,12 @@ export class PgRepo implements Repo {
             input.scheduledEnd ?? null,
             input.scheduledTz ?? null,
             input.googleEventId ?? null,
+            json(input.subtasks),
+            input.sourceQuote ?? null,
+            input.sourceSpeaker ?? null,
+            input.sourceTsMs ?? null,
+            input.urgency ?? null,
+            input.urgencyReason ?? null,
             input.done ?? false,
             now,
             input.deleted ? now : null,

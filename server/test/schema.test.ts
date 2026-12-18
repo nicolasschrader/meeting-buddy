@@ -56,6 +56,25 @@ describe('schema.sql + row-level security', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM meetings`)).rows[0]).toEqual({ n: 3 });
   });
 
+  it('upgrades a database created before the ideation/structured-task columns, keeping its rows', async () => {
+    await db.exec(`
+      ALTER TABLE meetings DROP COLUMN note_kind, DROP COLUMN ideation_framework;
+      ALTER TABLE meeting_tasks DROP COLUMN subtasks, DROP COLUMN source_quote, DROP COLUMN source_speaker,
+        DROP COLUMN source_ts_ms, DROP COLUMN urgency, DROP COLUMN urgency_reason;
+    `);
+    await db.exec(SCHEMA_SQL);
+    await db.exec(SCHEMA_SQL);
+    const meetings = (await db.query(`SELECT id, title, note_kind, ideation_framework FROM meetings ORDER BY id`)).rows;
+    expect(meetings).toEqual([
+      { id: 'm_folder', title: 'Pipeline', note_kind: 'meeting', ideation_framework: null },
+      { id: 'm_invite', title: 'Invite only', note_kind: 'meeting', ideation_framework: null },
+      { id: 'm_private', title: 'Private 1:1', note_kind: 'meeting', ideation_framework: null },
+    ]);
+    expect((await db.query(`SELECT id, text, subtasks, source_quote, source_speaker, source_ts_ms, urgency, urgency_reason FROM meeting_tasks`)).rows).toEqual([
+      { id: 't1', text: 'secret task', subtasks: null, source_quote: null, source_speaker: null, source_ts_ms: null, urgency: null, urgency_reason: null },
+    ]);
+  });
+
   it('creates every table and enables RLS where required', async () => {
     const tables = (await db.query<{ relname: string; relrowsecurity: boolean }>(
       `SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace`,

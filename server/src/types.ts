@@ -75,6 +75,9 @@ export interface Meeting {
   calendarEvent: unknown;
   transcript: unknown;
   audioObjectKey: string | null;
+  /** 'meeting' (default) or another kind such as 'ideation'. */
+  noteKind: string;
+  ideationFramework: string | null;
   version: number;
   updatedAt: string;
   deletedAt: string | null;
@@ -119,6 +122,12 @@ export interface Task {
   scheduledEnd: string | null;
   scheduledTz: string | null;
   googleEventId: string | null;
+  subtasks: unknown[] | null;
+  sourceQuote: string | null;
+  sourceSpeaker: string | null;
+  sourceTsMs: number | null;
+  urgency: string | null;
+  urgencyReason: string | null;
   done: boolean;
   version: number;
   updatedAt: string;

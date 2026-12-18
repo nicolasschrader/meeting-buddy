@@ -65,7 +65,7 @@ describe('better-auth enforces the allowlist', () => {
   });
 
   // B1: an unverified password sign-up must not claim a listed address (or a whole listed domain).
-  it.each([{ ALLOWED_DOMAINS: 'team.de' }, { ALLOWED_EMAILS: 'ana@team.de' }])('refuses password sign-up even for a listed address: %o', async (env) => {
+  it.each<Record<string, string>>([{ ALLOWED_DOMAINS: 'team.de' }, { ALLOWED_EMAILS: 'ana@team.de' }])('refuses password sign-up even for a listed address: %o', async (env) => {
     const { db, post } = setup(env);
     const res = await post('/sign-up/email', { email: 'ana@team.de', password: 'correct-horse-1', name: 'Ana' });
     expect(res.status).toBe(400);

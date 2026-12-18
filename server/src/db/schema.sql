@@ -156,6 +156,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS meetings_canonical_event_idx
   WHERE ical_uid IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS meetings_org_updated_idx ON meetings (org_id, updated_at);
 CREATE INDEX IF NOT EXISTS meetings_folder_idx ON meetings (folder_id);
+-- Additive columns: ADD COLUMN IF NOT EXISTS upgrades an already-initialized database in place.
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS note_kind TEXT DEFAULT 'meeting';
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS ideation_framework TEXT;
 
 CREATE TABLE IF NOT EXISTS meeting_participants (
   meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
@@ -206,6 +209,12 @@ CREATE TABLE IF NOT EXISTS meeting_tasks (
 CREATE INDEX IF NOT EXISTS meeting_tasks_org_updated_idx ON meeting_tasks (org_id, updated_at);
 CREATE INDEX IF NOT EXISTS meeting_tasks_meeting_idx ON meeting_tasks (meeting_id);
 CREATE INDEX IF NOT EXISTS meeting_tasks_assignee_idx ON meeting_tasks (assignee_user_id);
+ALTER TABLE meeting_tasks ADD COLUMN IF NOT EXISTS subtasks JSONB;
+ALTER TABLE meeting_tasks ADD COLUMN IF NOT EXISTS source_quote TEXT;
+ALTER TABLE meeting_tasks ADD COLUMN IF NOT EXISTS source_speaker TEXT;
+ALTER TABLE meeting_tasks ADD COLUMN IF NOT EXISTS source_ts_ms INTEGER;
+ALTER TABLE meeting_tasks ADD COLUMN IF NOT EXISTS urgency TEXT;
+ALTER TABLE meeting_tasks ADD COLUMN IF NOT EXISTS urgency_reason TEXT;
 
 CREATE TABLE IF NOT EXISTS meeting_timeline (
   id TEXT PRIMARY KEY,
