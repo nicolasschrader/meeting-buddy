@@ -394,6 +394,51 @@ describe.each(REPO_KINDS)('co-worker bot [%s]', (kind) => {
     stream.close();
   });
 
+  it('walks the Freefall worker’s whole status vocabulary as it sends it; left ends the session', async () => {
+    const s = (await start(ana, org)).json.session;
+    const token: string = worker.calls[0]!.body.callbackToken;
+    const base = `/v1/coworker/internal/sessions/${s.id}`;
+    // Shaped like the worker's CallbackEventPayload (model_dump exclude_unset): ids, previewUrl, event meta.
+    const send = (fields: Record<string, unknown>, type: string, message: string) =>
+      callback(`${base}/events`, token, {
+        sessionId: s.id,
+        meetingId: 'm1',
+        previewUrl: 'http://worker:6080/vnc.html',
+        event: { id: `evt_${type}`, ts: '2026-12-16T10:00:07.123Z', type, message, meta: { taskId: 't1', ok: true } },
+        ...fields,
+      });
+    const gate = { id: 'apr_0123456789ab', action: 'click 512 300', reason: 'Freefall safety gate asks before this action', risk: 'medium', requestedAt: '2026-12-16T10:00:06.500Z' };
+    const steps: Array<[Record<string, unknown>, string]> = [
+      [{ status: 'joining' }, 'joining'],
+      [{ status: 'awaiting_admit' }, 'awaiting_admit'],
+      [{ status: 'needs_login' }, 'needs_login'],
+      [{ status: 'in_meeting', screenSharing: false }, 'in_meeting'],
+      [{ status: 'working' }, 'working'],
+      [{ status: 'awaiting_approval', pendingApproval: gate }, 'awaiting_approval'],
+      [{ status: 'paused' }, 'paused'],
+    ];
+    for (const [fields, status] of steps) {
+      const r = await send(fields, `to_${status}`, `Now ${status}`);
+      expect(r.status).toBe(200);
+      const session = ((await r.json()) as any).session;
+      expect(session).toMatchObject({ status, endedAt: null, previewUrl: 'https://vnc.example/vnc.html' });
+      expect(session.pendingApproval).toEqual(status === 'awaiting_approval' ? gate : null);
+    }
+
+    // An empty `say` from the agent is accepted and leaves no blank activity line.
+    const quiet = await send({}, 'agent_said', '');
+    expect(quiet.status).toBe(200);
+    expect(((await quiet.json()) as any).session.activity.at(-1).text).toBe('Now paused');
+
+    await send({ status: 'awaiting_approval', pendingApproval: gate }, 'approval_requested', 'Approval needed: click 512 300');
+    const left = await send({ status: 'left', screenSharing: false, pendingApproval: null }, 'stopped', 'Left the meeting');
+    expect(left.status).toBe(200);
+    expect(((await left.json()) as any).session).toMatchObject({ status: 'left', screenSharing: false, pendingApproval: null, endedAt: '2026-12-16T10:00:00.000Z', error: null });
+    // Ended stays ended: a late status from the worker changes nothing.
+    expect((await send({ status: 'working' }, 'late', 'Late event')).status).toBe(200);
+    expect((await h.call('GET', `/v1/coworker/sessions/${s.id}`, { as: ana, org })).json.session).toMatchObject({ status: 'left', endedAt: '2026-12-16T10:00:00.000Z' });
+  });
+
   it('is not available to personal access tokens', async () => {
     const pat = await h.call('POST', '/v1/tokens', { as: ana, org, body: { name: 'bot', scopes: ['meetings:read', 'meetings:write'] } });
     expect(pat.status).toBe(201);

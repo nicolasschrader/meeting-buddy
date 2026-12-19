@@ -54,7 +54,8 @@ const ActivityIn = z.object({
 const WorkerActivity = z.object({
   ts: z.string().datetime({ offset: true }).optional(),
   type: z.string().min(1).max(40).optional(),
-  message: z.string().min(1).max(4000),
+  // The worker may send an empty message (an empty `say`); it is dropped, not refused.
+  message: z.string().max(4000),
 });
 const WorkerEvent = z.object({
   status: z.enum(COWORKER_STATUSES).optional(),
@@ -285,7 +286,7 @@ export function coworkerRoutes(deps: Deps) {
       kind: a.kind ?? 'info',
       text: a.text,
     }));
-    if (input.event) activity.push({ at: input.event.ts ? new Date(input.event.ts).toISOString() : now, kind: input.event.type ?? 'info', text: input.event.message });
+    if (input.event?.message) activity.push({ at: input.event.ts ? new Date(input.event.ts).toISOString() : now, kind: input.event.type ?? 'info', text: input.event.message });
     // A safety-gate request without a status still means the bot is waiting for a yes or no.
     const status = input.status ?? (input.pendingApproval ? 'awaiting_approval' : undefined);
     // An ended session stays ended: late worker events only add activity / error.
@@ -298,7 +299,7 @@ export function coworkerRoutes(deps: Deps) {
           ? undefined
           : input.pendingApproval && { ...input.pendingApproval, requestedAt: new Date(input.pendingApproval.requestedAt ?? now).toISOString() };
     // The worker reports a failure as status 'error' with the reason in its event message.
-    const error = input.error !== undefined ? input.error : status === 'error' && !current.endedAt ? (input.event?.message ?? null) : undefined;
+    const error = input.error !== undefined ? input.error : status === 'error' && !current.endedAt ? (input.event?.message || null) : undefined;
     const session = await repo.updateCoworkerSession(ctx, sessionId, {
       ...(current.endedAt ? {} : { status, screenSharing: terminal ? false : input.screenSharing, pendingApproval, ...(terminal ? { endedAt: now } : {}) }),
       ...(error !== undefined ? { error } : {}),
