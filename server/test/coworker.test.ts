@@ -1,5 +1,9 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { PGlite } from '@electric-sql/pglite';
+import { serve } from '@hono/node-server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { SCHEMA_SQL } from '../src/db/migrate.js';
 import { harness, pglite, REPO_KINDS, type Harness, type TestUser } from './harness.js';
 
 const WORKER = 'http://coworker.test:8790';
@@ -97,7 +101,7 @@ describe.each(REPO_KINDS)('co-worker bot [%s]', (kind) => {
     const startCall = worker.calls[0]!;
     expect(startCall.url).toBe(`${WORKER}/sessions`);
     expect(startCall.auth).toBe('Bearer worker-secret');
-    expect(startCall.body).toMatchObject({ sessionId: session.id, meetingId: 'm1', meetUrl: MEET, title: 'Standup', callbackUrl: `https://mb.example/v1/coworker/sessions/${session.id}` });
+    expect(startCall.body).toMatchObject({ sessionId: session.id, meetingId: 'm1', meetUrl: MEET, title: 'Standup', callbackUrl: `https://mb.example/v1/coworker/internal/sessions/${session.id}` });
     const token: string = startCall.body.callbackToken;
     expect(token).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(s.json)).not.toContain(token);
@@ -223,13 +227,19 @@ describe.each(REPO_KINDS)('co-worker bot [%s]', (kind) => {
     expect((await h.call('POST', `${evePath}/stop`, { as: eve, org: orgB })).status).toBe(404);
     expect((await h.call('POST', `${evePath}/command`, { as: eve, org: orgB, body: { text: 'leave' } })).status).toBe(404);
     expect((await h.call('POST', `${evePath}/screen-share`, { as: eve, org: orgB, body: { enabled: true } })).status).toBe(404);
+    expect((await h.call('POST', `${evePath}/approve`, { as: eve, org: orgB, body: { approvalId: 'ap1', decision: 'approve' } })).status).toBe(404);
+    expect((await h.call('POST', `${evePath}/pause`, { as: eve, org: orgB, body: {} })).status).toBe(404);
+    expect((await h.call('POST', `${evePath}/resume`, { as: eve, org: orgB, body: {} })).status).toBe(404);
     expect((await h.app.request(`${evePath}/artifacts/${artifactId}/download`, { headers: { authorization: `Bearer session:${eve.id}`, 'x-mb-org': orgB } })).status).toBe(404);
     // Naming org A outright fails at membership.
     expect((await h.call('POST', `${evePath}/stop`, { as: eve, org })).status).toBe(403);
+    expect((await h.call('POST', `${evePath}/approve`, { as: eve, org, body: { approvalId: 'ap1', decision: 'approve' } })).status).toBe(403);
+    expect((await h.call('POST', `${evePath}/pause`, { as: eve, org, body: {} })).status).toBe(403);
     // The repo itself refuses too (Postgres: RLS), even with org A in the context.
     expect(await h.repo.getCoworkerSession({ userId: eve.id, orgId: org }, a.id)).toBeNull();
     expect(await h.repo.listCoworkerArtifacts({ userId: eve.id, orgId: org }, a.id)).toEqual([]);
     expect(await h.repo.updateCoworkerSession({ userId: eve.id, orgId: org }, a.id, { status: 'stopped' })).toBeNull();
+    expect(await h.repo.updateCoworkerSession({ userId: eve.id, orgId: org }, a.id, { pendingApproval: { id: 'x', action: 'x', reason: '', risk: 'low', requestedAt: '2026-12-16T10:00:00.000Z' } })).toBeNull();
 
     expect(worker.calls.length).toBe(callsBefore);
     // Org A's events never reach org B's stream.
@@ -275,6 +285,113 @@ describe.each(REPO_KINDS)('co-worker bot [%s]', (kind) => {
     expect(s.error).toContain('500');
     worker.state.fail = false;
     expect((await start(ana, org)).status).toBe(201);
+  });
+
+  const GATE = { id: 'ap1', action: 'Send the summary email to the client', reason: 'Leaves the company', risk: 'high', requestedAt: '2026-12-16T10:00:03.000Z' };
+
+  it('safety gate: pendingApproval is stored and sent live; approve → working, deny → in_meeting', async () => {
+    const stream = await h.sse(ben, org);
+    await stream.next((f) => f.event === 'ready');
+    const s = (await start(ana, org)).json.session;
+    const token: string = worker.calls[0]!.body.callbackToken;
+    const base = `/v1/coworker/internal/sessions/${s.id}`;
+    const path = `/v1/coworker/sessions/${s.id}`;
+    expect(s.pendingApproval).toBeNull();
+
+    expect((await callback(`${base}/events`, token, { status: 'awaiting_approval', pendingApproval: GATE })).status).toBe(200);
+    expect((await h.call('GET', path, { as: ben, org })).json.session).toMatchObject({ status: 'awaiting_approval', pendingApproval: GATE });
+    let frame = await stream.next((f) => f.event === 'coworker.updated' && JSON.parse(f.data!).session.status === 'awaiting_approval');
+    expect(JSON.parse(frame.data!).session.pendingApproval).toEqual(GATE);
+
+    // Only the pending approval can be decided; nothing reaches the worker otherwise.
+    const before = worker.calls.length;
+    expect((await h.call('POST', `${path}/approve`, { as: ana, org, body: { approvalId: 'other', decision: 'approve' } })).status).toBe(409);
+    expect((await h.call('POST', `${path}/approve`, { as: ana, org, body: { approvalId: 'ap1', decision: 'maybe' } })).status).toBe(400);
+    expect(worker.calls.length).toBe(before);
+
+    const ok = await h.call('POST', `${path}/approve`, { as: ben, org, body: { approvalId: 'ap1', decision: 'approve' } });
+    expect(ok.status).toBe(200);
+    expect(ok.json.session).toMatchObject({ status: 'working', pendingApproval: null });
+    expect(ok.json.session.activity.at(-1)).toEqual({ at: '2026-12-16T10:00:00.000Z', kind: 'approval', text: 'Approved: Send the summary email to the client' });
+    expect(worker.calls.at(-1)).toEqual({ url: `${WORKER}/sessions/${s.id}/approvals/ap1`, auth: 'Bearer worker-secret', body: { decision: 'approve' } });
+    frame = await stream.next((f) => f.event === 'coworker.updated' && JSON.parse(f.data!).session.status === 'working');
+    expect(JSON.parse(frame.data!).session.pendingApproval).toBeNull();
+    expect((await h.call('POST', `${path}/approve`, { as: ana, org, body: { approvalId: 'ap1', decision: 'approve' } })).status).toBe(409);
+
+    // A gate without a status still means "waiting"; reason and requestedAt default.
+    await callback(`${base}/events`, token, { pendingApproval: { id: 'ap2', action: 'Delete the draft', risk: 'medium' } });
+    expect((await h.call('GET', path, { as: ana, org })).json.session).toMatchObject({
+      status: 'awaiting_approval',
+      pendingApproval: { id: 'ap2', action: 'Delete the draft', reason: '', risk: 'medium', requestedAt: '2026-12-16T10:00:00.000Z' },
+    });
+    const no = await h.call('POST', `${path}/approve`, { as: ana, org, body: { approvalId: 'ap2', decision: 'deny', reason: 'Not now' } });
+    expect(no.json.session).toMatchObject({ status: 'in_meeting', pendingApproval: null });
+    expect(no.json.session.activity.at(-1).text).toBe('Denied: Delete the draft (Not now)');
+    expect(worker.calls.at(-1)).toMatchObject({ url: `${WORKER}/sessions/${s.id}/approvals/ap2`, body: { decision: 'deny', reason: 'Not now' } });
+    stream.close();
+  });
+
+  it('clears the pending approval on null, when the status moves on, and on stop; keeps it when the worker fails', async () => {
+    const s = (await start(ana, org)).json.session;
+    const token: string = worker.calls[0]!.body.callbackToken;
+    const base = `/v1/coworker/internal/sessions/${s.id}`;
+    const path = `/v1/coworker/sessions/${s.id}`;
+    const pending = async () => (await h.call('GET', path, { as: ana, org })).json.session;
+
+    await callback(`${base}/events`, token, { status: 'awaiting_approval', pendingApproval: GATE });
+    await callback(`${base}/events`, token, { pendingApproval: null });
+    expect((await pending()).pendingApproval).toBeNull();
+
+    await callback(`${base}/events`, token, { status: 'awaiting_approval', pendingApproval: GATE });
+    await callback(`${base}/events`, token, { status: 'working' });
+    expect(await pending()).toMatchObject({ status: 'working', pendingApproval: null });
+
+    // Worker refuses the decision: 502 and the question stays open.
+    await callback(`${base}/events`, token, { status: 'awaiting_approval', pendingApproval: GATE });
+    worker.state.fail = true;
+    expect((await h.call('POST', `${path}/approve`, { as: ana, org, body: { approvalId: 'ap1', decision: 'approve' } })).status).toBe(502);
+    worker.state.fail = false;
+    expect(await pending()).toMatchObject({ status: 'awaiting_approval', pendingApproval: GATE });
+
+    expect((await h.call('POST', `${path}/stop`, { as: ana, org })).json.session).toMatchObject({ status: 'stopped', pendingApproval: null });
+    // A late gate on an ended session changes nothing.
+    await callback(`${base}/events`, token, { status: 'awaiting_approval', pendingApproval: GATE });
+    expect(await pending()).toMatchObject({ status: 'stopped', pendingApproval: null });
+    expect((await h.call('POST', `${path}/approve`, { as: ana, org, body: { approvalId: 'ap1', decision: 'approve' } })).status).toBe(409);
+  });
+
+  it('pause → paused, resume → in_meeting, both through the worker', async () => {
+    const stream = await h.sse(ben, org);
+    await stream.next((f) => f.event === 'ready');
+    const s = (await start(ana, org)).json.session;
+    const token: string = worker.calls[0]!.body.callbackToken;
+    const path = `/v1/coworker/sessions/${s.id}`;
+    await callback(`/v1/coworker/internal/sessions/${s.id}/events`, token, { status: 'awaiting_approval', pendingApproval: GATE });
+
+    const p = await h.call('POST', `${path}/pause`, { as: ana, org, body: {} });
+    expect(p.status).toBe(200);
+    expect(p.json.session).toMatchObject({ status: 'paused', pendingApproval: null });
+    expect(worker.calls.at(-1)).toEqual({ url: `${WORKER}/sessions/${s.id}/pause`, auth: 'Bearer worker-secret', body: {} });
+    expect(await stream.next((f) => f.event === 'coworker.updated' && JSON.parse(f.data!).session.status === 'paused')).toBeTruthy();
+
+    const r = await h.call('POST', `${path}/resume`, { as: ben, org, body: {} });
+    expect(r.status).toBe(200);
+    expect(r.json.session.status).toBe('in_meeting');
+    expect(worker.calls.at(-1)).toEqual({ url: `${WORKER}/sessions/${s.id}/resume`, auth: 'Bearer worker-secret', body: {} });
+    expect(await stream.next((f) => f.event === 'coworker.updated' && JSON.parse(f.data!).session.status === 'in_meeting')).toBeTruthy();
+
+    // Worker down: 502, status untouched.
+    worker.state.fail = true;
+    expect((await h.call('POST', `${path}/pause`, { as: ana, org, body: {} })).status).toBe(502);
+    worker.state.fail = false;
+    expect((await h.call('GET', path, { as: ana, org })).json.session.status).toBe('in_meeting');
+
+    // The worker's own "left" ends the session; pause/resume then answer 409.
+    await callback(`/v1/coworker/internal/sessions/${s.id}/events`, token, { status: 'left' });
+    expect((await h.call('GET', path, { as: ana, org })).json.session).toMatchObject({ status: 'left', endedAt: '2026-12-16T10:00:00.000Z' });
+    expect((await h.call('POST', `${path}/pause`, { as: ana, org, body: {} })).status).toBe(409);
+    expect((await h.call('POST', `${path}/resume`, { as: ana, org, body: {} })).status).toBe(409);
+    stream.close();
   });
 
   it('is not available to personal access tokens', async () => {
@@ -337,7 +454,132 @@ describe('co-worker tables: row-level security in Postgres', () => {
     expect(await errCode(as('ana', 'o1', `DELETE FROM coworker_sessions WHERE id = 'cw1'`))).toBe('42501');
   });
 
+  it('re-applies the schema in place: new statuses and pending_approval_json, unknown statuses refused', async () => {
+    await db.exec(SCHEMA_SQL);
+    for (const status of ['in_meeting', 'working', 'awaiting_approval', 'paused', 'left']) {
+      expect(await as('ana', 'o1', `UPDATE coworker_sessions SET status = $1, pending_approval_json = '{"id":"ap1"}' WHERE id = 'cw1' RETURNING status`, [status])).toEqual([{ status }]);
+    }
+    expect(await errCode(as('ana', 'o1', `UPDATE coworker_sessions SET status = 'bogus' WHERE id = 'cw1'`))).toBe('23514');
+    expect(await as('eve', 'o1', `SELECT pending_approval_json FROM coworker_sessions`)).toEqual([]);
+  });
+
   it('keeps the callback lookup function away from mb_app', async () => {
     expect(await errCode(as('ana', 'o1', `SELECT * FROM mb_coworker_session_lookup('cw1')`))).toBe('42501');
   });
 });
+
+/** A real HTTP mock of the Freefall worker: records each call and calls the server back over HTTP like the real one. */
+async function mockFreefallWorker() {
+  const calls: Array<{ path: string; auth: string | null; body: any }> = [];
+  let target: { callbackUrl: string; callbackToken: string } | null = null;
+  const read = async (req: IncomingMessage) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    return raw ? JSON.parse(raw) : null;
+  };
+  const server: Server = createServer((req, res) => {
+    void read(req).then((body) => {
+      calls.push({ path: req.url ?? '', auth: req.headers.authorization ?? null, body });
+      if (req.url === '/sessions') target = { callbackUrl: body.callbackUrl, callbackToken: body.callbackToken };
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    calls,
+    /** POSTs to `${callbackUrl}${path}` with the session's callback token, as the worker does. */
+    async callback(path: string, body: unknown) {
+      if (!target) throw new Error('no session started');
+      return fetch(`${target.callbackUrl}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${target.callbackToken}` },
+        body: JSON.stringify(body),
+      });
+    },
+    close: () => new Promise<void>((r) => server.close(() => r())),
+  };
+}
+
+describe.each(REPO_KINDS)('co-worker over real localhost HTTP [%s]', (kind) => {
+  let h: Harness;
+  let mock: Awaited<ReturnType<typeof mockFreefallWorker>>;
+  let api: ReturnType<typeof serve>;
+  let base: string;
+
+  beforeEach(async () => {
+    mock = await mockFreefallWorker();
+    // The server's own URL is the callback base, so listen first and hand requests to the app once it exists.
+    let app: Harness['app'] | undefined;
+    api = serve({ fetch: (req) => app!.fetch(req), port: 0, hostname: '127.0.0.1' });
+    await new Promise<void>((r) => (api.listening ? r() : api.once('listening', () => r())));
+    base = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    h = await harness(kind, { env: { COWORKER_WORKER_URL: mock.url, COWORKER_WORKER_SECRET: 'worker-secret', COWORKER_PUBLIC_VNC_URL: 'http://127.0.0.1:6080/vnc.html', COWORKER_CALLBACK_URL: base } });
+    app = h.app;
+  });
+  afterEach(async () => {
+    await new Promise<void>((r) => api.close(() => r()));
+    await mock.close();
+    await h.close();
+  });
+
+  it('info → start → awaiting_approval → approve → pause → resume → screen-share → artifact → stop', async () => {
+    const ana = await h.user('Ana');
+    const org = await h.team(ana);
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await fetch(`${base}${path}`, {
+        method,
+        headers: { authorization: `Bearer session:${ana.id}`, 'x-mb-org': org, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: res.status, json: (await res.json()) as any };
+    };
+
+    const info = await fetch(`${base}/v1/server/info`);
+    expect(info.status).toBe(200);
+    expect(((await info.json()) as any).features.coworker).toBe(true);
+
+    const started = await call('POST', '/v1/coworker/sessions', { meetingId: 'm1', meetUrl: MEET, title: 'Standup' });
+    expect(started.status).toBe(201);
+    const id: string = started.json.session.id;
+    const path = `/v1/coworker/sessions/${id}`;
+    expect(mock.calls[0]).toMatchObject({ path: '/sessions', auth: 'Bearer worker-secret', body: { sessionId: id, callbackUrl: `${base}/v1/coworker/internal/sessions/${id}` } });
+
+    // The worker reports over HTTP: in the call, then a safety-gate question.
+    expect((await mock.callback('/events', { status: 'in_meeting', event: { type: 'status', message: 'Joined' } })).status).toBe(200);
+    const gate = await mock.callback('/events', { status: 'awaiting_approval', pendingApproval: GATE_HTTP });
+    expect(gate.status).toBe(200);
+    expect((await call('GET', path)).json.session).toMatchObject({ status: 'awaiting_approval', pendingApproval: GATE_HTTP });
+
+    const approved = await call('POST', `${path}/approve`, { approvalId: GATE_HTTP.id, decision: 'approve' });
+    expect(approved.status).toBe(200);
+    expect(approved.json.session).toMatchObject({ status: 'working', pendingApproval: null });
+
+    expect((await call('POST', `${path}/pause`, {})).json.session.status).toBe('paused');
+    expect((await call('POST', `${path}/resume`, {})).json.session.status).toBe('in_meeting');
+    expect((await call('POST', `${path}/screen-share`, { enabled: true })).json.session.screenSharing).toBe(true);
+
+    const content = 'Action,Owner\nShip,Ana\n';
+    const up = await mock.callback('/artifacts', { kind: 'spreadsheet', title: 'Actions', filename: 'actions.csv', mimeType: 'text/csv', contentBase64: Buffer.from(content).toString('base64') });
+    expect(up.status).toBe(201);
+    const artifactId: string = ((await up.json()) as any).artifact.id;
+    const dl = await fetch(`${base}${path}/artifacts/${artifactId}/download`, { headers: { authorization: `Bearer session:${ana.id}`, 'x-mb-org': org } });
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get('content-disposition')).toMatch(/^attachment; filename="actions.csv"/);
+    expect(await dl.text()).toBe(content);
+
+    const stopped = await call('POST', `${path}/stop`, {});
+    expect(stopped.json.session).toMatchObject({ status: 'stopped', screenSharing: false, pendingApproval: null });
+
+    expect(mock.calls.map((c) => [c.path, c.auth, c.path === '/sessions' ? undefined : c.body])).toEqual([
+      ['/sessions', 'Bearer worker-secret', undefined],
+      [`/sessions/${id}/approvals/${GATE_HTTP.id}`, 'Bearer worker-secret', { decision: 'approve' }],
+      [`/sessions/${id}/pause`, 'Bearer worker-secret', {}],
+      [`/sessions/${id}/resume`, 'Bearer worker-secret', {}],
+      [`/sessions/${id}/screen-share`, 'Bearer worker-secret', { enabled: true }],
+      [`/sessions/${id}/stop`, 'Bearer worker-secret', {}],
+    ]);
+  });
+});
+
+const GATE_HTTP = { id: 'ap-http', action: 'Open the shared budget sheet', reason: 'Touches finance data', risk: 'medium', requestedAt: '2026-12-16T10:00:02.000Z' } as const;

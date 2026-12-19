@@ -211,11 +211,25 @@ export interface PullResult {
   more: boolean;
 }
 
-/** 'starting' is the server's own (worker not yet answered); the rest is the worker's vocabulary. */
-export const COWORKER_STATUSES = ['starting', 'joining', 'needs_login', 'awaiting_admit', 'active', 'stopping', 'stopped', 'error'] as const;
+/**
+ * 'starting' and 'stopped' are the server's own; the rest is the worker's vocabulary (Freefall co-worker:
+ * joining … left; 'active' / 'stopping' kept from the first worker).
+ */
+export const COWORKER_STATUSES = [
+  'starting', 'joining', 'needs_login', 'awaiting_admit', 'in_meeting', 'working', 'awaiting_approval', 'paused', 'active', 'stopping', 'left', 'stopped', 'error',
+] as const;
 export type CoworkerStatus = (typeof COWORKER_STATUSES)[number];
 /** Statuses after which the session is over (endedAt set). */
-export const COWORKER_TERMINAL: readonly CoworkerStatus[] = ['stopped', 'error'];
+export const COWORKER_TERMINAL: readonly CoworkerStatus[] = ['left', 'stopped', 'error'];
+
+/** A Freefall safety-gate action waiting for a person's yes or no. */
+export interface CoworkerApproval {
+  id: string;
+  action: string;
+  reason: string;
+  risk: 'low' | 'medium' | 'high';
+  requestedAt: string;
+}
 
 export interface CoworkerActivity {
   at: string;
@@ -233,6 +247,8 @@ export interface CoworkerSession {
   screenSharing: boolean;
   previewUrl: string | null;
   activity: CoworkerActivity[];
+  /** Set while status is awaiting_approval. */
+  pendingApproval: CoworkerApproval | null;
   error: string | null;
   createdAt: string;
   updatedAt: string;

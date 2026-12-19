@@ -35,13 +35,22 @@ const Start = z.object({ meetingId: z.string().min(1).max(200), meetUrl: MeetUrl
 const Command = z.object({ text: z.string().trim().min(1).max(4000) });
 const Transcript = z.object({ chunks: z.array(z.looseObject({ text: z.string().max(20_000) })).min(1).max(500) });
 const ScreenShare = z.object({ enabled: z.boolean() });
+const Decide = z.object({ approvalId: z.string().min(1).max(200), decision: z.enum(['approve', 'deny']), reason: z.string().trim().max(1000).optional() });
+/** A Freefall safety-gate request, as the worker reports it. */
+const ApprovalIn = z.object({
+  id: z.string().min(1).max(200),
+  action: z.string().min(1).max(2000),
+  reason: z.string().max(4000).default(''),
+  risk: z.enum(['low', 'medium', 'high']),
+  requestedAt: z.string().datetime({ offset: true }).optional(),
+});
 
 const ActivityIn = z.object({
   text: z.string().min(1).max(4000),
   kind: z.string().min(1).max(40).optional(),
   at: z.string().datetime({ offset: true }).optional(),
 });
-/** The worker's own activity record (worker/src/types.ts Activity), sent as `event`. */
+/** The worker's own activity record, sent as `event`. */
 const WorkerActivity = z.object({
   ts: z.string().datetime({ offset: true }).optional(),
   type: z.string().min(1).max(40).optional(),
@@ -53,6 +62,7 @@ const WorkerEvent = z.object({
   activity: z.union([ActivityIn, z.array(ActivityIn).max(100)]).optional(),
   event: WorkerActivity.optional(),
   error: z.string().max(4000).nullable().optional(),
+  pendingApproval: ApprovalIn.nullable().optional(),
 });
 const ArtifactIn = z.object({
   kind: z.string().min(1).max(40),
@@ -74,7 +84,9 @@ const ArtifactIn = z.object({
  * Worker API (all POST, `Authorization: Bearer <COWORKER_WORKER_SECRET>`):
  *   /sessions {sessionId, meetingId, meetUrl, title, callbackUrl, callbackToken}
  *   /sessions/:id/command {text} · /sessions/:id/transcript {chunks} · /sessions/:id/screen-share {enabled} · /sessions/:id/stop {}
- * The worker calls back to `${callbackUrl}/events` and `${callbackUrl}/artifacts`.
+ *   /sessions/:id/approvals/:approvalId {decision, reason?} · /sessions/:id/pause {} · /sessions/:id/resume {}
+ * The worker calls back to `${callbackUrl}/events` and `${callbackUrl}/artifacts`, callbackUrl being
+ * /v1/coworker/internal/sessions/:id (the older /v1/coworker/sessions/:id/{events,artifacts} still answer).
  */
 export function coworkerRoutes(deps: Deps) {
   const { repo, bus, config } = deps;
@@ -135,7 +147,7 @@ export function coworkerRoutes(deps: Deps) {
         meetingId: input.meetingId,
         meetUrl: input.meetUrl,
         title: input.title ?? null,
-        callbackUrl: `${config.coworkerCallbackUrl}/v1/coworker/sessions/${id}`,
+        callbackUrl: `${config.coworkerCallbackUrl}/v1/coworker/internal/sessions/${id}`,
         callbackToken,
       });
     } catch (e) {
@@ -183,6 +195,33 @@ export function coworkerRoutes(deps: Deps) {
     return c.json({ session });
   });
 
+  app.post('/v1/coworker/sessions/:id/approve', ...user, async (c) => {
+    const ctx = c.get('ctx');
+    const s = await liveSession(ctx, c.req.param('id'));
+    const { approvalId, decision, reason } = await readJson(c, Decide);
+    const pending = s.pendingApproval;
+    if (!pending || pending.id !== approvalId) throw new ApiError(409, 'approval_not_pending');
+    await worker(`/sessions/${encodeURIComponent(s.id)}/approvals/${encodeURIComponent(approvalId)}`, { decision, ...(reason ? { reason } : {}) });
+    const session = (await repo.updateCoworkerSession(ctx, s.id, {
+      status: decision === 'approve' ? 'working' : 'in_meeting',
+      pendingApproval: null,
+      activity: [{ at: deps.now().toISOString(), kind: 'approval', text: `${decision === 'approve' ? 'Approved' : 'Denied'}: ${pending.action}${reason ? ` (${reason})` : ''}` }],
+    }))!;
+    await updated(ctx, session);
+    return c.json({ session });
+  });
+
+  for (const [action, status] of [['pause', 'paused'], ['resume', 'in_meeting']] as const) {
+    app.post(`/v1/coworker/sessions/:id/${action}`, ...user, async (c) => {
+      const ctx = c.get('ctx');
+      const s = await liveSession(ctx, c.req.param('id'));
+      await worker(`/sessions/${encodeURIComponent(s.id)}/${action}`, {});
+      const session = (await repo.updateCoworkerSession(ctx, s.id, { status, pendingApproval: null }))!;
+      await updated(ctx, session);
+      return c.json({ session });
+    });
+  }
+
   app.post('/v1/coworker/sessions/:id/stop', ...user, async (c) => {
     const ctx = c.get('ctx');
     const s = await repo.getCoworkerSession(ctx, c.req.param('id'));
@@ -198,6 +237,7 @@ export function coworkerRoutes(deps: Deps) {
     const session = (await repo.updateCoworkerSession(ctx, s.id, {
       status: 'stopped',
       screenSharing: false,
+      pendingApproval: null,
       endedAt: deps.now().toISOString(),
       ...(workerError ? { error: `Stop not confirmed by worker: ${workerError}` } : {}),
     }))!;
@@ -234,7 +274,7 @@ export function coworkerRoutes(deps: Deps) {
     return { userId: rec.startedBy, orgId: rec.orgId, sessionId: rec.id };
   }
 
-  app.post('/v1/coworker/sessions/:id/events', async (c) => {
+  async function onEvents(c: Context<AppEnv>) {
     const { sessionId, ...ctx } = await callbackCtx(c);
     const input = await readJson(c, WorkerEvent);
     const current = await repo.getCoworkerSession(ctx, sessionId);
@@ -246,21 +286,30 @@ export function coworkerRoutes(deps: Deps) {
       text: a.text,
     }));
     if (input.event) activity.push({ at: input.event.ts ? new Date(input.event.ts).toISOString() : now, kind: input.event.type ?? 'info', text: input.event.message });
+    // A safety-gate request without a status still means the bot is waiting for a yes or no.
+    const status = input.status ?? (input.pendingApproval ? 'awaiting_approval' : undefined);
     // An ended session stays ended: late worker events only add activity / error.
-    const terminal = input.status !== undefined && COWORKER_TERMINAL.includes(input.status);
+    const terminal = status !== undefined && COWORKER_TERMINAL.includes(status);
+    // The approval lives only while the status is awaiting_approval; null from the worker clears it.
+    const pendingApproval =
+      (status ?? current.status) !== 'awaiting_approval'
+        ? current.pendingApproval ? null : undefined
+        : input.pendingApproval === undefined
+          ? undefined
+          : input.pendingApproval && { ...input.pendingApproval, requestedAt: new Date(input.pendingApproval.requestedAt ?? now).toISOString() };
     // The worker reports a failure as status 'error' with the reason in its event message.
-    const error = input.error !== undefined ? input.error : input.status === 'error' && !current.endedAt ? (input.event?.message ?? null) : undefined;
+    const error = input.error !== undefined ? input.error : status === 'error' && !current.endedAt ? (input.event?.message ?? null) : undefined;
     const session = await repo.updateCoworkerSession(ctx, sessionId, {
-      ...(current.endedAt ? {} : { status: input.status, screenSharing: terminal ? false : input.screenSharing, ...(terminal ? { endedAt: now } : {}) }),
+      ...(current.endedAt ? {} : { status, screenSharing: terminal ? false : input.screenSharing, pendingApproval, ...(terminal ? { endedAt: now } : {}) }),
       ...(error !== undefined ? { error } : {}),
       activity,
     });
     if (!session) throw new ApiError(404, 'not_found');
     await updated(ctx, session);
     return c.json({ session });
-  });
+  }
 
-  app.post('/v1/coworker/sessions/:id/artifacts', async (c) => {
+  async function onArtifact(c: Context<AppEnv>) {
     const { sessionId, ...ctx } = await callbackCtx(c);
     const { fileName, filename, ...input } = await readJson(c, ArtifactIn);
     const name = fileName ?? filename;
@@ -270,7 +319,12 @@ export function coworkerRoutes(deps: Deps) {
     const artifact = await repo.insertCoworkerArtifact(ctx, { id: `cwa_${randomUUID()}`, sessionId, meetingId: session.meetingId, fileName: name, ...input });
     await publish(ctx, 'coworker.artifact', { sessionId, meetingId: session.meetingId, artifact });
     return c.json({ artifact }, 201);
-  });
+  }
+
+  for (const base of ['/v1/coworker/internal/sessions', '/v1/coworker/sessions']) {
+    app.post(`${base}/:id/events`, onEvents);
+    app.post(`${base}/:id/artifacts`, onArtifact);
+  }
 
   return app;
 }

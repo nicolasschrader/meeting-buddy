@@ -639,6 +639,7 @@ export class MemRepo implements Repo {
       screenSharing: false,
       previewUrl: input.previewUrl,
       activity: [],
+      pendingApproval: null,
       error: null,
       createdAt: now,
       updatedAt: now,
@@ -666,6 +667,7 @@ export class MemRepo implements Repo {
     if (patch.screenSharing !== undefined) s.screenSharing = patch.screenSharing;
     if (patch.error !== undefined) s.error = patch.error;
     if (patch.endedAt !== undefined) s.endedAt = patch.endedAt;
+    if (patch.pendingApproval !== undefined) s.pendingApproval = clone(patch.pendingApproval);
     if (patch.activity?.length) s.activity = [...s.activity, ...clone(patch.activity)].slice(-COWORKER_ACTIVITY_CAP);
     s.updatedAt = this.iso();
     return publicCoworkerSession(s);

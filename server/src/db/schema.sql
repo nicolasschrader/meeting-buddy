@@ -325,6 +325,11 @@ CREATE TABLE IF NOT EXISTS coworker_sessions (
   ended_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS coworker_sessions_meeting_idx ON coworker_sessions (org_id, meeting_id, created_at);
+-- Freefall co-worker: more statuses and the pending safety-gate approval. Re-created so existing databases get the new list.
+ALTER TABLE coworker_sessions ADD COLUMN IF NOT EXISTS pending_approval_json TEXT;
+ALTER TABLE coworker_sessions DROP CONSTRAINT IF EXISTS coworker_sessions_status_check;
+ALTER TABLE coworker_sessions ADD CONSTRAINT coworker_sessions_status_check
+  CHECK (status IN ('starting', 'joining', 'needs_login', 'awaiting_admit', 'in_meeting', 'working', 'awaiting_approval', 'paused', 'active', 'stopping', 'left', 'stopped', 'error'));
 
 CREATE TABLE IF NOT EXISTS coworker_artifacts (
   id TEXT PRIMARY KEY,

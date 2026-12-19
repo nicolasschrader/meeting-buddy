@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type {
   CoworkerActivity,
+  CoworkerApproval,
   CoworkerArtifact,
   CoworkerSession,
   CoworkerStatus,
@@ -216,6 +217,7 @@ const mapCoworkerSession = (r: Row): CoworkerSession => ({
   screenSharing: Boolean(r.screen_sharing),
   previewUrl: str(r.preview_url),
   activity: (r.activity_json ?? []) as CoworkerActivity[],
+  pendingApproval: r.pending_approval_json ? (JSON.parse(String(r.pending_approval_json)) as CoworkerApproval) : null,
   error: str(r.error),
   createdAt: tsr(r.created_at),
   updatedAt: tsr(r.updated_at),
@@ -1021,7 +1023,8 @@ export class PgRepo implements Repo {
            error = CASE WHEN $4::boolean THEN $5 ELSE error END,
            ended_at = CASE WHEN $6::boolean THEN $7::timestamptz ELSE ended_at END,
            activity_json = COALESCE($8::jsonb, activity_json),
-           updated_at = $9
+           updated_at = $9,
+           pending_approval_json = CASE WHEN $10::boolean THEN $11 ELSE pending_approval_json END
          WHERE id = $1 RETURNING *`,
         [
           id,
@@ -1033,6 +1036,8 @@ export class PgRepo implements Repo {
           patch.endedAt ?? null,
           activity ? JSON.stringify(activity) : null,
           this.iso(),
+          patch.pendingApproval !== undefined,
+          patch.pendingApproval ? JSON.stringify(patch.pendingApproval) : null,
         ],
       );
       return rows[0] ? mapCoworkerSession(rows[0]) : null;

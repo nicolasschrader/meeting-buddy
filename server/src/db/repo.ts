@@ -1,5 +1,6 @@
 import type {
   CoworkerActivity,
+  CoworkerApproval,
   CoworkerArtifact,
   CoworkerArtifactWithContent,
   CoworkerSession,
@@ -108,6 +109,8 @@ export interface CoworkerSessionWrite {
   screenSharing?: boolean;
   error?: string | null;
   endedAt?: string | null;
+  /** undefined keeps, null clears. */
+  pendingApproval?: CoworkerApproval | null;
   /** Appended; the stored log keeps the newest COWORKER_ACTIVITY_CAP entries. */
   activity?: CoworkerActivity[];
 }
