@@ -1,5 +1,0 @@
-# Standalone root: keeps worker/ out of the parent yogurt workspace and its lockfile.
-packages:
-  - .
-onlyBuiltDependencies:
-  - esbuild
