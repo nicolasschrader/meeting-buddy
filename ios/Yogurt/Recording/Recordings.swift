@@ -398,8 +398,12 @@ final class PhoneDrafts {
     /// meetings whose notes are being written now
     private(set) var writing: Set<String> = []
     @ObservationIgnored private var tried: Set<String> = []
+    /// meetings whose preview notes (`generate`) are being written now; kept apart from `writing`, which holds uploads
+    /// and shows the draft notice
+    private(set) var generating: Set<String> = []
 
     func isWriting(_ id: String) -> Bool { writing.contains(id) }
+    func isGenerating(_ id: String) -> Bool { generating.contains(id) }
 
     /// Writes the notes and a title, unless Apple's model isn't on this iPhone or doesn't write the language it was
     /// recorded in (the computer writes them instead; on its own, the transcript is kept).
@@ -445,6 +449,31 @@ final class PhoneDrafts {
             log.error("saving draft notes failed: \(String(describing: error), privacy: .public)")
             tried.remove(id)
         }
+    }
+
+    /// Notes of the given kind for any meeting, written now by Apple's model from its transcript and My notes, to show
+    /// as a preview. Nothing is saved or sent: the meeting's own notes, the computer's and the team's, stay as they are.
+    func generate(_ id: String, template: PhoneSummaryTemplate, model: AppModel) async throws -> String {
+        guard !writing.contains(id), !generating.contains(id) else { throw PhoneSummaryError.busy }
+        guard let meeting = model.store.meeting(id) else { throw PhoneSummaryError.meetingNotFound }
+        let rec = model.store.localRecordings().first(where: { $0.id == id })
+        let locale = meeting.language.map(Locale.init(identifier:)) ?? rec?.spokenLocale ?? .current
+        guard AppleIntelligence.available(for: locale) else { throw PhoneSummaryError.unavailable }
+        var segments = model.store.segments(id)
+        if segments.isEmpty, let rec { segments = rec.segments }
+        var mine = model.store.notes(id)?.mine ?? rec?.myNotes ?? ""
+        let said = segments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if !said {
+            // a note with nothing recorded: its own words are what there is to write from
+            guard !mine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PhoneSummaryError.nothingToSummarize }
+            segments = [Segment(index: 0, startMs: 0, endMs: 0, speaker: nil, text: mine)]
+            mine = ""
+        }
+        generating.insert(id)
+        defer { generating.remove(id) }
+        let notes = try await AppleIntelligence.summarizer(locale: locale, template: template).summarize(transcript: segments, myNotes: mine)
+        guard !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SummaryError.noNotes }
+        return notes
     }
 
     /// At launch and when Yogurt comes back: recordings a crash left behind become meetings, notes not written yet

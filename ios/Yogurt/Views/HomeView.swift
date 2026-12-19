@@ -27,8 +27,8 @@ struct HomeView: View {
     /// set only by the Capture idea tap, so a relaunch or a recording opened again never becomes an idea
     @State private var recordKind: String?
     @Environment(\.scenePhase) private var phase
-    @AppStorage(HomeSections.overview) private var showOverview = false
-    @AppStorage(HomeSections.tasks) private var showTasks = false
+    @AppStorage(HomeSections.overview) private var showOverview = true
+    @AppStorage(HomeSections.tasks) private var showTasks = true
     @AppStorage(HomeSections.folders) private var showFolders = true
 
     var body: some View {
@@ -87,12 +87,12 @@ struct HomeView: View {
 
     private var list: some View {
         let _ = model.revision
-        // Meetings and notes always show; Overview, Tasks and Folders are the person's choice (Settings › Display)
+        // Meetings and notes always show; Upcoming, Tasks and Folders are on unless turned off (Settings › Display)
         let folders = showFolders ? model.store.folders() : []
         let hasTrash = model.store.hasTrashedMeetings
         let tasks = model.store.openTasks()
-        // the computer's tasks come only while paired; ones still here show until they are ticked
-        let hasTasks = showTasks && (model.engine.status.isPaired || !tasks.isEmpty)
+        // tasks come from the computer or the team server; ones still here show until they are ticked
+        let hasTasks = showTasks && (model.engine.status.isPaired || model.serverSync != nil || !tasks.isEmpty)
         let shown: MeetingFilter = switch filter {
         case .trash where !hasTrash: .all
         case .tasks where !hasTasks: .all
@@ -119,7 +119,7 @@ struct HomeView: View {
                 if shown == .tasks {
                     taskList(tasks)
                 } else if shown == .overview {
-                    overview(tasks, filed: filed, recordings: recordings)
+                    upcoming(filed: filed, recordings: recordings)
                 } else if meetings.isEmpty {
                     EmptyMeetings(inFolder: shown.folderID != nil, alone: alone, notes: shown == .notes).padding(.top, 72)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -179,23 +179,26 @@ struct HomeView: View {
         }
     }
 
-    /// Today at a glance: what was recorded today, and the open tasks due first.
-    @ViewBuilder private func overview(_ tasks: [TaskItem], filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
-        let today = model.store.meetings().filter { Calendar.current.isDateInToday($0.startedAt) }
+    /// Today's meetings, then what the computer or team server has scheduled after today, soonest first.
+    @ViewBuilder private func upcoming(filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
+        let all = model.store.meetings().filter { !$0.isNote }.reversed()
+        let calendar = Calendar.current
+        let now = Date.now
+        let today = all.filter { calendar.isDate($0.startedAt, inSameDayAs: now) }
+        let later = all.lazy.filter { calendar.compare($0.startedAt, to: now, toGranularity: .day) == .orderedDescending }
+        let byDay = Dictionary(grouping: later.prefix(20)) { calendar.startOfDay(for: $0.startedAt) }
         sectionHeader(S.today)
         if today.isEmpty {
             overviewEmpty(S.nothingToday)
         }
         ForEach(today) { m in meetingRow(m, filed: filed, recordings: recordings) }
-        sectionHeader(S.openTasks)
-        if tasks.isEmpty {
-            overviewEmpty(S.noOpenTasks)
+        sectionHeader(S.upcoming)
+        if byDay.isEmpty {
+            overviewEmpty(S.nothingUpcoming)
         }
-        ForEach(tasks.prefix(5)) { t in
-            TaskRow(task: t, meetingTitle: t.meetingId.flatMap { model.store.meeting($0) }.map { $0.title.isEmpty ? S.personalNotes : $0.title }) {
-                send(.toggleTask(t.id, done: true))
-            }
-            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+        ForEach(byDay.keys.sorted(), id: \.self) { day in
+            sectionHeader(day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+            ForEach(byDay[day] ?? []) { m in meetingRow(m, filed: filed, recordings: recordings) }
         }
     }
 
@@ -218,18 +221,21 @@ struct HomeView: View {
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
     }
 
-    /// The computer's open tasks, and a field to add one of the person's own (it goes to the computer's Inbox).
+    /// The open tasks, and (with a computer paired) a field to add one of the person's own: it goes to the computer's
+    /// Inbox. The team server never gets a private task from this phone.
     @ViewBuilder private func taskList(_ tasks: [TaskItem]) -> some View {
-        TextField(S.addTask, text: $newTask)
-            .font(.body)
-            .foregroundStyle(Theme.ink)
-            .submitLabel(.done)
-            .onSubmit(addTask)
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .padding(.top, 14).padding(.bottom, 6)
-            .accessibilityIdentifier("addTask")
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        if model.engine.status.isPaired {
+            TextField(S.addTask, text: $newTask)
+                .font(.body)
+                .foregroundStyle(Theme.ink)
+                .submitLabel(.done)
+                .onSubmit(addTask)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.top, 14).padding(.bottom, 6)
+                .accessibilityIdentifier("addTask")
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        }
         if tasks.isEmpty {
             Text(S.noOpenTasks)
                 .font(.subheadline)
@@ -370,6 +376,7 @@ struct HomeView: View {
         if d.bool(forKey: "openRecord") { showRecord = true }
         if let f = d.string(forKey: "openFolder") { filter = .folder(f) }
         if d.bool(forKey: "openTasks") { filter = .tasks }
+        if d.bool(forKey: "openUpcoming") { filter = .overview }
         #endif
     }
 }
@@ -393,6 +400,7 @@ struct IconButton: View {
 
 /// The optional views on Home, switched in Settings › Display. Meetings and notes always show.
 enum HomeSections {
+    /// Upcoming (kept under its old key, so a choice made before stays)
     static let overview = "showOverview"
     static let tasks = "showTasks"
     static let folders = "showFolders"
@@ -424,7 +432,7 @@ private struct FolderFilter: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                if hasOverview { chip(S.overview, id: .overview) }
+                if hasOverview { chip(S.upcoming, id: .overview) }
                 chip(S.allMeetings, id: .all)
                 chip(S.notes, id: .notes)
                 if hasTasks { chip(S.tasks, id: .tasks) }

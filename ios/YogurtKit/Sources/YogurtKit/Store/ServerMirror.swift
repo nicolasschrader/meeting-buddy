@@ -201,13 +201,16 @@ extension Store {
             """, [.text(id), .text(d["title"]?.stringValue ?? ""), .int(ms(started)), .of(serverDate(d["endedAt"]).map(ms)), .text(json(attendees)),
                   trashed ? .int(ms(serverDate(d["deletedAt"]) ?? Date())) : .null, .of(d["noteKind"]?.stringValue),
                   .of(d["ideationFramework"]?.stringValue)])
-        if case .array(let lines)? = d["transcript"], !hasSegments(id) {
+        // a newer version carries the server's whole transcript: it replaces the one kept here, never with nothing
+        if case .array(let lines)? = d["transcript"], !lines.isEmpty {
             let segments: [(Int, Int, String?, String)] = lines.compactMap { l in
-                guard let text = l["text"]?.stringValue else { return nil }
+                guard let text = l["text"]?.stringValue, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
                 let speaker = l["track"]?.stringValue == "me" ? "me" : l["speaker"]?.stringValue
                 return (l["startMs"]?.intValue ?? 0, l["endMs"]?.intValue ?? 0, speaker, text)
             }
-            try writeSegments(id, segments)
+            if !segments.isEmpty && (!hasSegments(id) || lines.allSatisfy({ $0["text"]?.stringValue != nil })) {
+                try writeSegments(id, segments)
+            }
         }
         // the server files a meeting in one folder: only memberships of the server's folders follow it
         try db.run("DELETE FROM folder_members WHERE meeting_id = ? AND folder_id IN (SELECT id FROM server_state WHERE entity = 'folder' AND from_server = 1)",
@@ -325,6 +328,9 @@ extension Store {
             guard meetingOwned, let taskId = op.taskId else { return false }
             try db.run("INSERT OR IGNORE INTO tasks (id, meeting_id, day_key, text, done, due_at, priority) VALUES (?, ?, NULL, ?, 0, NULL, 0)",
                        [.text(taskId), .text(op.meetingId), .text(op.text ?? "")])
+            // the server's task from now on, with no version until its add is answered: a tick before then waits for
+            // that answer and goes on the version it gives, never to the computer, which doesn't have the task
+            try setServerState("task", taskId, version: nil, visibility: nil, fromServer: true)
         }
         try markServerDirty(op)
         return true
@@ -363,6 +369,9 @@ extension Store {
             WHERE m.id = ? AND m.source = 'server' AND s.visibility = 'shared'
             """, [.text(meetingId)]).isEmpty
     }
+
+    /// A meeting the team server owns and shares: a task added to it here reaches the team.
+    public func isSharedServerMeeting(_ meetingId: String) -> Bool { (try? pushable(meetingId)) ?? false }
 
     /// Entities edited here and not yet sent.
     public var serverDirtyKeys: Set<String> {

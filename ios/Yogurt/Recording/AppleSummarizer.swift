@@ -35,7 +35,21 @@ enum AppleIntelligence {
     /// Turned on but still downloading: notes are written once it's ready.
     static var preparing: Bool { SystemLanguageModel.default.availability == .unavailable(.modelNotReady) }
 
-    static func summarizer(locale: Locale = .current) -> MapReduceSummarizer {
-        MapReduceSummarizer(model: AppleModel(), language: languageName(locale))
+    static func summarizer(locale: Locale = .current, template: SummaryTemplate = .standard) -> MapReduceSummarizer {
+        MapReduceSummarizer(model: AppleModel(), language: languageName(locale), template: template)
     }
+}
+
+/// The kinds of notes the on-device model writes on request: desktop's notes, the decisions, or the action items.
+typealias PhoneSummaryTemplate = SummaryTemplate
+
+/// Why notes written on request couldn't be.
+enum PhoneSummaryError: Error, Equatable {
+    /// Apple's model isn't ready on this iPhone, or doesn't write this meeting's language
+    case unavailable
+    /// no transcript and no notes to write from
+    case nothingToSummarize
+    /// notes for this meeting are being written already
+    case busy
+    case meetingNotFound
 }

@@ -28,6 +28,11 @@ public enum SummaryError: Error, Equatable {
     case noNotes
 }
 
+/// What the notes are for: desktop's notes (topics and next steps), or only the decisions, or only who does what.
+public enum SummaryTemplate: String, CaseIterable, Hashable, Sendable {
+    case standard, decisions, actionItems
+}
+
 /// Summarise each chunk of a long meeting, then write the notes from those parts, as desktop does for meetings longer
 /// than its model can read (enhance.ts). Apple's model reads about 4,000 tokens, so most meetings take this path.
 public struct MapReduceSummarizer: Summarizer {
@@ -35,6 +40,7 @@ public struct MapReduceSummarizer: Summarizer {
     /// "English": the language the notes are written in
     let language: String
     let maxChars: Int
+    let template: SummaryTemplate
 
     /// My notes are hints; a very long page of them would crowd out the meeting
     static let myNotesLimit = 1500
@@ -43,8 +49,8 @@ public struct MapReduceSummarizer: Summarizer {
     /// the parts' notes used as the notes when the last step fails: about what desktop's notes run to
     static let fallbackChars = 2500
 
-    public init(model: TextModel, language: String, maxChars: Int = 6000) {
-        self.model = model; self.language = language; self.maxChars = maxChars
+    public init(model: TextModel, language: String, maxChars: Int = 6000, template: SummaryTemplate = .standard) {
+        self.model = model; self.language = language; self.maxChars = maxChars; self.template = template
     }
 
     public func summarize(transcript: [Segment], myNotes: String) async throws -> String {
@@ -55,7 +61,7 @@ public struct MapReduceSummarizer: Summarizer {
         let minutes = max(1, Int((Double(last - first) / 60_000).rounded()))
         let mine = String(myNotes.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.myNotesLimit))
         if chunks.count == 1 {
-            let prompt = NotesPrompt.notes(transcript: chunks[0], parts: false, myNotes: mine, minutes: minutes, language: language)
+            let prompt = NotesPrompt.notes(transcript: chunks[0], parts: false, myNotes: mine, minutes: minutes, language: language, template: template)
             do { return try notes(try await ask(prompt, maxTokens: Self.notesTokens)) } catch {
                 // too long with the instructions, refused, or no notes in the answer: read it in two parts instead
                 log.notice("notes in one go failed (\(String(describing: error), privacy: .public)); trying in parts")
@@ -102,7 +108,7 @@ public struct MapReduceSummarizer: Summarizer {
         let joined = await mergeUntilFits(numbered, limit: maxChars)
         var context = joined
         for _ in 0..<3 {
-            let prompt = NotesPrompt.notes(transcript: context, parts: true, myNotes: mine, minutes: minutes, language: language)
+            let prompt = NotesPrompt.notes(transcript: context, parts: true, myNotes: mine, minutes: minutes, language: language, template: template)
             do { return try notes(try await ask(prompt, maxTokens: Self.notesTokens)) } catch TextModelError.tooLong {
                 let shorter = await mergeUntilFits(context, limit: context.count / 2)
                 if shorter.count >= context.count { break }
@@ -141,7 +147,7 @@ public struct MapReduceSummarizer: Summarizer {
     /// One part's notes, or none. A part too long or refused is read in halves; a part that keeps failing is left out.
     private func summarizePart(_ chunk: String, startingAt n: Int, depth: Int) async -> [String] {
         do {
-            let part = cleanPart(try await ask(NotesPrompt.part(chunk, number: n, language: language), maxTokens: Self.partTokens))
+            let part = cleanPart(try await ask(NotesPrompt.part(chunk, number: n, language: language, template: template), maxTokens: Self.partTokens))
             return part.isEmpty ? [] : [part]
         } catch let e as TextModelError where depth < 3 && chunk.count > 200 {
             log.notice("part \(n, privacy: .public): \(String(describing: e), privacy: .public); reading it in halves")
@@ -187,7 +193,7 @@ public struct MapReduceSummarizer: Summarizer {
 /// model writes longer than desktop's, so the length desktop gets from "a short meeting gets fewer sections" is said
 /// as numbers here. Prompts go to the model, so they are never translated.
 enum NotesPrompt {
-    static func notes(transcript: String, parts: Bool, myNotes: String, minutes: Int, language: String) -> String {
+    static func notes(transcript: String, parts: Bool, myNotes: String, minutes: Int, language: String, template: SummaryTemplate = .standard) -> String {
         var p: [String] = []
         if parts {
             p += ["You will write the notes for a meeting that just ended. It was long, so here are notes on each part of it, in order:",
@@ -198,6 +204,7 @@ enum NotesPrompt {
             p += ["Here is the transcript of a meeting, recorded on one iPhone in a room, so the lines don't say who spoke:",
                   "<transcript>", transcript, "</transcript>"]
         }
+        if template != .standard { return (p + focused(template, myNotes: myNotes, minutes: minutes, language: language)).joined(separator: "\n") }
         p += ["",
               "Write the notes for this meeting, which just ended, for the person who recorded it (\"You\") to read later: the work that was talked about, what was decided, and who will do what."]
         if minutes > 0 { p.append("Length: about \(minutes) minute\(minutes == 1 ? "" : "s").") }
@@ -231,12 +238,53 @@ enum NotesPrompt {
         return p.joined(separator: "\n")
     }
 
-    static func part(_ chunk: String, number: Int, language: String) -> String {
-        ["Here is part \(number) of a long meeting's transcript, recorded on one iPhone in a room:",
-         "<transcript>", chunk, "</transcript>",
-         "",
-         "Write compact notes on this part only, in \(language): every topic discussed with its concrete details (numbers, dates, names, tools), what was decided, open questions, and who agreed to do what.",
-         "Short \"- \" bullets grouped under a \"### \" line naming the topic. Nothing else: no introduction, no closing line."].joined(separator: "\n")
+    static func part(_ chunk: String, number: Int, language: String, template: SummaryTemplate = .standard) -> String {
+        var p = ["Here is part \(number) of a long meeting's transcript, recorded on one iPhone in a room:",
+                 "<transcript>", chunk, "</transcript>",
+                 "",
+                 "Write compact notes on this part only, in \(language): every topic discussed with its concrete details (numbers, dates, names, tools), what was decided, open questions, and who agreed to do what."]
+        // the last step can only list what the parts kept
+        switch template {
+        case .standard: break
+        case .decisions: p.append("Above all keep every decision and open question, each with its reason and who made or raised it.")
+        case .actionItems: p.append("Above all keep every task someone agreed to or was given: who, what exactly, and by when.")
+        }
+        p.append("Short \"- \" bullets grouped under a \"### \" line naming the topic. Nothing else: no introduction, no closing line.")
+        return p.joined(separator: "\n")
+    }
+
+    /// The instructions for a template other than desktop's notes: one kind of thing, in a fixed shape.
+    private static func focused(_ template: SummaryTemplate, myNotes: String, minutes: Int, language: String) -> [String] {
+        var p = [""]
+        switch template {
+        case .standard: return []
+        case .decisions:
+            p += ["List what this meeting, which just ended, decided and left open, for the person who recorded it (\"You\") to read later. Nothing else from the meeting."]
+        case .actionItems:
+            p += ["List the action items from this meeting, which just ended, for the person who recorded it (\"You\") to act on: every task someone agreed to do or was asked to do. Nothing else from the meeting."]
+        }
+        if minutes > 0 { p.append("Length of the meeting: about \(minutes) minute\(minutes == 1 ? "" : "s").") }
+        if !myNotes.isEmpty {
+            p += ["", "Notes they typed during the meeting. They are hints about what matters, not text to copy:", "<notes>", myNotes, "</notes>"]
+        }
+        p += ["", "How to write it:",
+              "- Write in \(language), headings too.",
+              "- Markdown only. Start right away with the first \"## \" heading: no title, no introduction, nothing after the last bullet.",
+              "- Use a person's name only when the transcript says it. Never make up a name, a fact, a date or a number."]
+        switch template {
+        case .standard: break
+        case .decisions:
+            p += ["- \"## Decisions\": one \"- \" bullet per decision, said plainly with its reason (\"- Ship on **Thursday**: the fix is tested\"). Up to about 20 words each.",
+                  "- \"## Open questions\": one bullet per question left open, with who will answer it if that was said. Leave this section out if nothing was left open.",
+                  "- If nothing was decided, the only bullet under \"## Decisions\" says so.",
+                  "", "The shape:", "## Decisions", "- <decision>: <why>", "## Open questions", "- <question>"]
+        case .actionItems:
+            p += ["- \"## Action items\": one \"- \" bullet per task, as \"- **Name:** what they will do, by when\". Leave out \"by when\" if no date was said, and the name if nobody was named (\"- **Unassigned:** …\").",
+                  "- One task per bullet, starting with a verb. Tasks for \"You\" first. Nothing that was only talked about.",
+                  "- If nobody agreed to do anything, the only bullet says so.",
+                  "", "The shape:", "## Action items", "- **<Name>:** <task>, by <when>"]
+        }
+        return p
     }
 
     static func merge(_ group: String, language: String) -> String {

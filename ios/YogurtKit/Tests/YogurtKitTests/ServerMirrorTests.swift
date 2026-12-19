@@ -39,12 +39,13 @@ private func page(_ changes: [String], epoch: String = "e1", cursor: Int = 9) ->
     #"{"epoch":"\#(epoch)","cursor":\#(cursor),"serverTime":"2026-12-18T10:00:00.000Z","more":false,"changes":[\#(changes.joined(separator: ","))]}"#
 }
 
-private func meeting(_ id: String, title: String, visibility: String = "shared", version: Int = 2, folder: String? = nil, deleted: Bool = false) -> String {
+private func meeting(_ id: String, title: String, visibility: String = "shared", version: Int = 2, folder: String? = nil, deleted: Bool = false,
+                     transcript: String = #"[{"track":"me","startMs":0,"endMs":900,"text":"hello team"}]"#) -> String {
     let folderId = folder.map { "\"\($0)\"" } ?? "null"
     return #"""
     {"seq":1,"entity":"meeting","id":"\#(id)","deleted":\#(deleted),"data":{"id":"\#(id)","orgId":"org-1","ownerUserId":"u1","folderId":\#(folderId),
      "visibility":"\#(visibility)","title":"\#(title)","startedAt":"2026-12-18T09:00:00.000Z","endedAt":"2026-12-18T09:30:00.000Z",
-     "attendees":[{"email":"ada@example.com","name":"Ada"}],"transcript":[{"track":"me","startMs":0,"endMs":900,"text":"hello team"}],
+     "attendees":[{"email":"ada@example.com","name":"Ada"}],"transcript":\#(transcript),
      "version":\#(version),"updatedAt":"2026-12-18T09:30:00.000Z","deletedAt":\#(deleted ? "\"2026-12-18T10:00:00.000Z\"" : "null")}}
     """#
 }
@@ -103,6 +104,38 @@ private func sync(_ store: Store, _ server: MirrorServer, credentials: ServerCre
         let t = try #require(store.openTasks().first)
         #expect(t.id == "t1" && t.text == "Send deck" && t.priority == 1 && t.meetingId == "m1" && t.owner == "Ada")
         #expect(store.search("shipped", limit: 5).map(\.meetingId) == ["m1"])
+    }
+
+    @Test func aNewerServerVersionReplacesTheTranscriptButNeverEmptiesIt() async throws {
+        let store = try Store(url: tempStoreURL())
+        let first = MirrorServer { r in isPull(r) ? (200, page([meeting("m1", title: "Live", version: 2)])) : (500, "{}") }
+        _ = try await sync(store, first)
+        #expect(store.segments("m1").map(\.text) == ["hello team"])
+        #expect(store.isSharedServerMeeting("m1") && !store.isSharedServerMeeting("nope"))
+
+        let longer = #"[{"track":"me","startMs":0,"endMs":900,"text":"hello team"},{"track":"them","startMs":900,"endMs":1800,"speaker":"Ada","text":"hi"}]"#
+        let second = MirrorServer { r in isPull(r) ? (200, page([meeting("m1", title: "Live", version: 3, transcript: longer)])) : (500, "{}") }
+        _ = try await sync(store, second)
+        #expect(store.segments("m1").map(\.text) == ["hello team", "hi"])
+
+        let empty = MirrorServer { r in isPull(r) ? (200, page([meeting("m1", title: "Renamed", version: 4, transcript: "[]")])) : (500, "{}") }
+        _ = try await sync(store, empty)
+        #expect(store.meeting("m1")?.title == "Renamed" && store.segments("m1").count == 2)
+
+        let incomplete = #"[{"text":"partial"},{"text":"  "},{}]"#
+        let malformed = MirrorServer { r in isPull(r) ? (200, page([
+            meeting("m1", title: "Updated", version: 5, transcript: incomplete),
+            meeting("m2", title: "First pull", transcript: incomplete)
+        ])) : (500, "{}") }
+        _ = try await sync(store, malformed)
+        #expect(store.meeting("m1")?.title == "Updated")
+        #expect(store.segments("m1").map(\.text) == ["hello team", "hi"])
+        #expect(store.segments("m2").map(\.text) == ["partial"])
+
+        let padded = #"[{"text":"  "},{"text":"revised"}]"#
+        let revision = MirrorServer { r in isPull(r) ? (200, page([meeting("m1", title: "Updated", version: 6, transcript: padded)])) : (500, "{}") }
+        _ = try await sync(store, revision)
+        #expect(store.segments("m1").map(\.text) == ["revised"])
     }
 
     @Test func theCursorIsKeptPerServerAndTeamAcrossLaunches() async throws {
@@ -166,6 +199,50 @@ private func sync(_ store: Store, _ server: MirrorServer, credentials: ServerCre
         let second = try #require(again.pushes.first)
         #expect(second.first { $0["type"] as? String == "meeting" }?["baseVersion"] as? Int == 5)
         #expect(second.first { $0["id"] as? String == "t-new" }?["baseVersion"] as? Int == 5)
+    }
+
+    @Test func aTickOnATaskAddedOfflineFollowsItsAddToTheServerNotTheComputer() async throws {
+        let store = try Store(url: tempStoreURL())
+        _ = try await sync(store, MirrorServer { r in isPull(r) ? (200, page([meeting("m1", title: "Standup", version: 2)])) : (500, "{}") })
+        // no backoff: the next sync is when the network is back
+        let outbox = try ServerSyncOutbox(fileURL: FileManager.default.temporaryDirectory.appending(path: "mirror-\(UUID().uuidString).json"), baseBackoff: 0)
+        let added = try #require(Op.addTask("Book the room", meetingId: "m1", taskId: "t-off"))
+        try store.enqueue(PendingOp(added))
+
+        // offline: the add stays in the outbox
+        let down = MirrorServer { r in isPull(r) ? (200, page([])) : (503, "{}") }
+        await #expect(throws: ServerSyncError.self) { try await ServerSync(store: store, credentials: creds, outbox: outbox, transport: down, sleep: { _ in }).sync() }
+        #expect(await outbox.entries.count == 1)
+
+        try store.enqueue(PendingOp(.toggleTask("t-off", done: true)))
+        // the computer doesn't have this task: nothing for it, the tick waits for the server
+        #expect(store.pendingOps().isEmpty && store.serverDirtyKeys == ["task:t-off"])
+        #expect(store.openTasks().isEmpty)
+
+        let up = MirrorServer { r in isPull(r) ? (200, page([], cursor: 9)) : (200, okAll(r, version: 5)) }
+        _ = try await ServerSync(store: store, credentials: creds, outbox: outbox, transport: up, sleep: { _ in }).sync()
+        // one sync: the add first, then the tick on the version the add was answered with
+        let pushes = up.pushes
+        #expect(pushes.count == 2)
+        #expect(pushes.first?.first?["baseVersion"] == nil && (pushes.first?.first?["data"] as? [String: Any])?["done"] as? Bool == false)
+        let tick = try #require(pushes.last?.first)
+        #expect(tick["id"] as? String == "t-off" && tick["baseVersion"] as? Int == 5 && (tick["data"] as? [String: Any])?.keys.sorted() == ["done"])
+        #expect((tick["data"] as? [String: Any])?["done"] as? Bool == true)
+        #expect(store.serverDirtyKeys.isEmpty && store.pendingOps().isEmpty)
+    }
+
+    @Test func aFutureSharedMeetingFromTheServerIsKeptWithItsStartForUpcoming() async throws {
+        let store = try Store(url: tempStoreURL())
+        let future = meeting("up1", title: "Quarterly planning", transcript: "[]")
+            .replacingOccurrences(of: "2026-12-18T09:00:00.000Z", with: "2027-01-14T15:00:00.000Z")
+            .replacingOccurrences(of: #""endedAt":"2026-12-18T09:30:00.000Z""#, with: #""endedAt":null"#)
+        _ = try await sync(store, MirrorServer { r in isPull(r) ? (200, page([future, meeting("m1", title: "Earlier")])) : (500, "{}") })
+        let up = try #require(store.meeting("up1"))
+        #expect(up.startedAt == serverDate(.string("2027-01-14T15:00:00.000Z")) && up.endedAt == nil && up.trashedAt == nil && up.attendees.count == 1)
+        #expect(store.segments("up1").isEmpty)
+        // what Home's Upcoming reads: not yet started, newest first
+        #expect(store.meetings().map(\.id) == ["up1", "m1"])
+        #expect(store.meetings().filter { $0.startedAt > Date(timeIntervalSince1970: 1_798_000_000) }.map(\.id) == ["up1"])
     }
 
     @Test func privateMeetingsAndTheComputersStayOffTheServer() async throws {

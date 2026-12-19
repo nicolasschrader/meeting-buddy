@@ -62,7 +62,8 @@ import Foundation
             }
             try store.settleServerResults(results.compactMap { r in sent[r.mutationId].map { ($0, r) } })
             report.sent += results.count
-            if edits.isEmpty { break }
+            // an edit held back behind its entity's change goes in the next round, once that change is answered
+            if edits.isEmpty && store.serverDirtyKeys.isEmpty { break }
         }
         for _ in 0..<50 {
             let page = try await client.pull(limit: 500)

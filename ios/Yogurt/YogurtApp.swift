@@ -103,8 +103,9 @@ final class AppModel {
     /// the real sync with the paired computer
     let sync: SyncEngine
     @ObservationIgnored private var watchReceiver: WatchReceiver?
-    /// the optional team server, beside the computer sync; nil while signed out or no team is picked
-    @ObservationIgnored private(set) var serverSync: ServerSync?
+    /// the optional team server, beside the computer sync; nil while signed out or no team is picked. Observed, so
+    /// Tasks shows and hides with it.
+    private(set) var serverSync: ServerSync?
     static let serverOutboxURL = URL.applicationSupportDirectory.appending(path: "server-outbox.json")
     #if DEBUG
     /// "Try with sample meetings" and the screenshot launch arguments, in a file of their own

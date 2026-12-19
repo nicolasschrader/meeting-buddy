@@ -1,6 +1,96 @@
 import SwiftUI
 import YogurtKit
 
+private extension PhoneSummaryTemplate {
+    var label: String {
+        switch self {
+        case .standard: S.standardSummary
+        case .decisions: S.decisionsSummary
+        case .actionItems: S.actionItemsSummary
+        }
+    }
+}
+
+private enum UnsavedNotes: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct MeetingSummaryPicker: View {
+    let meetingId: String
+    @Environment(AppModel.self) private var model
+    @State private var selection: PhoneSummaryTemplate?
+    @State private var preview: Preview?
+    @State private var failure: String?
+
+    private struct Preview: Identifiable {
+        let id: PhoneSummaryTemplate
+        let markdown: String
+    }
+
+    var body: some View {
+        let busy = selection != nil || PhoneDrafts.shared.isWriting(meetingId)
+        Menu {
+            ForEach(PhoneSummaryTemplate.allCases, id: \.self) { template in
+                Button(template.label) { selection = template }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.small) }
+                else { Image(systemName: "checklist") }
+                Text(busy ? S.writingNotes : S.generateSummary)
+                if !busy { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Theme.card, in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("note-template")
+        .task(id: selection) {
+            guard let selection else { return }
+            defer { self.selection = nil }
+            do {
+                let text = try await PhoneDrafts.shared.generate(meetingId, template: selection, model: model)
+                guard !Task.isCancelled else { return }
+                preview = Preview(id: selection, markdown: text)
+            } catch {
+                guard !Task.isCancelled else { return }
+                switch error {
+                case PhoneSummaryError.unavailable: failure = S.summaryUnavailable
+                case PhoneSummaryError.nothingToSummarize: failure = S.summaryNeedsContent
+                case PhoneSummaryError.busy: failure = S.writingNotes
+                default: failure = S.summaryFailed
+                }
+            }
+        }
+        .alert(S.generateSummary, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button(S.done) { failure = nil }
+        } message: { Text(failure ?? "") }
+        .sheet(item: $preview) { result in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(S.summaryPreview).font(.footnote).foregroundStyle(Theme.muted)
+                        MarkdownView(markdown: result.markdown, color: Theme.written).textSelection(.enabled)
+                        Button {
+                            UIPasteboard.general.string = result.markdown
+                            preview = nil
+                        } label: { Label(S.copySummary, systemImage: "doc.on.doc") }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                }
+                .navigationTitle(result.id.label)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(S.done) { preview = nil } } }
+            }
+        }
+    }
+}
+
 /// One meeting: Transcript, My notes and Summary, as on desktop. My notes can be edited here; it saves as you type and
 /// goes to the computer with the next sync.
 struct NoteView: View {
@@ -21,6 +111,7 @@ struct NoteView: View {
     @State private var confirmDeleteAudio = false
     @State private var newTitle = ""
     @State private var newTask = ""
+    @State private var unsavedNotes = false
     @State private var toast: String?
     @State private var toastTask: Task<Void, Never>?
     /// read off the main thread, again each time sync lands something
@@ -82,6 +173,12 @@ struct NoteView: View {
         return ScrollViewReader { proxy in ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header(meeting, folders: inFolders)
+                if meeting.trashedAt == nil, meeting.noteKind != "ideation",
+                   !meeting.isNote || meeting.oneMic || notes?.summarySource == .phoneDraft {
+                    MeetingSummaryPicker(meetingId: meetingId)
+                        .id(meetingId)
+                        .disabled(unsavedNotes)
+                }
                 if meeting.trashedAt != nil { trashBanner }
                 tasks(meeting)
                 tabs(shown)
@@ -98,6 +195,7 @@ struct NoteView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
         } }
+        .onPreferenceChange(UnsavedNotes.self) { unsavedNotes = $0 }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             PlayerBar(player: player) { player.load(meetingId: meetingId, model: model) }
@@ -162,8 +260,11 @@ struct NoteView: View {
     /// This meeting's tasks, as its checklist on desktop: tick or untick here, or add one that goes to this meeting.
     @ViewBuilder private func tasks(_ meeting: Meeting) -> some View {
         let tasks = model.store.tasks(forMeeting: meetingId)
-        // a meeting the computer doesn't have yet (or one in the Trash) can't take a new task
-        let canAdd = model.engine.status.isPaired && meeting.trashedAt == nil && !model.store.awaitsFirstUpload(meetingId)
+        // a meeting the computer doesn't have yet (or one in the Trash) can't take a new task; a team meeting takes one
+        // through the team server, with or without the computer
+        let teamMeeting = model.serverSync != nil && model.store.isSharedServerMeeting(meetingId)
+        let canAdd = meeting.trashedAt == nil
+            && (teamMeeting || model.engine.status.isPaired && !model.store.awaitsFirstUpload(meetingId))
         if !tasks.isEmpty || canAdd {
             VStack(alignment: .leading, spacing: 0) {
                 Text(S.tasks)
@@ -487,6 +588,7 @@ struct MyNotesPane: View {
                 .contentTransition(.opacity)
         }
         .onChange(of: text) { _, new in if new != base { schedule() } }
+        .preference(key: UnsavedNotes.self, value: state != .saved)
         .onDisappear { if state == .saving { save() } }
         // leaving Yogurt (home swipe, a call, the lock) saves what's typed now, not a second later
         .onChange(of: phase) { _, now in if now != .active, state == .saving { save() } }

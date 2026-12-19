@@ -18,8 +18,8 @@ struct SettingsView: View {
     @State private var access: [Permission: Permission.Access] = [:]
     @State private var lockAvailable = LockController.available
     @State private var teamServer: ServerAccountState?
-    @AppStorage(HomeSections.overview) private var showOverview = false
-    @AppStorage(HomeSections.tasks) private var showTasks = false
+    @AppStorage(HomeSections.overview) private var showOverview = true
+    @AppStorage(HomeSections.tasks) private var showTasks = true
     @AppStorage(HomeSections.folders) private var showFolders = true
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
@@ -160,10 +160,10 @@ struct SettingsView: View {
         .onAppear { teamServer = ServerAccountKeychain().load() }
     }
 
-    /// Which views Home shows besides meetings and notes: off by default, so Home stays plain.
+    /// Which views Home shows besides meetings and notes: Upcoming, Tasks and Folders, on until turned off.
     private var display: some View {
         Section {
-            Toggle(isOn: $showOverview) { rowLabel(S.showOverview, icon: "square.grid.2x2") }
+            Toggle(isOn: $showOverview) { rowLabel(S.showUpcoming, icon: "calendar") }
                 .accessibilityIdentifier("settings-show-overview")
             Toggle(isOn: $showTasks) { rowLabel(S.showTasks, icon: "checklist") }
                 .accessibilityIdentifier("settings-show-tasks")

@@ -26,6 +26,47 @@ private func longTranscript(_ n: Int) -> [Segment] {
 }
 
 @Suite struct SummarizerTests {
+    @Test(arguments: [SummaryTemplate.decisions, .actionItems])
+    func aTemplateAsksForItsOwnShapeInOneGo(template: SummaryTemplate) async throws {
+        let model = FakeModel { _, _ in "## Decisions\n- Ship on Thursday" }
+        let s = MapReduceSummarizer(model: model, language: "German", template: template)
+        let notes = try await s.summarize(transcript: [seg(0, "We ship on Thursday."), seg(1, "Maya writes the post.")], myNotes: "post?")
+        #expect(notes == "## Decisions\n- Ship on Thursday")
+        let prompts = await model.prompts
+        #expect(prompts.count == 1)
+        let p = prompts[0]
+        #expect(p.contains("We ship on Thursday.\nMaya writes the post.") && p.contains("<notes>\npost?\n</notes>") && p.contains("Write in German"))
+        // its own instructions, never desktop's topic notes
+        #expect(!p.contains("## Next steps") && !p.contains("One \"## \" section per topic"))
+        #expect(p.contains(template == .decisions ? "## Decisions" : "## Action items"))
+        #expect(template == .decisions ? p.contains("## Open questions") : p.contains("**<Name>:** <task>"))
+    }
+
+    @Test(arguments: [SummaryTemplate.decisions, .actionItems])
+    func aTemplateReachesEveryPartAndTheLastStepOfALongMeeting(template: SummaryTemplate) async throws {
+        let transcript = longTranscript(120)
+        let chunks = Chunker.chunks(transcript, maxChars: 2000)
+        #expect(chunks.count >= 3)
+        let model = FakeModel { prompt, n in prompt.contains("Here is part") ? "### Part \(n)\n- detail \(n)" : "## Action items\n- **Maya:** write the post" }
+        let s = MapReduceSummarizer(model: model, language: "English", maxChars: 2000, template: template)
+        #expect(try await s.summarize(transcript: transcript, myNotes: "") == "## Action items\n- **Maya:** write the post")
+        let prompts = await model.prompts
+        #expect(prompts.count == chunks.count + 1)
+        let focus = template == .decisions ? "keep every decision and open question" : "keep every task someone agreed to"
+        for part in prompts.dropLast() { #expect(part.contains("Here is part") && part.contains(focus)) }
+        let last = prompts.last ?? ""
+        #expect(last.contains("notes on each part") && last.contains(template == .decisions ? "## Decisions" : "## Action items"))
+        #expect(!last.contains("## Next steps"))
+    }
+
+    @Test func theStandardTemplateKeepsDesktopsPrompts() {
+        let short = NotesPrompt.notes(transcript: "hi", parts: false, myNotes: "", minutes: 3, language: "English")
+        #expect(NotesPrompt.notes(transcript: "hi", parts: false, myNotes: "", minutes: 3, language: "English", template: .standard) == short)
+        #expect(short.contains("## Next steps"))
+        #expect(NotesPrompt.part("x", number: 1, language: "English", template: .standard) == NotesPrompt.part("x", number: 1, language: "English"))
+        #expect(!NotesPrompt.part("x", number: 1, language: "English").contains("Above all"))
+    }
+
     @Test func aShortMeetingIsWrittenInOneGo() async throws {
         let model = FakeModel { _, _ in "Sure! Here are the notes:\n## Launch date\n- Ship on **Thursday**" }
         let s = MapReduceSummarizer(model: model, language: "English")

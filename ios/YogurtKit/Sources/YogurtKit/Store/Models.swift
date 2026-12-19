@@ -55,6 +55,10 @@ public struct Segment: Sendable, Codable, Identifiable, Hashable {
     public var speaker: String?
     public var text: String
     public var id: Int { index }
+
+    public init(index: Int, startMs: Int, endMs: Int, speaker: String?, text: String) {
+        self.index = index; self.startMs = startMs; self.endMs = endMs; self.speaker = speaker; self.text = text
+    }
 }
 
 public struct Folder: Sendable, Codable, Identifiable, Hashable {
