@@ -885,7 +885,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy כותב סיכום כשהתמלול מוכן.",
   "You can generate each summary when you are ready.": "אפשר ליצור כל סיכום בזמן שנוח לך.",
   "You can transcribe this call when you are ready.": "אפשר לתמלל את השיחה הזו בזמן שנוח לך.",
-  "You can generate a summary when you are ready.": "אפשר ליצור סיכום בזמן שנוח לך.",
   "Battery, live transcript": "סוללה, תמלול חי",
   "Yogurt needs Local Network access": "ל־Meeting Buddy נדרשת גישה לרשת המקומית",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "יש לאפשר גישה ל־Meeting Buddy בהגדרות הרשת המקומית. אם האפליקציה לא מופיעה ברשימה, יש להפעיל את Meeting Buddy מחדש.",
@@ -1291,7 +1290,6 @@
     "other": "{count} משימות פתוחות"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” יכולה לאסוף פגישות בעצמה ולומר לסוכן מה לעשות איתן.",
-  "“{name}” will shape this meeting’s summary.": "“{name}” תעצב את הסיכום של הפגישה הזו.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” תעצב את הסיכום הזה בפעם הבאה שהוא ייכתב.",
   "Notes": "הערות",
   "No notes yet": "עדיין אין הערות",

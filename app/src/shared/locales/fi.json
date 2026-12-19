@@ -880,7 +880,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy kirjoittaa yhteenvedon, kun litterointi on valmis.",
   "You can generate each summary when you are ready.": "Voit luoda kunkin yhteenvedon, kun olet valmis.",
   "You can transcribe this call when you are ready.": "Voit litteroida tämän puhelun, kun olet valmis.",
-  "You can generate a summary when you are ready.": "Voit luoda yhteenvedon, kun olet valmis.",
   "Battery, live transcript": "akku, reaaliaikainen litterointi",
   "Yogurt needs Local Network access": "Meeting Buddy tarvitsee pääsyn lähiverkkoon",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Salli Meeting Buddy lähiverkon asetuksissa. Jos se ei ole luettelossa, käynnistä Meeting Buddy uudelleen.",
@@ -1278,7 +1277,6 @@
     "other": "{count} avointa tehtävää"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "”{folder}” voi koota kokouksia itsenäisesti ja kertoa agentillesi, mitä niille tehdään.",
-  "“{name}” will shape this meeting’s summary.": "”{name}” muokkaa tämän kokouksen yhteenvetoa.",
   "“{name}” will shape this summary the next time it is written.": "”{name}” muokkaa tätä yhteenvetoa, kun se seuraavan kerran kirjoitetaan.",
   "Notes": "Muistiinpanot",
   "No notes yet": "Ei vielä muistiinpanoja",

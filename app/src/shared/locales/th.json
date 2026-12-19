@@ -829,7 +829,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy เขียนสรุปเมื่อถอดเสียงเสร็จ",
   "You can generate each summary when you are ready.": "คุณสามารถสร้างสรุปแต่ละรายการได้เมื่อพร้อม",
   "You can transcribe this call when you are ready.": "คุณสามารถถอดเสียงสายนี้ได้เมื่อพร้อม",
-  "You can generate a summary when you are ready.": "คุณสามารถสร้างสรุปได้เมื่อพร้อม",
   "Battery, live transcript": "แบตเตอรี่, การถอดเสียงสด",
   "Yogurt needs Local Network access": "Meeting Buddy ต้องการสิทธิ์เข้าถึงเครือข่ายภายใน",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "อนุญาต Meeting Buddy ในการตั้งค่าเครือข่ายภายใน หากไม่อยู่ในรายการ ให้เปิด Meeting Buddy ใหม่",
@@ -1218,7 +1217,6 @@
     "other": "งานค้าง {count} รายการ"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” รวบรวมการประชุมได้เองและบอกเอเจนต์ของคุณว่าต้องทำอะไรกับการประชุมเหล่านั้น",
-  "“{name}” will shape this meeting’s summary.": "“{name}” จะกำหนดรูปแบบสรุปของการประชุมนี้",
   "“{name}” will shape this summary the next time it is written.": "“{name}” จะกำหนดรูปแบบสรุปนี้ในครั้งถัดไปที่เขียน",
   "Notes": "โน้ต",
   "No notes yet": "ยังไม่มีโน้ต",

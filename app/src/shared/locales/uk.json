@@ -904,7 +904,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy пише підсумок, коли розшифровка готова.",
   "You can generate each summary when you are ready.": "Ви можете створити кожен підсумок, коли будете готові.",
   "You can transcribe this call when you are ready.": "Ви можете розшифрувати цей дзвінок, коли будете готові.",
-  "You can generate a summary when you are ready.": "Ви можете створити підсумок, коли будете готові.",
   "Battery, live transcript": "батарея, розшифровка наживо",
   "Yogurt needs Local Network access": "Meeting Buddy потрібен доступ до локальної мережі",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Дозвольте доступ для Meeting Buddy у параметрах локальної мережі. Якщо програми немає в списку, перезапустіть Meeting Buddy.",
@@ -1324,7 +1323,6 @@
     "other": "{count} відкритого завдання"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "«{folder}» може сама збирати зустрічі й повідомляти агенту, що з ними робити.",
-  "“{name}” will shape this meeting’s summary.": "«{name}» визначить вигляд підсумку цієї зустрічі.",
   "“{name}” will shape this summary the next time it is written.": "«{name}» визначить вигляд цього підсумку, коли його буде написано наступного разу.",
   "Notes": "Нотатки",
   "No notes yet": "Нотаток поки немає",

@@ -343,6 +343,10 @@ function createWindow() {
   win.on('minimize', visibilityChanged)
   win.on('restore', visibilityChanged)
   win.on('closed', () => { win = undefined; visibilityChanged() })
+  // the page clears the traffic lights only while windowed (macOS hides them in full screen)
+  const fullScreen = (full: boolean) => () => { if (win && !win.isDestroyed()) win.webContents.send('win:full-screen', full) }
+  win.on('enter-full-screen', fullScreen(true))
+  win.on('leave-full-screen', fullScreen(false))
   // a page still loading misses a go-to sent to it: tell it again once it is up
   win.webContents.on('did-finish-load', () => { if (route) win?.webContents.send('nav:go', route, resumeRequested) })
   presentMain()
@@ -2070,6 +2074,7 @@ app.whenReady().then(() => {
     win?.webContents.send('nav:go', route)
   })
   ipcMain.handle('nav:current', () => route)
+  ipcMain.handle('win:is-full-screen', (event) => BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false)
   ipcMain.handle('nav:take-ask', () => { const pending = pendingAsk; pendingAsk = false; return pending })
   // opened at login: just the menu bar, until a call or a click
   // opened by an AI app's yogurt-mcp: the same, so no window jumps in front of it, and no call watching either (#147)

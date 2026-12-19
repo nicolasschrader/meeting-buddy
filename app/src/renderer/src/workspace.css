@@ -824,6 +824,7 @@ pre.answer-word { display:block; }
 @media (max-width:520px) { .workspace[data-shell=card] { --bar-button:32px;--bar-gap:6px;--chrome-circles:102px; } }
 /* the note's own buttons hang off the page's end; beside the rail they step back over it, to sit by the circles as everywhere else */
 .workspace[data-shell=card][data-rail=true] { --chrome-end:calc(var(--chrome-circles) - var(--rail-gap)); }
+:root[data-fullscreen=true] .workspace[data-shell=card] { --bar-start:12px; }
 :root[data-chrome=overlay] .workspace[data-shell=card] { --bar-start:calc(14px + var(--controls-start)); }
 .workspace[data-shell=card] .workspace-drag-region { border-bottom-color:transparent; }
 /* one frame: the bar is the same ground as the sidebar and the gaps around the cards */
@@ -932,8 +933,14 @@ pre.answer-word { display:block; }
 .sidebar-choices input,.task-details input { accent-color:var(--accent); }
 .sidebar-setup summary { cursor:pointer;font-size:14px;color:var(--muted); }
 .sidebar-setup .sidebar-choices { background:var(--control);border-radius:14px;margin-top:8px; }
-.task-details { display:grid;gap:13px;padding-inline:0;overflow-wrap:anywhere; }
+.task-details { display:grid;grid-template-columns:minmax(0,1fr);width:100%;margin:0;gap:13px;padding-inline:0;overflow-wrap:anywhere; }
 .task-details blockquote { display:grid;justify-items:start;gap:6px;border-inline-start:3px solid var(--accent);padding:10px 12px;background:var(--control);border-radius:4px 10px 10px 4px; }
+.task-details :where(*) { min-width:0;box-sizing:border-box; }
+.task-details select { max-width:60%;font-size:12px;text-overflow:ellipsis; }
+.task-details .task-meeting { display:flex;align-items:center;gap:4px;max-width:100%; }
+.task-meeting span { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.task-details label span { flex:1; }
+.task-details form button { flex:none;width:32px;padding:0; }
 .task-details cite { color:var(--muted); }
 .corner-menu [data-testid=update-restart] { color:var(--accent);font-weight:600;white-space:normal; }
 .peek-event-actions ~ section { margin-top:18px; }

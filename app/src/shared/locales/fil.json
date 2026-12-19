@@ -874,7 +874,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Nagsusulat ang Meeting Buddy ng buod kapag handa na ang transcript.",
   "You can generate each summary when you are ready.": "Maaari mong buuin ang bawat buod kapag handa ka na.",
   "You can transcribe this call when you are ready.": "Maaari mong i-transcribe ang tawag na ito kapag handa ka na.",
-  "You can generate a summary when you are ready.": "Maaari kang bumuo ng buod kapag handa ka na.",
   "Battery, live transcript": "baterya, live na transcript",
   "Yogurt needs Local Network access": "Kailangan ng Meeting Buddy ng access sa lokal na network",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Payagan ang Meeting Buddy sa mga setting ng Lokal na Network. Kung wala ito sa listahan, i-restart ang Meeting Buddy.",
@@ -1263,7 +1262,6 @@
     "other": "{count} na bukas na gawain"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "Kayang kusang mangolekta ng mga meeting ng “{folder}” at sabihin sa agent mo kung ano ang gagawin sa mga ito.",
-  "“{name}” will shape this meeting’s summary.": "Huhubugin ng “{name}” ang buod ng meeting na ito.",
   "“{name}” will shape this summary the next time it is written.": "Huhubugin ng “{name}” ang buod na ito sa susunod na pagsulat nito.",
   "Notes": "Mga note",
   "No notes yet": "Wala pang note",

@@ -829,7 +829,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy viết bản tóm tắt khi bản chép lời đã sẵn sàng.",
   "You can generate each summary when you are ready.": "Bạn có thể tạo từng bản tóm tắt khi sẵn sàng.",
   "You can transcribe this call when you are ready.": "Bạn có thể chép lời cuộc gọi này khi sẵn sàng.",
-  "You can generate a summary when you are ready.": "Bạn có thể tạo bản tóm tắt khi sẵn sàng.",
   "Battery, live transcript": "pin, chép lời trực tiếp",
   "Yogurt needs Local Network access": "Meeting Buddy cần quyền truy cập Mạng cục bộ",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Cho phép Meeting Buddy trong cài đặt Mạng cục bộ. Nếu không có trong danh sách, hãy khởi động lại Meeting Buddy.",
@@ -1218,7 +1217,6 @@
     "other": "{count} việc còn mở"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” có thể tự thu thập cuộc họp và cho agent của bạn biết cần làm gì với chúng.",
-  "“{name}” will shape this meeting’s summary.": "“{name}” sẽ định hình bản tóm tắt của cuộc họp này.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” sẽ định hình bản tóm tắt này vào lần viết tới.",
   "Notes": "Ghi chú",
   "No notes yet": "Chưa có ghi chú nào",

@@ -829,7 +829,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy가 텍스트 변환이 완료되면 요약을 작성합니다.",
   "You can generate each summary when you are ready.": "준비되면 각 요약을 생성할 수 있습니다.",
   "You can transcribe this call when you are ready.": "준비되면 이 통화를 텍스트로 변환할 수 있습니다.",
-  "You can generate a summary when you are ready.": "준비되면 요약을 생성할 수 있습니다.",
   "Battery, live transcript": "배터리, 실시간 녹취록",
   "Yogurt needs Local Network access": "Meeting Buddy에 로컬 네트워크 접근 권한이 필요합니다",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "로컬 네트워크 설정에서 Meeting Buddy를 허용하세요. 목록에 없다면 Meeting Buddy를 다시 시작하세요.",
@@ -1218,7 +1217,6 @@
     "other": "남은 할 일 {count}개"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}”은(는) 회의를 스스로 모으고 에이전트에게 어떻게 처리할지 알려 줄 수 있습니다.",
-  "“{name}” will shape this meeting’s summary.": "“{name}”이(가) 이 회의 요약의 방식을 정합니다.",
   "“{name}” will shape this summary the next time it is written.": "“{name}”은(는) 다음에 이 요약을 작성할 때 적용됩니다.",
   "Notes": "노트",
   "No notes yet": "아직 노트가 없습니다",

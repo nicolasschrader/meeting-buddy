@@ -934,7 +934,6 @@
   "Yogurt writes a summary when the transcript is ready.": "يكتب Meeting Buddy ملخصًا عندما يصبح النص جاهزًا.",
   "You can generate each summary when you are ready.": "يمكنك إنشاء كل ملخص عندما تكون مستعدًا.",
   "You can transcribe this call when you are ready.": "يمكنك تفريغ هذه المكالمة عندما تكون مستعدًا.",
-  "You can generate a summary when you are ready.": "يمكنك إنشاء ملخص عندما تكون مستعدًا.",
   "Battery, live transcript": "البطارية، التفريغ المباشر",
   "Yogurt needs Local Network access": "يحتاج Meeting Buddy إلى الوصول إلى الشبكة المحلية",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "اسمح لـ Meeting Buddy بالوصول في إعدادات الشبكة المحلية. إذا لم يظهر في القائمة، فأعد تشغيل Meeting Buddy.",
@@ -1355,7 +1354,6 @@
     "other": "{count} مهمة مفتوحة"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "يمكن لـ «{folder}» جمع الاجتماعات بنفسه وإخبار وكيلك بما يفعله بها.",
-  "“{name}” will shape this meeting’s summary.": "سيُشكّل «{name}» ملخص هذا الاجتماع.",
   "“{name}” will shape this summary the next time it is written.": "سيُشكّل «{name}» هذا الملخص في المرة القادمة التي يُكتب فيها.",
   "Notes": "الملاحظات",
   "No notes yet": "لا توجد ملاحظات بعد",

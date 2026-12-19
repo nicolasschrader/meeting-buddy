@@ -829,7 +829,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy 會在轉錄完成後產生摘要。",
   "You can generate each summary when you are ready.": "你可以在準備好後產生每份摘要。",
   "You can transcribe this call when you are ready.": "你可以在準備好後轉錄這次通話。",
-  "You can generate a summary when you are ready.": "你可以在準備好後產生摘要。",
   "Battery, live transcript": "電池、即時轉錄",
   "Yogurt needs Local Network access": "Meeting Buddy 需要區域網路存取權限",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "請在區域網路設定中允許 Meeting Buddy 存取。如果清單中沒有 Meeting Buddy，請重新啟動 Meeting Buddy。",
@@ -1218,7 +1217,6 @@
     "other": "{count} 個未完成的任務"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "「{folder}」可以自動收集會議，並告訴你的代理程式如何處理它們。",
-  "“{name}” will shape this meeting’s summary.": "「{name}」將決定這場會議摘要的形式。",
   "“{name}” will shape this summary the next time it is written.": "「{name}」將在下次撰寫這份摘要時決定其形式。",
   "Notes": "筆記",
   "No notes yet": "還沒有筆記",

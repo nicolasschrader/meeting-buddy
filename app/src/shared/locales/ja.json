@@ -829,7 +829,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddyは文字起こしが完了すると要約を作成します。",
   "You can generate each summary when you are ready.": "各要約は好きなときに作成できます。",
   "You can transcribe this call when you are ready.": "この通話は好きなときに文字起こしできます。",
-  "You can generate a summary when you are ready.": "要約は好きなときに作成できます。",
   "Battery, live transcript": "バッテリー、リアルタイム文字起こし",
   "Yogurt needs Local Network access": "Meeting Buddyにはローカルネットワークへのアクセスが必要です",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "ローカルネットワーク設定でMeeting Buddyを許可してください。表示されない場合は、Meeting Buddyを再起動してください。",
@@ -1218,7 +1217,6 @@
     "other": "未完了のタスク{count}件"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "「{folder}」はミーティングを自動で集め、その扱い方をエージェントに伝えられます。",
-  "“{name}” will shape this meeting’s summary.": "「{name}」がこのミーティングの要約の形を決めます。",
   "“{name}” will shape this summary the next time it is written.": "「{name}」は次にこの要約を作成するときに反映されます。",
   "Notes": "ノート",
   "No notes yet": "ノートはまだありません",

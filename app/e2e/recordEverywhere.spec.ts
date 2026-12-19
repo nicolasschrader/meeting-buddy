@@ -146,12 +146,13 @@ for (const platform of platforms) for (const theme of ['light', 'dark'] as const
       }
       await expect.poll(() => page.evaluate(id => window.yogurt.transcript.get(id), id), { timeout: 30_000 }).not.toHaveLength(0)
       if (timing.summaryTiming === 'manual') {
-        await page.getByTestId('note-summary-tab').click()
-        const generate = page.getByTestId('summary-manual').getByRole('button', { name: 'Generate summary', exact: true })
+        await expect(page.getByTestId('note-summary-tab')).toHaveCount(0)
+        const generate = page.getByTestId('note-metadata').getByRole('button', { name: 'Generate summary', exact: true })
         await expect(generate).toBeEnabled()
         expect((await page.evaluate(id => window.yogurt.notes.get(id), id)).enhanced).toBeNull()
         await page.screenshot({ path: test.info().outputPath(`timing-summary-ready-${theme}.png`), animations: 'disabled' })
         await generate.click()
+        await page.getByTestId('note-template-option').filter({ hasText: 'Standard' }).first().click()
       }
       await expect(page.getByTestId('note-summary-tab')).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByTestId('note-enhanced')).toHaveAttribute('data-status', 'done', { timeout: 30_000 })

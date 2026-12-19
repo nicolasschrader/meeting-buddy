@@ -31,7 +31,7 @@ export function Upcoming() {
   const dueDate = [defaultDay.getFullYear(), String(defaultDay.getMonth() + 1).padStart(2, '0'), String(defaultDay.getDate()).padStart(2, '0')].join('-')
   const range = new Intl.DateTimeFormat(language(), { month: 'short', day: 'numeric' }).formatRange(first, end - 1)
   return <div className="buddy-screen" data-testid="upcoming-page" data-dock="true">
-    <div className="buddy-scroll" data-full="true" tabIndex={-1}>
+    <div className="buddy-scroll upcoming-scroll" data-full="true" tabIndex={-1}>
       <header className="buddy-head">
         <div className="min-w-0">
           <h1><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Upcoming')}</h1>

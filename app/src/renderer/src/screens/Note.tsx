@@ -18,7 +18,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useBoundaryTime } from '../dates'
 import { resumesNote } from '../../../shared/agendaNote'
 import { useScrollMemory } from '../useScrollMemory'
-import { Lock, RotateCcw, Trash2, Mic, Pause, Play, X, FileText } from '../components/Icons'
+import { Lock, RotateCcw, Trash2, Mic, Pause, Play, X } from '../components/Icons'
 import { attendeeMembership } from '../../../shared/people'
 import type { MeetingView, NoteSaveResult, NoteSide, NoteView, SetupState, WidgetView } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
@@ -135,8 +135,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const reducedMotion = useReducedMotion()
   const summaryState = useSummaryPresentation(notes, reducedMotion)
   const waitingForTranscript = !!m?.transcriptionDeferred && !!m.transcriptionPending
-  const manualSummary = !!m?.summaryManual && !m.transcriptionPending && (hasTranscript || !!notes?.mine.trim())
-  const hasEnhanced = m?.id === id && m.state !== 'prepared' && m.state !== 'recording' && !!notes && (notes.status !== 'idle' || manualSummary)
+  const hasEnhanced = m?.id === id && m.state !== 'prepared' && m.state !== 'recording' && !!notes && notes.status !== 'idle'
   const finishing = stopRequested && !hasEnhanced
   const summaryPending = notes?.status === 'waiting' || notes?.status === 'writing'
   /**
@@ -425,13 +424,14 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const writeAgain = async (note?: string) => {
     if (!await saveAll()) return
     setEditedHere(false)
+    if (!hasSummary) requestFinish(true)
     void window.yogurt.notes.writeAgain(id, note)
   }
   const hasSummary = !!notes.enhanced?.trim()
   const transcribing=transcriptionBusy(m.transcriptionState)
   const runTranscript=async(again=false)=>{if(!await saveAll())return;try{const started=await window.yogurt.transcript.run(id,again);if(started)setPrimary('transcript')}catch{toasts.add({title:t("Yogurt couldn't transcribe this file.")})}}
   const transcriptReason=recording||m.stopSavePending?t('Available after recording'):transcribing||finishingTranscript?t('Transcribing…'):summarizing?t('Summarizing…'):!hasAudio?t('Audio is unavailable.'):undefined
-  const generation = m.noteKind === 'ideation' ? undefined : summaryAction({ hasSummary, hasContent: hasTranscript || !!notes.mine.trim(), recording, busy: summarizing, downloading: !!(setup?.notesDownloading || setup?.notesError), trashed })
+  const generation = isNote || m.state === 'prepared' || m.noteKind === 'ideation' ? undefined : summaryAction({ hasSummary, hasContent: hasTranscript || !!notes.mine.trim(), recording, busy: summarizing, downloading: !!(setup?.notesDownloading || setup?.notesError), trashed })
   if(generation&&(transcribing||finishingTranscript))generation.reason=t('Transcribing…')
   const requestRewrite = () => {
     if (!generation || generation.reason) return
@@ -465,7 +465,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             },
           }} recordingActions={recording && !finishing ? { paused: !!m.paused, busy: pausing, pause: () => { void togglePause() }, stop: stopRecording } : undefined} onResume={resumable && !recent ? () => void resumeRecording() : undefined} resumeDisabled={starting || summaryPending}
             onRecord={m.kind === 'note' && m.state === 'prepared' && !trashed ? () => void startPrepared() : undefined}
-            transcription={isNote ? undefined : {reason:transcriptReason,run:()=>void runTranscript(true)}} generation={isNote ? undefined : generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
+            transcription={isNote ? undefined : {reason:transcriptReason,run:()=>void runTranscript(true)}} generation={generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             onWriteAgain={(note) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
             folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />}
             favorite={trashed ? undefined : { on: favorite ?? m.favoritedAt != null, toggle: () => { const on = !(favorite ?? m.favoritedAt != null); void window.yogurt.favorites.set('meeting', id, on).then(ok => { if (ok) setFavorite(on) }) } }} />
@@ -482,6 +482,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               <People m={m} />
               <FolderChip meetingId={id} onNew={() => setNamingFolder(true)} suggestion={folderSuggestion} />
               <NoteAttachments meetingId={id} />
+              {generation && !recording && !summarizing && <SummaryTemplatePicker key={id} meetingId={id} hasSummary={hasSummary}
+                onRewrite={generation.reason ? undefined : requestRewrite} />}
             </div>
             <div data-testid={recording ? 'rec-bar' : 'note-bar'} className="note-header-actions">
               <div className="note-recorder-controls">
@@ -550,7 +552,6 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             </div>
             {hasEnhanced && summaryPending && <span id="note-summary-phase" hidden>{finishingTranscript ? t('Transcribing…') : notes.status === 'waiting' ? t('Preparing…') : t('Writing the summary')}</span>}
             {primary === 'transcript' && <div ref={setTranscriptToolbar} className="note-primary-tools" />}
-            {primary === 'notes' && shown === 'enhanced' && hasEnhanced && !trashed && m.noteKind !== 'ideation' && <div className="note-summary-tools" ><SummaryTemplatePicker meetingId={id} hasSummary={hasSummary} onRewrite={generation && !generation.reason ? requestRewrite : undefined} /></div>}
             <span data-testid="note-tab-indicator" className="note-tab-indicator" aria-hidden="true" />
           </div>
         </header>
@@ -562,8 +563,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                   focus={primary === 'notes' && at?.ms === null ? at : undefined} taskScope={id} appendable mentions testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={isNote ? t('Start writing…') : t('You can add notes here to guide the summary.')}
                   onChange={(md) => { typing.current = true; const next = { ...current.current!, mine: md }; current.current = next; setNotes(next); mineSave.change(md) }}
                   onBlur={() => { typing.current = false; void mineSave.flush().then(saved => { if (saved) window.yogurt.notes.settleTasks(id) }) }}
-                /> : manualSummary && notes.status === 'idle' ? m.noteKind === 'ideation' ? null : <ManualSummary disabled={!generation || !!generation.reason} onGenerate={requestRewrite} /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
-                {shown === 'enhanced' && hasEnhanced && !trashed && !(manualSummary && notes.status === 'idle') && !['waiting', 'rewriting', 'handoff', 'reset', 'streaming', 'empty'].includes(summaryState) && <NoteTasks meetingId={id} go={go} />}
+                /> : <Enhanced key={id} taskScope={id} presentation={summaryState} focus={primary === 'notes' && at?.ms === null ? at : undefined} notes={notes} disabled={starting} onChange={(md) => { setEditedHere(true); const next = { ...current.current!, enhanced: md }; current.current = next; setNotes(next); enhancedSave.change(md) }} onBlur={enhancedSave.flush} onRetry={requestRewrite} />}
+                {shown === 'enhanced' && hasEnhanced && !trashed && !['waiting', 'rewriting', 'handoff', 'reset', 'streaming', 'empty'].includes(summaryState) && <NoteTasks meetingId={id} go={go} />}
                 {!trashed && m.kind !== 'day' && <LinkedFrom kind="meeting" id={id} />}
           </NoteReadingPane>
           {(primary === 'transcript' || transcriptVisited) && <section hidden={primary !== 'transcript'} id="note-transcript-panel" role="tabpanel" aria-labelledby="note-transcript-tab" className="note-content note-transcript-pane">
@@ -664,18 +665,6 @@ function Title({ id, title, editing, onEdit }: { id: string; title: string; edit
 }
 
 /** The enhanced side: waiting, the draft as it is written, the saved notes (editable), or what went wrong */
-export function ManualSummary({ disabled, onGenerate }: { disabled: boolean; onGenerate: () => void }) {
-  return <div className="note-empty empty-state" data-testid="summary-manual">
-    <div className="empty-state-content">
-      <div className="empty-tile"><FileText size={28} aria-hidden="true" /></div>
-      <div className="transcript-empty-notice">
-        <p>{t('You can generate a summary when you are ready.')}</p>
-        <button type="button" className="workspace-button primary" disabled={disabled} onClick={onGenerate}>{t('Generate summary')}</button>
-      </div>
-    </div>
-  </div>
-}
-
 function Enhanced({ notes, presentation, disabled, onChange, onBlur, onRetry, focus, taskScope }: { taskScope: string; presentation: ReturnType<typeof useSummaryPresentation>; focus?: { match?: string; seq: number }; notes: NoteView; disabled?: boolean; onChange: (md: string) => void; onBlur: () => void; onRetry: () => void }) {
   const { status } = notes
   const handoff = presentation === 'handoff' || presentation === 'reset'

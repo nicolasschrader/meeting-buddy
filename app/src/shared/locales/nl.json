@@ -874,7 +874,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy schrijft een samenvatting zodra het transcript klaar is.",
   "You can generate each summary when you are ready.": "Je kunt elke samenvatting genereren wanneer je wilt.",
   "You can transcribe this call when you are ready.": "Je kunt dit gesprek transcriberen wanneer je wilt.",
-  "You can generate a summary when you are ready.": "Je kunt een samenvatting genereren wanneer je wilt.",
   "Battery, live transcript": "batterij, live transcript",
   "Yogurt needs Local Network access": "Meeting Buddy heeft toegang tot het lokale netwerk nodig",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Sta Meeting Buddy toe in de instellingen voor Lokaal netwerk. Staat de app er niet bij, start Meeting Buddy dan opnieuw.",
@@ -1272,7 +1271,6 @@
     "other": "{count} open taken"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "‘{folder}’ kan zelf meetings verzamelen en je agent vertellen wat hij ermee moet doen.",
-  "“{name}” will shape this meeting’s summary.": "‘{name}’ bepaalt de vorm van de samenvatting van deze meeting.",
   "“{name}” will shape this summary the next time it is written.": "‘{name}’ bepaalt de vorm van deze samenvatting de volgende keer dat hij wordt geschreven.",
   "Notes": "Notities",
   "No notes yet": "Nog geen notities",

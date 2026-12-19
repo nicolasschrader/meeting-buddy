@@ -892,7 +892,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy scrie un rezumat când transcrierea este gata.",
   "You can generate each summary when you are ready.": "Puteți genera fiecare rezumat când sunteți gata.",
   "You can transcribe this call when you are ready.": "Puteți transcrie acest apel când sunteți gata.",
-  "You can generate a summary when you are ready.": "Puteți genera un rezumat când sunteți gata.",
   "Battery, live transcript": "baterie, transcriere live",
   "Yogurt needs Local Network access": "Meeting Buddy are nevoie de acces la rețeaua locală",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Permite accesul Meeting Buddy în configurările Rețea locală. Dacă nu apare în listă, repornește Meeting Buddy.",
@@ -1298,7 +1297,6 @@
     "other": "{count} de sarcini deschise"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "„{folder}” poate aduna singur întâlniri și îi poate spune agentului ce să facă cu ele.",
-  "“{name}” will shape this meeting’s summary.": "„{name}” va da forma rezumatului acestei întâlniri.",
   "“{name}” will shape this summary the next time it is written.": "„{name}” va da forma acestui rezumat data viitoare când va fi scris.",
   "Notes": "Notițe",
   "No notes yet": "Nicio notiță încă",

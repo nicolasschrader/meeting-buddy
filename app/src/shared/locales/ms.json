@@ -829,7 +829,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy menulis ringkasan apabila transkrip sudah sedia.",
   "You can generate each summary when you are ready.": "Anda boleh menjana setiap ringkasan apabila bersedia.",
   "You can transcribe this call when you are ready.": "Anda boleh mentranskripsikan panggilan ini apabila bersedia.",
-  "You can generate a summary when you are ready.": "Anda boleh menjana ringkasan apabila bersedia.",
   "Battery, live transcript": "bateri, transkrip langsung",
   "Yogurt needs Local Network access": "Meeting Buddy memerlukan akses Rangkaian Setempat",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Benarkan Meeting Buddy dalam tetapan Rangkaian Setempat. Jika tiada dalam senarai, mulakan semula Meeting Buddy.",
@@ -1218,7 +1217,6 @@
     "other": "{count} tugasan belum selesai"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” boleh mengumpul mesyuarat sendiri dan memberitahu ejen anda apa yang perlu dilakukan dengannya.",
-  "“{name}” will shape this meeting’s summary.": "“{name}” akan membentuk ringkasan mesyuarat ini.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” akan membentuk ringkasan ini apabila ia ditulis semula.",
   "Notes": "Nota",
   "No notes yet": "Belum ada nota",

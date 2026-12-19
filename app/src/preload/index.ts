@@ -459,6 +459,10 @@ const api: YogurtApi = {
     onOpened: (cb) => { const fn = () => cb(); ipcRenderer.on('panel:opened', fn); return () => { ipcRenderer.off('panel:opened', fn) } },
     onTab: (cb) => { const fn = (_e: unknown, tab: string) => cb(tab); ipcRenderer.on('panel:tab', fn); return () => { ipcRenderer.off('panel:tab', fn) } },
   },
+  win: {
+    isFullScreen: () => ipcRenderer.invoke('win:is-full-screen'),
+    onFullScreenChange: (cb) => { const fn = (_e: unknown, full: boolean) => cb(full); ipcRenderer.on('win:full-screen', fn); return () => { ipcRenderer.off('win:full-screen', fn) } },
+  },
   nav: {
     takeAsk: () => ipcRenderer.invoke('nav:take-ask'),
     onAsk: (cb) => { const fn = () => cb(); ipcRenderer.on('nav:ask', fn); return () => { ipcRenderer.off('nav:ask', fn) } },

@@ -859,7 +859,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy, döküm hazır olduğunda bir özet yazar.",
   "You can generate each summary when you are ready.": "Hazır olduğunuzda her özeti oluşturabilirsiniz.",
   "You can transcribe this call when you are ready.": "Hazır olduğunuzda bu aramayı yazıya dökebilirsiniz.",
-  "You can generate a summary when you are ready.": "Hazır olduğunuzda bir özet oluşturabilirsiniz.",
   "Battery, live transcript": "pil, canlı döküm",
   "Yogurt needs Local Network access": "Meeting Buddy yerel ağ erişimine ihtiyaç duyuyor",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Yerel Ağ ayarlarında Meeting Buddy’ye izin verin. Listede yoksa Meeting Buddy’yi yeniden başlatın.",
@@ -1248,7 +1247,6 @@
     "other": "{count} açık görev"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” toplantıları kendiliğinden toplayabilir ve ajanınıza onlarla ne yapacağını söyleyebilir.",
-  "“{name}” will shape this meeting’s summary.": "“{name}” bu toplantının özetini şekillendirecek.",
   "“{name}” will shape this summary the next time it is written.": "“{name}” bu özeti bir sonraki yazılışında şekillendirecek.",
   "Notes": "Notlar",
   "No notes yet": "Henüz not yok",

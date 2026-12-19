@@ -891,7 +891,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy rédige un résumé quand la transcription est prête.",
   "You can generate each summary when you are ready.": "Vous pouvez générer chaque résumé quand vous le souhaitez.",
   "You can transcribe this call when you are ready.": "Vous pouvez transcrire cet appel quand vous le souhaitez.",
-  "You can generate a summary when you are ready.": "Vous pouvez générer un résumé quand vous le souhaitez.",
   "Battery, live transcript": "batterie, transcription en direct",
   "Yogurt needs Local Network access": "Meeting Buddy a besoin d’accéder au réseau local",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Autorisez Meeting Buddy dans les réglages Réseau local. Si l’app n’apparaît pas, redémarrez Meeting Buddy.",
@@ -1297,7 +1296,6 @@
     "other": "{count} tâches ouvertes"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "« {folder} » peut rassembler des réunions tout seul et dire à votre agent quoi en faire.",
-  "“{name}” will shape this meeting’s summary.": "« {name} » orientera le résumé de cette réunion.",
   "“{name}” will shape this summary the next time it is written.": "« {name} » orientera ce résumé la prochaine fois qu’il sera rédigé.",
   "Notes": "Notes",
   "No notes yet": "Aucune note pour l’instant",

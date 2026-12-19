@@ -874,7 +874,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy skriver et sammendrag når transkripsjonen er klar.",
   "You can generate each summary when you are ready.": "Du kan lage hvert sammendrag når du er klar.",
   "You can transcribe this call when you are ready.": "Du kan transkribere denne samtalen når du er klar.",
-  "You can generate a summary when you are ready.": "Du kan lage et sammendrag når du er klar.",
   "Battery, live transcript": "batteri, direktetranskripsjon",
   "Yogurt needs Local Network access": "Meeting Buddy trenger tilgang til lokalnettverket",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Tillat Meeting Buddy i innstillingene for Lokalt nettverk. Start Meeting Buddy på nytt hvis appen ikke er på listen.",
@@ -1272,7 +1271,6 @@
     "other": "{count} åpne oppgaver"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "«{folder}» kan samle møter på egen hånd og fortelle agenten din hva den skal gjøre med dem.",
-  "“{name}” will shape this meeting’s summary.": "«{name}» former sammendraget av dette møtet.",
   "“{name}” will shape this summary the next time it is written.": "«{name}» former dette sammendraget neste gang det skrives.",
   "Notes": "Notater",
   "No notes yet": "Ingen notater ennå",

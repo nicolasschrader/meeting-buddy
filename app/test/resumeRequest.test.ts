@@ -3,7 +3,8 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Ask } from '../src/renderer/src/components/Chat'
 import { NoteMenu } from '../src/renderer/src/components/NoteMenu'
-import { Note, ManualSummary } from '../src/renderer/src/screens/Note'
+import { SummaryTemplatePicker } from '../src/renderer/src/components/SummaryTemplatePicker'
+import { Note } from '../src/renderer/src/screens/Note'
 import { TranscriptionControl } from '../src/renderer/src/components/Transcription'
 import type { MeetingView, NoteView, SetupState } from '../src/shared/types'
 
@@ -47,7 +48,7 @@ async function render() {
   }
   for (let i = 0; i < 6; i++) await Promise.resolve()
 }
-function find(node: ReactNode, id: string | typeof NoteMenu | typeof Ask | typeof ManualSummary | typeof TranscriptionControl): ReactElement<Record<string, unknown>> | undefined {
+function find(node: ReactNode, id: string | typeof NoteMenu | typeof Ask | typeof SummaryTemplatePicker | typeof TranscriptionControl): ReactElement<Record<string, unknown>> | undefined {
   if (Array.isArray(node)) return node.map(child => find(child, id)).find(Boolean)
   if (!isValidElement<Record<string, unknown>>(node)) return
   return node.type === id || node.props.className === id || node.props.id === id || node.props['data-testid'] === id || node.props.testId === id ? node : find(node.props.children as ReactNode, id)
@@ -361,23 +362,48 @@ it.each(['waiting', 'writing', 'failed', 'empty', 'stopped', 'done'] as const)('
   }
 })
 
-it('offers manual generation in Summary and uses the same write path as the menu', async () => {
+it('keeps generation hidden while a prepared meeting has no summary tab', async () => {
+  requested = undefined
+  meeting = { ...meeting, state: 'prepared' }
+  notes = { ...notes, status: 'idle', mine: 'Agenda' }
+  await render(); await render()
+  expect(find(tree, SummaryTemplatePicker)).toBeUndefined()
+  expect(find(tree, NoteMenu)!.props.generation).toBeUndefined()
+})
+
+it.each(['note', 'day'] as const)('keeps generation out of a saved %s with text', async kind => {
+  requested = undefined
+  meeting = { ...meeting, kind }
+  notes = { ...notes, status: 'idle', mine: 'Saved text' }
+  await render(); await render()
+  expect(find(tree, 'note-mine')).toBeDefined()
+  expect(find(tree, SummaryTemplatePicker)).toBeUndefined()
+  expect(find(tree, NoteMenu)!.props.generation).toBeUndefined()
+})
+
+it('keeps the saved summary template in the meeting header across tabs', async () => {
+  requested = undefined
+  notes = { ...notes, status: 'done', enhanced: 'Saved summary' }
+  await render(); await render()
+  for (const tab of ['note-transcript-toggle', 'note-summary-tab']) {
+    ;(find(tree, tab)!.props.onClick as (e: { detail: number }) => void)({ detail: 0 })
+    await render()
+    expect(find(find(tree, 'note-metadata'), SummaryTemplatePicker)?.props.hasSummary).toBe(true)
+  }
+})
+
+it('offers manual generation in the metadata and uses the same write path as the menu', async () => {
   requested = undefined
   meeting = { ...meeting, summaryManual: true }
   notes = { ...notes, status: 'idle', mine: 'Keep this decision.' }
   const writeAgain = vi.fn()
   window.yogurt.notes.writeAgain = writeAgain
   await render(); await render()
-  expect(find(tree, 'note-summary-tab')).toBeDefined()
-  ;(find(tree, 'note-summary-tab')!.props.onClick as (e: { detail: number }) => void)({ detail: 0 })
-  await render()
-  const empty = find(tree, ManualSummary)!
-  expect(empty.props.disabled).toBe(false)
-  const props = empty.props as Parameters<typeof ManualSummary>[0]
-  const html = renderToStaticMarkup(ManualSummary(props))
-  expect(html).toContain('workspace-button primary')
-  expect(html).toContain('Generate summary')
-  props.onGenerate()
+  expect(find(tree, 'note-summary-tab')).toBeUndefined()
+  const picker = find(find(tree, 'note-metadata'), SummaryTemplatePicker)!
+  expect(picker.props.hasSummary).toBe(false)
+  const props = picker.props as Parameters<typeof SummaryTemplatePicker>[0]
+  props.onRewrite!()
   await render()
   expect(writeAgain).toHaveBeenCalledExactlyOnceWith(meeting.id, undefined)
   meeting = { ...meeting, state: 'recording' }; meetingChanged()

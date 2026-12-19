@@ -42,6 +42,33 @@ import type { LibrarySource, MeetingSearch as SearchRequest, MeetingView, Onboar
 /** pages whose new item (⌘N) is a task */
 const TASK_PAGES = ['/today', '/timeline', '/upcoming', '/calendar', '/people']
 
+function watchFullScreen() {
+  const win = window.yogurt?.win
+  const root = document.documentElement
+  let native = false
+  let pending = true
+  const sync = () => {
+    if (native || document.fullscreenElement) root.dataset.fullscreen = 'true'
+    else delete root.dataset.fullscreen
+  }
+  const unsubscribe = win?.onFullScreenChange?.(full => {
+    pending = false
+    native = full
+    sync()
+  })
+  document.addEventListener('fullscreenchange', sync)
+  sync()
+  void win?.isFullScreen?.().then(full => {
+    if (pending && full) { native = true; sync() }
+  }, () => {})
+  return () => {
+    pending = false
+    unsubscribe?.()
+    document.removeEventListener('fullscreenchange', sync)
+    delete root.dataset.fullscreen
+  }
+}
+
 export function App() {
   const [setupFailed, setSetupFailed] = useState(false)
   const [setupAttempt, setSetupAttempt] = useState(0)
@@ -277,6 +304,7 @@ export function App() {
     requestAnimationFrame(() => { if (opener?.isConnected) opener.focus({ preventScroll: true }) })
   }
   useEffect(() => { if (peekTarget && peekTarget.kind !== 'task' && peekTarget.kind !== 'event' && routeOf(peekTarget) === route) setPeekTarget(undefined) }, [route])
+  useEffect(watchFullScreen, [])
   /** A citation opens its matching notes paragraph or transcript segment. */
   const [jump, setJump] = useState<{ id: string; ms: number | null; match?: string; seq: number }>()
   const openSource = (s: LibrarySource, match?: string) => jumpTo(s.meetingId, s.atMs, match)

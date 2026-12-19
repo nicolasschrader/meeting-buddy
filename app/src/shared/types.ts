@@ -570,6 +570,12 @@ export type YogurtApi = {
     setOpen(open: boolean | null): void
     onToggle(cb: () => void): () => void
   }
+  /** the window this page is in: full screen hides the macOS traffic lights, so the title bar needs no clearance then */
+  win: {
+    isFullScreen(): Promise<boolean>
+    /** only the main window hears changes */
+    onFullScreenChange(cb: (full: boolean) => void): () => void
+  }
   /** the menu bar panel (windows/MenuPanel.tsx) */
   panel: {
     /** the recording on now, for the Now tab; null while none */

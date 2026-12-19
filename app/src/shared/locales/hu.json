@@ -859,7 +859,6 @@
   "Yogurt writes a summary when the transcript is ready.": "A Meeting Buddy az átirat elkészülte után ír összefoglalót.",
   "You can generate each summary when you are ready.": "Minden összefoglalót elkészíthet, amikor készen áll.",
   "You can transcribe this call when you are ready.": "Ennek a hívásnak az átiratát elkészítheti, amikor készen áll.",
-  "You can generate a summary when you are ready.": "Összefoglalót készíthet, amikor készen áll.",
   "Battery, live transcript": "akkumulátor, élő átirat",
   "Yogurt needs Local Network access": "A Meeting Buddynak helyi hálózati hozzáférésre van szüksége",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Engedélyezd a Meeting Buddyt a helyi hálózat beállításaiban. Ha nem szerepel a listán, indítsd újra a Meeting Buddyt.",
@@ -1248,7 +1247,6 @@
     "other": "{count} nyitott feladat"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "A(z) „{folder}” magától is gyűjthet megbeszéléseket, és megmondhatja az ágensednek, mit kezdjen velük.",
-  "“{name}” will shape this meeting’s summary.": "A(z) „{name}” alakítja a megbeszélés összefoglalóját.",
   "“{name}” will shape this summary the next time it is written.": "A(z) „{name}” alakítja ezt az összefoglalót, amikor legközelebb elkészül.",
   "Notes": "Jegyzetek",
   "No notes yet": "Még nincsenek jegyzetek",

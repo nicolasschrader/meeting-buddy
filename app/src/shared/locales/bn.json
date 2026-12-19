@@ -859,7 +859,6 @@
   "Yogurt writes a summary when the transcript is ready.": "প্রতিলিপি প্রস্তুত হলে Meeting Buddy সারাংশ লেখে।",
   "You can generate each summary when you are ready.": "আপনি প্রস্তুত হলে প্রতিটি সারাংশ তৈরি করতে পারেন।",
   "You can transcribe this call when you are ready.": "আপনি প্রস্তুত হলে এই কলের প্রতিলিপি তৈরি করতে পারেন।",
-  "You can generate a summary when you are ready.": "আপনি প্রস্তুত হলে একটি সারাংশ তৈরি করতে পারেন।",
   "Battery, live transcript": "ব্যাটারি, সরাসরি প্রতিলিপি",
   "Yogurt needs Local Network access": "Meeting Buddy-র স্থানীয় নেটওয়ার্কে অ্যাক্সেস প্রয়োজন",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "স্থানীয় নেটওয়ার্ক সেটিংসে Meeting Buddy-কে অনুমতি দিন। তালিকায় না থাকলে Meeting Buddy আবার চালু করুন।",
@@ -1248,7 +1247,6 @@
     "other": "{count}টি খোলা কাজ"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "“{folder}” নিজে থেকে মিটিং জড়ো করতে পারে এবং আপনার এজেন্টকে বলতে পারে সেগুলো নিয়ে কী করতে হবে।",
-  "“{name}” will shape this meeting’s summary.": "“{name}” এই মিটিংয়ের সারাংশের রূপ ঠিক করবে।",
   "“{name}” will shape this summary the next time it is written.": "“{name}” পরের বার লেখার সময় এই সারাংশের রূপ ঠিক করবে।",
   "Notes": "নোট",
   "No notes yet": "এখনও কোনো নোট নেই",

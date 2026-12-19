@@ -40,7 +40,7 @@ export function TaskDetails({ task, go, subtaskRef }: { subtaskRef?: Ref<HTMLInp
         {urgencies.map(u => <option key={u} value={u}>{urgencyLabel(u)}</option>)}
       </select>
     </label>
-    {task.meetingId && <button className="text-action justify-self-start" onClick={() => go('/note/' + task.meetingId)}>{task.meetingTitle || t('Open meeting')} ↗</button>}
+    {task.meetingId && <button className="text-action task-meeting justify-self-start" title={task.meetingTitle ?? undefined} onClick={() => go('/note/' + task.meetingId)}><span>{task.meetingTitle || t('Open meeting')}</span> ↗</button>}
     {(task.sourceQuote || ms != null) && <blockquote>
       {task.sourceQuote && <p>“{task.sourceQuote}”</p>}
       {task.sourceSpeaker && <cite>{task.sourceSpeaker}</cite>}

@@ -907,7 +907,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Meeting Buddy napíše shrnutí, až bude přepis hotový.",
   "You can generate each summary when you are ready.": "Každé shrnutí můžete vytvořit, až budete připraveni.",
   "You can transcribe this call when you are ready.": "Tento hovor můžete přepsat, až budete připraveni.",
-  "You can generate a summary when you are ready.": "Shrnutí můžete vytvořit, až budete připraveni.",
   "Battery, live transcript": "baterie, živý přepis",
   "Yogurt needs Local Network access": "Meeting Buddy potřebuje přístup k místní síti",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Povolte Meeting Buddy v nastavení místní sítě. Pokud v seznamu není, restartujte Meeting Buddy.",
@@ -1327,7 +1326,6 @@
     "other": "{count} otevřených úkolů"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "„{folder}“ může sama shromažďovat schůzky a říct vašemu agentovi, co s nimi dělat.",
-  "“{name}” will shape this meeting’s summary.": "„{name}“ určí podobu souhrnu této schůzky.",
   "“{name}” will shape this summary the next time it is written.": "„{name}“ určí podobu tohoto souhrnu, až se bude příště psát.",
   "Notes": "Poznámky",
   "No notes yet": "Zatím žádné poznámky",

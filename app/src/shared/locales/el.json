@@ -877,7 +877,6 @@
   "Yogurt writes a summary when the transcript is ready.": "Το Meeting Buddy γράφει μια σύνοψη όταν η απομαγνητοφώνηση είναι έτοιμη.",
   "You can generate each summary when you are ready.": "Μπορείτε να δημιουργήσετε κάθε σύνοψη όταν είστε έτοιμοι.",
   "You can transcribe this call when you are ready.": "Μπορείτε να απομαγνητοφωνήσετε αυτή την κλήση όταν είστε έτοιμοι.",
-  "You can generate a summary when you are ready.": "Μπορείτε να δημιουργήσετε μια σύνοψη όταν είστε έτοιμοι.",
   "Battery, live transcript": "μπαταρία, ζωντανή απομαγνητοφώνηση",
   "Yogurt needs Local Network access": "Το Meeting Buddy χρειάζεται πρόσβαση στο τοπικό δίκτυο",
   "Allow Yogurt in Local Network settings. If it isn’t listed, restart Yogurt.": "Επιτρέψτε το Meeting Buddy στις ρυθμίσεις τοπικού δικτύου. Αν δεν εμφανίζεται στη λίστα, επανεκκινήστε το Meeting Buddy.",
@@ -1275,7 +1274,6 @@
     "other": "{count} ανοιχτές εργασίες"
   },
   "“{folder}” can collect meetings by itself and tell your agent what to do with them.": "Ο φάκελος «{folder}» μπορεί να συγκεντρώνει συσκέψεις μόνος του και να λέει στον πράκτορά σας τι να κάνει με αυτές.",
-  "“{name}” will shape this meeting’s summary.": "Το «{name}» θα διαμορφώσει τη σύνοψη αυτής της σύσκεψης.",
   "“{name}” will shape this summary the next time it is written.": "Το «{name}» θα διαμορφώσει αυτή τη σύνοψη την επόμενη φορά που θα γραφτεί.",
   "Notes": "Σημειώσεις",
   "No notes yet": "Δεν υπάρχουν ακόμη σημειώσεις",
