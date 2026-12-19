@@ -1781,5 +1781,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "بانتظار الموافقة",
+  "Safety check": "فحص الأمان",
+  "Low risk": "خطر منخفض",
+  "Medium risk": "خطر متوسط",
+  "High risk": "خطر مرتفع",
+  "Approve": "موافقة",
+  "Deny": "رفض",
+  "Waiting for request details…": "بانتظار تفاصيل الطلب…"
 }

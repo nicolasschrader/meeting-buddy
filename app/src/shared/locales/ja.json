@@ -1546,5 +1546,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "承認待ち",
+  "Safety check": "安全確認",
+  "Low risk": "低リスク",
+  "Medium risk": "中リスク",
+  "High risk": "高リスク",
+  "Approve": "承認",
+  "Deny": "拒否",
+  "Waiting for request details…": "リクエストの詳細を待っています…"
 }

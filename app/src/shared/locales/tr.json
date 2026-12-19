@@ -1618,5 +1618,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Onay bekleniyor",
+  "Safety check": "Güvenlik kontrolü",
+  "Low risk": "Düşük risk",
+  "Medium risk": "Orta risk",
+  "High risk": "Yüksek risk",
+  "Approve": "Onayla",
+  "Deny": "Reddet",
+  "Waiting for request details…": "İstek ayrıntıları bekleniyor…"
 }

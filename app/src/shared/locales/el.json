@@ -1645,5 +1645,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Αναμονή έγκρισης",
+  "Safety check": "Έλεγχος ασφαλείας",
+  "Low risk": "Χαμηλός κίνδυνος",
+  "Medium risk": "Μέτριος κίνδυνος",
+  "High risk": "Υψηλός κίνδυνος",
+  "Approve": "Έγκριση",
+  "Deny": "Απόρριψη",
+  "Waiting for request details…": "Αναμονή για λεπτομέρειες αιτήματος…"
 }

@@ -744,6 +744,11 @@ export type YogurtApi = {
     sendCommand(sessionId: string, text: string): Promise<TeamResult<boolean>>
     pushTranscript(sessionId: string, chunks: CoworkerTranscriptChunk[]): Promise<TeamResult<boolean>>
     setScreenShare(sessionId: string, enabled: boolean): Promise<TeamResult<CoworkerSession>>
+    /** answers the pending safety-gate question (session.pendingApproval.id); the bot goes on working (approve) or back to listening (deny) */
+    approve(sessionId: string, approvalId: string, decision: 'approve' | 'deny', reason?: string): Promise<TeamResult<CoworkerSession>>
+    /** the bot stays in the call but stops acting until resume */
+    pause(sessionId: string): Promise<TeamResult<CoworkerSession>>
+    resume(sessionId: string): Promise<TeamResult<CoworkerSession>>
     /** the bot leaves the call */
     stopSession(sessionId: string): Promise<TeamResult<CoworkerSession>>
     /** downloads it to Downloads and shows it in Finder; path: where it went */
@@ -1046,12 +1051,16 @@ export type TeamServerInfo = { app: string; version: string; mode: 'hosted' | 's
 /** the server's capability flags, as GET /v1/server/info sends them */
 export type ServerCapabilities = TeamServerInfo['features']
 /** the Co-Worker bot in a Google Meet call (main/teamSync/coworker.ts, server/src/routes/coworker.ts) */
-export type CoworkerSessionStatus = 'joining' | 'needs_login' | 'awaiting_admit' | 'active' | 'stopping' | 'stopped' | 'error'
+export type CoworkerSessionStatus = 'joining' | 'needs_login' | 'awaiting_admit' | 'active' | 'awaiting_approval' | 'paused' | 'stopping' | 'stopped' | 'error'
+export type CoworkerStatus = CoworkerSessionStatus
+/** a Freefall safety-gate action waiting for a person's yes or no (only while status is awaiting_approval) */
+export type CoworkerApproval = { id: string; action: string; reason: string; risk: 'low' | 'medium' | 'high'; requestedAt: string }
 export type CoworkerActivity = { id: string; at: string; kind: string; text: string }
 export type CoworkerArtifact = { id: string; sessionId: string; fileName: string; mimeType: string | null; sizeBytes: number | null; createdAt: string; title?: string | null }
 /** previewUrl: the bot's desktop live (noVNC), when the server offers one */
 export type CoworkerSession = { id: string; meetingId: string | null; meetUrl: string; title: string | null; status: CoworkerSessionStatus; screenSharing: boolean
-  previewUrl?: string | null; error?: string | null; createdAt: string; updatedAt: string; activity?: CoworkerActivity[]; artifacts?: CoworkerArtifact[] }
+  previewUrl?: string | null; error?: string | null; createdAt: string; updatedAt: string; activity?: CoworkerActivity[]; artifacts?: CoworkerArtifact[]
+  pendingApproval?: CoworkerApproval | null }
 /** available only with all three: the beta switch on, a connected team (session and org) and a server with features.coworker */
 export type CoworkerAvailability = { enabled: boolean; serverSupported: boolean; connected: boolean; available: boolean }
 export type CoworkerTranscriptChunk = { text: string; speaker?: string; tsMs?: number }

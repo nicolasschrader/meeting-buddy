@@ -1642,5 +1642,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Väntar på godkännande",
+  "Safety check": "Säkerhetskontroll",
+  "Low risk": "Låg risk",
+  "Medium risk": "Medelhög risk",
+  "High risk": "Hög risk",
+  "Approve": "Godkänn",
+  "Deny": "Avvisa",
+  "Waiting for request details…": "Väntar på information om begäran…"
 }

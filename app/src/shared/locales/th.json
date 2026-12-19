@@ -1546,5 +1546,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "รอการอนุมัติ",
+  "Safety check": "ตรวจสอบความปลอดภัย",
+  "Low risk": "ความเสี่ยงต่ำ",
+  "Medium risk": "ความเสี่ยงปานกลาง",
+  "High risk": "ความเสี่ยงสูง",
+  "Approve": "อนุมัติ",
+  "Deny": "ปฏิเสธ",
+  "Waiting for request details…": "กำลังรอรายละเอียดคำขอ…"
 }

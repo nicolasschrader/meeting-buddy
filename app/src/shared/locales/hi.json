@@ -1627,5 +1627,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "अनुमोदन की प्रतीक्षा है",
+  "Safety check": "सुरक्षा जाँच",
+  "Low risk": "कम जोखिम",
+  "Medium risk": "मध्यम जोखिम",
+  "High risk": "अधिक जोखिम",
+  "Approve": "स्वीकार करें",
+  "Deny": "अस्वीकार करें",
+  "Waiting for request details…": "अनुरोध के विवरण की प्रतीक्षा है…"
 }

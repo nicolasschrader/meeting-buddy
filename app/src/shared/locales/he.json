@@ -1675,5 +1675,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "ממתין לאישור",
+  "Safety check": "בדיקת בטיחות",
+  "Low risk": "סיכון נמוך",
+  "Medium risk": "סיכון בינוני",
+  "High risk": "סיכון גבוה",
+  "Approve": "אישור",
+  "Deny": "דחייה",
+  "Waiting for request details…": "ממתין לפרטי הבקשה…"
 }

@@ -1546,5 +1546,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "승인 대기 중",
+  "Safety check": "안전 확인",
+  "Low risk": "낮은 위험",
+  "Medium risk": "중간 위험",
+  "High risk": "높은 위험",
+  "Approve": "승인",
+  "Deny": "거부",
+  "Waiting for request details…": "요청 세부 정보를 기다리는 중…"
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import type { CoworkerAvailability, CoworkerSession, Meeting, TeamResult } from '../../../shared/types'
 import { useNoteCalendar } from '../useNoteCalendar'
-import { Sparkles } from './Icons'
+import { FileText, Pause, Play, Sparkles } from './Icons'
 import { toasts } from './TrashToast'
 
 export function useCoworkerAvailability() {
@@ -74,6 +74,7 @@ function SessionPanel({ meeting }: { meeting: Meeting }) {
   const api = window.yogurt.coworker
   const [session, show] = useState<CoworkerSession | null>()
   const [busy, setBusy] = useState(false)
+  const [approvalError, setApprovalError] = useState<{ id: string; message: string }>()
   const [draft, setDraft] = useState('')
   useEffect(() => {
     const ids = [...new Set([meeting.id, meeting.eventId, event?.id].filter((id): id is string => !!id))]
@@ -98,17 +99,31 @@ function SessionPanel({ meeting }: { meeting: Meeting }) {
   if (!session) return session === null && meet(event?.joinUrl) ?
     <div className="cw-card"><SendBuddy idle meetingId={meeting.id} meetUrl={event.joinUrl} title={meeting.title} opened={async s => show(s)} /></div> : null
 
-  const run = async <T,>(request: () => Promise<TeamResult<T>>, done?: (value: T) => void) => {
+  const run = async <T,>(request: () => Promise<TeamResult<T>>, done?: (value: T) => void, onError?: (message: string) => void) => {
     setBusy(true)
     try {
       const result = await request()
       if (result.ok) done?.(result.value)
+      else if (onError) onError(result.error)
       else toasts.add({ title: result.error })
-    } catch { failed() }
+    } catch {
+      if (onError) onError(t("Yogurt couldn't make that change. Try again."))
+      else failed()
+    }
     finally { setBusy(false) }
   }
-  const { id, status, screenSharing, previewUrl, activity, artifacts } = session
+  const { id, status, screenSharing, previewUrl, activity, artifacts, pendingApproval } = session
+  const awaiting = status === 'awaiting_approval' || !!pendingApproval
+  const working = status === 'active' && !awaiting
+  const decide = (decision: 'approve' | 'deny') => {
+    if (!pendingApproval || busy) return
+    setApprovalError(undefined)
+    void run(() => api.approve(id, pendingApproval.id, decision), show,
+      message => setApprovalError({ id: pendingApproval.id, message }))
+  }
+  const risks = { low: t('Low risk'), medium: t('Medium risk'), high: t('High risk') }
   const labels = { joining: t('Joining…'), needs_login: t('Sign in required'), awaiting_admit: t('Waiting to be admitted'),
+    awaiting_approval: t('Awaiting approval'), paused: t('Paused'),
     active: t('Active in call'), stopping: t('Stopping…'), stopped: t('Stopped'), error: t('Error') }
   const live = status !== 'stopped' && status !== 'error' && status !== 'stopping'
   const desktop = previewUrl && /^https?:\/\//i.test(previewUrl) && <a className="workspace-button" href={previewUrl} target="_blank" rel="noopener noreferrer">
@@ -118,13 +133,30 @@ function SessionPanel({ meeting }: { meeting: Meeting }) {
       <span className="cw-status" role="status" data-state={status}>{labels[status]}</span></div>
     {session.error && <p role="alert" className="text-danger">{session.error}</p>}
     {status === 'needs_login' && <div className="cw-row cw-login">{t('Google sign-in needed once on the Co-Worker desktop')}{desktop}</div>}
+    {awaiting && <div className="cw-approval">
+      {pendingApproval ? <>
+        <div className="cw-row">
+          <strong>{t('Safety check')}</strong>
+          <span className="cw-badge" data-risk={pendingApproval.risk}>{risks[pendingApproval.risk]}</span>
+        </div>
+        <div className="cw-request" dir="auto">{pendingApproval.action}</div>
+        <p dir="auto">{pendingApproval.reason}</p>
+        {approvalError?.id === pendingApproval.id && <div className="text-danger" role="alert">{approvalError.message}</div>}
+        <div className="cw-row">
+          <button type="button" className="workspace-button primary" disabled={busy} onClick={() => decide('approve')}>{t('Approve')}</button>
+          <button type="button" className="workspace-button" disabled={busy} onClick={() => decide('deny')}>{t('Deny')}</button>
+        </div>
+      </> : <p role="status">{t('Waiting for request details…')}</p>}
+    </div>}
     {live && <div className="cw-row">
-      {status !== 'needs_login' && desktop}
-      <button className="workspace-button" disabled={busy || status !== 'active'} aria-pressed={screenSharing}
+      {working && <button className="workspace-button" disabled={busy} onClick={() => run(() => api.pause(id), show)}><Pause size={13} />{t('Pause')}</button>}
+      {status === 'paused' && <button className="workspace-button primary" disabled={busy} onClick={() => run(() => api.resume(id), show)}><Play size={13} />{t('Resume')}</button>}
+      <button className="workspace-button" disabled={busy || !working} aria-pressed={screenSharing}
         onClick={() => run(() => api.setScreenShare(id, !screenSharing), show)}>{screenSharing ? t('Stop Sharing') : t('Share Screen')}</button>
+      {status !== 'needs_login' && desktop}
       <button className="workspace-button cw-leave" disabled={busy} onClick={() => run(() => api.stopSession(id), show)}>{t('Leave Meeting')}</button>
     </div>}
-    {status === 'active' && <form className="cw-row" onSubmit={e => {
+    {working && <form className="cw-row" onSubmit={e => {
       e.preventDefault()
       if (draft.trim() && !busy) void run(() => api.sendCommand(id, draft.trim()), () => setDraft(''))
     }}>
@@ -133,7 +165,7 @@ function SessionPanel({ meeting }: { meeting: Meeting }) {
     </form>}
     {!!activity?.length && <div><strong>{t('Live Activity')}</strong><ul className="cw-feed">{activity.slice(-5).reverse().map(a => <li key={a.id}>{a.text}</li>)}</ul></div>}
     {!!artifacts?.length && <div><strong>{t('Artifacts')}</strong>{artifacts.map(a => <div className="cw-row cw-file" key={a.id}>
-      <span>{a.fileName}</span><button className="workspace-button" disabled={busy} onClick={() => run(() => api.saveArtifact(id, a.id, a.fileName))}>{t('Save')}</button>
+      <FileText size={15} /><span>{a.fileName}</span><button className="workspace-button" disabled={busy} onClick={() => run(() => api.saveArtifact(id, a.id, a.fileName))}>{t('Save')}</button>
     </div>)}</div>}
     {(status === 'stopped' || status === 'error') && meet(event?.joinUrl) && <SendBuddy idle meetingId={meeting.id} meetUrl={event.joinUrl} title={meeting.title} opened={async s => show(s)} />}
   </section>

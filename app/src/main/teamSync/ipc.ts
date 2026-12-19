@@ -103,6 +103,13 @@ export function hookCoworker(coworker: Coworker) {
     return serverId(id) && chunks && chunks.every((c) => c) ? coworker.pushTranscript(id, chunks as NonNullable<typeof chunks[number]>[]) : bad
   })
   ipcMain.handle('coworker:set-screen-share', (_e, id: unknown, on: unknown) => serverId(id) && typeof on === 'boolean' ? coworker.setScreenShare(id, on) : bad)
+  ipcMain.handle('coworker:approve', (_e, id: unknown, approvalId: unknown, decision: unknown, reason: unknown) => {
+    const why = reason === undefined || reason === null ? undefined : text(reason, 1000)?.trim()
+    if (!serverId(id) || !serverId(approvalId) || (decision !== 'approve' && decision !== 'deny') || (reason != null && why === undefined)) return bad
+    return coworker.approve(id, approvalId, decision, why || undefined)
+  })
+  ipcMain.handle('coworker:pause', (_e, id: unknown) => serverId(id) ? coworker.pause(id) : bad)
+  ipcMain.handle('coworker:resume', (_e, id: unknown) => serverId(id) ? coworker.resume(id) : bad)
   ipcMain.handle('coworker:stop-session', (_e, id: unknown) => serverId(id) ? coworker.stopSession(id) : bad)
   ipcMain.handle('coworker:save-artifact', (_e, id: unknown, artifactId: unknown, fileName: unknown) =>
     serverId(id) && serverId(artifactId) && typeof fileName === 'string' && fileName.length <= 500 ? coworker.saveArtifact(id, artifactId, fileName) : bad)

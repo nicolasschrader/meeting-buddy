@@ -1546,5 +1546,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Chờ phê duyệt",
+  "Safety check": "Kiểm tra an toàn",
+  "Low risk": "Rủi ro thấp",
+  "Medium risk": "Rủi ro trung bình",
+  "High risk": "Rủi ro cao",
+  "Approve": "Phê duyệt",
+  "Deny": "Từ chối",
+  "Waiting for request details…": "Đang chờ thông tin chi tiết về yêu cầu…"
 }

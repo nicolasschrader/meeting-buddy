@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
-import type { CoworkerArtifact, CoworkerAvailability, CoworkerEvent, CoworkerSession, CoworkerSessionStatus, CoworkerTranscriptChunk, TeamResult, TeamStatus } from '../../shared/types'
+import type { CoworkerApproval, CoworkerArtifact, CoworkerAvailability, CoworkerEvent, CoworkerSession, CoworkerSessionStatus, CoworkerTranscriptChunk, TeamResult, TeamStatus } from '../../shared/types'
 import { TeamHttpError, type TeamClient } from './client'
 
 /**
@@ -23,9 +23,10 @@ export type CoworkerDeps = {
 export type Coworker = ReturnType<typeof createCoworker>
 
 export const MAX_ARTIFACT_BYTES = 200 * 1024 * 1024
-const STATUSES: readonly CoworkerSessionStatus[] = ['joining', 'needs_login', 'awaiting_admit', 'active', 'stopping', 'stopped', 'error']
+const STATUSES: readonly CoworkerSessionStatus[] = ['joining', 'needs_login', 'awaiting_admit', 'active', 'awaiting_approval', 'paused', 'stopping', 'stopped', 'error']
 /** the server's own names (server/src/types.ts COWORKER_STATUSES) for the ones the window knows */
-const SERVER_STATUS: Record<string, CoworkerSessionStatus> = { starting: 'joining', waiting: 'awaiting_admit', failed: 'error' }
+const SERVER_STATUS: Record<string, CoworkerSessionStatus> = { starting: 'joining', waiting: 'awaiting_admit', failed: 'error', in_meeting: 'active', working: 'active', left: 'stopped' }
+const RISKS: readonly CoworkerApproval['risk'][] = ['low', 'medium', 'high']
 const statusOf = (x: unknown): CoworkerSessionStatus | null => typeof x !== 'string' ? null : (STATUSES as readonly string[]).includes(x) ? x as CoworkerSessionStatus : SERVER_STATUS[x] ?? null
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : null)
 const str = (x: unknown): string | null => (typeof x === 'string' ? x : null)
@@ -62,6 +63,12 @@ export function parseArtifact(x: unknown, sessionId?: string): CoworkerArtifact 
     createdAt: str(a.createdAt) ?? '', ...(a.title !== undefined ? { title: str(a.title) } : {}) }
 }
 
+/** the safety-gate question as the server sends it; null when it isn't one */
+export function parseApproval(x: unknown): CoworkerApproval | null {
+  const a = obj(x), id = str(a?.id), action = str(a?.action), risk = RISKS.find((r) => r === a?.risk)
+  return a && id && action && risk ? { id, action, reason: str(a.reason) ?? '', risk, requestedAt: str(a.requestedAt) ?? '' } : null
+}
+
 /** a session as the server sends it, its status in the window's names; null when it isn't one (an unknown status included) */
 export function parseSession(x: unknown): CoworkerSession | null {
   const s = obj(x), id = str(s?.id), status = statusOf(s?.status)
@@ -74,7 +81,7 @@ export function parseSession(x: unknown): CoworkerSession | null {
   const artifacts = Array.isArray(s.artifacts) ? s.artifacts.flatMap((a) => parseArtifact(a, id) ?? []) : undefined
   return { id, meetingId: str(s.meetingId), meetUrl: str(s.meetUrl) ?? '', title: str(s.title), status, screenSharing: s.screenSharing === true,
     previewUrl: str(s.previewUrl), error: str(s.error), createdAt: str(s.createdAt) ?? '', updatedAt: str(s.updatedAt) ?? '',
-    ...(activity ? { activity } : {}), ...(artifacts ? { artifacts } : {}) }
+    ...(activity ? { activity } : {}), ...(artifacts ? { artifacts } : {}), ...('pendingApproval' in s ? { pendingApproval: parseApproval(s.pendingApproval) } : {}) }
 }
 
 /** a coworker.updated / coworker.artifact event's data: the record itself or wrapped ({ session } / { sessionId, artifact }) */
@@ -127,6 +134,10 @@ export function createCoworker(d: CoworkerDeps) {
     sendCommand: (sessionId: string, text: string) => run(async (c) => { await c.coworkerCommand(sessionId, text); return true }),
     pushTranscript: (sessionId: string, chunks: CoworkerTranscriptChunk[]) => run(async (c) => { await c.coworkerTranscript(sessionId, chunks); return true }),
     setScreenShare: (sessionId: string, enabled: boolean) => run(async (c) => sessionOf(await c.coworkerScreenShare(sessionId, enabled))),
+    approve: (sessionId: string, approvalId: string, decision: 'approve' | 'deny', reason?: string) =>
+      run(async (c) => sessionOf(await c.coworkerApprove(sessionId, approvalId, decision, reason))),
+    pause: (sessionId: string) => run(async (c) => sessionOf(await c.coworkerPause(sessionId))),
+    resume: (sessionId: string) => run(async (c) => sessionOf(await c.coworkerResume(sessionId))),
     stopSession: (sessionId: string) => run(async (c) => sessionOf(await c.stopCoworker(sessionId))),
     saveArtifact: (sessionId: string, artifactId: string, fileName: string) => run(async (c) => {
       const bytes = await c.coworkerArtifact(sessionId, artifactId)

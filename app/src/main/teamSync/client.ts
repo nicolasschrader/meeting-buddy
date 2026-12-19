@@ -223,6 +223,11 @@ export class TeamClient {
   async coworkerScreenShare(id: string, enabled: boolean) {
     return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/screen-share`, { body: { enabled } })).session
   }
+  async coworkerApprove(id: string, approvalId: string, decision: 'approve' | 'deny', reason?: string) {
+    return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/approve`, { body: { approvalId, decision, ...(reason ? { reason } : {}) } })).session
+  }
+  async coworkerPause(id: string) { return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/pause`, { body: {} })).session }
+  async coworkerResume(id: string) { return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/resume`, { body: {} })).session }
   async stopCoworker(id: string) { return (await this.call<{ session: unknown }>('POST', `/v1/coworker/sessions/${encodeURIComponent(id)}/stop`)).session }
   /** an artifact's bytes: straight from the server, or through the presigned { url } it answers with */
   async coworkerArtifact(sessionId: string, artifactId: string): Promise<Uint8Array> {

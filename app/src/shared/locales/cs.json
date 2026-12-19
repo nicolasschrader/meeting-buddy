@@ -1725,5 +1725,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Čeká na schválení",
+  "Safety check": "Bezpečnostní kontrola",
+  "Low risk": "Nízké riziko",
+  "Medium risk": "Střední riziko",
+  "High risk": "Vysoké riziko",
+  "Approve": "Schválit",
+  "Deny": "Zamítnout",
+  "Waiting for request details…": "Čeká se na podrobnosti žádosti…"
 }

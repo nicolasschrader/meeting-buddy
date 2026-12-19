@@ -1680,5 +1680,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "En attente d’approbation",
+  "Safety check": "Contrôle de sécurité",
+  "Low risk": "Risque faible",
+  "Medium risk": "Risque modéré",
+  "High risk": "Risque élevé",
+  "Approve": "Approuver",
+  "Deny": "Refuser",
+  "Waiting for request details…": "En attente des détails de la demande…"
 }

@@ -1722,5 +1722,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Ожидает одобрения",
+  "Safety check": "Проверка безопасности",
+  "Low risk": "Низкий риск",
+  "Medium risk": "Средний риск",
+  "High risk": "Высокий риск",
+  "Approve": "Одобрить",
+  "Deny": "Отклонить",
+  "Waiting for request details…": "Ожидание сведений о запросе…"
 }

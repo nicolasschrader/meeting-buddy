@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { openStore, type Store } from '../src/main/store'
 import { coworkerBetaOn, loadSettings, updateSettings } from '../src/main/settings'
 import type { Fetch } from '../src/main/teamSync/client'
-import { createCoworker, meetUrlOf, safeFileName } from '../src/main/teamSync/coworker'
+import { createCoworker, meetUrlOf, parseSession, safeFileName } from '../src/main/teamSync/coworker'
 import { createTeamSync, type TeamSync } from '../src/main/teamSync/engine'
 import type { CoworkerEvent } from '../src/shared/types'
 
@@ -19,7 +19,7 @@ const session = (o: Record<string, unknown> = {}) => ({ id: 'cw_1', meetingId: '
 function fakeServer(o: { coworker?: boolean } = {}) {
   const requests: Req[] = []
   let sse: ReadableStreamDefaultController<Uint8Array> | null = null
-  let current = session()
+  let current: Record<string, any> = session()
   const fetch = (async (url: string, init: RequestInit = {}) => {
     const u = new URL(url)
     const headers = Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), String(v)]))
@@ -41,6 +41,11 @@ function fakeServer(o: { coworker?: boolean } = {}) {
       case 'POST /v1/coworker/sessions/cw_1/command': return json({ ok: true })
       case 'POST /v1/coworker/sessions/cw_1/transcript': return json({ ok: true })
       case 'POST /v1/coworker/sessions/cw_1/screen-share': current = { ...current, status: 'active', screenSharing: req.body.enabled }; return json({ session: current })
+      case 'POST /v1/coworker/sessions/cw_1/approve':
+        if (req.body.approvalId !== current.pendingApproval?.id) return json({ error: 'approval_not_pending' }, 409)
+        current = { ...current, status: req.body.decision === 'approve' ? 'working' : 'in_meeting', pendingApproval: null }; return json({ session: current })
+      case 'POST /v1/coworker/sessions/cw_1/pause': current = { ...current, status: 'paused', pendingApproval: null }; return json({ session: current })
+      case 'POST /v1/coworker/sessions/cw_1/resume': current = { ...current, status: 'in_meeting' }; return json({ session: current })
       case 'POST /v1/coworker/sessions/cw_1/stop': current = { ...current, status: 'stopping', screenSharing: false }; return json({ session: current })
       case 'GET /v1/coworker/sessions/cw_1/artifacts/art_1/download': return new Response('a,b\n1,2\n', { status: 200, headers: { 'content-type': 'text/csv' } })
       case 'GET /v1/events': return new Response(new ReadableStream<Uint8Array>({
@@ -55,7 +60,7 @@ function fakeServer(o: { coworker?: boolean } = {}) {
   }) as Fetch
   const send = (event: string, data: unknown) => sse!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
   const coworkerCalls = () => requests.filter((r) => r.path.startsWith('/v1/coworker'))
-  return { requests, fetch, send, coworkerCalls, streamOpen: () => !!sse }
+  return { requests, fetch, send, coworkerCalls, streamOpen: () => !!sse, set: (o: Record<string, unknown>) => { current = { ...current, ...o } } }
 }
 
 const dirs: string[] = []
@@ -207,6 +212,52 @@ describe('a session, start to stop', () => {
     expect(t.events.length).toBe(before)
     expect(await t.coworker.sendCommand('cw_1', 'hi')).toEqual({ ok: false, error: 'beta_disabled' })
     expect(t.server.coworkerCalls().length).toBe(calls)
+  })
+})
+
+describe('safety gate, pause and resume', () => {
+  const GATE = { id: 'ap1', action: 'Send the summary email', reason: 'Leaves the company', risk: 'high', requestedAt: '2026-12-18T09:03:00.000Z' }
+
+  it('approves or denies the pending question, pauses and resumes, each in one request', async () => {
+    const t = setup({ coworker: true, beta: true })
+    await connect(t)
+    t.server.set({ status: 'awaiting_approval', pendingApproval: GATE })
+    expect(await t.coworker.getSession('cw_1')).toMatchObject({ ok: true, value: { pendingApproval: GATE } })
+
+    expect(await t.coworker.approve('cw_1', 'other', 'approve')).toEqual({ ok: false, error: 'approval_not_pending' })
+    // the server's 'working' reads as 'active' here
+    expect(await t.coworker.approve('cw_1', 'ap1', 'approve')).toMatchObject({ ok: true, value: { status: 'active', pendingApproval: null } })
+    expect(t.server.coworkerCalls().at(-1)).toMatchObject({ method: 'POST', path: '/v1/coworker/sessions/cw_1/approve', body: { approvalId: 'ap1', decision: 'approve' },
+      headers: { authorization: 'Bearer session-token', 'x-mb-org': 'org_1' } })
+
+    t.server.set({ status: 'awaiting_approval', pendingApproval: { ...GATE, id: 'ap2' } })
+    expect(await t.coworker.approve('cw_1', 'ap2', 'deny', 'Not now')).toMatchObject({ ok: true, value: { status: 'active', pendingApproval: null } })
+    expect(t.server.coworkerCalls().at(-1)!.body).toEqual({ approvalId: 'ap2', decision: 'deny', reason: 'Not now' })
+
+    expect(await t.coworker.pause('cw_1')).toMatchObject({ ok: true, value: { status: 'paused' } })
+    expect(t.server.coworkerCalls().at(-1)).toMatchObject({ method: 'POST', path: '/v1/coworker/sessions/cw_1/pause', body: {} })
+    expect(await t.coworker.resume('cw_1')).toMatchObject({ ok: true, value: { status: 'active' } })
+    expect(t.server.coworkerCalls().at(-1)).toMatchObject({ method: 'POST', path: '/v1/coworker/sessions/cw_1/resume', body: {} })
+  })
+
+  it('sends nothing with the beta off', async () => {
+    const t = setup({ coworker: true })
+    await connect(t)
+    expect(await t.coworker.approve('cw_1', 'ap1', 'approve')).toEqual({ ok: false, error: 'beta_disabled' })
+    expect(await t.coworker.pause('cw_1')).toEqual({ ok: false, error: 'beta_disabled' })
+    expect(await t.coworker.resume('cw_1')).toEqual({ ok: false, error: 'beta_disabled' })
+    expect(t.server.coworkerCalls()).toEqual([])
+  })
+
+  it('reads the Freefall statuses and the approval, and drops a malformed one', () => {
+    const base = { id: 'cw_1', meetUrl: 'https://meet.google.com/abc-defg-hij' }
+    expect(parseSession({ ...base, status: 'in_meeting' })?.status).toBe('active')
+    expect(parseSession({ ...base, status: 'working' })?.status).toBe('active')
+    expect(parseSession({ ...base, status: 'left' })?.status).toBe('stopped')
+    expect(parseSession({ ...base, status: 'paused' })?.status).toBe('paused')
+    expect(parseSession({ ...base, status: 'awaiting_approval', pendingApproval: GATE })).toMatchObject({ status: 'awaiting_approval', pendingApproval: GATE })
+    expect(parseSession({ ...base, status: 'awaiting_approval', pendingApproval: { ...GATE, risk: 'extreme' } })?.pendingApproval).toBeNull()
+    expect(parseSession({ ...base, status: 'active' })).not.toHaveProperty('pendingApproval')
   })
 })
 

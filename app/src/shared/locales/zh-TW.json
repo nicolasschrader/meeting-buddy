@@ -1546,5 +1546,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "等待核准",
+  "Safety check": "安全檢查",
+  "Low risk": "低風險",
+  "Medium risk": "中等風險",
+  "High risk": "高風險",
+  "Approve": "核准",
+  "Deny": "拒絕",
+  "Waiting for request details…": "正在等待要求詳細資料…"
 }

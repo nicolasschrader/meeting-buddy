@@ -1648,5 +1648,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Odottaa hyväksyntää",
+  "Safety check": "Turvatarkistus",
+  "Low risk": "Pieni riski",
+  "Medium risk": "Kohtalainen riski",
+  "High risk": "Suuri riski",
+  "Approve": "Hyväksy",
+  "Deny": "Hylkää",
+  "Waiting for request details…": "Odotetaan pyynnön tietoja…"
 }

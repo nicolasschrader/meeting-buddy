@@ -1546,5 +1546,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Menunggu kelulusan",
+  "Safety check": "Semakan keselamatan",
+  "Low risk": "Risiko rendah",
+  "Medium risk": "Risiko sederhana",
+  "High risk": "Risiko tinggi",
+  "Approve": "Luluskan",
+  "Deny": "Tolak",
+  "Waiting for request details…": "Menunggu butiran permintaan…"
 }

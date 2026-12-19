@@ -1682,5 +1682,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "În așteptarea aprobării",
+  "Safety check": "Verificare de siguranță",
+  "Low risk": "Risc scăzut",
+  "Medium risk": "Risc mediu",
+  "High risk": "Risc ridicat",
+  "Approve": "Aprobă",
+  "Deny": "Respinge",
+  "Waiting for request details…": "Se așteaptă detaliile solicitării…"
 }

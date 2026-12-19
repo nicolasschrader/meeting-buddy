@@ -690,5 +690,16 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Awaiting approval",
+  "Paused": "Paused",
+  "Pause": "Pause",
+  "Resume": "Resume",
+  "Safety check": "Safety check",
+  "Low risk": "Low risk",
+  "Medium risk": "Medium risk",
+  "High risk": "High risk",
+  "Approve": "Approve",
+  "Deny": "Deny",
+  "Waiting for request details…": "Waiting for request details…"
 }

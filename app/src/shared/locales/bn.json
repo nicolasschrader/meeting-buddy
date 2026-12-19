@@ -1618,5 +1618,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "অনুমোদনের অপেক্ষায়",
+  "Safety check": "নিরাপত্তা যাচাই",
+  "Low risk": "কম ঝুঁকি",
+  "Medium risk": "মাঝারি ঝুঁকি",
+  "High risk": "উচ্চ ঝুঁকি",
+  "Approve": "অনুমোদন করুন",
+  "Deny": "প্রত্যাখ্যান করুন",
+  "Waiting for request details…": "অনুরোধের বিবরণের অপেক্ষায়…"
 }

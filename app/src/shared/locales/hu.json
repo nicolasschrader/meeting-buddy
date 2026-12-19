@@ -1618,5 +1618,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Jóváhagyásra vár",
+  "Safety check": "Biztonsági ellenőrzés",
+  "Low risk": "Alacsony kockázat",
+  "Medium risk": "Közepes kockázat",
+  "High risk": "Magas kockázat",
+  "Approve": "Jóváhagyás",
+  "Deny": "Elutasítás",
+  "Waiting for request details…": "Várakozás a kérés részleteire…"
 }

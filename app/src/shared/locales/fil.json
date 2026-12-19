@@ -1633,5 +1633,13 @@
   "Share Screen": "Share Screen",
   "Sign in required": "Sign in required",
   "Stop Sharing": "Stop Sharing",
-  "Waiting to be admitted": "Waiting to be admitted"
+  "Waiting to be admitted": "Waiting to be admitted",
+  "Awaiting approval": "Naghihintay ng pag-apruba",
+  "Safety check": "Pagsusuri sa kaligtasan",
+  "Low risk": "Mababang panganib",
+  "Medium risk": "Katamtamang panganib",
+  "High risk": "Mataas na panganib",
+  "Approve": "Aprubahan",
+  "Deny": "Tanggihan",
+  "Waiting for request details…": "Hinihintay ang mga detalye ng kahilingan…"
 }
