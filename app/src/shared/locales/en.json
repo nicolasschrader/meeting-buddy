@@ -669,5 +669,14 @@
   "Connections": "Connections",
   "Contact": "Contact",
   "Contacts": "Contacts",
-  "Map": "Map"
+  "Map": "Map",
+  "Online meeting": "Online meeting",
+  "Tracked": "Tracked",
+  "Calendar events & scheduled task blocks": "Calendar events & scheduled task blocks",
+  "Task timers you ran": "Task timers you ran",
+  "Recorded meetings": "Recorded meetings",
+  "Timers + recorded meetings": "Timers + recorded meetings",
+  "Plan vs. actual": "Plan vs. actual",
+  "Unassigned": "Unassigned",
+  "No time tracked in this period yet — start a task timer or record a meeting to compare actual vs. planned.": "No time tracked in this period yet — start a task timer or record a meeting to compare actual vs. planned."
 }

@@ -1,3 +1,5 @@
+import { meetingPlace } from '../onlineMeeting'
+import { LineToday as HeadingIcon } from '../components/Icons'
 import { computeDayTimeStats } from '../../../shared/dayTimeStats'
 import { isAllDay } from '../../../shared/calendarLayout'
 import type { WeatherNow } from '../../../shared/types'
@@ -189,7 +191,7 @@ export function Today({ go }: { go: (route: string) => void }) {
     <div className="buddy-scroll" tabIndex={-1}>
       <header className="buddy-head">
         <div className="min-w-0">
-          <h1 data-testid="today-heading">{isToday ? t('Today') : weekday}</h1>
+          <h1 data-testid="today-heading"><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{isToday ? t('Today') : weekday}</h1>
           <p className="buddy-head-sub">{fullDate}</p>
         </div>
         <div className="buddy-head-actions">
@@ -301,7 +303,7 @@ function Brief({ item, brief, go, isDone, toggle }: {
   const past = item.eventId ? brief.pastByAttendee[item.eventId] ?? [] : []
   const related = brief.openTasks.filter(task => task.meetingId && (task.meetingId === item.noteId || past.some(p => p.meetingId === task.meetingId)))
   const event = brief.events.find(e => e.id === item.eventId)
-  const join = event?.joinUrl && /^https?:\/\//i.test(event.joinUrl) ? event.joinUrl : undefined
+  const { venue, online, join, label } = meetingPlace(event?.location, event?.joinUrl)
   const note = brief.meetings.find(m => m.id === item.noteId)
   const people = uniqueSearchPeople([...item.attendees, ...note?.attendees ?? []]).filter(p => p.name.trim() || p.email)
   const peek = usePeek()
@@ -334,8 +336,9 @@ function Brief({ item, brief, go, isDone, toggle }: {
     {(event?.calendarName || event?.location || join) && <div className="brief-details">
       {event?.calendarName && <div><CalendarDays size={16} /><span>{t('Calendar')}</span>
         <i className="cal-dot" style={{ background: event.calendarColor || 'var(--muted)' }} />{event.calendarName}</div>}
-      {event?.location && event.location !== join && <div><MapPin size={16} />{event.location}</div>}
-      {join && <div><Link size={16} /><a dir="ltr" href={join} target="_blank" rel="noopener noreferrer">{join.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a>
+      {venue && !online && <div><MapPin size={16} />{venue}</div>}
+      {online && !join && <div><Video size={16} />{t('Online meeting')}{label && ' · ' + label}</div>}
+      {join && <div>{online ? <Video size={16} /> : <Link size={16} />}<a dir="ltr" href={join} target="_blank" rel="noopener noreferrer">{(online && (label || t('Online meeting'))) || join.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a>
         <button type="button" className="ghost-btn" aria-label={t('Copy link')} title={t('Copy link')}
           onClick={() => void navigator.clipboard.writeText(join).then(() => toasts.add({ title: t('Link copied') }), failed)}><Copy size={14} /></button></div>}
     </div>}

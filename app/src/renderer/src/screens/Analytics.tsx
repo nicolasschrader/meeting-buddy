@@ -1,24 +1,32 @@
-import { useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { language, t } from '../../../shared/i18n'
 import type { Analytics as Numbers, TimeSummary } from '../../../shared/types'
 import { InlineError } from '../components/InlineError'
 import { LoadingContent } from '../components/LoadingContent'
+import { CalendarDays, Clock, Download, LineAnalytics, Video } from '../components/Icons'
 
-const WEEKS = 8
 const hours = (ms: number) => new Intl.NumberFormat(language(), { style: 'unit', unit: 'hour', maximumFractionDigits: 1 }).format(ms / 3_600_000)
 /** nothing to share out (no one's voice recorded): no number, not 0% */
 export const share = (part: number, whole: number) => whole ? new Intl.NumberFormat(language(), { style: 'percent' }).format(part / whole) : '–'
 const weekLabel = (at: number) => new Date(at).toLocaleDateString(language(), { month: 'short', day: 'numeric' })
 
 /** Settings › Analytics: the last weeks of meetings and tasks, counted from the tables as they are (main/analytics.ts) */
-export function Analytics() {
+export function Analytics({ heading }: { heading: ReactNode }) {
+  const [days, setDays] = useState(14)
+  const weeks = Math.ceil(days / 7)
   const [a, setA] = useState<Numbers>()
   const [failed, setFailed] = useState(false)
-  const load = useCallback(() => { setFailed(false); void window.yogurt.analytics.get(WEEKS).then(setA, () => setFailed(true)) }, [])
+  const [revision, refresh] = useState(0)
+  const load = useCallback(() => refresh(value => value + 1), [])
   useEffect(() => {
-    load()
-    return window.yogurt.time.onChange(load)
-  }, [load])
+    let current = true
+    setFailed(false)
+    void window.yogurt.analytics.get(weeks).then(value => {
+      if (current) setA(value)
+    }, () => { if (current) setFailed(true) })
+    return () => { current = false }
+  }, [weeks, revision])
+  useEffect(() => window.yogurt.time.onChange(load), [load])
   const most = Math.max(1, ...(a?.weeks.map(w => w.meetings) ?? []))
   const talk = a ? a.talk.meMs + a.talk.themMs : 0
   const stat = (testId: string, label: string, value: string) => <div className="analytics-stat" data-testid={testId}>
@@ -31,10 +39,10 @@ export function Analytics() {
     </li>)}
   </ul>
   return <div data-testid="analytics-page">
+    <Tracking heading={heading} days={days} select={setDays} revision={revision} />
     {failed && <InlineError testId="analytics-error" retry={load} />}
     <LoadingContent pending={!a && !failed} testId="analytics-loading">{a && <>
-      <p className="settings-description">{t('The last {count} weeks.', { count: WEEKS })}</p>
-      <Tracking from={a.from} to={a.to} />
+      <p className="analytics-period">{t('The last {count} weeks.', { count: a.weeks.length })} · {weekLabel(a.from)} – {weekLabel(a.to)}</p>
       <h2 className="settings-section-heading">{t('Meetings')}</h2>
       <div className="analytics-stats">
         {stat('analytics-meetings', t('Meetings'), String(a.meetings))}
@@ -69,19 +77,27 @@ const duration = (minutes: number) => {
   return (minutes < 0 ? '−' : '') + (m >= 60 ? Math.floor(m / 60) + 'h ' : '') + (m % 60 || m < 60 ? m % 60 + 'm' : '')
 }
 
-function Tracking({ from, to }: { from: number; to: number }) {
+function Tracking({ heading, days, select, revision }: {
+  heading: ReactNode; days: number; select: (days: number) => void; revision: number
+}) {
+  const [attempt, retry] = useState(0)
+  const range = useMemo(() => period(days), [days, revision, attempt])
   const [summary, setSummary] = useState<TimeSummary | null>()
   const [error, setError] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const load = useCallback(() => {
+  useEffect(() => {
+    let current = true
+    setSummary(undefined)
     setError(false)
-    void window.yogurt.time.summary({ from, to }).then(setSummary, () => setError(true))
-  }, [from, to])
-  useEffect(load, [load])
+    void window.yogurt.time.summary(range).then(value => {
+      if (current) setSummary(value)
+    }, () => { if (current) setError(true) })
+    return () => { current = false }
+  }, [range])
   const download = async () => {
     setExporting(true)
     try {
-      const csv = await window.yogurt.time.exportCsv({ from, to })
+      const csv = await window.yogurt.time.exportCsv(range)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
       a.download = 'meeting-buddy-time-entries.csv'
@@ -90,29 +106,77 @@ function Tracking({ from, to }: { from: number; to: number }) {
     } catch { setError(true) }
     finally { setExporting(false) }
   }
-  const breakdown = (label: string, rows: Array<{ name: string | null; plannedMinutes: number; trackedMinutes: number }>) =>
-    rows.length > 0 && <details className="time-breakdown">
-      <summary>{label}</summary>
-      <ul className="settings-group">{rows.map((row, i) => <li className="settings-row" key={i}>
-        <span className="settings-row-copy truncate">{row.name || t('No workspace')}</span>
-        <span>{t('Planned')} {duration(row.plannedMinutes)} · {t('Actual')} {duration(row.trackedMinutes)}</span>
-      </li>)}</ul>
-    </details>
-  const delta = summary ? summary.trackedMinutes - summary.plannedMinutes : 0
   return <section className="tracking">
-    <div className="time-options"><h2 className="settings-section-heading">{t('Time tracking · Plan vs. actual')}</h2>
-      <button className="workspace-button" disabled={exporting || !summary} onClick={download}>{t('Export CSV')}</button></div>
-    {(error || summary === null) && <InlineError testId="tracking-error" retry={load} />}
-    {summary && <>
-      <div className="analytics-stats">
-        {[[t('Planned'), duration(summary.plannedMinutes)], [t('Tracked (timer)'), duration(summary.timerMinutes)],
-          [t('Meetings'), duration(summary.meetingMinutes)], [t('Total actual'), duration(summary.trackedMinutes)]].map(([label, value]) =>
-          <div className="analytics-stat" key={label}><p>{label}</p><span className="analytics-value">{value}</span></div>)}
-      </div>
-      <p className="settings-description">{t('Actual')} − {t('Planned')} · {delta > 0 ? '+' : ''}{duration(delta)}
-        {summary.plannedMinutes > 0 && <> · {share(summary.trackedMinutes, summary.plannedMinutes)}</>}</p>
-      {breakdown(t('By workspace'), summary.byWorkspace)}
-      {breakdown(t('By day'), summary.byDay.map(row => ({ ...row, name: new Date(row.day + 'T12:00').toLocaleDateString(language(), { dateStyle: 'medium' }) })))}
-    </>}
+    <header className="analytics-header">
+      {heading}
+      <div className="analytics-ranges">{[7, 14, 30, 56].map(n =>
+        <button key={n} aria-pressed={days === n} onClick={() => select(n)}>{new Intl.NumberFormat(language(), { style: 'unit', unit: n === 56 ? 'week' : 'day', unitDisplay: 'narrow' }).format(n === 56 ? 8 : n)}</button>)}</div>
+      <button className="workspace-button" disabled={exporting || !summary} onClick={download}><Download size={14} />{t('Export CSV')}</button>
+    </header>
+    {(error || summary === null) && <InlineError testId="tracking-error" retry={() => retry(n => n + 1)} />}
+    <LoadingContent pending={!error && summary === undefined} testId="tracking-loading">
+      {summary && <Breakdown summary={summary} from={range.from} days={days} />}
+    </LoadingContent>
   </section>
+}
+
+function period(days: number) {
+  const to = Date.now()
+  const start = new Date(to)
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - days + 1)
+  return { from: +start, to }
+}
+
+function Breakdown({ summary, from, days }: { summary: TimeSummary; from: number; days: number }) {
+  const { plannedMinutes: planned, trackedMinutes: actual, byWorkspace } = summary
+  const metrics = [
+    { Icon: CalendarDays, title: t('Planned'), value: planned, hint: t('Calendar events & scheduled task blocks') },
+    { Icon: Clock, title: t('Tracked'), value: summary.timerMinutes, hint: t('Task timers you ran') },
+    { Icon: Video, title: t('Meetings'), value: summary.meetingMinutes, hint: t('Recorded meetings') },
+    { Icon: LineAnalytics, title: t('Total actual'), value: actual, hint: t('Timers + recorded meetings') },
+  ]
+  const daily = new Map(summary.byDay.map(row => [row.day, row]))
+  const dates = Array.from({ length: days }, (_, i) => {
+    const date = new Date(from)
+    date.setDate(date.getDate() + i)
+    const key = [date.getFullYear(), String(date.getMonth()+1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+    const row = daily.get(key)
+    return { date, plan: row?.plannedMinutes ?? 0, logged: row?.trackedMinutes ?? 0 }
+  })
+  const peak = Math.max(1, ...dates.flatMap(d => [d.plan, d.logged]))
+  const max = Math.max(1, ...byWorkspace.flatMap(w => [w.plannedMinutes, w.trackedMinutes]))
+  const values = (p: number, a: number) => `${t('Planned')} ${duration(p)} · ${t('Actual')} ${duration(a)}`
+  return <>
+    <div className="analytics-stats time-metrics">
+      {metrics.map(({ Icon, title, value, hint }) => <div key={title} className="analytics-stat">
+        <p data-settings-item><Icon size={15} />{title}</p><strong className="analytics-value">{duration(value)}</strong><span>{hint}</span>
+      </div>)}
+    </div>
+    <section className="time-panel">
+      <h3>{t('Plan vs. actual')}<span>{values(planned, actual)}</span>{planned > 0 && <b>{share(actual, planned)}</b>}</h3>
+      {planned > 0 && <div className="time-meter"><i style={{ width: Math.min(100, actual / planned * 100) + '%' }} /></div>}
+      {!actual && planned > 0 && <p>{t('No time tracked in this period yet — start a task timer or record a meeting to compare actual vs. planned.')}</p>}
+    </section>
+    <section className="time-panel">
+      <h3>{t('By day')}<span className="time-legend"><i />{t('Planned')}<i />{t('Actual')}</span></h3>
+      <ol className="time-chart">
+        {dates.map(({ date, plan, logged }, i) => {
+          const label = weekLabel(+date)
+          const tooltip = label + ' · ' + values(plan, logged)
+          return <li key={+date} title={tooltip} aria-label={tooltip} tabIndex={0}>
+            <div><i style={{ height: plan / peak * 100 + '%' }} /><i style={{ height: logged / peak * 100 + '%' }} /></div>
+            {i % Math.ceil(days / 7) === 0 && <span data-tick={i / Math.ceil(days / 7)}>{label}</span>}
+          </li>
+        })}
+      </ol>
+    </section>
+    {byWorkspace.length > 0 && <section className="time-panel">
+      <h3>{t('By workspace')}</h3>
+      {byWorkspace.map(({ workspaceId, name, plannedMinutes, trackedMinutes }) => <div className="time-space" key={workspaceId ?? 'unassigned'}>
+        <div><strong>{name || t('Unassigned')}</strong><span>{values(plannedMinutes, trackedMinutes)}</span></div>
+        <i style={{ width: plannedMinutes / max * 100 + '%' }} /><i style={{ width: trackedMinutes / max * 100 + '%' }} />
+      </div>)}
+    </section>}
+  </>
 }

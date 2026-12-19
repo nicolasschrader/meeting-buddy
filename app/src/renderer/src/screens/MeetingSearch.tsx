@@ -1,3 +1,4 @@
+import { Search as HeadingIcon } from '../components/Icons'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { Folder, MeetingSearch as SearchRequest, MeetingSearchPage, Person, SearchField } from '../../../shared/types'
 import { language, t } from '../../../shared/i18n'
@@ -83,7 +84,7 @@ export function MeetingSearch({ state, change, position, folders, back, open }: 
   return <div className="meeting-search-screen"><div ref={scroll} className="native-library" onScroll={e => { if (data) position.current = e.currentTarget.scrollTop }}>
     <main data-testid="meeting-search" className="meeting-search-page">
       <BackButton label={t('Back')} onClick={back} />
-      <div className="library-page-heading"><h1>{t('Search meetings')}</h1></div>
+      <div className="library-page-heading"><h1><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Search meetings')}</h1></div>
       <div className="results-field">
         <Search size={19} aria-hidden="true" />
         <input ref={input} autoFocus maxLength={200} aria-label={t('Search all meetings')} placeholder={t('Search meetings')} value={state.text}

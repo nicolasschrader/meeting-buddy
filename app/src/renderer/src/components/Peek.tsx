@@ -1,3 +1,5 @@
+import { meetingPlace } from '../onlineMeeting'
+import { Video as CameraIcon } from '../components/Icons'
 import { Menu } from '@base-ui/react/menu'
 import { createPortal } from 'react-dom'
 import { FavoriteToggle } from '../screens/Favorites'
@@ -105,9 +107,8 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
   const peek = usePeek()
   const key = localDate(event.start)
   const endDate = localDate(event.end)
-  const venue = event.location?.trim()
-  const physical = venue && !/(?:[a-z][\w+.-]*:\/\/|www\.|\b[\w.-]+\.[a-z]{2,}(?:\/|$)|^(?:mailto:|tel:|zoom$|online$|microsoft teams$|google meet$))/i.test(venue)
-  const join = event.joinUrl && /^https?:\/\//i.test(event.joinUrl) ? event.joinUrl : undefined
+  const { venue, online, join, label } = meetingPlace(event.location, event.joinUrl)
+  const physical = venue && !online && !/(?:[a-z][\w+.-]*:\/\/|www\.|\b[\w.-]+\.[a-z]{2,}(?:\/|$)|^(?:mailto:|tel:))/i.test(venue)
   const calendar = event.calendarName || event.calendar?.name
   const [expanded, expand] = useState(false)
   const [locationFocus, focusLocation] = useState(false)
@@ -184,7 +185,7 @@ export function EventPeek({ event: original, setTitle, go, close, standalone }: 
       <span className="venue-pin"><MapPin size={22} /></span>
       <div><strong>{t('Location')}</strong><p>{venue}</p></div>
       <a className="workspace-button" target="_blank" rel="noopener noreferrer" href={'https://maps.apple.com/?q=' + encodeURIComponent(venue)}>{t('Map')}<LineOpenExternal size={13} /></a>
-    </section> : venue && venue !== join && <div className="event-place"><MapPin />{venue}</div>}
+    </section> : online ? <div className="event-place online-place"><CameraIcon size={16} />{t('Online meeting')}{label && ' · ' + label}</div> : venue && venue !== join && <div className="event-place"><MapPin />{venue}</div>}
     {!!people.length && <section className="event-people">
       <h3>{t('Guests')}<small>{t('{going} going · {invited} invited', { going: people.filter(p => p.status === 'accepted').length, invited: people.length })}</small></h3>
       {people.slice(0, expanded ? people.length : 5).map((p, i) => <button key={i} type="button" disabled={!p.email} data-testid="peek-person" onClick={() => p.email && peek({ kind: 'person', id: p.email })}>

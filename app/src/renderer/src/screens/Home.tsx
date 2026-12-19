@@ -1,3 +1,4 @@
+import { LineEvents as HeadingIcon } from '../components/Icons'
 import { InlineError, ReadError } from '../components/InlineError'
 import { transcriptionLabel } from '../../../shared/transcription'
 import { LoadingContent } from '../components/LoadingContent'
@@ -36,7 +37,7 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching }: { 
     <StartRecording testId="new-note" emptyActions={emptyActions} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
       <div className="library-page-heading justify-between">
-        <h1>{t('Your meetings')}</h1>
+        <h1><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Your meetings')}</h1>
         <button className="ghost-btn home-search" onClick={openSearch} aria-haspopup="dialog" title={`${t('Search meetings')} (${keys('⌘K')})`}>
           <Search size={16} aria-hidden="true" />{t('Search meetings')}
         </button>

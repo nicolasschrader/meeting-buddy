@@ -186,12 +186,16 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
   }, [focus])
 
   // While filtering, index the same localized rows and platform-specific controls the person can open.
-  const page = (id: keyof typeof sections, content: () => ReactNode) => (id === section || indexing) && (
-    <div key={id} hidden={id !== section} className="settings-content" data-settings-section={id} data-testid={`settings-page-${id}`}>
-      <h2 className="settings-heading" ref={id === section ? heading : undefined} tabIndex={-1}>{sections[id].label()}</h2>
-      {content()}
+  const page = (id: keyof typeof sections, content: () => ReactNode) => {
+    if (id !== section && !indexing) return null
+    const Icon = sections[id].icon
+    const title = <h2 className="settings-heading" ref={id === section ? heading : undefined} tabIndex={-1}>
+      <Icon className="section-icon" size={30} aria-hidden="true" />{sections[id].label()}
+    </h2>
+    return <div key={id} hidden={id !== section} className="settings-content" data-settings-section={id} data-testid={`settings-page-${id}`}>
+      {id === 'analytics' ? <Analytics heading={title} /> : <>{title}{content()}</>}
     </div>
-  )
+  }
 
   return (
     <main data-testid="settings" className="settings-screen">
@@ -315,7 +319,7 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
           <AssistantChanges />
         </>)}
         {page('data', () => <DataPage />)}
-        {page('analytics', () => <Analytics />)}
+        {page('analytics', () => null)}
         {page('trash', () => <Trash open={id => go?.(`/note/${id}`)} />)}
         {page('about', () => <>
           <div className="settings-brand"><AppIcon className="size-14" />Meeting Buddy</div>

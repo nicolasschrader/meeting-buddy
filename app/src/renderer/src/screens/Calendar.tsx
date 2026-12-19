@@ -1,3 +1,4 @@
+import { LineCalendar as HeadingIcon } from '../components/Icons'
 import { moveEvent } from '../components/calendar/eventEdit'
 import { RecordingLeaseBanner } from '../components/RecordingLeaseBanner'
 import { schedule, taskDragType } from '../components/TimeBlock'
@@ -50,7 +51,7 @@ export function Calendar() {
     <div className="buddy-scroll cal-scroll" data-full="true" tabIndex={-1}>
       <header className="buddy-head">
         <div className="min-w-0">
-          <h1 data-testid="calendar-title">{title}</h1>
+          <h1 data-testid="calendar-title"><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{title}</h1>
           <p className="buddy-head-sub">{mode === 'week'
             ? <>{new Date(range.days[0]).getFullYear()} · {t('Week {week}', { week: isoWeek(range.days[3]) })}</>
             : new Date(anchor).toLocaleDateString(lang, mode === 'month' ? { year: 'numeric' } : { dateStyle: 'long' })}</p>

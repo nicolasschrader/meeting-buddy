@@ -1,3 +1,4 @@
+import { LineNotes as HeadingIcon } from '../components/Icons'
 import { FrameworkPicker } from '../components/Ideation'
 import type { IdeationFramework } from '../../../shared/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -51,7 +52,7 @@ export function Notes({ open }: { open: (id: string) => void }) {
   return <div className="buddy-screen notes-screen" data-testid="notes-page" data-dock={!!cards?.length}>
     <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
       <header className="buddy-head">
-        <h1 data-testid="notes-heading">{t('Notes')}</h1>
+        <h1 data-testid="notes-heading"><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Notes')}</h1>
         <div className="wave-controls">
           <FrameworkPicker value={framework} change={setFramework} />
           <button type="button" disabled={creating} className="workspace-button primary" onClick={() => void start()}>{t('New Voice Ideation')}</button>

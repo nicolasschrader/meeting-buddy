@@ -92,7 +92,7 @@ export function Favorites({ go }: { go(route: string): void }) {
   if (sort === 'latest') visible.sort((a, b) => b.at - a.at)
   return <div className="buddy-screen" data-testid="favorites-page">
     <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
-      <header className="buddy-head"><h1 className="favorites-title"><Star size={30} aria-hidden="true" />{t('Favorites')}</h1></header>
+      <header className="buddy-head"><h1 className="favorites-title"><Star className="section-icon" size={30} aria-hidden="true" />{t('Favorites')}</h1></header>
       {failed && !!list?.length && <InlineError testId="favorites-read-error" retry={read} />}
       <LoadingContent pending={!list && !failed} testId="favorites-loading">{!list?.length
         ? <LibraryEmpty testId="favorites-none" icon={<LineFavorites size={28} aria-hidden="true" />} title={t('Nothing starred yet')}

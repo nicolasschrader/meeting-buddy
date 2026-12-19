@@ -1,3 +1,4 @@
+import { LineUpcoming as HeadingIcon } from '../components/Icons'
 import { Popover } from '@base-ui/react/popover'
 import { QuickAddTask } from '../components/Tasks'
 import { CalendarDays, LineNotes, LineTasks } from '../components/Icons'
@@ -33,7 +34,7 @@ export function Upcoming() {
     <div className="buddy-scroll" data-full="true" tabIndex={-1}>
       <header className="buddy-head">
         <div className="min-w-0">
-          <h1>{t('Upcoming')}</h1>
+          <h1><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Upcoming')}</h1>
           <p className="buddy-head-sub" data-testid="upcoming-range">{range}</p>
         </div>
         <div className="buddy-head-actions">

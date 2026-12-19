@@ -1,3 +1,4 @@
+import { LineContacts as HeadingIcon } from '../components/Icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ContactsConnect } from '../components/ContactsConnect'
 import { ExternalLink, LineContacts } from '../components/Icons'
@@ -40,7 +41,7 @@ export function People({ go }: { go: (route: string) => void }) {
   const nameless = people?.some((p) => !p.email)
   return <div className="buddy-screen notes-screen" data-testid="people-page">
     <div className="buddy-scroll" data-wide="true" tabIndex={-1}>
-      <header className="buddy-head"><h1 data-testid="people-heading">{t('People')}</h1>
+      <header className="buddy-head"><h1 data-testid="people-heading"><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('People')}</h1>
         <div className="buddy-head-actions"><ContactsConnect /></div>
       </header>
       {!people ? <div className="notes-grid" aria-busy="true" data-testid="people-loading">

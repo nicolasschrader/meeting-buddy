@@ -1,3 +1,4 @@
+import { LineSettings as HeadingIcon } from './Icons'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { language, t } from '../../../shared/i18n'
@@ -99,7 +100,7 @@ export function SettingsSidebar({ focus, go, onFilter }: {
       {query && <button className="ghost-btn settings-filter-clear" aria-label={t('Clear')} onClick={clear}><X size={13} aria-hidden="true" /></button>}
     </div>
     <div id="settings-nav-results" className="settings-nav-list">
-      <h1 data-testid="settings-heading" className={searching ? 'sr-only' : undefined}>{t('Settings')}</h1>
+      <h1 data-testid="settings-heading" className={searching ? 'sr-only' : undefined}><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Settings')}</h1>
       {groups.map(({ id, items }) => {
         const { icon: Icon, label } = sections[id]
         return <Fragment key={id}>

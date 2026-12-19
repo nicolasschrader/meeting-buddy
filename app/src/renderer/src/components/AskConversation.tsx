@@ -1,3 +1,4 @@
+import { LineSparkle as HeadingIcon } from './Icons'
 import { useSmoothText } from '../useSmoothText'
 import { stepText, STEP_EVERY_MS } from '../../../shared/askStep'
 import type { AskStep } from '../../../shared/types'
@@ -330,7 +331,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     {targetResults && !targets.length && !offset && <p>{t('Nothing found for “{query}”.', { query: targetResults.query })}</p>}
   </>
   return <div ref={root} data-testid={landing ? "chat-empty" : undefined} aria-busy={(enhanced ? active : last)?.status === 'answering'} className={`ask-conversation${landing ? ' ask-landing' : ''}`}>
-    {landing ? <h1 className="ask-home-title">{t('Ask about your meetings')}</h1> : <header className="ask-conversation-head">
+    {landing ? <h1 className="ask-home-title"><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Ask about your meetings')}</h1> : <header className="ask-conversation-head">
       <h2 id={panel ? 'meeting-chat-title' : undefined} title={[chat?.title || t('New chat'), ...(chat?.chips.map(chipTitle) ?? [])].join('\n')}>{chat?.title || t('New chat')}</h2>
       <div className="ask-header-actions">
         {chat && <ConversationActions id={id} title={chat.title} onNew={fresh} onDeleted={onDeleted} />}

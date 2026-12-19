@@ -1,3 +1,4 @@
+import { LineTasks as HeadingIcon } from '../components/Icons'
 import { urgencies, urgencyLabel, byUrgency } from '../components/TaskDetails'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Popover } from '@base-ui/react/popover'
@@ -86,7 +87,7 @@ export function Tasks({ go }: { go: (route: string) => void }) {
     <div className="buddy-scroll" data-wide={pane === 'tasks' && view.layout !== 'list'} data-full={pane === 'tasks' && board} tabIndex={-1}>
       <header className="buddy-head">
         <div className="min-w-0">
-          <h1 data-testid="tasks-heading">{t('Tasks')}</h1>
+          <h1 data-testid="tasks-heading"><HeadingIcon className="section-icon" size={30} aria-hidden="true" />{t('Tasks')}</h1>
           {pane !== 'tasks' && <p className="buddy-head-sub">{t('Tasks, decisions and milestones from your meetings.')}</p>}
         </div>
         <div className="buddy-head-actions">
