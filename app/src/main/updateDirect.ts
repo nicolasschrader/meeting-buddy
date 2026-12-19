@@ -177,10 +177,14 @@ if [ -d "$SRC" ] && ditto "$SRC" "$STAGE"; then
   rm -rf "$DEST"
   if mv "$STAGE" "$DEST"; then
     xattr -cr "$DEST"
-    # a Developer ID copy keeps its own signature; else a stable identity on this Mac, else ad-hoc
-    if codesign -dv --verbose=2 "$DEST" 2>&1 | grep -q '^Authority=Developer ID Application'; then log "keeping its Developer ID signature"
+    # a Developer ID copy keeps its own signature; so does any other valid certificate signature (Yogurt Local), whose
+    # designated requirement macOS privacy grants (Calendar, Reminders) are tied to; else a stable identity on this Mac, else ad-hoc
+    SIG="$(codesign -dv --verbose=2 "$DEST" 2>&1)"
+    AUTHORITY="$(printf '%s\\n' "$SIG" | grep -m 1 '^Authority=' | cut -d= -f2-)"
+    if printf '%s\\n' "$SIG" | grep -q '^Authority=Developer ID Application'; then log "keeping its Developer ID signature"
+    elif [ -n "$AUTHORITY" ] && codesign --verify --deep --strict "$DEST"; then log "keeping its signature by $AUTHORITY"
     else
-      IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '"(Developer ID Application|Meeting Buddy)' | head -n 1 | awk '{print $2}')"
+      IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -E '"(Developer ID Application|Meeting Buddy|Yogurt Local)' | head -n 1 | awk '{print $2}')"
       if [ -n "$IDENTITY" ] && codesign --force --deep --sign "$IDENTITY" "$DEST"; then log "signed with $IDENTITY"
       else codesign --force --deep --sign - "$DEST" || log "ad-hoc signing failed"; fi
     fi

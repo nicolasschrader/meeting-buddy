@@ -160,15 +160,16 @@ describe.skipIf(process.platform !== 'darwin')('the install script, run', () => 
     writeFileSync(join(root, 'Meeting Buddy.app/Contents/Info.plist'), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.mb-install-test</string><key>CFBundleShortVersionString</key><string>${version}</string></dict></plist>`)
     writeFileSync(join(root, 'Meeting Buddy.app/Contents/Resources/version.txt'), version)
   }
-  function run(o: { identity?: string; developerId?: boolean } = {}) {
+  function run(o: { identity?: string; identityName?: string; developerId?: boolean; authority?: string; verifyFails?: boolean } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'mb-install-run-'))
     dirs.push(dir)
     const bin = join(dir, 'bin'), calls = join(dir, 'calls.log')
     mkdirSync(bin)
     stub(bin, 'open', `echo "open $*" >> "${calls}"`)
-    stub(bin, 'security', o.identity ? `echo '  1) ${o.identity} "Meeting Buddy Local"'; echo '     1 valid identities found'` : `echo '     0 valid identities found'`)
-    // codesign -dv --verbose=2 answers on stderr, as the real one does
-    stub(bin, 'codesign', `echo "codesign $*" >> "${calls}"${o.developerId ? `; [ "$1" = -dv ] && echo 'Authority=Developer ID Application: Someone (ABCDE12345)' >&2` : ''}`)
+    stub(bin, 'security', o.identity ? `echo '  1) ${o.identity} "${o.identityName ?? 'Meeting Buddy Local'}"'; echo '     1 valid identities found'` : `echo '     0 valid identities found'`)
+    // codesign -dv --verbose=2 answers on stderr, as the real one does; an ad-hoc signature names no Authority
+    const authority = o.developerId ? 'Developer ID Application: Someone (ABCDE12345)' : o.authority
+    stub(bin, 'codesign', `echo "codesign $*" >> "${calls}"${authority ? `; [ "$1" = -dv ] && echo 'Authority=${authority}' >&2` : ''}${o.verifyFails ? '; [ "$1" = --verify ] && exit 1' : ''}; exit 0`)
     stub(bin, 'lsregister', `echo "lsregister $*" >> "${calls}"`)
     const apps = join(dir, 'apps'), src = join(dir, 'src')
     bundle(apps, '0.3.120')
@@ -215,5 +216,29 @@ describe.skipIf(process.platform !== 'darwin')('the install script, run', () => 
     expect(s.log).toContain('keeping its Developer ID signature')
     expect(s.calls).not.toContain('--force')
     expect(s.calls.trim().split('\n').at(-1)).toBe(`open -a ${s.dest} --args --show-window`)
+  }, 60_000)
+
+  // macOS keeps Calendar and Reminders grants for a certificate's designated requirement, not for an ad-hoc cdhash
+  it('keeps a valid certificate signature the new version came with, so privacy grants carry over', () => {
+    const s = run({ authority: 'Yogurt Local', identity: 'ABCDEF0123456789ABCDEF0123456789ABCDEF01' })
+    expect(s.r.status, s.log).toBe(0)
+    expect(s.calls).toContain(`codesign --verify --deep --strict ${s.dest}`)
+    expect(s.log).toContain('keeping its signature by Yogurt Local')
+    expect(s.calls).not.toContain('--force')
+    expect(s.calls.trim().split('\n').at(-1)).toBe(`open -a ${s.dest} --args --show-window`)
+  }, 60_000)
+
+  it('signs again when the certificate signature it came with doesn\'t verify', () => {
+    const s = run({ authority: 'Yogurt Local', verifyFails: true })
+    expect(s.r.status, s.log).toBe(0)
+    expect(s.log).not.toContain('keeping its signature')
+    expect(s.calls).toContain(`codesign --force --deep --sign - ${s.dest}`)
+  }, 60_000)
+
+  it('signs with a Yogurt Local identity on this Mac', () => {
+    const s = run({ identity: 'ABCDEF0123456789ABCDEF0123456789ABCDEF01', identityName: 'Yogurt Local' })
+    expect(s.r.status, s.log).toBe(0)
+    expect(s.calls).toContain(`codesign --force --deep --sign ABCDEF0123456789ABCDEF0123456789ABCDEF01 ${s.dest}`)
+    expect(s.calls).not.toContain('--sign -')
   }, 60_000)
 })
