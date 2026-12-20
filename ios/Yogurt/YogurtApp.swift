@@ -97,6 +97,17 @@ actor StoreReader {
 @MainActor @Observable
 final class AppModel {
     static private(set) weak var current: AppModel?
+    #if DEBUG
+    @ObservationIgnored lazy var phoneCalendar: PhoneCalendar = {
+        guard let mode = UserDefaults.standard.string(forKey: "calendarFixture"),
+              let defaults = UserDefaults(suiteName: "so.yogurt.ios.calendarFixture") else { return PhoneCalendar() }
+        defaults.set(mode != "off", forKey: PhoneCalendar.optInKey)
+        let sample = samples.store.meeting("sample-product-sync")
+        return PhoneCalendar(source: CalendarFixture(mode: mode, sample: sample), defaults: defaults)
+    }()
+    #else
+    let phoneCalendar = PhoneCalendar()
+    #endif
     var recording: RecordingController?
     /// the real meetings
     let library: Library
@@ -629,3 +640,37 @@ struct LockView: View {
         .padding(.bottom, 24)
     }
 }
+
+#if DEBUG
+private struct CalendarFixture: PhoneCalendarSource {
+    let mode: String
+    let sample: Meeting?
+
+    func permission() -> PhoneCalendarPermission {
+        switch mode {
+        case "denied": .denied
+        case "restricted": .restricted
+        default: .fullAccess
+        }
+    }
+
+    func requestAccess() async -> Bool { permission() == .fullAccess }
+    func changes() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
+
+    func events(from start: Date, to end: Date) async -> [PhoneCalendarEvent] {
+        guard mode != "empty" else { return [] }
+        func event(_ title: String, _ date: Date) -> PhoneCalendarEvent {
+            PhoneCalendarEvent(id: title, title: title, startsAt: date, endsAt: date.addingTimeInterval(1800))
+        }
+        let calendar = Calendar.current
+        let today = calendar.date(bySettingHour: 14, minute: 30, second: 0, of: start) ?? start
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? end
+        var events = [event("Studio visit", today), event("Design critique", tomorrow)]
+        if mode == "duplicate", let sample {
+            events.append(event(sample.title, sample.startedAt))
+            events.append(event("Office hours", sample.startedAt))
+        }
+        return events
+    }
+}
+#endif

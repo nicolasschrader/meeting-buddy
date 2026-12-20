@@ -18,6 +18,7 @@ struct HomeView: View {
     @Environment(\.undoManager) private var undoManager
     @State private var path: [Route] = []
     @State private var filter = MeetingFilter.all
+    @State private var scheduleDate = Date.now
     @State private var newTask = ""
     @State private var trashNotice: (id: UUID, text: String)?
     @State private var showSettings = false
@@ -64,6 +65,15 @@ struct HomeView: View {
                        noteKind: recordKind)
         }
         .onAppear(perform: applyLaunch)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            scheduleDate = .now
+        }
+        .onChange(of: phase) { _, value in
+            if value == .active { scheduleDate = .now }
+        }
+        .task(id: scheduleDate) {
+            if phase == .active { await model.phoneCalendar.refresh() }
+        }
         // recordings a crash left behind, and notes not written yet
         .task(id: phase) {
             if phase == .active {
@@ -147,6 +157,7 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .background(Theme.bg)
         .refreshable {
+            if shown == .overview { await model.phoneCalendar.refresh() }
             await model.engine.syncNow()
             _ = try? await model.syncServer()
         }
@@ -179,26 +190,40 @@ struct HomeView: View {
         }
     }
 
-    /// Today's meetings, then what the computer or team server has scheduled after today, soonest first.
     @ViewBuilder private func upcoming(filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
-        let all = model.store.meetings().filter { !$0.isNote }.reversed()
-        let calendar = Calendar.current
-        let now = Date.now
-        let today = all.filter { calendar.isDate($0.startedAt, inSameDayAs: now) }
-        let later = all.lazy.filter { calendar.compare($0.startedAt, to: now, toGranularity: .day) == .orderedDescending }
-        let byDay = Dictionary(grouping: later.prefix(20)) { calendar.startOfDay(for: $0.startedAt) }
+        let calendar = model.phoneCalendar
+        let today = Calendar.current.startOfDay(for: scheduleDate)
+        let meetings = model.store.meetings().filter { !$0.isNote && $0.startedAt >= today }
+        let schedule = UpcomingSchedule.build(meetings: meetings, events: calendar.events, now: scheduleDate)
+        switch calendar.access {
+        case .off:
+            CalendarInvitation(blocked: false) { Task { await calendar.enable() } }
+        case .denied:
+            CalendarInvitation(blocked: true) { Permission.openSettings() }
+        case .restricted:
+            overviewEmpty(S.phoneCalendar + " · " + S.accessRestricted)
+        case .on:
+            EmptyView()
+        }
         sectionHeader(S.today)
-        if today.isEmpty {
-            overviewEmpty(S.nothingToday)
-        }
-        ForEach(today) { m in meetingRow(m, filed: filed, recordings: recordings) }
+        if schedule.today.isEmpty { overviewEmpty(S.nothingToday) }
+        upcomingRows(schedule.today, filed: filed, recordings: recordings)
         sectionHeader(S.upcoming)
-        if byDay.isEmpty {
-            overviewEmpty(S.nothingUpcoming)
+        if schedule.later.isEmpty { overviewEmpty(S.nothingUpcoming) }
+        ForEach(schedule.later) { day in
+            sectionHeader(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+            upcomingRows(day.items, filed: filed, recordings: recordings)
         }
-        ForEach(byDay.keys.sorted(), id: \.self) { day in
-            sectionHeader(day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
-            ForEach(byDay[day] ?? []) { m in meetingRow(m, filed: filed, recordings: recordings) }
+    }
+
+    private func upcomingRows(_ items: [UpcomingItem], filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
+        ForEach(items) { item in
+            switch item {
+            case .prepared(let meeting):
+                meetingRow(meeting, filed: filed, recordings: recordings)
+            case .calendar(let event):
+                CalendarEventRow(title: event.title, start: event.startsAt)
+            }
         }
     }
 
@@ -601,5 +626,74 @@ final class RecordRevealTarget: UIView {
         guard frame.width > 0, frame.height > 0, !frame.isInfinite, !frame.isNull,
               overlay.bounds.contains(frame) else { return nil }
         return frame
+    }
+}
+
+private struct CalendarEventRow: View {
+    let title: String
+    let start: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "calendar")
+                .foregroundStyle(Theme.muted)
+                .frame(width: 38, height: 38)
+                .background(Theme.card, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title.isEmpty ? S.untitled : title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                Text(S.phoneCalendar)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                if typeSize.isAccessibilitySize { time }
+            }
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 4)
+                time
+            }
+        }
+        .padding(.vertical, 12)
+        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var time: some View {
+        Text(Format.time(start))
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(Theme.muted)
+            .fixedSize()
+    }
+}
+
+private struct CalendarInvitation: View {
+    let blocked: Bool
+    let connect: () -> Void
+
+    var body: some View {
+        Button(action: connect) {
+            HStack(spacing: 12) {
+                Image(systemName: blocked ? "calendar" : "calendar.badge.plus")
+                    .frame(width: 38, height: 38)
+                    .background(Theme.card, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(blocked ? S.openSettings : S.showCalendarEvents)
+                        .font(.subheadline.weight(.semibold))
+                    Text(blocked ? S.calendarAccessOff : S.onPhoneOnly)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .foregroundStyle(Theme.accent)
+            .multilineTextAlignment(.leading)
+            .padding(.top, 16)
+            .padding(.bottom, 4)
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
     }
 }

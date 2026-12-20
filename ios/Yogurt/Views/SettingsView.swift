@@ -32,6 +32,15 @@ struct SettingsView: View {
                 computer(status, name: name)
                 teamServerRow
                 display
+                if model.phoneCalendar.access != .off {
+                    Section {
+                        Button { model.phoneCalendar.disable() } label: {
+                            rowLabel(S.disconnect, icon: "calendar.badge.minus", color: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings-disconnect-calendar")
+                    } header: { sectionTitle(S.phoneCalendar) }
+                    .listRowBackground(Theme.card)
+                }
                 spokenLanguage
                 permissions
                 Section {

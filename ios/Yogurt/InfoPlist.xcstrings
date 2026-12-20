@@ -1,6 +1,203 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy shows the meetings from your iPhone’s calendars in Upcoming. They stay on this iPhone."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض Meeting Buddy الاجتماعات من تقويمات iPhone في «القادمة». تبقى على هذا الـ iPhone."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy আপনার iPhone-এর ক্যালেন্ডারের মিটিংগুলো আসন্ন অংশে দেখায়। সেগুলো এই iPhone-এই থাকে।"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy ukazuje v části Nadcházející schůzky z kalendářů ve vašem iPhonu. Zůstávají v tomto iPhonu."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy viser møderne fra din iPhones kalendere under Kommende. De bliver på denne iPhone."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy zeigt die Termine aus den Kalendern deines iPhone unter „Demnächst“. Sie bleiben auf diesem iPhone."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Meeting Buddy δείχνει τις συσκέψεις από τα ημερολόγια του iPhone σας στις Επερχόμενες. Μένουν σε αυτό το iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy muestra las reuniones de los calendarios de tu iPhone en Próximas. Se quedan en este iPhone."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy näyttää iPhonesi kalenterien kokoukset Tulossa-kohdassa. Ne pysyvät tässä iPhonessa."
+          }
+        },
+        "fil" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ipinapakita ng Meeting Buddy ang mga meeting mula sa mga kalendaryo ng iPhone mo sa Paparating. Nananatili ang mga ito sa iPhone na ito."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy affiche les réunions des calendriers de votre iPhone dans À venir. Elles restent sur cet iPhone."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy מציג את הפגישות מלוחות השנה של ה‑iPhone שלך תחת ״בקרוב״. הן נשארות ב‑iPhone הזה."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy आपके iPhone के कैलेंडर की मीटिंग आगामी में दिखाता है। वे इसी iPhone पर रहती हैं।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Meeting Buddy a Közelgő részben mutatja az iPhone-od naptáraiban lévő megbeszéléseket. Ezek ezen az iPhone-on maradnak."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy menampilkan rapat dari kalender iPhone Anda di Mendatang. Rapat tersebut tetap di iPhone ini."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy mostra le riunioni dei calendari del tuo iPhone in In arrivo. Restano su questo iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddyは、iPhoneのカレンダーにあるミーティングを「今後」に表示します。データはこのiPhoneから出ません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy는 iPhone 캘린더의 회의를 예정에 보여 줘요. 이 정보는 이 iPhone에만 있어요."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy menunjukkan mesyuarat daripada kalendar iPhone anda dalam Akan datang. Ia kekal pada iPhone ini."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy viser møtene fra kalenderne på iPhonen din under Kommende. De blir på denne iPhonen."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy toont de meetings uit de agenda’s van je iPhone bij Binnenkort. Ze blijven op deze iPhone."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy pokazuje spotkania z kalendarzy Twojego iPhone’a w sekcji Nadchodzące. Zostają na tym iPhonie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Meeting Buddy mostra as reuniões dos calendários do seu iPhone em Próximas. Elas ficam neste iPhone."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy afișează întâlnirile din calendarele iPhone-ului în secțiunea Urmează. Rămân pe acest iPhone."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy показывает встречи из календарей вашего iPhone в разделе «Предстоящие». Они остаются на этом iPhone."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy visar mötena från din iPhones kalendrar under Kommande. De stannar på den här iPhonen."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy แสดงการประชุมจากปฏิทินใน iPhone ของคุณในส่วนที่กำลังจะมาถึง ข้อมูลจะอยู่ใน iPhone เครื่องนี้เท่านั้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy, iPhone’unuzun takvimlerindeki toplantıları Yaklaşanlar bölümünde gösterir. Bunlar bu iPhone’da kalır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy показує зустрічі з календарів вашого iPhone у розділі «Найближчі». Вони залишаються на цьому iPhone."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy hiện các cuộc họp từ lịch trên iPhone của bạn trong mục Sắp tới. Chúng chỉ nằm trên iPhone này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy 会在“即将到来”中显示你 iPhone 日历里的会议。这些信息只保留在这部 iPhone 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy 會在「即將到來」中顯示你 iPhone 行事曆裡的會議。這些資訊只會留在這支 iPhone 上。"
+          }
+        }
+      }
+    },
     "NSFaceIDUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

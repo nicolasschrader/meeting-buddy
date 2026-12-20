@@ -104,6 +104,8 @@ targets:
         NSMicrophoneUsageDescription: Meeting Buddy records your meetings so it can write the transcript and notes.
         NSSpeechRecognitionUsageDescription: Meeting Buddy turns your recordings into a transcript on this iPhone.
         NSFaceIDUsageDescription: Meeting Buddy can ask for Face ID before showing your meetings.
+        # read only, after the person turns it on in Meeting Buddy; events stay in memory on the phone
+        NSCalendarsFullAccessUsageDescription: Meeting Buddy shows the meetings from your iPhone’s calendars in Upcoming. They stay on this iPhone.
         UIBackgroundModes:
           - audio
 
