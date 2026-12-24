@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../src/app.js';
+import { LiveChatService } from '../src/chat/service.js';
 import { loadConfig } from '../src/config.js';
 import { SCHEMA_SQL } from '../src/db/migrate.js';
 import { MemRepo } from '../src/db/memRepo.js';
@@ -38,15 +39,19 @@ export interface TestUser {
   name: string;
 }
 
-export async function harness(kind: RepoKind, opts: { env?: Record<string, string>; heartbeatMs?: number } = {}) {
-  let current = new Date('2026-12-16T10:00:00.000Z');
+export async function harness(kind: RepoKind, opts: { env?: Record<string, string>; heartbeatMs?: number; /** Reuse a database: a restarted server. */ db?: SqlDb; startAt?: Date } = {}) {
+  let current = opts.startAt ?? new Date('2026-12-16T10:00:00.000Z');
   const now = () => new Date(current);
-  const repo: Repo = kind === 'memory' ? new MemRepo(now) : new PgRepo((await pglite()).db, now);
+  const db = kind === 'memory' ? null : (opts.db ?? (await pglite()).db);
+  const repo: Repo = db ? new PgRepo(db, now) : new MemRepo(now);
   const bus = new EventBus();
+  const config = loadConfig({ MB_MODE: 'self-hosted', ...opts.env });
+  const chat = db ? new LiveChatService({ db, bus, keys: config.liveChat.keys, publicUrl: config.publicUrl, now, leaseTtlMs: 30_000 }) : undefined;
   const deps: Deps = {
     repo,
     bus,
-    config: loadConfig({ MB_MODE: 'self-hosted', ...opts.env }),
+    config,
+    chat,
     version: '0.1.0-test',
     // Test sessions: "Authorization: Bearer session:<userId>".
     resolveSession: async (headers) => {
@@ -104,10 +109,10 @@ export async function harness(kind: RepoKind, opts: { env?: Record<string, strin
   }
 
   /** Opens /v1/events and returns a reader over parsed SSE frames. */
-  async function sse(as: TestUser | string, org?: string) {
+  async function sse(as: TestUser | string, org?: string, query = '') {
     const headers: Record<string, string> = { authorization: typeof as === 'string' ? `Bearer ${as}` : `Bearer session:${as.id}` };
     if (org) headers['x-mb-org'] = org;
-    const res = await app.request('/v1/events', { headers });
+    const res = await app.request(`/v1/events${query}`, { headers });
     if (res.status !== 200 || !res.body) throw new Error(`/v1/events returned ${res.status}`);
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -170,6 +175,8 @@ export async function harness(kind: RepoKind, opts: { env?: Record<string, strin
 
   return {
     app,
+    db: db!,
+    chat: chat!,
     repo,
     bus,
     deps,

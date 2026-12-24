@@ -3,7 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { authenticate, requireOrg, sessionOnly } from '../auth.js';
 import type { AppEnv, Deps, Principal } from '../deps.js';
-import type { EventType, ServerEvent } from '../events.js';
+import { isChatEvent, type EventType, type ServerEvent } from '../events.js';
 import { ApiError } from '../errors.js';
 import { readJson } from '../http.js';
 import { PushSchema, type SyncService } from '../services/sync.js';
@@ -34,6 +34,9 @@ export function syncRoutes(deps: Deps, sync: SyncService) {
   app.get('/v1/events', authenticate(deps), requireOrg(deps), (c) => {
     const principal = c.get('principal');
     const ctx = c.get('ctx');
+    // Live chat is opt-in per stream and never reaches a token.
+    const chat = c.req.query('chat') === '1' && !principal.tokenId;
+    const headers = c.req.raw.headers;
     return streamSSE(c, async (stream) => {
       const queue: ServerEvent[] = [];
       let closed = false;
@@ -47,10 +50,13 @@ export function syncRoutes(deps: Deps, sync: SyncService) {
         userId: ctx.userId,
         orgId: ctx.orgId,
         tokenId: principal.tokenId,
-        accepts: (type) => eventAllowed(principal, type),
+        accepts: (type) => (isChatEvent(type) || type === 'ready' ? chat : eventAllowed(principal, type)),
         send: (e) => {
           queue.push(e);
           nudge();
+        },
+        discard: (match) => {
+          for (let i = queue.length - 1; i >= 0; i--) if (match(queue[i]!)) queue.splice(i, 1);
         },
         close: () => {
           closed = true;
@@ -61,7 +67,19 @@ export function syncRoutes(deps: Deps, sync: SyncService) {
         closed = true;
         nudge();
       });
-      const heartbeat = setInterval(() => void stream.write(': heartbeat\n\n').catch(() => undefined), deps.heartbeatMs);
+      const heartbeat = setInterval(() => {
+        void stream.write(': heartbeat\n\n').catch(() => undefined);
+        // A chat stream must not outlive its session (signed out elsewhere, allowlist change) or the membership (removed on another process).
+        if (chat)
+          void Promise.all([deps.resolveSession(headers), deps.repo.getOrgRole(ctx.orgId, ctx.userId)]).then(
+            ([s, role]) => {
+              if (s?.userId === ctx.userId && role) return;
+              closed = true;
+              nudge();
+            },
+            () => undefined,
+          );
+      }, deps.heartbeatMs);
       try {
         await stream.writeSSE({ event: 'ready', data: JSON.stringify({ serverTime: deps.now().toISOString(), orgId: ctx.orgId }) });
         while (!closed) {

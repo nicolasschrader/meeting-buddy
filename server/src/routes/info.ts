@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { CHAT_LIMITS, CHAT_TIMING } from '../chat/service.js';
 import { authProviders } from '../config.js';
 import type { AppEnv, Deps } from '../deps.js';
 
@@ -15,7 +16,9 @@ export function infoRoutes(deps: Deps) {
         recordingLeases: true,
         audioStorage: Boolean(deps.config.s3),
         agentApi: true,
+        liveChat: Boolean(deps.chat?.enabled),
       },
+      liveChat: deps.chat?.enabled ? { apiVersion: 1, timing: CHAT_TIMING, limits: CHAT_LIMITS } : null,
       auth: { pkce: true, providers: authProviders(deps.config) },
     }),
   );

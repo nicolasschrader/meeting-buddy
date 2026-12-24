@@ -1,4 +1,19 @@
-export type EventType = 'task.updated' | 'task.proposed' | 'meeting.ready' | 'lease.updated';
+export type ChatEventType =
+  | 'chat.room.updated'
+  | 'chat.room.ended'
+  | 'chat.access.lost'
+  | 'chat.message.created'
+  | 'chat.message.updated'
+  | 'chat.message.deleted'
+  | 'chat.read'
+  | 'chat.saved.updated'
+  | 'chat.saved.deleted'
+  | 'chat.host.offered'
+  | 'chat.host.requested';
+/** Sent once on connect, and again when another server process changed something: everything has to be read again. */
+export type EventType = 'ready' | 'task.updated' | 'task.proposed' | 'meeting.ready' | 'lease.updated' | ChatEventType;
+
+export const isChatEvent = (type: EventType): type is ChatEventType => type.startsWith('chat.');
 
 export interface ServerEvent {
   type: EventType;
@@ -15,6 +30,8 @@ export interface Subscriber {
   /** Only events whose type is in this set are delivered (PAT scope filter). */
   accepts: (type: EventType) => boolean;
   send: (event: ServerEvent) => void;
+  /** Drops events that are queued but not written yet. */
+  discard?: (match: (event: ServerEvent) => boolean) => void;
   close: () => void;
 }
 
@@ -37,6 +54,13 @@ export class EventBus {
       }
     }
     return delivered;
+  }
+
+  /** A user lost access to a chat room: nothing of it that still waits in their streams is delivered. */
+  discardChat(userId: string, roomId: string) {
+    for (const s of this.subs) {
+      if (s.userId === userId) s.discard?.((e) => isChatEvent(e.type) && (e.data as { roomId?: string }).roomId === roomId);
+    }
   }
 
   /** Closes matching streams at once (token revoked, member removed). Returns how many closed. */

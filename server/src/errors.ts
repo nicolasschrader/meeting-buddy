@@ -1,8 +1,10 @@
 export class ApiError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 422 | 501,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 501 | 503,
     readonly code: string,
     message?: string,
+    /** Extra JSON fields of the answer, e.g. retryAfterMs. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(message ?? code);
   }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseChatKeys, type ChatKey } from './chat/crypto.js';
 
 const optional = z
   .string()
@@ -26,6 +27,8 @@ const EnvSchema = z.object({
   S3_ACCESS_KEY_ID: optional,
   S3_SECRET_ACCESS_KEY: optional,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  MB_LIVE_CHAT: z.enum(['true', 'false']).default('false'),
+  MB_CHAT_KEYS: optional,
   MB_RELEASES_DIR: z.string().min(1).default('/data/releases'),
 });
 
@@ -52,6 +55,8 @@ export interface Config {
   google: { clientId: string; clientSecret: string } | null;
   apple: { clientId: string; clientSecret: string; appBundleIdentifier?: string } | null;
   s3: S3Config | null;
+  /** Live meeting chat (beta). On only with the flag and valid keys; keys null = refuse to store anything. */
+  liveChat: { requested: boolean; keys: ChatKey[] | null };
   /** Directory holding latest.json and the app builds it points to. */
   releasesDir: string;
 }
@@ -85,6 +90,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
           forcePathStyle: e.S3_FORCE_PATH_STYLE === 'true',
         }
       : null,
+    liveChat: { requested: e.MB_LIVE_CHAT === 'true', keys: e.MB_LIVE_CHAT === 'true' ? parseChatKeys(e.MB_CHAT_KEYS) : null },
     releasesDir: e.MB_RELEASES_DIR,
   };
 }

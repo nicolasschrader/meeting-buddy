@@ -58,6 +58,8 @@ export function orgRoutes(deps: Deps, sync: SyncService) {
     const members = await repo.listOrgMembers(ctx);
     if (members.filter((m) => m.role === 'admin' && m.userId !== userId).length === 0) throw new ApiError(409, 'last_admin');
     if (!(await repo.removeOrgMember(ctx, userId))) throw new ApiError(404, 'not_found');
+    // The database already took their chat access away (schema.sql, mb_chat_member_removed). This only tells everyone now instead of at the next sweep.
+    await deps.chat?.orgMemberRemoved(ctx.orgId, userId).catch((e: { name?: string; code?: string }) => console.error('[chat] member removal not announced', e.name ?? '', e.code ?? ''));
     bus.disconnect({ userId, orgId: ctx.orgId });
     await repo.audit(ctx, 'org.member.remove', 'user', userId);
     return c.json({ ok: true });

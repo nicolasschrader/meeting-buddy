@@ -10,6 +10,7 @@ Features:
 - One recorder per calendar occurrence, enforced with recording leases.
 - Optional audio storage in S3 or R2.
 - An always-on agent API using scoped personal access tokens.
+- Live meeting chat for the team (beta, off by default).
 
 ## Self-hosting in one command
 
@@ -97,6 +98,50 @@ For push delivery instead of polling, keep `GET /v1/events` open with the same h
 
 Revoking a token (`DELETE /v1/tokens/:id`) takes effect on the next request and closes that token's open streams right away.
 
+## Live meeting chat (beta, off by default)
+
+One group chat per running recording, for signed-in members of the same team: text, files, replies, reactions, mentions, pins, internal notes and tasks. A chat exists only while its recording runs. To switch it on:
+
+```sh
+echo "MB_LIVE_CHAT=true" >> .env
+echo "MB_CHAT_KEYS=k1:$(openssl rand -base64 32)" >> .env
+docker compose up -d
+```
+
+If the key is missing or malformed, the feature stays off: `features.liveChat` is `false` and every chat route answers `501`. The server says so once in its log.
+
+**Who gets in.** People the host invited, or anyone in the team with the 6-digit code (also shown as a QR). Everyone sees only what was sent while they were in; that covers reactions and pins added later to an older message too. After 60 seconds without contact on any device, access ends. Someone the host removed is out on all devices, loses what they saw before, and needs the code again. Taking someone out of the team does the same for all its chats, also while chat is switched off, and adding them again brings nothing back. Wrong codes are limited to 5 per person and 50 per team in 15 minutes. The code alone does not prove that someone is in the room. Personal access tokens never reach the chat.
+
+**When it is deleted.**
+
+| What happens | Messages, reactions, files | Pins, notes, tasks and their files |
+|---|---|---|
+| Pause | kept | kept |
+| Stop | deleted at once | kept |
+| No sign of the recording from the host's device for 60 seconds | kept; another participant may confirm to take over | kept |
+| Nobody takes over, or the host was alone | read-only, deleted after another 5 minutes | kept |
+| Server restarts | kept; the downtime does not count towards the 60 seconds | kept |
+| Chat switched off or its key lost | deleted about 8 minutes after the last contact | kept, unreadable without the key |
+
+Pins, notes and tasks have no expiry. They stay until someone deletes them. Only people who were in the chat for all of it can open one: when its message was sent, when the item was made, and at every later change of its text, assignee or due date. Being away for any of these hides the whole item, for good. After the meeting nobody is in the chat any more, so a change then counts from the editor's own last moment in it: if you stayed longer than someone else, your edit hides the item from them, even a task assigned to them. Ticking a task off hides it from nobody. They are not part of sync, the agent API or the audit log.
+
+**Deleting a message does not delete what was made from it.** Its pins go, and its files unless a note or task kept them. Notes and tasks stay, with their own text, who wrote the message and when, and any files they kept. Whoever made the note or task can delete it; during the meeting the host can too, if they can see it.
+
+**Only one device records.** Only heartbeats in which the host's device names its current turn as host keep the recording alive; being in the chat is not enough. Whoever loses the host role never gets it back automatically: they have to confirm, with microphone access. The apps are specified to pause the recording themselves after 60 seconds without an answer from this server, so a server outage of over a minute also pauses recordings that have a chat. Audio recorded so far is kept, and recordings without a chat are not affected. A recording stopped without a connection cannot end its chat: unless the app gets through later, the chat stays open for others to take over and is deleted at most about 8 minutes after the last contact (60 seconds, 2 minutes of offers, 5 minutes read-only).
+
+**What is encrypted.** Text, titles, file names, file contents, the code and the calendar reference are stored with AES-256-GCM under one key per chat, which is itself encrypted with `MB_CHAT_KEYS`. User ids, times, sizes, reactions and who was in which chat are not encrypted. This is **not end-to-end encryption**: whoever runs the server and holds `MB_CHAT_KEYS` can read chats.
+
+**Backups keep what the chat deletes.** Deleting removes the rows. It cannot reach copies made earlier: database dumps, point-in-time recovery logs, volume snapshots, replicas, and disk pages Postgres has not yet overwritten. Those copies are encrypted, but the key in `.env` opens them. So:
+
+- Keep `MB_CHAT_KEYS` somewhere other than the database backups.
+- Leave the chat out of dumps: `pg_dump --exclude-table-data='chat_*' …`. Pins, notes and tasks are then not in the backup either.
+- For snapshots and recovery logs, which always contain everything, keep the retention as short as you want deleted chats to be recoverable.
+- After restoring a backup that contains a running chat, the server deletes that chat again within about 8 minutes of starting, unless its people reconnect.
+
+**Changing the key.** Put the new key first and keep the old one behind it: `MB_CHAT_KEYS=k2:<new>,k1:<old>`. New chats use the first key. Existing chats and saved items still need the old one, so removing it makes those saved items unreadable for good.
+
+Files go to Postgres, not S3: at most 10 MiB each and 200 MiB per chat. A reverse proxy in front has to allow bodies of 10 MiB.
+
 ## API
 
 | Route | Auth | Purpose |
@@ -108,13 +153,14 @@ Revoking a token (`DELETE /v1/tokens/:id`) takes effect on the next request and 
 | `/api/auth/*` | public | better-auth: sign-up/in, magic link, OAuth (PKCE), sessions (cookie or `Bearer`) |
 | `POST /v1/sync/push` | session | Batch of idempotent mutations: `meeting`, `notes`, `task`, `time_entry`, `folder` |
 | `GET /v1/sync/pull?cursor=&limit=` | session | `{ epoch, cursor, serverTime, changes, more }` with tombstones |
-| `GET /v1/events` | session or PAT | SSE stream scoped to what the caller may read |
+| `GET /v1/events` | session or PAT | SSE stream scoped to what the caller may read. `?chat=1` adds `chat.*` events (session only) |
 | `POST /v1/orgs`, `GET /v1/orgs` | session | Create and list orgs |
 | `GET/POST /v1/orgs/members`, `DELETE /v1/orgs/members/:userId` | session (org admin to change) | Org membership |
 | `GET /v1/folders` | session | Folders the caller can see, with `myRole` |
 | `GET/POST /v1/folders/:id/members`, `PATCH/DELETE /v1/folders/:id/members/:userId` | session (folder admin) | Invite, add, change role, remove |
 | `POST /v1/tasks/:id/assignment` | session or PAT `tasks:write` | Assignee accepts or declines a proposed task |
 | `POST /v1/leases/acquire` `heartbeat` `release`, `GET /v1/leases/active` | session | 30 s recording leases |
+| `/v1/chat/*` | session | Live meeting chat (beta): rooms, joining, host role, messages, files, saved items |
 | `POST /v1/audio/presign-upload`, `GET /v1/audio/:meetingId/presign-download` | session or PAT | Presigned S3/R2 URLs |
 | `POST/GET /v1/tokens`, `DELETE /v1/tokens/:id` | session | Personal access tokens |
 | `GET /v1/meetings?since=`, `GET /v1/meetings/:id`, `PUT /v1/meetings/:id/summary` | session or PAT `meetings:*` | Agent API |
@@ -151,7 +197,9 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 There are two layers, enforcing the same rules (`src/access.ts`):
 
 1. **The app layer** checks roles before every write.
-2. **Postgres row-level security.** Each request runs in a transaction that sets `app.current_user_id` and `app.current_org_id` and does `SET LOCAL ROLE mb_app`. `mb_app` is a NOLOGIN role with no superuser rights and no RLS bypass, so the policies on these tables always apply to it: `folders`, `meetings`, `meeting_notes`, `meeting_tasks`, `meeting_timeline`, `time_entries`, `recording_leases`, `personal_access_tokens`, `sync_log`, `push_receipts` and `audit_log`.
+2. **Postgres row-level security.** Each request runs in a transaction that sets `app.current_user_id` and `app.current_org_id` and does `SET LOCAL ROLE mb_app`. `mb_app` is a NOLOGIN role with no superuser rights and no RLS bypass, so the policies on these tables always apply to it: `folders`, `meetings`, `meeting_notes`, `meeting_tasks`, `meeting_timeline`, `time_entries`, `recording_leases`, `personal_access_tokens`, `sync_log`, `push_receipts`, `audit_log` and the chat tables.
+
+Live chat adds a rule on top: message, reaction, file and saved-item rows are readable only for the time someone was in the chat. `mb_app` can only read them; the chat service writes them after its own checks.
 
 The membership tables (`org_members`, `folder_members`, `meeting_participants`) have policies as well, so nobody can grant themselves a role:
 
@@ -165,7 +213,7 @@ Membership checks live in `SECURITY DEFINER` functions (`mb_folder_role`, `mb_me
 
 The pool user owns the schema. On a managed database (RDS, Neon, Supabase), that user needs `CREATEROLE` once so the migration can create `mb_app`.
 
-Event fan-out is in-process. To run more than one replica, put a shared bus (Postgres `LISTEN/NOTIFY` or Redis) behind `EventBus`.
+Event fan-out is in-process. To run more than one replica, put a shared bus (Postgres `LISTEN/NOTIFY` or Redis) behind `EventBus`. Live chat works with several processes on one database without that: when a process finds that another one changed a room, it sends a second `ready` on the open `?chat=1` streams of that room's people, and the apps read everything again. That takes up to about 5 seconds, so one process is still the better choice for live chat. Changes to saved items after a meeting are not covered; they show the next time the app loads them.
 
 ## Development
 
@@ -183,4 +231,4 @@ The storage layer is an interface (`src/db/repo.ts`) with two implementations:
 - `MemRepo`, a reference implementation;
 - `PgRepo`, the Postgres implementation.
 
-The HTTP suites (auth, RBAC, OCC, dedupe, leases, SSE, audio, agent API) run against both. `PgRepo` runs on PGlite, which is real Postgres compiled to WASM, using the production `schema.sql` with RLS active. `test/schema.test.ts` also checks the policies directly with SQL run as `mb_app`.
+The HTTP suites (auth, RBAC, OCC, dedupe, leases, SSE, audio, agent API) run against both. Live chat has no `MemRepo` version; its tests run on Postgres only. `PgRepo` runs on PGlite, which is real Postgres compiled to WASM, using the production `schema.sql` with RLS active. `test/schema.test.ts` also checks the policies directly with SQL run as `mb_app`.

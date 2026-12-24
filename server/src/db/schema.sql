@@ -305,6 +305,152 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS audit_log_org_idx ON audit_log (org_id, created_at);
 
 -- ---------------------------------------------------------------------------------------------
+-- Live meeting chat (beta). Temporary and separate on purpose: nothing here is in sync_log, in
+-- meetings/notes/tasks or in the agent API. *_enc columns are AES-256-GCM (src/chat/crypto.ts).
+-- seq is one counter per room; a membership is the window (from_seq, to_seq] its user may see.
+-- ---------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS chat_rooms (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  meeting_id TEXT NOT NULL,
+  occurrence_mac BYTEA,
+  key_id TEXT NOT NULL,
+  wrapped_key BYTEA NOT NULL,
+  meta_enc BYTEA NOT NULL,
+  code_mac BYTEA,
+  code_enc BYTEA,
+  state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'handover', 'frozen', 'ended')),
+  recording TEXT NOT NULL DEFAULT 'recording' CHECK (recording IN ('recording', 'paused')),
+  host_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  host_device_id TEXT,
+  host_epoch INTEGER NOT NULL DEFAULT 1,
+  -- Last sign of the recording itself. chat_devices.last_seen_at is only the person's presence.
+  host_seen_at TIMESTAMPTZ NOT NULL,
+  host_lost_at TIMESTAMPTZ,
+  offer_user_id TEXT,
+  offer_expires_at TIMESTAMPTZ,
+  declined_user_ids TEXT[] NOT NULL DEFAULT '{}',
+  deadline_at TIMESTAMPTZ,
+  last_seq BIGINT NOT NULL DEFAULT 0,
+  rev BIGINT NOT NULL DEFAULT 1,
+  started_at TIMESTAMPTZ NOT NULL,
+  ended_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS chat_rooms_open_meeting_idx ON chat_rooms (org_id, meeting_id) WHERE ended_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS chat_rooms_open_occurrence_idx ON chat_rooms (org_id, occurrence_mac) WHERE ended_at IS NULL AND occurrence_mac IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS chat_rooms_open_code_idx ON chat_rooms (org_id, code_mac) WHERE ended_at IS NULL AND code_mac IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS chat_room_users (
+  room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invited BOOLEAN NOT NULL DEFAULT false,
+  was_host BOOLEAN NOT NULL DEFAULT false,
+  removed BOOLEAN NOT NULL DEFAULT false,
+  last_read_seq BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (room_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS chat_room_users_user_idx ON chat_room_users (user_id);
+
+CREATE TABLE IF NOT EXISTS chat_memberships (
+  id BIGSERIAL PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  from_seq BIGINT NOT NULL,
+  to_seq BIGINT,
+  joined_at TIMESTAMPTZ NOT NULL,
+  revoked BOOLEAN NOT NULL DEFAULT false
+);
+CREATE UNIQUE INDEX IF NOT EXISTS chat_memberships_active_idx ON chat_memberships (room_id, user_id) WHERE to_seq IS NULL;
+CREATE INDEX IF NOT EXISTS chat_memberships_user_idx ON chat_memberships (user_id, room_id);
+
+CREATE TABLE IF NOT EXISTS chat_devices (
+  room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_id TEXT NOT NULL,
+  can_host BOOLEAN NOT NULL DEFAULT false,
+  online BOOLEAN NOT NULL DEFAULT true,
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (room_id, user_id, device_id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+  seq BIGINT NOT NULL,
+  author_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  text_enc BYTEA NOT NULL,
+  reply_to_id TEXT,
+  mentions TEXT[] NOT NULL DEFAULT '{}',
+  sent_at TIMESTAMPTZ NOT NULL,
+  UNIQUE (room_id, seq),
+  UNIQUE (room_id, author_user_id, client_id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_reactions (
+  message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji_tag TEXT NOT NULL,
+  emoji_enc BYTEA NOT NULL,
+  seq BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (message_id, user_id, emoji_tag)
+);
+
+-- Files live in the database, so deleting a room deletes them in the same transaction.
+CREATE TABLE IF NOT EXISTS chat_attachments (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+  uploader_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message_id TEXT REFERENCES chat_messages(id) ON DELETE SET NULL,
+  seq BIGINT,
+  position INTEGER NOT NULL DEFAULT 0,
+  meta_enc BYTEA NOT NULL,
+  data_enc BYTEA NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_attachments_room_idx ON chat_attachments (room_id);
+CREATE INDEX IF NOT EXISTS chat_attachments_message_idx ON chat_attachments (message_id);
+
+-- Pins, internal notes and tasks: the only chat content that outlives the recording.
+-- seqs: when its content came about: the source message, the item itself, every later change of text, assignee or
+-- due date. Only people who were there for all of them may see it.
+CREATE TABLE IF NOT EXISTS chat_saved_items (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('pin', 'note', 'task')),
+  seqs BIGINT[] NOT NULL CHECK (cardinality(seqs) > 0),
+  message_id TEXT,
+  creator_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body_enc BYTEA NOT NULL,
+  done BOOLEAN NOT NULL DEFAULT false,
+  assignee_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  due_at TIMESTAMPTZ,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_saved_items_room_idx ON chat_saved_items (room_id);
+CREATE INDEX IF NOT EXISTS chat_saved_items_message_idx ON chat_saved_items (message_id);
+
+CREATE TABLE IF NOT EXISTS chat_saved_attachments (
+  item_id TEXT NOT NULL REFERENCES chat_saved_items(id) ON DELETE CASCADE,
+  attachment_id TEXT NOT NULL REFERENCES chat_attachments(id) ON DELETE CASCADE,
+  PRIMARY KEY (item_id, attachment_id)
+);
+CREATE INDEX IF NOT EXISTS chat_saved_attachments_attachment_idx ON chat_saved_attachments (attachment_id);
+
+-- Wrong codes only, for rate limiting. Never the code that was typed.
+CREATE TABLE IF NOT EXISTS chat_join_attempts (
+  org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_join_attempts_idx ON chat_join_attempts (org_id, at);
+
+-- ---------------------------------------------------------------------------------------------
 -- Access helpers (SECURITY DEFINER, owner-owned, fixed search_path). Mirror src/access.ts.
 -- ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION mb_uid() RETURNS TEXT LANGUAGE sql STABLE AS
@@ -369,6 +515,44 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     AND NOT EXISTS (SELECT 1 FROM folder_members WHERE folder_id = p_folder)
 $$;
 
+-- Live chat: a member of an open room right now / was a member at every one of `p_seqs`.
+CREATE OR REPLACE FUNCTION mb_chat_member(p_room TEXT) RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM chat_rooms r JOIN chat_memberships m ON m.room_id = r.id
+    WHERE r.id = p_room AND r.ended_at IS NULL AND mb_org_role(r.org_id) IS NOT NULL
+      AND m.user_id = mb_uid() AND m.to_seq IS NULL AND NOT m.revoked)
+$$;
+CREATE OR REPLACE FUNCTION mb_chat_was_there(p_room TEXT, p_user TEXT, p_seqs BIGINT[]) RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT NOT EXISTS (SELECT 1 FROM unnest(p_seqs) AS s(seq) WHERE NOT EXISTS (SELECT 1 FROM chat_memberships m
+    WHERE m.room_id = p_room AND m.user_id = p_user AND NOT m.revoked AND s.seq > m.from_seq AND (m.to_seq IS NULL OR s.seq <= m.to_seq)))
+$$;
+CREATE OR REPLACE FUNCTION mb_chat_covers(p_room TEXT, p_seqs BIGINT[]) RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM chat_rooms r WHERE r.id = p_room AND mb_org_role(r.org_id) IS NOT NULL) AND mb_chat_was_there(p_room, mb_uid(), p_seqs)
+$$;
+CREATE OR REPLACE FUNCTION mb_chat_ended(p_room TEXT) RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM chat_rooms WHERE id = p_room AND ended_at IS NOT NULL)
+$$;
+
+-- Whoever leaves the team loses every chat window in the same transaction, whatever the server is doing and also with
+-- chat switched off. Being added again brings nothing back. Device rows stay: they tell the chat service whom to notify.
+CREATE OR REPLACE FUNCTION mb_chat_member_removed() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  -- The chat service's own lock: a join in flight is either finished and undone below, or refused after this commits.
+  PERFORM 1 FROM chat_rooms r WHERE r.org_id = OLD.org_id
+    AND (r.ended_at IS NULL OR EXISTS (SELECT 1 FROM chat_memberships m WHERE m.room_id = r.id AND m.user_id = OLD.user_id))
+    ORDER BY r.id FOR UPDATE;
+  UPDATE chat_memberships m SET revoked = true, to_seq = coalesce(m.to_seq, r.last_seq)
+    FROM chat_rooms r WHERE r.id = m.room_id AND r.org_id = OLD.org_id AND m.user_id = OLD.user_id;
+  UPDATE chat_room_users u SET removed = true, invited = false, was_host = false
+    FROM chat_rooms r WHERE r.id = u.room_id AND r.org_id = OLD.org_id AND u.user_id = OLD.user_id;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER mb_chat_member_removed AFTER DELETE ON org_members FOR EACH ROW EXECUTE FUNCTION mb_chat_member_removed();
+
 -- PAT lookup runs before any user context exists; it returns one row by id and nothing else.
 CREATE OR REPLACE FUNCTION mb_pat_lookup(p_id TEXT)
 RETURNS TABLE (id TEXT, org_id TEXT, user_id TEXT, name TEXT, secret_hash BYTEA, scopes TEXT[], expires_at TIMESTAMPTZ, last_used_at TIMESTAMPTZ, revoked_at TIMESTAMPTZ, created_at TIMESTAMPTZ)
@@ -390,6 +574,8 @@ GRANT SELECT, INSERT, UPDATE ON personal_access_tokens TO mb_app;
 GRANT SELECT, INSERT ON sync_log, audit_log TO mb_app;
 GRANT SELECT, INSERT ON push_receipts TO mb_app;
 GRANT USAGE ON SEQUENCE sync_log_seq_seq, audit_log_id_seq TO mb_app;
+-- Live chat content is read-only for mb_app; rooms, codes, presence and memberships are not granted at all.
+GRANT SELECT ON chat_messages, chat_reactions, chat_attachments, chat_saved_items, chat_saved_attachments TO mb_app;
 
 -- ---------------------------------------------------------------------------------------------
 -- Row-level security
@@ -408,6 +594,16 @@ ALTER TABLE personal_access_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sync_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE push_receipts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_room_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_memberships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_devices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_reactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_saved_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_saved_attachments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_join_attempts ENABLE ROW LEVEL SECURITY;
 
 -- Recreate policies on every run so edits here take effect.
 DO $$
@@ -538,3 +734,17 @@ CREATE POLICY mb_audit_insert ON audit_log FOR INSERT TO mb_app
   WITH CHECK (org_id = mb_org() AND actor_user_id = mb_uid());
 CREATE POLICY mb_audit_select ON audit_log FOR SELECT TO mb_app
   USING (org_id = mb_org() AND mb_org_role(org_id) = 'admin');
+
+-- live chat: messages and reactions from your own time in the room, while you are in it. Saved items stay readable after the end.
+CREATE POLICY mb_chat_messages_select ON chat_messages FOR SELECT TO mb_app
+  USING (mb_chat_member(room_id) AND mb_chat_covers(room_id, ARRAY[seq]));
+CREATE POLICY mb_chat_reactions_select ON chat_reactions FOR SELECT TO mb_app
+  USING (EXISTS (SELECT 1 FROM chat_messages m WHERE m.id = chat_reactions.message_id AND mb_chat_covers(m.room_id, ARRAY[chat_reactions.seq])));
+CREATE POLICY mb_chat_saved_select ON chat_saved_items FOR SELECT TO mb_app
+  USING (org_id = mb_org() AND mb_chat_covers(room_id, seqs) AND (mb_chat_member(room_id) OR mb_chat_ended(room_id)));
+CREATE POLICY mb_chat_saved_files_select ON chat_saved_attachments FOR SELECT TO mb_app
+  USING (EXISTS (SELECT 1 FROM chat_saved_items i WHERE i.id = chat_saved_attachments.item_id));
+CREATE POLICY mb_chat_attachments_select ON chat_attachments FOR SELECT TO mb_app
+  USING ((message_id IS NOT NULL AND mb_chat_member(room_id) AND mb_chat_covers(room_id, ARRAY[seq]))
+         OR (message_id IS NULL AND seq IS NULL AND uploader_user_id = mb_uid() AND mb_chat_member(room_id))
+         OR EXISTS (SELECT 1 FROM chat_saved_attachments sa WHERE sa.attachment_id = chat_attachments.id));

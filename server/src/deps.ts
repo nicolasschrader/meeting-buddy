@@ -1,3 +1,4 @@
+import type { LiveChatService } from './chat/service.js';
 import type { Config } from './config.js';
 import type { Repo } from './db/repo.js';
 import type { EventBus } from './events.js';
@@ -22,6 +23,8 @@ export interface Deps {
   mintSession: (userId: string) => Promise<string>;
   /** better-auth's request handler, mounted at /api/auth/*. Absent in tests. */
   authHandler?: (req: Request) => Promise<Response>;
+  /** Live meeting chat (Postgres only). Absent or not enabled: its routes answer 501. */
+  chat?: LiveChatService;
   now: () => Date;
   leaseTtlMs: number;
   heartbeatMs: number;
