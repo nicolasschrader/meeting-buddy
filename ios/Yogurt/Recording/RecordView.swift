@@ -18,6 +18,8 @@ struct RecordView: View {
     @State private var pickingLanguage = false
     @State private var signingIn = false
     @Environment(\.isSceneCaptured) private var captured
+    /// this recording has a team chat; stays true while it is being saved, when Stop has closed the chat already
+    @State private var hasChat = false
     @State private var confirmResume = false
     @State private var resumingChat = false
     @State private var confirmChatStop = false
@@ -31,7 +33,7 @@ struct RecordView: View {
             top
             if case .failed(let message) = recording.state.phase {
                 failed(message)
-            } else if captured {
+            } else if captured && hasChat {
                 Label(String(localized: "Hidden for privacy"), systemImage: "lock.fill")
                     .foregroundStyle(Theme.muted).frame(maxHeight: .infinity)
             } else {
@@ -106,6 +108,7 @@ struct RecordView: View {
             }
         }
         .onChange(of: phase) { _, now in if now == .active { recording.cameBack() } }
+        .onChange(of: model.liveChat.coversRecording, initial: true) { _, on in if on || recording.state.isLive { hasChat = on } }
         .onChange(of: recording.savedMeetingID) { _, id in
             guard let id else { return }
             dismiss()

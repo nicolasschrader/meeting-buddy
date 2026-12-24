@@ -186,6 +186,37 @@ private func acme(_ emails: String...) -> LiveChatOccasion {
         #expect(!server.calls.contains { $0.method == "POST" })
     }
 
+    /// What the recording screen hides from a screen recording or mirroring: only a recording that has a chat.
+    @Test func onlyARecordingWithAChatIsCovered() async throws {
+        let off = await phone("u3", enabled: false)
+        off.recorder.begin("off")
+        #expect(!off.chat.coversRecording)
+
+        let nico = await phone("u1")
+        nico.recorder.begin("rec-1")
+        await soon { !nico.chat.autoPending }
+        #expect(!nico.chat.coversRecording)
+        _ = try await nico.chat.showCode()
+        #expect(nico.chat.coversRecording)
+        // the server is out of reach for a minute: the chat closes, its recording waits
+        server.setOffline("u1", true)
+        for _ in 0..<14 { clock.advance(5); await settle(5) }
+        await soon { nico.chat.holdsRecording }
+        #expect(nico.chat.room == nil && nico.chat.coversRecording)
+        nico.recorder.end()
+        #expect(!nico.chat.coversRecording)
+    }
+
+    @Test func someoneElsesChatDoesNotCoverAnOwnRecording() async throws {
+        let (nico, max, _) = try await meeting()
+        max.recorder.begin("own")
+        await settle()
+        #expect(max.chat.room != nil && !max.chat.coversRecording)
+        #expect(nico.chat.coversRecording)
+        await nico.chat.setEnabled(false)
+        #expect(!nico.chat.coversRecording)
+    }
+
     @Test func invitedTeammatesOpenTheChatAndOnlyTheMinimumIsSent() async throws {
         let nico = await phone("u1")
         nico.recorder.around = [acme("max@team.example", "kunde@acme.example", "nico@team.example")]

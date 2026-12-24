@@ -21,6 +21,18 @@ private let creds = ServerCredentials(baseURL: URL(string: "https://mb.example.c
         #expect(try JSONDecoder().decode(ServerInfo.self, from: Data(old.utf8)).liveChat == nil)
     }
 
+    /// Signing in reads the same answer, with the beta off too: a chat this app can't read is no chat, and nothing else.
+    @Test(arguments: ["null", "true", #""soon""#, "[]", "{}", #"{"apiVersion":2,"rooms":{"max":5}}"#,
+                      #"{"apiVersion":"2","timing":{"heartbeatMs":15000,"disconnectGraceMs":60000},"limits":{"maxTextLength":1,"maxFileBytes":1,"maxFilesPerMessage":1,"maxTitleLength":1}}"#])
+    func aChatInfoOfAnotherShapeLeavesTheServerUsable(_ chat: String) throws {
+        let body = #"{"app":"Meeting Buddy Server","version":"9.0.0","mode":"self-hosted","features":{"teamFolders":true,"googleCalendar":true,"recordingLeases":true,"audioStorage":false,"agentApi":true,"liveChat":true},"auth":{"pkce":true,"providers":["email"]},"liveChat":\#(chat)}"#
+        let info = try JSONDecoder().decode(ServerInfo.self, from: Data(body.utf8))
+        #expect(info.liveChat == nil)
+        #expect(info.version == "9.0.0" && info.features.teamFolders && info.auth.providers == ["email"])
+        // the rest is still needed: without it this isn't the server
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(ServerInfo.self, from: Data(#"{"app":"Meeting Buddy Server","version":"9","mode":"hosted","liveChat":\#(chat)}"#.utf8)) }
+    }
+
     @Test func roomForAMemberAndForSomeoneInvited() throws {
         let member = #"""
         {"id":"0d0c","rev":12,"meetingId":"local-meeting-id",

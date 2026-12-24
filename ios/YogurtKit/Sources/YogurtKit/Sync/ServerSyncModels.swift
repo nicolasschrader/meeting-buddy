@@ -72,7 +72,18 @@ public struct ServerInfo: Codable, Sendable, Equatable {
     public let mode: String
     public let features: Features
     public let auth: Auth
+    /// nil also when this app can't read it: signing in needs only the rest
     public let liveChat: LiveChatInfo?
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        app = try c.decode(String.self, forKey: .app)
+        version = try c.decode(String.self, forKey: .version)
+        mode = try c.decode(String.self, forKey: .mode)
+        features = try c.decode(Features.self, forKey: .features)
+        auth = try c.decode(Auth.self, forKey: .auth)
+        liveChat = try? c.decodeIfPresent(LiveChatInfo.self, forKey: .liveChat)
+    }
 }
 
 /// Who talks to which server. `accessToken` is a better-auth session token: sync and lease routes are

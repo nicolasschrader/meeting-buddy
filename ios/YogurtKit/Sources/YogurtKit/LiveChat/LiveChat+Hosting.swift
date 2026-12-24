@@ -40,6 +40,10 @@ extension LiveChat {
     /// `acceptTakeover()`. True from the second the minute is over, even if the iPhone slept through it.
     public var holdsRecording: Bool { held || expired }
 
+    /// This iPhone's recording has a chat, or waits because of one. False for any other recording, also while a teammate's
+    /// chat is open here or this one's room is still being asked for.
+    public var coversRecording: Bool { recordingRoom != nil || holdsRecording }
+
     /// Stopped by the person: the chat closes for everyone and what wasn't saved is deleted on the server.
     public func recordingStopped() {
         let host = hosting ?? orphan ?? recovery?.host, lost = asked?.recording
