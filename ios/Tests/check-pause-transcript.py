@@ -28,10 +28,10 @@ if baseline:
     # the committed Pause only stopped the microphone: nothing told the transcriber
     transcriber += '\nextension TranscriberRelay { func pause() {} }\n'
 else:
-    # every Pause (yours, the Live Activity's, a call's) tells the transcriber right after the microphone stops
+    # every Pause (yours, the Live Activity's, a call's, the team chat's) tells the transcriber right after the microphone stops
     controller = (ios / 'Yogurt/Recording/Recordings.swift').read_text()
-    assert len(re.findall(r'recorder\.pause\([^)]*\)\n\s*relay\.pause\(\)', controller)) == 2
-    assert len(re.findall(r'recorder\.pause\(', controller)) == 2
+    assert len(re.findall(r'recorder\.pause\([^)]*\)\n\s*relay\.pause\(\)', controller)) == 3
+    assert len(re.findall(r'recorder\.pause\(', controller)) == 3
 
 fixture = (ios / 'Tests/PauseTranscriptChecks.swift').read_text()
 assert fixture.count('// PRODUCTION TRANSCRIPT') == 1

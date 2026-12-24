@@ -66,7 +66,7 @@ enum RecordingIntentError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .openApp: String(localized: "Open Meeting Buddy to start recording.")
+        case .openApp: String(localized: "Open Meeting Buddy")
         case .activitiesOff: String(localized: "Allow Live Activities for Meeting Buddy in Settings.")
         case .failed(let message): message
         }

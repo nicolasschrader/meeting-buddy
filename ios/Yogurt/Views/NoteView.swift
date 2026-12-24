@@ -94,6 +94,7 @@ private struct MeetingSummaryPicker: View {
 /// One meeting: Transcript, My notes and Summary, as on desktop. My notes can be edited here; it saves as you type and
 /// goes to the computer with the next sync.
 struct NoteView: View {
+    @State private var chatArchive = false
     enum Tab: String, CaseIterable { case transcript, mine, summary }
 
     let meetingId: String
@@ -140,6 +141,7 @@ struct NoteView: View {
         .background(Theme.bg)
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { toastView }
+        .sheet(isPresented: $chatArchive) { ChatArchive(model.liveChat, meetingID: meetingId) }
         .task(id: revision) {
             let note = await model.reader.note(meetingId)
             if loaded == nil, let claim { found = await model.reader.moment(meetingId, claim: claim) }
@@ -347,6 +349,10 @@ struct NoteView: View {
 
     private func menu(_ m: Meeting, folders: [Folder], inFolders: [Folder]) -> some View {
         Menu {
+            if model.liveChat.availability == .ready {
+                Button(String(localized: "Team chat"), systemImage: "lock") { chatArchive = true }
+                Divider()
+            }
             shareItems(m)
             Divider()
             Button { newTitle = m.title; renaming = true } label: { Label(S.rename, systemImage: "pencil") }

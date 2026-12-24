@@ -17,7 +17,9 @@ reveal = (ios/'Yogurt/Views/UnlockReveal.swift').read_text()
 motion = reveal[reveal.index('enum UnlockMotion {'):]
 state = reveal[reveal.index('@MainActor @Observable'):reveal.index('/// The real lock cover')]
 home = (ios/'Yogurt/Views/HomeView.swift').read_text()
-target = home[home.index('final class RecordRevealTarget: UIView'):]
+start = home.index('final class RecordRevealTarget: UIView')
+# Only this class: the views after it need the app's theme and strings.
+target = home[start:home.index('\n}\n', start)+3]
 view = source[source.index('struct LockView: View'):]
 assert 'if phase.showsControls {' in view and 'var phase: LockPhase = .waiting' in view
 assert 'LockStyle' not in source and 'previewLockStyle' not in source

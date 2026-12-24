@@ -373,6 +373,9 @@ extension Store {
     /// A meeting the team server owns and shares: a task added to it here reaches the team.
     public func isSharedServerMeeting(_ meetingId: String) -> Bool { (try? pushable(meetingId)) ?? false }
 
+    /// The team server has this meeting as shared, whether it came from there or from the computer.
+    public func isSharedWithTeam(_ meetingId: String) -> Bool { serverState("meeting", meetingId)?.visibility == "shared" }
+
     /// Entities edited here and not yet sent.
     public var serverDirtyKeys: Set<String> {
         Set(((try? db.query("SELECT entity, id FROM server_dirty")) ?? []).map { "\($0[0].string ?? ""):\($0[1].string ?? "")" })

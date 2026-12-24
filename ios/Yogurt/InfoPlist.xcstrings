@@ -198,6 +198,203 @@
         }
       }
     },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy uses the camera to scan a meeting’s QR code when you join its team chat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم Meeting Buddy الكاميرا لمسح رمز QR الخاص بالاجتماع عند انضمامك إلى دردشة الفريق."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনি টিম চ্যাটে যোগ দেওয়ার সময় মিটিংয়ের QR কোড স্ক্যান করতে Meeting Buddy ক্যামেরা ব্যবহার করে।"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy používá fotoaparát k naskenování QR kódu schůzky, když se připojujete k jejímu týmovému chatu."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy bruger kameraet til at scanne et mødes QR-kode, når du deltager i dets teamchat."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy nutzt die Kamera, um den QR-Code eines Meetings zu scannen, wenn du dem Team-Chat beitrittst."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Meeting Buddy χρησιμοποιεί την κάμερα για να σαρώσει τον κωδικό QR μιας σύσκεψης όταν συμμετέχετε στη συνομιλία της ομάδας."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy usa la cámara para escanear el código QR de una reunión cuando te unes a su chat de equipo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy käyttää kameraa kokouksen QR-koodin skannaamiseen, kun liityt sen tiimikeskusteluun."
+          }
+        },
+        "fil" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ginagamit ng Meeting Buddy ang camera para i-scan ang QR code ng meeting kapag sumasali ka sa team chat nito."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy utilise l’appareil photo pour scanner le code QR d’une réunion lorsque vous rejoignez sa discussion d’équipe."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy משתמש במצלמה כדי לסרוק את קוד ה-QR של פגישה כשמצטרפים לצ׳אט הצוות שלה."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब आप टीम चैट में शामिल होते हैं, तो मीटिंग का QR कोड स्कैन करने के लिए Meeting Buddy कैमरे का उपयोग करता है।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Meeting Buddy a kamerával olvassa be a megbeszélés QR-kódját, amikor csatlakozik a csapatcsevegéshez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy menggunakan kamera untuk memindai kode QR rapat saat Anda bergabung ke obrolan timnya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy usa la fotocamera per scansionare il codice QR di una riunione quando entri nella chat del team."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddyは、チームチャットに参加するときにミーティングのQRコードを読み取るためにカメラを使用します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy는 팀 채팅에 참여할 때 회의의 QR 코드를 스캔하기 위해 카메라를 사용합니다."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy menggunakan kamera untuk mengimbas kod QR mesyuarat apabila anda menyertai sembang pasukannya."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy bruker kameraet til å skanne QR-koden til et møte når du blir med i teamchatten."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy gebruikt de camera om de QR-code van een vergadering te scannen wanneer je deelneemt aan de teamchat."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy używa aparatu do skanowania kodu QR spotkania, gdy dołączasz do jego czatu zespołu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Meeting Buddy usa a câmera para escanear o código QR de uma reunião quando você entra no chat da equipe."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy folosește camera pentru a scana codul QR al unei întâlniri când te alături chatului echipei."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy использует камеру, чтобы сканировать QR-код встречи, когда вы присоединяетесь к её командному чату."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy använder kameran för att skanna ett mötes QR-kod när du går med i dess teamchatt."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy ใช้กล้องเพื่อสแกนคิวอาร์โค้ดของการประชุมเมื่อคุณเข้าร่วมแชททีม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy, ekip sohbetine katıldığınızda toplantının QR kodunu taramak için kamerayı kullanır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy використовує камеру, щоб сканувати QR-код зустрічі, коли ви приєднуєтеся до її командного чату."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting Buddy dùng camera để quét mã QR của cuộc họp khi bạn tham gia trò chuyện nhóm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当你加入团队聊天时，Meeting Buddy 会使用相机扫描会议的二维码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當你加入團隊聊天時，Meeting Buddy 會使用相機掃描會議的 QR 碼。"
+          }
+        }
+      }
+    },
     "NSFaceIDUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

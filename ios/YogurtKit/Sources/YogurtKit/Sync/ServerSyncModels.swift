@@ -56,6 +56,8 @@ public struct ServerInfo: Codable, Sendable, Equatable {
         public let recordingLeases: Bool
         public let audioStorage: Bool
         public let agentApi: Bool
+        /// missing on servers from before the team chat
+        public let liveChat: Bool?
     }
     public struct Auth: Codable, Sendable, Equatable {
         public let pkce: Bool
@@ -70,6 +72,7 @@ public struct ServerInfo: Codable, Sendable, Equatable {
     public let mode: String
     public let features: Features
     public let auth: Auth
+    public let liveChat: LiveChatInfo?
 }
 
 /// Who talks to which server. `accessToken` is a better-auth session token: sync and lease routes are

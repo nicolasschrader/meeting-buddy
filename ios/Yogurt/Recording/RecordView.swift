@@ -16,6 +16,12 @@ struct RecordView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var recording = RecordingController()
     @State private var pickingLanguage = false
+    @State private var signingIn = false
+    @Environment(\.isSceneCaptured) private var captured
+    @State private var confirmResume = false
+    @State private var resumingChat = false
+    @State private var confirmChatStop = false
+    @State private var chatError: String?
     @State private var tab: Tab = .transcript
     @Environment(\.scenePhase) private var phase
     @FocusState private var typing: Bool
@@ -25,6 +31,9 @@ struct RecordView: View {
             top
             if case .failed(let message) = recording.state.phase {
                 failed(message)
+            } else if captured {
+                Label(String(localized: "Hidden for privacy"), systemImage: "lock.fill")
+                    .foregroundStyle(Theme.muted).frame(maxHeight: .infinity)
             } else {
                 tabs
                 Group {
@@ -38,7 +47,20 @@ struct RecordView: View {
         }
         .padding(.horizontal, 20)
         .background(Theme.bg)
-        .safeAreaInset(edge: .bottom) { controls }
+        .safeAreaInset(edge: .bottom) {
+            VStack {
+                ChatHoldView(model.liveChat) { signingIn = true }
+                controls
+            }
+        }
+        .sheet(isPresented: $signingIn) {
+            NavigationStack {
+                TeamServerView().toolbar { Button(S.close) { signingIn = false } }
+            }
+        }
+        .alert(chatError ?? "", isPresented: Binding(get: { chatError != nil }, set: { if !$0 { chatError = nil } })) {
+            Button(S.close) { chatError = nil }
+        }
         .sheet(isPresented: $pickingLanguage) {
             SpokenLanguageList(selection: Binding(get: { recording.spokenSelection }, set: { recording.changeLanguage(to: $0) }),
                                hint: S.forThisRecording)
@@ -120,6 +142,7 @@ struct RecordView: View {
                 .accessibilityIdentifier("record-language")
                 Spacer(minLength: 8)
                 if recording.state.isLive {
+                    RecordingChatButton(model.liveChat).tint(Theme.accent)
                     Menu {
                         Button(S.moveToTrash, systemImage: "trash", role: .destructive) { Task { await stop(moveToTrash: true) } }
                         .tint(Color(uiColor: .systemRed))
@@ -229,10 +252,13 @@ struct RecordView: View {
         HStack(spacing: 14) {
             switch recording.state.phase {
             case .recording, .paused:
+                let resume = recording.state.isPaused || model.liveChat.holdsRecording
                 Button {
-                    if recording.state.isPaused { recording.resume() } else { recording.pause() }
+                    if model.liveChat.holdsRecording {
+                        confirmResume = true
+                    } else if recording.state.isPaused { recording.resume() } else { recording.pause() }
                 } label: {
-                    Label(recording.state.isPaused ? S.resume : S.pause, systemImage: recording.state.isPaused ? "play.fill" : "pause.fill")
+                    Label(resume ? S.resume : S.pause, systemImage: resume ? "play.fill" : "pause.fill")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 16)
@@ -240,13 +266,34 @@ struct RecordView: View {
                         .background(Theme.card, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(recording.state.isPaused ? S.resume : S.pause)
+                .opacity(resumingChat ? 0 : 1)
+                .overlay { if resumingChat { ProgressView() } }
+                .disabled(resumingChat || model.liveChat.recordingHold == .signedOut)
+                .accessibilityLabel(resume ? S.resume : S.pause)
                 .accessibilityIdentifier("record-pause")
-                Button { Task { await stop() } } label: {
+                .confirmationDialog(String(localized: "Microphone") + " · " + S.resume + "?",
+                                    isPresented: $confirmResume, titleVisibility: .visible) {
+                    Button(S.resume) {
+                        guard model.liveChat.holdsRecording, !resumingChat else { return }
+                        resumingChat = true
+                        Task {
+                            defer { resumingChat = false }
+                            do { try await model.liveChat.acceptTakeover() }
+                            catch { chatError = (error as? LiveChatError ?? .unavailable).displayText }
+                        }
+                    }
+                }
+                Button {
+                    if model.liveChat.holdsRecording { confirmChatStop = true }
+                    else { Task { await stop() } }
+                } label: {
                     Label(S.stop, systemImage: "stop.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("record-stop")
+                .confirmationDialog(String(localized: "End chat for everyone?"), isPresented: $confirmChatStop, titleVisibility: .visible) {
+                    Button(S.stop, role: .destructive) { Task { await stop() } }
+                } message: { Text(S.recordingKeptAsMeeting) }
             case .stopping, .finished:
                 ProgressView().frame(height: 54).frame(maxWidth: .infinity)
             case .idle, .starting:

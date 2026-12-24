@@ -16,6 +16,7 @@ import Foundation
     var starts = 0
     var stops = 0
     var refreshes = 0
+    var heldByChat = false
     static var active: RecordingController? {
         guard let r = AppModel.current?.recording, r.state.isLive else { return nil }
         return r

@@ -46,6 +46,23 @@ private func no(_ b: Bool, _ loc: SourceLocation = #_sourceLocation) { #expect(!
         #expect(r.phase == .paused(.byYou))
     }
 
+    @Test func aChatPauseDuringACallOutlastsIt() {
+        var r = RecordingState()
+        _ = r.begin(); _ = r.started(at: at(0))
+        _ = r.pause(.interrupted, at: at(5))
+        r.hold(at: at(6))
+        #expect(r.phase == .paused(.byYou))
+        no(r.interruptionEnded(at: at(9)))
+        #expect(r.elapsed(at: at(20)) == 5)
+        ok(r.resume(at: at(20)))
+        r.hold(at: at(22))
+        #expect(r.phase == .paused(.byYou))
+        #expect(r.elapsed(at: at(30)) == 7)
+        _ = r.stop(at: at(30))
+        r.hold(at: at(31))
+        #expect(r.phase == .stopping)
+    }
+
     @Test func eventsOutOfOrderAreRefused() {
         var r = RecordingState()
         no(r.started(at: at(0)))

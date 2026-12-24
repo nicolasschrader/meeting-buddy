@@ -52,6 +52,10 @@ final class RecordingController {
     @ObservationIgnored private weak var model: AppModel?
     /// "ideation" for a thought captured from Notes, kept with it so it stays a note on every device
     @ObservationIgnored var noteKind: String?
+    /// the name given in the team chat
+    private(set) var customTitle: String?
+    /// when nobody recorded, for a recording taken over from another device in the team chat
+    @ObservationIgnored var gapBefore: DateInterval?
     #if DEBUG
     @ObservationIgnored private var previewLevel: Double?
     #endif
@@ -76,7 +80,18 @@ final class RecordingController {
     private static let lowSpace: Int64 = 200_000_000
     private static let pausedNotification = "recording-paused"
 
-    var title: String { S.meetingAt(Format.time(startedAt)) }
+    var title: String { customTitle ?? S.meetingAt(Format.time(startedAt)) }
+
+    func rename(_ title: String) {
+        customTitle = title
+        saveProgress()
+    }
+
+    /// The team chat of this recording; nil for the sample meetings, which never have one.
+    private var chat: LiveChat? {
+        guard let model, folder == RecordingsFolder.url(in: model.library.folder) else { return nil }
+        return model.liveChat
+    }
 
     /// The meter's level now, read each frame.
     var level: Double {
@@ -113,7 +128,10 @@ final class RecordingController {
         startedAt = Date()
         Self.liveId = id
         _ = state.started(at: startedAt)
+        // times only: the same in every language
+        if let gapBefore { transcript.begin(with: "… \(Format.time(gapBefore.start)) – \(Format.time(gapBefore.end)) …") }
         saveProgress()
+        chat?.recordingStarted(LiveChatRecording(id: id, title: title, startedAt: startedAt, isPrivate: noteKind != nil))
         // what's been heard is saved every few seconds, My notes a moment after typing
         ticker = Task { [weak self] in
             while !Task.isCancelled {
@@ -173,10 +191,31 @@ final class RecordingController {
         recorder.pause(keepingMicrophone: true)
         relay.pause()
         saveProgress()
+        chat?.recordingPaused(true)
         Task { await refreshActivity() }
     }
 
+    /// The team chat took the host role away: the microphone goes off, what was recorded stays.
+    func pauseForChat() {
+        resuming?.cancel()
+        state.hold(at: Date())
+        recorder.pause()
+        relay.pause()
+        saveProgress()
+        chat?.recordingPaused(true)
+        Task { await refreshActivity() }
+    }
+
+    /// Paused until the person confirms it in the app and the server agrees that this iPhone still records the meeting.
+    var heldByChat: Bool { chat?.holdsRecording == true }
+
     func resume() {
+        guard !heldByChat else { return }
+        goOn()
+    }
+
+    /// Also how the team chat goes on, after `acceptTakeover()` from the recording screen.
+    func goOn() {
         guard state.resume(at: Date()) else { return }
         do {
             try recorder.resume()
@@ -185,13 +224,14 @@ final class RecordingController {
             log.error("resume failed: \(String(describing: error), privacy: .public)")
             _ = state.pause(.interrupted, at: Date())
         }
+        chat?.recordingPaused(state.isPaused)
         Task { await refreshActivity() }
     }
 
     /// Yogurt is on screen again (opened from the notification, or unlocked): a recording a call paused picks up.
     func cameBack() {
-        guard state.phase == .paused(.interrupted) else { return }
-        resume()
+        guard state.phase == .paused(.interrupted), !heldByChat else { return }
+        goOn()
     }
 
     private func interrupted(_ began: Bool) {
@@ -200,16 +240,18 @@ final class RecordingController {
             recorder.pause()
             relay.pause()
             saveProgress()
+            chat?.recordingPaused(true)
             Task { await refreshActivity() }
             if UIApplication.shared.applicationState != .active { postPausedNotification() }
-        } else if state.interruptionEnded(at: Date()) {
+        } else if !heldByChat, state.interruptionEnded(at: Date()) {
             // the microphone can take a moment to be free again after a call
             resuming?.cancel()
             resuming = Task { [weak self] in
                 for delay in [0.0, 0.5, 1.5, 3] {
                     if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
                     guard let self, !Task.isCancelled, self.state.phase == .recording else { return }
-                    do { try self.recorder.resume(); self.clearPausedNotification(); await self.refreshActivity(); return } catch {
+                    if self.heldByChat { self.pauseForChat(); return }
+                    do { try self.recorder.resume(); self.clearPausedNotification(); self.chat?.recordingPaused(false); await self.refreshActivity(); return } catch {
                         log.error("resume after a call failed: \(String(describing: error), privacy: .public)")
                     }
                 }
@@ -226,6 +268,7 @@ final class RecordingController {
     func stop(model: AppModel, moveToTrash: Bool = false) async -> String? {
         let now = Date()
         guard state.stop(at: now) else { return nil }
+        if let chat { closeChat(chat) }
         if moveToTrash {
             trashedAt = now
             saveProgress()
@@ -239,7 +282,18 @@ final class RecordingController {
     /// kept as a meeting, and the screen says why it stopped.
     private func stopAfterFailure(_ message: String) async {
         guard state.stop(at: Date()), let model else { return }
+        chat?.recordingFailed()
         if await finish(model: model) != nil { state.fail(message + " " + S.recordingKeptAsMeeting) }
+    }
+
+    /// Stop ends the team chat for everyone. From the Lock Screen, iOS has to leave the app time to say so.
+    private func closeChat(_ chat: LiveChat) {
+        chat.recordingStopped()
+        let task = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await chat.stopsSent()
+            UIApplication.shared.endBackgroundTask(task)
+        }
     }
 
     private func finish(model: AppModel) async -> String? {
@@ -372,6 +426,7 @@ final class RecordingController {
         p.lines = transcript.settled
         p.language = language.identifier(.bcp47)
         p.noteKind = noteKind
+        p.title = customTitle
         return p
     }
 
@@ -527,6 +582,53 @@ final class PhoneDrafts {
         if model.engine.status != .notPaired && rec.uploadedAt == nil && !model.store.audioDeleted(meeting.id) { return "\(source) · \(S.waitingForComputer)" }
         return source
     }
+}
+
+/// The recorder as the team chat sees it.
+@MainActor final class ChatRecorder: LiveChatRecorder {
+    weak var model: AppModel?
+
+    var canRecord: Bool {
+        guard let model, model.store === model.library.store else { return false }
+        return RecordingController.active == nil && AVAudioApplication.shared.recordPermission != .denied
+    }
+
+    func requestMicrophone() async -> Bool { await AVAudioApplication.requestRecordPermission() }
+
+    /// Meetings the computer or the team prepared, and the iPhone's calendar if it is turned on in Meeting Buddy.
+    func occasions() async -> [LiveChatOccasion] {
+        guard let model else { return [] }
+        let store = model.library.store, now = Date.now
+        let recorded = Set(store.localRecordings().map(\.id))
+        let prepared = store.meetings().filter { m in
+            !m.isNote && !m.attendees.isEmpty && abs(m.startedAt.timeIntervalSince(now)) < 12 * 3600 && !recorded.contains(m.id) && !store.hasSegments(m.id)
+        }
+        return prepared.map { LiveChatOccasion(title: $0.title, startsAt: $0.startedAt, endsAt: $0.endedAt, inviteeEmails: $0.attendees.compactMap(\.email),
+                                                   isShared: store.isSharedWithTeam($0.id)) }
+            + (await model.phoneCalendar.occasions())
+    }
+
+    func startRecording(gap: DateInterval?) async -> String? {
+        guard canRecord, let model else { return nil }
+        let recording = RecordingController.acquire(model: model)
+        recording.gapBefore = gap
+        await recording.start(model: model)
+        return recording.state.isLive ? recording.id : nil
+    }
+
+    private func active(_ id: String) -> RecordingController? {
+        RecordingController.active.flatMap { $0.id == id ? $0 : nil }
+    }
+
+    func pauseRecording(_ id: String) { active(id)?.pauseForChat() }
+    func resumeRecording(_ id: String) { active(id)?.goOn() }
+
+    func stopRecording(_ id: String) async {
+        guard let model else { return }
+        _ = await active(id)?.stop(model: model)
+    }
+
+    func renameRecording(_ title: String) { RecordingController.active?.rename(title) }
 }
 
 /// Waits for work, but not longer than this.

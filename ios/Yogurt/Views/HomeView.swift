@@ -64,7 +64,10 @@ struct HomeView: View {
                        preview: RecordingController.active == nil && UserDefaults.standard.bool(forKey: "previewRecording"), trashed: didTrash,
                        noteKind: recordKind)
         }
-        .onAppear(perform: applyLaunch)
+        .onAppear {
+            model.liveChat.noticeText = { ChatBetaSection.notifications($0) }
+            applyLaunch()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             scheduleDate = .now
         }
@@ -126,6 +129,10 @@ struct HomeView: View {
                 }
                 .padding(.top, 8)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                if shown == .all || shown == .overview {
+                    ChatHome(model.liveChat) { if RecordingController.active != nil { showRecord = true } }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                }
                 if shown == .tasks {
                     taskList(tasks)
                 } else if shown == .overview {
@@ -218,6 +225,9 @@ struct HomeView: View {
 
     private func upcomingRows(_ items: [UpcomingItem], filed: [String: [Folder]], recordings: [String: LocalRecording]) -> some View {
         ForEach(items) { item in
+            if let live = model.liveChat.liveMeeting(for: item) {
+                ChatHome(model.liveChat, meeting: live) { if RecordingController.active != nil { showRecord = true } }
+            }
             switch item {
             case .prepared(let meeting):
                 meetingRow(meeting, filed: filed, recordings: recordings)

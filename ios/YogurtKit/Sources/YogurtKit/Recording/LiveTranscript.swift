@@ -15,8 +15,17 @@ public struct LiveTranscript: Sendable, Equatable {
     private var volatileEnd = 0
     private var recognizerOffsetMs = 0
     private var finalizedBubbles: [RoomBubble] = []
+    /// lines nothing said later may be joined to
+    private var closedLines = 0
 
     public init() {}
+
+    /// A line that wasn't said, at the start: this recording took over from another device, and nobody recorded in between.
+    public mutating func begin(with note: String) {
+        lines.append(.init(startMs: 0, endMs: 0, text: note))
+        closedLines = lines.count
+        finalizedBubbles = RoomBubble.group(lines)
+    }
 
     /// A new language starts its own clock at zero. Keep the last words and continue on the recording's timeline.
     public mutating func restart(at offsetMs: Int) {
@@ -39,7 +48,7 @@ public struct LiveTranscript: Sendable, Equatable {
         // a recogniser started again can report a start before the last end
         let start = max(startMs, lines.last?.endMs ?? 0)
         let end = max(endMs, start)
-        if var last = lines.last, last.startMs >= recognizerOffsetMs, joins(last, t, start) {
+        if var last = lines.last, lines.count > closedLines, last.startMs >= recognizerOffsetMs, joins(last, t, start) {
             last.text += " " + t
             last.endMs = end
             lines[lines.count - 1] = last

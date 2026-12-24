@@ -81,6 +81,8 @@
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Meeting Buddy shows the meetings from your iPhone’s calendars in Upcoming. They stay on this iPhone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Meeting Buddy uses the camera to scan a meeting’s QR code when you join its team chat.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Meeting Buddy can ask for Face ID before showing your meetings.</string>
 	<key>NSLocalNetworkUsageDescription</key>

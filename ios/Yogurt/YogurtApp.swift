@@ -117,6 +117,9 @@ final class AppModel {
     /// the optional team server, beside the computer sync; nil while signed out or no team is picked. Observed, so
     /// Tasks shows and hides with it.
     private(set) var serverSync: ServerSync?
+    /// the live team chat (beta, off by default), only ever about the real meetings
+    let liveChat: LiveChat
+    private let chatRecorder: ChatRecorder
     static let serverOutboxURL = URL.applicationSupportDirectory.appending(path: "server-outbox.json")
     #if DEBUG
     /// "Try with sample meetings" and the screenshot launch arguments, in a file of their own
@@ -149,12 +152,18 @@ final class AppModel {
 
     init(library: Library, sync: SyncEngine, preview: PreviewSyncEngine, samples: Library) {
         self.library = library; self.sync = sync; self.preview = preview; self.samples = samples
+        chatRecorder = ChatRecorder()
+        liveChat = LiveChat(recorder: chatRecorder, notifier: LiveChatLocalNotifier())
+        chatRecorder.model = self
         Self.current = self
         Task { await RecordingActivity.recover() }
     }
     #else
     init(library: Library, sync: SyncEngine) {
         self.library = library; self.sync = sync
+        chatRecorder = ChatRecorder()
+        liveChat = LiveChat(recorder: chatRecorder, notifier: LiveChatLocalNotifier())
+        chatRecorder.model = self
         Self.current = self
         Task { await RecordingActivity.recover() }
     }
@@ -255,7 +264,9 @@ final class AppModel {
     /// Reads the team server sign-in again (after sign-in, a team picked, or Disconnect). Always the real meetings,
     /// never the sample file.
     func reloadServerAccount() {
-        guard let credentials = ServerAccountKeychain().load()?.credentials else { serverSync = nil; return }
+        let account = ServerAccountKeychain().load()
+        Task { await liveChat.setAccount(account) }
+        guard let credentials = account?.credentials else { serverSync = nil; return }
         if serverSync?.credentials == credentials { return }
         guard let outbox = try? ServerSyncOutbox(fileURL: Self.serverOutboxURL) else { serverSync = nil; return }
         serverSync = ServerSync(store: library.store, credentials: credentials, outbox: outbox, transport: URLSessionServerTransport.cookieless())
@@ -278,6 +289,9 @@ final class AppModel {
 
     /// Signed out, or another team: what came from the old one, and what was waiting for it, goes.
     func forgetServer() async {
+        // closes the chat here at once; telling the server may take a moment
+        let account = ServerAccountKeychain().load()
+        Task { await liveChat.setAccount(account) }
         if let outbox = serverSync?.outbox { try? await outbox.clear() }
         try? FileManager.default.removeItem(at: Self.serverOutboxURL)
         serverSync = nil
@@ -322,8 +336,8 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, now in
             lock.phaseChanged(now)
             // sync runs only while Yogurt is on screen; a brief inactive (Control Centre) keeps the connection
-            if now == .active { model.resumeWatchTransfers(); model.sync.setForeground(true); model.syncServerQuietly() }
-            if now == .background { model.sync.setForeground(false); ShareFiles.clearOld() }
+            if now == .active { model.resumeWatchTransfers(); model.sync.setForeground(true); model.syncServerQuietly(); model.liveChat.setForeground(true) }
+            if now == .background { model.sync.setForeground(false); ShareFiles.clearOld(); model.liveChat.setForeground(false) }
         }
     }
 }

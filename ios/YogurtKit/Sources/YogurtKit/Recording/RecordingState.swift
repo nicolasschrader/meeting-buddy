@@ -58,6 +58,11 @@ public struct RecordingState: Sendable, Equatable {
         return true
     }
 
+    /// The team chat's pause waits for the person, also when a call had paused it before.
+    public mutating func hold(at now: Date) {
+        if isPaused { phase = .paused(.byYou) } else { _ = pause(.byYou, at: now) }
+    }
+
     public mutating func resume(at now: Date) -> Bool {
         guard isPaused else { return false }
         phase = .recording
@@ -137,6 +142,8 @@ public struct RecordingInProgress: Sendable, Codable, Equatable {
     public var finishedDurationMs: Int?
     /// "ideation" when started from Capture idea in Notes; nil for a meeting (and from an older build)
     public var noteKind: String?
+    /// The name the person gave it while recording (team chat); nil: named after its time, then by the notes
+    public var title: String?
 
     public init(id: String, startedAt: Date, audioFile: String) {
         self.id = id; self.startedAt = startedAt; self.audioFile = audioFile
@@ -159,9 +166,11 @@ public struct RecordingInProgress: Sendable, Codable, Equatable {
     /// durationMs: the audio's length when it could be read, else the end of the last line.
     public func recording(in folder: URL, title: String, durationMs: Int?) -> LocalRecording {
         let ms = durationMs ?? lines.map(\.endMs).max() ?? 0
-        return LocalRecording(id: id, title: title, startedAt: startedAt, endedAt: startedAt.addingTimeInterval(Double(ms) / 1000),
-                              attendees: [], audioURL: folder.appendingPathComponent(audioFile), myNotes: myNotes,
-                              transcript: lines, summary: nil, language: language, noteKind: noteKind)
+        var rec = LocalRecording(id: id, title: self.title ?? title, startedAt: startedAt, endedAt: startedAt.addingTimeInterval(Double(ms) / 1000),
+                                 attendees: [], audioURL: folder.appendingPathComponent(audioFile), myNotes: myNotes,
+                                 transcript: lines, summary: nil, language: language, noteKind: noteKind)
+        if self.title != nil { rec.titleSource = .typed }
+        return rec
     }
 }
 

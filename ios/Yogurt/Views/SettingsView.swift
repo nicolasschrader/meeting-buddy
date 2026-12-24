@@ -31,6 +31,7 @@ struct SettingsView: View {
             List {
                 computer(status, name: name)
                 teamServerRow
+                ChatBetaSection(model.liveChat).tint(Theme.accent).listRowBackground(Theme.card)
                 display
                 if model.phoneCalendar.access != .off {
                     Section {
@@ -310,6 +311,8 @@ struct TeamServerView: View {
     @State private var failed = false
     @State private var busy = false
     @State private var web = WebSignIn()
+    @State private var confirmDisconnect = false
+    @State private var pendingTeam: ServerOrg?
 
     var body: some View {
         List {
@@ -413,6 +416,14 @@ struct TeamServerView: View {
                 Picker(S.team, selection: Binding(get: { account.orgId }, set: pick)) {
                     ForEach(orgs) { Text(verbatim: $0.name).tag(Optional($0.id)) }
                 }
+                .alert(item: $pendingTeam) { team in
+                    Alert(
+                        title: Text(String(localized: "End chat for everyone?")),
+                        message: Text(S.team + ": " + team.name + "\n\n" + String(localized: "The recording may stop and be saved as a meeting.")),
+                        primaryButton: .destructive(Text(String(localized: "Switch team"))) { selectTeam(team) },
+                        secondaryButton: .cancel(Text(S.cancel))
+                    )
+                }
             } else if let name = account.orgName {
                 LabeledContent(S.team, value: name)
             } else {
@@ -427,7 +438,15 @@ struct TeamServerView: View {
             }
             .disabled(busy || account.orgId == nil)
             .accessibilityIdentifier("team-server-sync")
-            Button(S.disconnect, role: .destructive, action: disconnect)
+            Button(S.disconnect, role: .destructive) {
+                if model.liveChat.needsHostExitConfirmation { confirmDisconnect = true }
+                else { disconnect() }
+            }
+            .confirmationDialog(String(localized: "End chat for everyone?"), isPresented: $confirmDisconnect, titleVisibility: .visible) {
+                Button(S.disconnect, role: .destructive, action: disconnect)
+            } message: {
+                Text(String(localized: "The recording may stop and be saved as a meeting."))
+            }
         } header: { header(S.teamServer) }
         .listRowBackground(Theme.card)
     }
@@ -504,11 +523,20 @@ struct TeamServerView: View {
     }
 
     private func pick(_ orgId: String?) {
-        guard var state = account, let org = orgs.first(where: { $0.id == orgId }), org.id != state.orgId else { return }
+        guard let account, let org = orgs.first(where: { $0.id == orgId }), org.id != account.orgId else { return }
+        if account.orgId != nil && model.liveChat.needsHostExitConfirmation {
+            pendingTeam = org
+        } else {
+            selectTeam(org)
+        }
+    }
+
+    private func selectTeam(_ org: ServerOrg) {
+        guard var state = account, orgs.contains(org), org.id != state.orgId else { return }
         let switching = state.orgId != nil
         state.orgId = org.id
         state.orgName = org.name
-        try? Self.keychain.save(state)
+        do { try Self.keychain.save(state) } catch { show(error); return }
         account = state
         Task {
             // another team's meetings and unsent edits don't belong to this one

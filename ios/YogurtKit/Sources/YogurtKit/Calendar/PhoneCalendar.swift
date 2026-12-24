@@ -25,6 +25,12 @@ public protocol PhoneCalendarSource: Sendable {
     func events(from start: Date, to end: Date) async -> [PhoneCalendarEvent]
     /// Yields when the calendars change.
     func changes() -> AsyncStream<Void>
+    /// The timed events around `now` with their invitees, for finding teammates of the recording that is starting.
+    func occasions(around now: Date) async -> [LiveChatOccasion]
+}
+
+extension PhoneCalendarSource {
+    public func occasions(around now: Date) async -> [LiveChatOccasion] { [] }
 }
 
 /// The iPhone's calendars for Upcoming, read only and only after the person turned it on. Events stay in memory.
@@ -98,6 +104,12 @@ public final class PhoneCalendar {
             .sorted { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
     }
 
+    /// Read when a recording starts with the team chat on; nothing unless the person turned the calendar on. Not kept.
+    public func occasions() async -> [LiveChatOccasion] {
+        guard resolve() == .on else { return [] }
+        return await source.occasions(around: now())
+    }
+
     private func resolve() -> PhoneCalendarAccess {
         guard defaults.bool(forKey: Self.optInKey) else { return .off }
         switch source.permission() {
@@ -163,6 +175,21 @@ final class EventKitCalendarSource: PhoneCalendarSource {
                 let series = e.calendarItemExternalIdentifier ?? e.calendarItemIdentifier
                 return PhoneCalendarEvent(id: "\(series)@\(Int(e.startDate.timeIntervalSince1970))", title: e.title ?? "",
                                           startsAt: e.startDate, endsAt: e.endDate)
+            }
+        }
+    }
+
+    func occasions(around now: Date) async -> [LiveChatOccasion] {
+        store.withLock { store in
+            let predicate = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(LiveChatOccasion.early), calendars: nil)
+            return store.events(matching: predicate).compactMap { e in
+                guard !e.isAllDay, e.status != .canceled,
+                      e.attendees?.first(where: \.isCurrentUser)?.participantStatus != .declined else { return nil }
+                // a participant's address is only in its mailto: URL
+                let emails = (e.attendees ?? []).compactMap { p in
+                    p.url.scheme?.lowercased() == "mailto" ? URLComponents(url: p.url, resolvingAgainstBaseURL: false)?.path : nil
+                }
+                return LiveChatOccasion(title: e.title ?? "", startsAt: e.startDate, endsAt: e.endDate, inviteeEmails: emails)
             }
         }
     }

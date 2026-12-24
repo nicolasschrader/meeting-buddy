@@ -257,6 +257,9 @@ private func sync(_ store: Store, _ server: MirrorServer, credentials: ServerCre
         // the computer's copy stays as the computer sent it
         #expect(store.meeting("m1")?.title == "Banana sync" && store.notes("m1")?.mine == "buy apples")
         #expect(store.meeting("p1")?.title == "Only mine")
+        // for the team chat it counts that the team has it, not who sent it here
+        #expect(store.isSharedWithTeam("m1") && !store.isSharedServerMeeting("m1"))
+        #expect(!store.isSharedWithTeam("p1") && !store.isSharedWithTeam("nope"))
 
         try store.enqueue(PendingOp(Op(kind: .rename, meetingId: "m1", title: "Renamed on phone")))
         try store.editMine(meetingId: "p1", text: "private thoughts")

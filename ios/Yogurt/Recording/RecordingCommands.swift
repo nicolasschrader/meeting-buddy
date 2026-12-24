@@ -14,6 +14,8 @@ enum RecordingCommands {
             await recording.stopFromIntent()
             if case .failed(let message) = recording.state.phase { throw RecordingIntentError.failed(message) }
         case .togglePause:
+            // only a tap in the app, which asks about the microphone, ends a pause the team chat made
+            if recording.state.isPaused, recording.heldByChat { throw RecordingIntentError.openApp }
             if recording.state.isPaused { recording.resume() } else { recording.pause() }
             await recording.refreshActivity()
         }
