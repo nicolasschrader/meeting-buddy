@@ -27,6 +27,7 @@ vi.mock('react', async original => ({ ...await original<typeof import('react')>(
   },
 }))
 vi.mock('../src/renderer/src/motion', async original => ({ ...await original<typeof import('../src/renderer/src/motion')>(), useReducedMotion: () => true }))
+vi.mock('../src/renderer/src/liveChat/context', async original => ({ ...await original<typeof import('../src/renderer/src/liveChat/context')>(), useLive: (await import('./helpers/liveOff')).useLiveOff }))
 let meeting: MeetingView, notes: NoteView
 let meetingChanged: () => void, notesChanged: (notes: NoteView) => void
 const setPaused = vi.fn()

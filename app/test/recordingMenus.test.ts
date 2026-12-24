@@ -8,6 +8,7 @@ import { RecordingReturn } from '../src/renderer/src/components/RecordingReturn'
 import type { WidgetView } from '../src/shared/types'
 
 vi.mock('../src/renderer/src/motion', () => ({ usePopoverPresence: () => ({ value: 'button', props: {} }) }))
+vi.mock('../src/renderer/src/liveChat/context', async original => ({ ...await original<typeof import('../src/renderer/src/liveChat/context')>(), useLive: (await import('./helpers/liveOff')).useLiveOff }))
 vi.mock('react-dom', async original => ({ ...await original<typeof import('react-dom')>(), createPortal: (node: unknown) => node }))
 afterEach(() => vi.unstubAllGlobals())
 

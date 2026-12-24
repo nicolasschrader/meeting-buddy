@@ -1,3 +1,4 @@
+import { LiveEvent, LiveIndex } from '../liveChat/context'
 import { LineUpcoming as HeadingIcon } from '../components/Icons'
 import { Popover } from '@base-ui/react/popover'
 import { QuickAddTask } from '../components/Tasks'
@@ -44,6 +45,7 @@ export function Upcoming() {
           <button type="button" className="ghost-btn workspace-icon" data-testid="upcoming-later" aria-label={t('Later')} title={t('Later')} onClick={() => setOffset(o => o + DAYS)}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
+      <LiveIndex />
       <RecordingLeaseBanner events={cal.events} />
       <CalendarOff status={cal.status} reload={cal.reload} />
       {cal.failed && <InlineError testId="upcoming-read-error" className="mt-3" retry={cal.reload} />}
@@ -59,7 +61,7 @@ export function Upcoming() {
             </header>
             {!items.length && cal.fresh && !cal.failed && tasks.tasks && <p className="upcoming-empty">{t('No events')}</p>}
             <ul>{items.map(item => <li key={item.kind === 'event' ? `e:${item.event.id}` : `t:${item.task.id}`}>
-              {item.kind === 'event' ? <EventCard event={item.event} /> : <TaskCard now={now} task={item.task} done={tasks.isDone(item.task)} toggle={tasks.toggle} />}
+              {item.kind === 'event' ? <><EventCard event={item.event} /><LiveEvent id={item.event.id} /></> : <TaskCard now={now} task={item.task} done={tasks.isDone(item.task)} toggle={tasks.toggle} />}
             </li>)}</ul>
           </section>
         })}

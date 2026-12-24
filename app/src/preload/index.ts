@@ -7,6 +7,7 @@ import type { WidgetLayout } from '../shared/widgetMorph'
 import type { SidebarNavId } from '../shared/sidebar'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
+import type { LiveChatState } from '../shared/liveChat'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
 import type { AutoExportState, ChatView, ContactsStatus, GoogleCalendarStatus, RemindersStatus, TeamEvent, TeamLease, ConversationSummary, ConversationView, NoteEdit, NoteView, PromptAction, PromptView, ProposedChange, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
 
@@ -596,6 +597,48 @@ const api: YogurtApi = {
     uploadMeetingAudio: (meetingId) => ipcRenderer.invoke('team:upload-meeting-audio', meetingId),
     onChange: (cb) => { const h = (_e: unknown, e: TeamEvent) => cb(e); ipcRenderer.on('team:changed', h); return () => { ipcRenderer.off('team:changed', h) } },
     onLeaseChange: (cb) => { const h = (_e: unknown, l: TeamLease[]) => cb(l); ipcRenderer.on('team:lease-changed', h); return () => { ipcRenderer.off('team:lease-changed', h) } },
+  },
+  liveChat: {
+    state: () => ipcRenderer.invoke('liveChat:state'),
+    onChange: (cb) => { const h = (_e: unknown, s: LiveChatState) => cb(s); ipcRenderer.on('liveChat:changed', h); return () => { ipcRenderer.off('liveChat:changed', h) } },
+    onOpen: (cb) => { const h = () => cb(); ipcRenderer.on('liveChat:open', h); return () => { ipcRenderer.off('liveChat:open', h) } },
+    setEnabled: (on) => ipcRenderer.invoke('liveChat:set-enabled', on),
+    join: (o) => ipcRenderer.invoke('liveChat:join', o),
+    leave: () => ipcRenderer.invoke('liveChat:leave'),
+    dismissClosed: () => ipcRenderer.invoke('liveChat:dismiss-closed'),
+    teamMembers: () => ipcRenderer.invoke('liveChat:team-members'),
+    invite: (ids) => ipcRenderer.invoke('liveChat:invite', ids),
+    showCode: () => ipcRenderer.invoke('liveChat:show-code'),
+    removeParticipant: (id) => ipcRenderer.invoke('liveChat:remove-participant', id),
+    rename: (title) => ipcRenderer.invoke('liveChat:rename', title),
+    acceptTakeover: () => ipcRenderer.invoke('liveChat:accept-takeover'),
+    declineTakeover: () => ipcRenderer.invoke('liveChat:decline-takeover'),
+    requestHost: () => ipcRenderer.invoke('liveChat:request-host'),
+    transferHost: (id) => ipcRenderer.invoke('liveChat:transfer-host', id),
+    dismissHostRequest: () => ipcRenderer.invoke('liveChat:dismiss-host-request'),
+    send: (o) => ipcRenderer.invoke('liveChat:send', o),
+    retry: (id) => ipcRenderer.invoke('liveChat:retry', id),
+    discard: (id) => ipcRenderer.invoke('liveChat:discard', id),
+    deleteMessage: (id) => ipcRenderer.invoke('liveChat:delete-message', id),
+    loadOlder: () => ipcRenderer.invoke('liveChat:load-older'),
+    react: (id, emoji) => ipcRenderer.invoke('liveChat:react', id, emoji),
+    pickFiles: () => ipcRenderer.invoke('liveChat:pick-files'),
+    addFile: (o) => ipcRenderer.invoke('liveChat:add-file', o),
+    dropFile: (token) => ipcRenderer.invoke('liveChat:drop-file', token),
+    image: (id) => ipcRenderer.invoke('liveChat:image', id),
+    saveFile: (id) => ipcRenderer.invoke('liveChat:save-file', id),
+    pin: (id, on) => ipcRenderer.invoke('liveChat:pin', id, on),
+    addNote: (o) => ipcRenderer.invoke('liveChat:add-note', o),
+    addTask: (o) => ipcRenderer.invoke('liveChat:add-task', o),
+    setTaskDone: (id, done) => ipcRenderer.invoke('liveChat:set-task-done', id, done),
+    updateSaved: (id, o) => ipcRenderer.invoke('liveChat:update-saved', id, o),
+    removeSaved: (id) => ipcRenderer.invoke('liveChat:remove-saved', id),
+    savedFor: (meetingId) => ipcRenderer.invoke('liveChat:saved-for', meetingId),
+    savedMeetings: () => ipcRenderer.invoke('liveChat:saved-meetings'),
+    setSidebarOpen: (open, byPerson) => ipcRenderer.invoke('liveChat:set-sidebar-open', open, byPerson),
+    setSavedOpen: (open) => ipcRenderer.invoke('liveChat:set-saved-open', open),
+    detach: () => ipcRenderer.invoke('liveChat:detach'),
+    attach: () => ipcRenderer.invoke('liveChat:attach'),
   },
   favorites: {
     list: () => ipcRenderer.invoke('favorites:list'),

@@ -95,6 +95,14 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   agentProviders?: Partial<Record<AgentProviderId, AgentProviderConfig>>
   /** beta (shared/beta.ts): after a meeting the speakers are told apart by voice (voices/); off unless turned on */
   tellSpeakersApart?: boolean
+  /** beta (liveChat/): the team chat beside a recording; off unless turned on, and then nothing of it runs */
+  teamLiveChat?: boolean
+  /** this install's own id in the live chat: random, made the first time it is used */
+  teamChatDevice?: string
+  /** the live chat's room of a note whose recording was taken over: ids only, the newest 200 */
+  teamChatRooms?: Record<string, string>
+  /** the live chat's rooms this Mac became host of, and its turn as host: ids and numbers only, the newest 20 */
+  teamChatHosted?: Record<string, number>
   /** Beta Ask, off unless enabled in Settings. */
   /** Credit on copied summaries and saved Markdown; on unless turned off. */
   includeRecordingCredit?: boolean
@@ -202,6 +210,15 @@ export const alwaysThereSettings = (s: Settings) => ({ menuPanel: s.menuPanel !=
 export const keepsRecording = (s: Settings, endedAt: number | null): boolean =>
   s.keepRecordings !== false || typeof s.recordingsOffAt !== 'number' || !Number.isFinite(s.recordingsOffAt) || endedAt == null || endedAt <= s.recordingsOffAt
 
+export const teamLiveChatOn = (s: Settings): boolean => s.teamLiveChat === true
+const chatRooms = (s: Settings) => Object.entries(s.teamChatRooms && typeof s.teamChatRooms === 'object' ? s.teamChatRooms : {}).filter(([, v]) => typeof v === 'string')
+export const chatRoomOf = (s: Settings, meetingId: string): string | null => chatRooms(s).find(([k]) => k === meetingId)?.[1] ?? null
+export const withChatRoom = (s: Settings, meetingId: string, roomId: string): Record<string, string> =>
+  Object.fromEntries([...chatRooms(s).filter(([k]) => k !== meetingId), [meetingId, roomId]].slice(-200))
+const chatHosted = (s: Settings) => Object.entries(s.teamChatHosted && typeof s.teamChatHosted === 'object' ? s.teamChatHosted : {}).filter(([, v]) => Number.isInteger(v))
+export const chatHostedHere = (s: Settings, roomId: string): number | null => chatHosted(s).find(([k]) => k === roomId)?.[1] ?? null
+export const withChatHosted = (s: Settings, roomId: string, epoch: number): Record<string, number> =>
+  Object.fromEntries([...chatHosted(s).filter(([k]) => k !== roomId), [roomId, epoch]].slice(-20))
 export const autoUpdateOn = (s: Settings): boolean => s.autoUpdate !== false
 /** the weather's city as typed, at most 100 characters; '' when none */
 export const weatherCitySetting = (s: Settings): string => (typeof s.weatherCity === 'string' ? s.weatherCity.trim().slice(0, 100) : '')

@@ -86,6 +86,8 @@ export function hookCallNames(p: {
   micPids?: (app: string) => number[]
   /** a recording started by hand learned its call app from the mic (watch.ts, CALL bind) */
   onBind?: (fn: (m: Meeting) => void) => unknown
+  /** the people a reading shows in the call, for the live team chat (liveChat/attendance.ts) */
+  people?: (meetingId: string, names: string[]) => void
   log?: (msg: string) => void
   now?: () => number
   /** how the quiet check runs (every 2 s; tests call checkQuiet themselves) */
@@ -163,6 +165,7 @@ export function hookCallNames(p: {
     const most = Math.max(r.participants.length, ...s.samples.filter((x) => x.ok !== false && l.t - x.t <= RECENT_MS).map((x) => x.participants.length))
     if (byMute && most > r.participants.length) r.speaking = []
     s.samples.push({ t: l.t, ...r, most })
+    if (people) p.people?.(id, r.participants)
     // Zoom's meeting window and Teams' Leave button are there only during a call. A Meet tab is not followed: switching
     // tabs hides it from the reader, and the browser lets go of the mic as soon as its call ends.
     if (kind === 'zoom' || kind === 'teams') {

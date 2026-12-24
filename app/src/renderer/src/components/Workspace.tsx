@@ -1,3 +1,5 @@
+import { LiveButton, useLive } from '../liveChat/context'
+import { LivePanel } from '../liveChat/Panel'
 import { Modal as TaskModal } from './Modal'
 import { TaskPeek } from './Peek'
 import { SidebarPages, sidebarLabels, sidebarRoutes } from './SidebarChoices'
@@ -44,6 +46,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   /** what the right panel shows beside the page instead of its lists */
   peekTarget?: PeekTarget; closePeek?: () => void
 }) {
+  const { destination: chat, close: closeChat } = useLive()
   const [setupOpen, setSetupOpen] = useState(false)
   const [recording, setRecording] = useState<WidgetView | null>(null)
   useEffect(() => {
@@ -67,9 +70,13 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     return () => wide.removeEventListener('change', read)
   }, [])
   // a peek opens the panel even when it was closed by hand
-  const rail = (railWanted || !!peekTarget) && roomy
+  const rail = (railWanted || !!peekTarget) && roomy && !chat
   const lists = useRailView(route)
+  useEffect(() => {
+    if (peekTarget) closeChat()
+  }, [peekTarget])
   const setRail = (next: boolean) => {
+    if (next) closeChat()
     if (!next) closePeek?.()
     setRailWanted(next)
     try { window.localStorage.setItem(RAIL_KEY, String(next)) } catch { /* Still works for this visit. */ }
@@ -185,7 +192,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
               if (id === 'favorites') return <FavoritesNav shortcut={shortcut} key={id} route={route} go={navigate} />
               const link = links.find(item => item.route === sidebarRoutes[id])
               return link && nav(link, shortcut)
-            })}</nav>
+            })}<LiveButton sidebar /></nav>
             <FoldersNav folders={folders} route={route} go={navigate} />
           </div>
           <div className="workspace-sidebar-footer">
@@ -213,6 +220,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         <LineSearch className="flex-none" size={17} aria-hidden="true" /><span>{t('Search, or create anything…')}</span><kbd>{keys('⌘K')}</kbd>
       </button>
       <div className="workspace-toolbar-end">
+        <LiveButton />
         <TaskTimer />
         <NotesSetup go={go} />
         {returnToRecording && <RecordingReturn view={recording} go={go} />}
@@ -225,6 +233,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       </div>
       <AudioUploadHost />
     </div>
+    <LivePanel covered={covered} />
     <div className="workspace-rail-gap" data-open={rail} inert={covered}>
       {rail && <RightPanel lists={lists} go={go} route={route} peek={peekTarget} closePeek={() => closePeek?.()} />}
     </div>

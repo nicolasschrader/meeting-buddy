@@ -37,15 +37,16 @@ import { createDueNotifier, type DueMemory, type DueNotice } from './dueNotifier
 import { resumesNote } from '../shared/agendaNote'
 import { relaunchOptions, stripAppImageEnv } from './relaunch'
 import { capabilities, micListHelper, platformOf, supportedKinds } from '../shared/platform'
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isFake, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { logToFile } from './log'
-import { agentConfigSetting, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, weatherCitySetting } from './settings'
+import { agentConfigSetting, alwaysThereSettings, beginReminderOnboarding, beginShortcutsHint, profileInUse, localLlmEnabled, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, notesProviderSetting, readsClean, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, teamLiveChatOn, chatHostedHere, chatRoomOf, withChatHosted, withChatRoom, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, weatherCitySetting } from './settings'
 import { CALL_GONE_MS, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -101,6 +102,15 @@ import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart,
 import { createWidget } from './widget'
 import { liveSilentMs, hookTranscription, transcribing, transcribeRecorded, onWhisperGpuOff, meetingLanguage, settleTranscription, speechLocaleFor, spokenChanged, transcriptionBacklogMs, stopTranscriptionServer, releaseIdleSpeech, transcriptFinished, transcriptOpen, transcriptPartials, readDictation, warmDictation } from './asr'
 import { hookCallNames, type Watch } from './callNames'
+import { renderSVG } from 'uqr'
+import { LIVE_CHAT_TEXTS } from '../shared/liveChat'
+import { createOwnAttendance } from './liveChat/attendance'
+import { chatMime } from './liveChat/client'
+import { createLiveChat, type LiveChat, type LiveChatNotice } from './liveChat/engine'
+import { hookLiveChat } from './liveChat/ipc'
+import { createPresentation, helperScreenWatch } from './liveChat/presentation'
+import { saveReceived } from './liveChat/save'
+import { createLiveChatWindow } from './liveChat/window'
 import { helperWatch, killAllWatches } from './callNames/watch'
 import { macFullName } from './user'
 import { setJargon, setOwnerName } from './vocab'
@@ -155,7 +165,7 @@ import { createCompanion, type Companion } from './companion'
 import { askSources } from './companion/handlers'
 import { hookCompanion } from './companion/ipc'
 import { companionWanted } from './companion/gate'
-import { copyFile, mkdir, rename, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, stat } from 'node:fs/promises'
 import type { ContactsStatus, RecordingIndicator, NoteEdit, NoteEditResult, NoteSaveResult, StartResult } from '../shared/types'
 import { DEFAULT_IDEATION_FRAMEWORK, isIdeationFramework, isNoteKind, type IdeationFramework } from '../shared/ideation'
 
@@ -268,6 +278,8 @@ const deepLinks = createDeepLinks({
 })
 /** team sign-in's meetingbuddy://auth-callback goes to team sync only (never logged, never opened as a page); set once it runs */
 let teamAuthCallback: ((url: string) => void) | undefined
+/** the main window's page is gone or new (gone), or in front again (looked): the live team chat (liveChat/) shows nothing in it until told to */
+let liveChatPage: { gone(): void; looked(): void } | undefined
 const receiveLink = (url: string) => { if (isAuthCallback(url)) teamAuthCallback?.(url); else deepLinks.receive(url) }
 // the Mac hands an address over this way, also as the app starts: registered before ready so the first one isn't lost
 app.on('open-url', (e, url) => { e.preventDefault(); receiveLink(url) })
@@ -337,12 +349,15 @@ function createWindow() {
   else win.loadFile(join(__dirname, '../renderer/index.html'))
   const visibilityChanged = () => { updateWidgetVisibility(); updateMainMenu() }
   win.on('focus', visibilityChanged)
+  win.on('focus', () => liveChatPage?.looked())
+  win.webContents.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) liveChatPage?.gone() })
+  win.webContents.on('render-process-gone', () => liveChatPage?.gone())
   win.on('blur', visibilityChanged)
   win.on('show', visibilityChanged)
   win.on('hide', visibilityChanged)
   win.on('minimize', visibilityChanged)
   win.on('restore', visibilityChanged)
-  win.on('closed', () => { win = undefined; visibilityChanged() })
+  win.on('closed', () => { win = undefined; visibilityChanged(); liveChatPage?.gone() })
   // the page clears the traffic lights only while windowed (macOS hides them in full screen)
   const fullScreen = (full: boolean) => () => { if (win && !win.isDestroyed()) win.webContents.send('win:full-screen', full) }
   win.on('enter-full-screen', fullScreen(true))
@@ -512,6 +527,8 @@ const fakeCallWatch: Watch = (ids, onLine) => {
 const macName = () => (isFake() ? process.env.YOGURT_FAKE_FULL_NAME ?? 'Sam Rivera' : macFullName())
 
 /** starting and pausing a recording the way home and the widget do, for AI apps (set once detection starts) */
+/** a recording the live team chat paused: another person may be recording that meeting by now (liveChat/) */
+let heldForChat: (id: string) => boolean = () => false
 let recordingControls: { start(o: { eventId?: string; title?: string }): Promise<StartResult>; pause(id: unknown, paused: unknown): boolean } | undefined
 
 /** the processes of a call app on the mic at the last reading (set once detection starts): names come only from them (#98) */
@@ -752,7 +769,7 @@ function startDetection(refreshCalendarLinks: () => void) {
   // the note's own Stop button: the same stop as the widget and the menu bar
   ipcMain.on('meetings:stop', (_e, id: unknown) => { if (isId(id) && activeMeeting()?.id === id) stopMeeting(id, 'note') })
   const pauseRecording = (id: unknown, paused: unknown) => {
-    if (!isId(id) || typeof paused !== 'boolean' || activeMeeting()?.id !== id) return false
+    if (!isId(id) || typeof paused !== 'boolean' || activeMeeting()?.id !== id || (!paused && heldForChat(id))) return false
     const changed = setRecordingPaused(id, paused)
     if (changed) { pauseMeetingClock(id, paused); win?.webContents.send('meetings:changed') }
     return changed
@@ -1083,12 +1100,14 @@ app.whenReady().then(() => {
     read: (samples, signal, words) => readDictation(samples, { signal, words }), warm: warmDictation })
   app.on('will-quit', () => dictation.stop())
   // names from the call: the call app is read while a meeting records, and each line of the other side gets the name talking then
+  let liveChat: LiveChat | undefined
   const callNames = hookCallNames({
     store, watch: !caps.callNames ? () => ({ stop() {} }) : isFake() ? fakeCallWatch : helperWatch(helperPath), myNames: () => [me(), macName()],
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) },
     // people seen in the call joined the meeting: unedited notes already written get written again for them
     changed: (id) => { win?.webContents.send('transcript:speakers', id); sendWidgetTranscript('transcript:speakers', id); win?.webContents.send('meetings:changed'); notes.applyPeople(id) },
     onStart: onMeetingStart, onStop: onMeetingStop, onCapture: onCaptureStart, onBind: onMeetingBound, micPids: (app) => micPidsNow(app),
+    people: (id, names) => liveChat?.people(id, names),
   })
   if (process.platform === 'darwin' || process.platform === 'win32') callWindowOf = (id) => callNames.callWindow(id)
   if (process.platform === 'darwin' || process.platform === 'win32') lookForCallOf = (app, back) => callNames.lookForCall(app, back)
@@ -1413,7 +1432,7 @@ app.whenReady().then(() => {
     if(preparing){await uploads.cancel(preparing.owner,preparing.file.token);return}
     savedTranscriptions.stop(id)
   })
-  ipcMain.handle('meetings:resume', async (_e, id: unknown): Promise<StartResult> => {
+  const resumeRecording = async (id: unknown): Promise<StartResult> => {
     if (!isId(id)) return { error: 'gone' }
     const current = activeMeeting()
     if (current) { goTo(`/note/${current.id}`); return { id: current.id } }
@@ -1447,7 +1466,8 @@ app.whenReady().then(() => {
     } finally {
       clearTimeout(timer); resumingId = null; analysis.release(!started)
     }
-  })
+  }
+  ipcMain.handle('meetings:resume', (_e, id: unknown) => resumeRecording(id))
   const waitsForMeeting = () => smallMac && !!activeMeeting()
   const askUnavailable = () => platform === 'darwin' && waitsForMeeting()
   ipcMain.handle('conversations:waits-for-meeting', askUnavailable)
@@ -1587,8 +1607,8 @@ app.whenReady().then(() => {
   // token only ever sealed (secretVault, as Google's); meetings stay private unless shared one by one
   const teamSync = createTeamSync({ store, openExternal: (url) => shell.openExternal(url), holderName: me,
     seal: (plain) => vault.seal(plain), open: (sealed) => vault.open(sealed),
-    localChanged: ({ meetings, tasks, time }) => { if (meetings) win?.webContents.send('meetings:changed'); if (tasks) tasksTouched(); if (time) win?.webContents.send('time:changed') },
-    emit: (e) => { if (win && !win.isDestroyed()) win.webContents.send('team:changed', e) },
+    localChanged: ({ meetings, tasks, time }) => { if (meetings) { win?.webContents.send('meetings:changed'); liveChat?.recordingChanged() } if (tasks) tasksTouched(); if (time) win?.webContents.send('time:changed') },
+    emit: (e) => { if (win && !win.isDestroyed()) win.webContents.send('team:changed', e); if (e.type === 'status') liveChat?.sessionChanged() },
     emitLeases: (l) => { if (win && !win.isDestroyed()) win.webContents.send('team:lease-changed', l) },
     // the server keeps one recording per meeting: the larger side's
     audioFile: async (id) => {
@@ -1597,10 +1617,102 @@ app.whenReady().then(() => {
     } })
   teamAuthCallback = (url) => { teamSync.handleAuthCallback(url) }
   // a calendar meeting's recording holds the team's lease for it; alone or offline this does nothing and never holds up recording
-  onMeetingStart((m) => { void teamSync.recordingStarted(m.id).catch((e) => console.warn('TEAM lease failed', e instanceof Error ? e.message : e)) })
+  onMeetingStart((m) => {
+    const lease = teamSync.recordingStarted(m.id).catch((e) => console.warn('TEAM lease failed', e instanceof Error ? e.message : e))
+    // the chat's room may name the calendar event only once the lease is held; five seconds at most
+    void Promise.race([lease, new Promise((r) => setTimeout(r, 5000))]).then(() => { if (activeMeeting()?.id === m.id) liveChat?.recordingStarted() })
+  })
   onMeetingStop((m) => { void teamSync.recordingStopped(m.id).catch((e) => console.warn('TEAM lease release failed', e instanceof Error ? e.message : e)) })
   hookTeamSync(teamSync)
   teamSync.start()
+  // the live team chat beside a recording (liveChat/): beta, and off nothing of it runs. A meeting is unknown to the server
+  // until a team member is found in it or a code is asked for
+  const chatShield = createPresentation({ watch: platform === 'darwin' && !isFake() ? helperScreenWatch(helperPath) : null, changed: () => liveChat?.shieldChanged() })
+  const chatWindow = createLiveChatWindow({ os: platform, background: BACKGROUND, openExternal: openExternally, focused: () => liveChat?.looked(), closed: () => liveChat?.windowClosed() })
+  const attendance = createOwnAttendance({ watch: !caps.callNames || isFake() ? () => ({ stop() {} }) : helperWatch(helperPath), myNames: () => [me(), macName()], left: () => liveChat?.leftCall() })
+  const chatNotices = new Map<Notification, LiveChatNotice>()
+  const chat = liveChat = createLiveChat({
+    session: () => teamSync.session(), stream: (to) => teamSync.chatStream(to),
+    supported: platform === 'darwin',
+    enabled: () => teamLiveChatOn(loadSettings(settingsFile)), setEnabled: (on) => { updateSettings(settingsFile, { teamLiveChat: on }) },
+    deviceId: () => {
+      const id = loadSettings(settingsFile).teamChatDevice ?? randomUUID()
+      if (loadSettings(settingsFile).teamChatDevice !== id) updateSettings(settingsFile, { teamChatDevice: id })
+      return id
+    },
+    recording: () => {
+      const id = activeMeeting()?.id, m = id ? store.meeting(id) : undefined
+      if (!m) return null
+      const title = m.titleSource === 'generic' ? t(LIVE_CHAT_TEXTS.title, { name: me(), time: new Date(m.startedAt).toLocaleTimeString(localeTag(app.getSystemLocale()), { hour: '2-digit', minute: '2-digit' }) }) : m.title
+      return { id: m.id, title, paused: recordingPaused(m.id), shared: m.visibility === 'shared', attendees: m.attendees }
+    },
+    lease: (id) => teamSync.heldLease(id), adoptLease: (id, key) => { void teamSync.adoptLease(id, key).catch(() => undefined) },
+    recordedElsewhere: (id) => teamSync.recordedElsewhere(id), eventId: (key) => teamSync.eventOf(key),
+    canRecord: () => !activeMeeting() && !resumingId && !finishing && !!setup.installed()?.asr && !['denied', 'restricted'].includes(platform === 'linux' ? '' : systemPreferences.getMediaAccessStatus('microphone')),
+    microphone: async () => {
+      const access = (await permissions.status()).mic
+      return (access === 'unknown' ? await permissions.request('mic') : access) === 'granted'
+    },
+    startRecording: async ({ title, resume }) => {
+      const again = resume ? await resumeRecording(resume) : null
+      const r = again && 'id' in again ? again : await recordingControls?.start({ title })
+      return r && 'id' in r && !('alreadyRecording' in r && r.alreadyRecording) ? r.id : null
+    },
+    pauseRecording: (id, paused) => recordingControls?.pause(id, paused) ?? false,
+    stopRecording: (id) => { if (activeMeeting()?.id === id) stopMeeting(id, 'team-chat') },
+    renameMeeting: (id, title) => { renameMeeting(id, title) },
+    keptRoom: (id) => chatRoomOf(loadSettings(settingsFile), id), keepRoom: (id, room) => { updateSettings(settingsFile, { teamChatRooms: withChatRoom(loadSettings(settingsFile), id, room) }) },
+    hostedHere: (room) => chatHostedHere(loadSettings(settingsFile), room), keepHosted: (room, epoch) => { updateSettings(settingsFile, { teamChatHosted: withChatHosted(loadSettings(settingsFile), room, epoch) }) },
+    shield: chatShield, window: chatWindow, attendance,
+    protectMain: (on) => {
+      if (!win || win.isDestroyed() || platform === 'linux') return false
+      if (win.isContentProtected() !== on) win.setContentProtection(on)
+      return win.isContentProtected()
+    },
+    mainProtected: () => !!win && !win.isDestroyed() && win.isContentProtected(),
+    mainFocused: () => !!win && !win.isDestroyed() && win.isVisible() && win.isFocused(),
+    // never a name, a title or a word of the chat
+    notify: (kind) => {
+      if (isFake() || BACKGROUND || !Notification.isSupported()) return
+      const n = new Notification({ title: 'Meeting Buddy', body: t(LIVE_CHAT_TEXTS[kind]), silent: true })
+      chatNotices.set(n, kind)
+      n.on('click', () => { chatNotices.delete(n); showMain(); win?.webContents.send('liveChat:open') })
+      n.on('close', () => chatNotices.delete(n))
+      n.show()
+    },
+    clearNotices: (kinds) => { for (const [n, kind] of chatNotices) if (kinds.includes(kind)) { chatNotices.delete(n); n.close() } },
+    qr: (text) => `data:image/svg+xml;base64,${Buffer.from(renderSVG(text, { border: 2 })).toString('base64')}`,
+    readFile: (path) => readFile(path),
+    changed: () => {
+      if (win && !win.isDestroyed()) win.webContents.send('liveChat:changed', chat.state('main'))
+      if (chatWindow.isOpen()) chatWindow.send('liveChat:changed', chat.state('window'))
+    },
+  })
+  const chatParent = () => BrowserWindow.getFocusedWindow() ?? win
+  hookLiveChat({
+    chat, surface: (sender) => (win && !win.isDestroyed() && sender === win.webContents ? 'main' : chatWindow.owns(sender) ? 'window' : null),
+    pick: async () => {
+      const o = { properties: ['openFile' as const, 'multiSelections' as const] }, parent = chatParent()
+      const r = parent ? await dialog.showOpenDialog(parent, o) : await dialog.showOpenDialog(o)
+      return r.canceled ? [] : Promise.all(r.filePaths.map(async (path) => ({ path, name: basename(path), size: (await stat(path)).size, mime: chatMime(path) })))
+    },
+    save: async (_surface, name, bytes) => {
+      const o = { defaultPath: join(app.getPath('downloads'), basename(name)) }, parent = chatParent()
+      const r = parent ? await dialog.showSaveDialog(parent, o) : await dialog.showSaveDialog(o)
+      if (r.canceled || !r.filePath) return false
+      const b = await bytes()
+      if (!b) return null
+      await saveReceived(r.filePath, b)
+      return true
+    },
+  })
+  liveChatPage = { gone: () => { void chat.setSidebarOpen(false); void chat.setSavedOpen(false) }, looked: chat.looked }
+  heldForChat = chat.holds
+  onMeetingStop((m) => chat.recordingStopped(m.id))
+  onMeetingChange(() => chat.recordingChanged())
+  onRecordingEvent((e) => { if (e.t === 'paused') chat.recordingChanged() })
+  powerMonitor.on('resume', () => chat.woke())
+  chat.start()
   app.on('will-quit', () => teamSync.stop())
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => {
@@ -1806,7 +1918,7 @@ app.whenReady().then(() => {
       // Music, recorder files and transcription still receive the same bounded graceful shutdown.
       // the companion says goodbye on the network (so the phone sees the computer leave), for half a second at most
       const companionStopped = Promise.race([companion?.stop(), new Promise((r) => setTimeout(r, 500))])
-      await Promise.all([media.resume(), settleRecording().then(() => settleTranscription()), companionStopped])
+      await Promise.all([media.resume(), settleRecording().then(() => settleTranscription()), companionStopped, liveChat?.quit()])
       allowQuit = true
       finishQuit()
     })().catch((err) => console.error('quit was cancelled because saving or shutdown failed', err)).finally(() => {

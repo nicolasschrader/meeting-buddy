@@ -22,6 +22,7 @@ export type AgentProbeResult = {
   error?: string
 }
 import type { CompanionStatus } from './companion'
+import type { LiveChatApi } from './liveChat'
 import type { MeterPacket } from './speechWave'
 import type { AudioUploadFile, AudioUploadStatus } from './audioUpload'
 import type { RendererError } from './rendererError'
@@ -737,6 +738,8 @@ export type YogurtApi = {
     onChange(cb: (event: TeamEvent) => void): () => void
     onLeaseChange(cb: (leases: TeamLease[]) => void): () => void
   }
+  /** beta: the team chat beside a recording; off, nothing of it runs */
+  liveChat: LiveChatApi
   /** starred meetings, notes, tasks and people */
   favorites: {
     list(): Promise<Favorite[]>
@@ -1026,7 +1029,7 @@ export type TeamRole = 'admin' | 'editor' | 'viewer'
 export type TeamScope = 'meetings:read' | 'meetings:write' | 'tasks:read' | 'tasks:write' | 'time:read'
 /** GET /v1/server/info: what the server offers, read before any team feature is shown */
 export type TeamServerInfo = { app: string; version: string; mode: 'hosted' | 'self-hosted'
-  features: { teamFolders: boolean; googleCalendar: boolean; recordingLeases: boolean; audioStorage: boolean; agentApi: boolean }
+  features: { teamFolders: boolean; googleCalendar: boolean; recordingLeases: boolean; audioStorage: boolean; agentApi: boolean; /** the live meeting chat (shared/liveChat.ts) */ liveChat?: boolean }
   auth: { pkce: boolean; providers: string[] } }
 export type TeamOrg = { id: string; name: string; slug: string; createdAt: string; role?: TeamRole }
 /** a folder on the server as the signed-in person sees it (myRole) */

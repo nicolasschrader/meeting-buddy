@@ -1,5 +1,7 @@
+import { useLive } from '../liveChat/context'
+import { t } from '../../../shared/i18n'
 import { SettingsToggle } from './SettingsToggle'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TeamScope, TeamServerInfo, TeamStatus, TeamToken } from '../../../shared/types'
 import { publishStatus, result, useTeam, useTeamAction } from '../team'
 
@@ -12,6 +14,13 @@ function Features({ server }: { server: TeamServerInfo }) {
 
 export function TeamServerSettings() {
   const status = useTeam()
+  const { state: chat } = useLive()
+  type Exit = { kind: 'select'; id: string; name: string } | { kind: 'create'; name: string; slug: string } | { kind: 'disconnect' }
+  const [pending, confirm] = useState<Exit>()
+  const switching = useRef(false)
+  const host = chat.room?.host ? chat.room.roomId : null
+  const held = chat.heldRecording?.meetingId
+  useEffect(() => confirm(undefined), [host, held, status?.connected, status?.serverUrl, status?.orgId])
   const api = window.yogurt.team
   const [url, setUrl] = useState('')
   const [info, setInfo] = useState<TeamServerInfo>()
@@ -20,32 +29,63 @@ export function TeamServerSettings() {
   const { busy, error, run } = useTeamAction()
   const serverUrl = url.trim()
   const change = (request: () => Promise<TeamStatus>) => run(async () => publishStatus(await request()))
+  function request(exit: Exit) {
+    if (busy || switching.current || pending) return
+    if (host || held) confirm(exit)
+    else void proceed(exit)
+  }
+  async function proceed(exit: Exit) {
+    if (busy || switching.current) return
+    switching.current = true
+    try {
+      await run(async () => {
+        const next = exit.kind === 'disconnect' ? await api.disconnect()
+          : exit.kind === 'select' ? await api.selectOrg(exit.id)
+          : await api.createOrg({ name: exit.name, slug: exit.slug })
+        publishStatus(next)
+        if (exit.kind === 'create' && !next.error) { setName(''); setSlug('') }
+      })
+    } finally {
+      switching.current = false
+      confirm(undefined)
+    }
+  }
+  const verb = pending?.kind === 'create' ? t('Create team') : pending?.kind === 'select' ? t('Switch team') : t('Disconnect')
   if (!api) return null
   return <>
     <h2 className="settings-section-heading" data-settings-keywords="Team Server">Team &amp; Server</h2>
     <fieldset className="settings-group team-card" disabled={busy || status?.signingIn}>
-      {status?.connected ? <>
+      {status?.connected && pending ? <div className="team-confirm" role="alert">
+        <strong>{verb}{pending.kind === 'create' && <> · {t('Switch team')}</>}{pending.kind !== 'disconnect' && <> · <bdi>{pending.name}</bdi></>}</strong>
+        <div>{t('End chat for everyone?')} {t('This may stop and save your recording.')}</div>
+        <div className="team-line">
+          <button autoFocus onClick={() => confirm(undefined)}>{t('Cancel')}</button>
+          <button onClick={() => void proceed(pending)}>{verb}</button>
+        </div>
+      </div> : status?.connected ? <>
         <div className="team-line"><strong>{status.user?.email}</strong><span>{status.serverUrl}</span></div>
         {status.server && <Features server={status.server} />}
-        <label>Organization<select value={status.orgId ?? ''} onChange={e => void change(() => api.selectOrg(e.target.value))}>
+        <label>{t('Team')}<select value={status.orgId ?? ''} onChange={e => {
+          const org = status.orgs.find(o => o.id === e.currentTarget.value)
+          if (org && org.id !== status.orgId) request({ kind: 'select', id: org.id, name: org.name })
+        }}>
           <option value="" disabled>Choose an organization</option>
           {status.orgs.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
         </select></label>
-        <details><summary>New organization</summary>
-          <form className="team-line" onSubmit={e => { e.preventDefault(); void run(async () => {
-            const next = await api.createOrg({ name: name.trim(), slug })
-            publishStatus(next)
-            if (!next.error) { setName(''); setSlug('') }
-          }) }}>
+        <details open={!!name || !!slug}><summary>{t('Create team')}</summary>
+          <form className="team-line" onSubmit={e => {
+            e.preventDefault()
+            if (name.trim()) request({ kind: 'create', name: name.trim(), slug })
+          }}>
             <input required maxLength={200} placeholder="Name" aria-label="Organization name" value={name} onChange={e => setName(e.target.value)} />
             <input required minLength={2} maxLength={63} pattern="[a-z0-9]+(\x2d[a-z0-9]+)*" placeholder="my-team" aria-label="Organization slug" value={slug} onChange={e => setSlug(e.target.value)} />
-            <button disabled={!name.trim()}>Create</button>
+            <button disabled={!name.trim()}>{t('Create team')}</button>
           </form>
         </details>
         <div className="team-line">
           {status.orgId && <><span role="status">{status.syncing ? 'Syncing…' : status.lastSyncedAt ? 'Last sync ' + new Date(status.lastSyncedAt).toLocaleString() : 'No sync yet'} · {status.pending} pending{status.quarantined ? ' · ' + status.quarantined + ' refused' : ''}</span>
           <button disabled={status.syncing} onClick={() => void change(() => api.syncNow())}>Sync now</button></>}
-          <button onClick={() => void change(() => api.disconnect())}>Disconnect</button>
+          <button onClick={() => request({ kind: 'disconnect' })}>{t('Disconnect')}</button>
         </div>
       </> : <>
         <label>Server URL<input type="url" maxLength={500} placeholder="https://sync.meetingbuddy.app" value={url} onChange={e => { setUrl(e.target.value); setInfo(undefined) }} /></label>

@@ -23,3 +23,6 @@
 .team-proposal .team-line { gap:4px; margin-top:5px; }
 .team-proposal button { padding:3px 6px; font-size:12px; }
 .team-lease { margin:8px 0; padding:9px 13px; border-inline-start:3px solid #ec7966; border-radius:6px; background:color-mix(in srgb,#ec7966 12%,transparent); color:var(--ink); font-size:13px; overflow-wrap:anywhere; }
+.team-card .team-confirm[role=alert] { color:var(--ink); display:grid; gap:12px; line-height:1.45; }
+.team-confirm .team-line { justify-content:flex-end; }
+.team-confirm button:last-child { color:var(--danger); }

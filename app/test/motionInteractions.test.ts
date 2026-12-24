@@ -31,6 +31,7 @@ vi.mock('react', async original => ({
 }))
 vi.mock('motion/react', async original => ({ ...await original<typeof import('motion/react')>(), useDragControls: () => ({ start: vi.fn() }) }))
 vi.mock('react-dom', async original => ({ ...await original<typeof import('react-dom')>(), createPortal: (children: ReactNode) => children }))
+vi.mock('../src/renderer/src/liveChat/context', async original => ({ ...await original<typeof import('../src/renderer/src/liveChat/context')>(), useLive: (await import('./helpers/liveOff')).useLiveOff }))
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers() })
 // the sidebar pages App provides; every other context stays unset as before
 vi.mocked(useContext).mockImplementation(context => context === SidebarPages ? SIDEBAR_ITEMS.filter(id => DEFAULT_SIDEBAR_VISIBILITY[id]) : undefined)

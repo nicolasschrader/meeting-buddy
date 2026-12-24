@@ -34,6 +34,7 @@ describe('Mac text', () => {
     'No calendars found on this Mac.',
     'On this Mac',
     'Open Yogurt when your Mac starts',
+    'Recording stopped and saved on this Mac.',
     'Saved on this Mac',
     'This conversation is removed from this Mac for good. Your meetings stay as they are.',
     'Uses the microphone your Mac is set to',

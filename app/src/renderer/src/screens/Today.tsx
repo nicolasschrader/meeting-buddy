@@ -1,3 +1,4 @@
+import { LiveEvent, LiveIndex } from '../liveChat/context'
 import { meetingPlace } from '../onlineMeeting'
 import { LineToday as HeadingIcon } from '../components/Icons'
 import { computeDayTimeStats } from '../../../shared/dayTimeStats'
@@ -201,6 +202,7 @@ export function Today({ go }: { go: (route: string) => void }) {
           <button type="button" className="ghost-btn workspace-icon" aria-label={t('Next day')} title={t('Next day')} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={15} className="rtl:-scale-x-100" /></button>
         </div>
       </header>
+      {isToday && <LiveIndex />}
       <RecordingLeaseBanner day={date.getTime()} />
 
       <div ref={strip} role="radiogroup" aria-label={t('Day of the week')} className="buddy-days" data-testid="today-days" onKeyDown={stripKey}>
@@ -256,6 +258,7 @@ export function Today({ go }: { go: (route: string) => void }) {
                     <span className="buddy-meeting-copy">
                       <span className="buddy-meeting-title" id={`title-${item.key}`}>{item.title || t('Meeting')}</span>
                       <span className="buddy-people">
+                        <LiveEvent id={item.eventId} />
                         {(item.recording || live) && <span className="buddy-chip buddy-tint" data-hue="green"><i className="buddy-live-dot" />{stateLabel}</span>}
                         {folder && <button type="button" className="buddy-chip buddy-tint" data-hue="blue" data-testid="today-workspace-badge" title={t('Open {title}', { title: folder.name })} onClick={() => go(`/folder/${folder.id}`)}><FolderGlyph appearance={folder} size={12} /><span>{folder.name}</span></button>}
                         {people.length > 0 && <span className="buddy-initials" data-testid="today-attendees">

@@ -67,6 +67,7 @@ export function createTeamSync(d: TeamSyncDeps) {
   let signIn: { state: string; resolve: (r: { code: string } | { error: string }) => void } | null = null
   let loops: { gen: number; tick: ReturnType<typeof setInterval>; abort: AbortController | null; waits: Set<() => void> } | null = null
   let loopGen = 0
+  let chat: ((ev: SseEvent) => void) | null = null
   let lastPull = 0
   let pullSoon: ReturnType<typeof setTimeout> | null = null
 
@@ -663,16 +664,19 @@ export function createTeamSync(d: TeamSyncDeps) {
       const abort = new AbortController()
       loops.abort = abort
       try {
-        for await (const ev of c.events(abort.signal)) {
+        for await (const ev of c.events(abort.signal, { chat: !!chat })) {
           if (!live) { live = true; emitStatus() }
           delay = 1000
+          if (ev.event === 'ready' || ev.event.startsWith('chat.')) chat?.(ev)
           await onEvent(ev).catch((e) => console.warn('TEAM event failed', e instanceof Error ? e.message : e))
         }
       } catch (e) {
-        if (errorCode(e) === 'unauthorized') { error = 'unauthorized'; stopLoops(); break }
+        if (errorCode(e) === 'unauthorized') { error = 'unauthorized'; stopLoops(); emitStatus(); break }
       }
       if (live) { live = false; emitStatus() }
       if (!loops || loops.gen !== gen) break
+      // chatStream ended it, to open it again the other way
+      if (abort.signal.aborted) continue
       await wait(delay * (0.75 + Math.random() * 0.5))
       delay = Math.min(delay * 2, 30_000)
     }
@@ -843,6 +847,17 @@ export function createTeamSync(d: TeamSyncDeps) {
 
   return {
     status,
+    /** the signed-in session the live team chat uses (liveChat/): the same client, so the token stays in here. null: none, or refused */
+    session(): { client: TeamClient; userId: string; orgId: string; key: string } | null {
+      const c = bound(), id = me(), s = state()
+      return c && id && error !== 'unauthorized' ? { client: c, userId: id, orgId: String(s!.org_id), key: `${String(s!.server_url)}|${String(s!.org_id)}|${id}` } : null
+    },
+    /** the one event stream carries the live chat's events too while there is someone to give them to, and never otherwise */
+    chatStream(to: ((ev: SseEvent) => void) | null) {
+      const reopen = !!chat !== !!to
+      chat = to
+      if (reopen) loops?.abort?.abort()
+    },
     /** at launch: resumes a saved connection; with none, nothing at all happens (no timer, no request) */
     start() {
       const s = state()
@@ -967,6 +982,29 @@ export function createTeamSync(d: TeamSyncDeps) {
     leaseKeyOf(meetingId: string): TeamLeaseKey | null {
       const m = meetingRow(meetingId), o = m && occurrenceOf(m)
       return o ? leaseKey({ icalUid: o.icalUid, recurrenceStartUtc: o.start }) : null
+    },
+    /** the occurrence whose lease this Mac holds for a recording: all the live chat may tell the server about a calendar event */
+    heldLease: (meetingId: string): TeamLeaseKey | null => recordingLeases.get(meetingId)?.key ?? null,
+    /** this Mac's own calendar event of an occurrence, by its iCal UID and original start, never by title or time */
+    eventOf(key: TeamLeaseKey): string | null {
+      const at = Date.parse(key.recurrenceStartUtc)
+      const r = db.prepare('SELECT calendar_id, event_id FROM google_calendar_events WHERE ical_uid = ? AND coalesce(recurrence_start_utc, start_at) = ? LIMIT 1').get(key.icalUid, at) as Row | undefined
+      return r ? `${GOOGLE_PREFIX}${String(r.calendar_id)}/${String(r.event_id)}` : null
+    },
+    /** someone else records this meeting's calendar event now */
+    recordedElsewhere(meetingId: string): boolean {
+      const key = this.leaseKeyOf(meetingId)
+      return !!key && leases.active().some((l) => l.icalUid === key.icalUid && l.recurrenceStartUtc === key.recurrenceStartUtc && l.holderUserId !== me())
+    },
+    /** a live chat's recording taken over here: its lease moved with it (liveChat/), renewed and given back like any other */
+    async adoptLease(meetingId: string, key: TeamLeaseKey): Promise<void> {
+      if (recordingLeases.has(meetingId)) return
+      const mine = { key: null as TeamLeaseKey | null, stopped: false }
+      recordingLeases.set(meetingId, mine)
+      const r = await leases.acquire(key)
+      if (r.ok && r.value.held) mine.key = key
+      if (mine.key && mine.stopped) await leases.release(key)
+      if ((mine.stopped || !mine.key) && recordingLeases.get(meetingId) === mine) recordingLeases.delete(meetingId)
     },
     /** a recording started or stopped here (index.ts, onMeetingStart / onMeetingStop): its lease, taken and given back by itself */
     recordingStarted,

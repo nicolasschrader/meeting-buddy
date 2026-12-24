@@ -112,10 +112,23 @@ it('translates the contextual recording action and menu timing in every locale',
 })
 
 it('uses Ask and conversations throughout the interface', () => {
-  // Chat names the fresh-conversation action and selected scope group; the page remains Ask.
-  expect(keys.filter(key => /\bchats?\b/i.test(key))).toEqual(['In this chat', 'New chat'])
+  // The team chat is separate from Ask and its conversation actions.
+  expect(keys.filter(key => /\bchats?\b/i.test(key))).toEqual(['End chat for everyone?', 'In this chat', 'New chat', 'Opening team chat here may hide this window from screen sharing until you restart the app.', 'Team chat', 'Team chat unavailable'])
   expect(keys).toContain('Ask')
   expect(keys).toContain('Conversations')
+})
+
+it('translates live meetings and the private notifications in every locale', () => {
+  for (const { id } of LOCALES) {
+    const table = load(id)
+    for (const key of ['No push notifications when the app is closed. Screen sharing may still reveal messages.',
+      'This may stop and save your recording.', 'Notes, tasks and their files remain after you delete this message.',
+      'Team chat', 'Live Meetings', 'You were mentioned in a live meeting.', 'The recording needs someone to go on. Open Yogurt to take over.', 'Meeting with {name} · {time}']) {
+      expect(keys).toContain(key)
+      expect(table[key]).toBeTypeOf('string')
+      if (id !== 'en') expect(table[key]).not.toBe(key)
+    }
+  }
 })
 
 it('names the AI download directly in every locale', () => {

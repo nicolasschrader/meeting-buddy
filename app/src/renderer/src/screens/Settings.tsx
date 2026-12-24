@@ -1,3 +1,4 @@
+import { useLive } from '../liveChat/context'
 import { ConnectionsTileGrid } from '../components/ConnectionsTileGrid'
 import { SidebarChoices } from '../components/SidebarChoices'
 import { DictationSettings } from '../components/DictationSettings'
@@ -94,6 +95,11 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
   const section = sectionFor(focus)
   const [perms, setPerms] = useState<PermissionStatus>()
   const [calendar, setCalendar] = useState<CalendarStatus>()
+  const { state: chat } = useLive()
+  const unsupported = !onMac() || chat.availability === 'unsupported'
+  const warnBeforeDisabling = chat.enabled && !!(chat.room?.host || chat.heldRecording)
+  const [confirmOff, confirm] = useState(false)
+  useEffect(() => { confirm(false) }, [warnBeforeDisabling, section, chat.room?.roomId, chat.heldRecording?.meetingId])
   const [prefs, setPrefs] = useState<Awaited<ReturnType<typeof window.yogurt.settings.get>>>()
   // The deep link takes focus after the loading mask lifts and scroll restoration finishes.
   const [storageReady, setStorageReady] = useState(false)
@@ -121,6 +127,8 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
     void window.yogurt.settings.get().then(p => { setPrefs(p); setName(p.myName) })
   }, [])
   const general = useSettingSave('settings-save-retry', refreshGeneral)
+  const chatBusy = general.busy('beta-live-chat-retry')
+  const saveChat = (on: boolean) => general.save(async () => { await window.yogurt.liveChat.setEnabled(on) }, 'beta-live-chat-retry')
   const always = <K extends keyof AlwaysThere>(key: K, value: AlwaysThere[K]) => general.save(async () => {
     await window.yogurt.settings.setAlwaysThere(key, value)
     setPrefs(p => p && { ...p, [key]: value })
@@ -456,6 +464,13 @@ export function Settings({ revision = 0, indexing = false, focus, shortcuts, go 
         {page('beta', () => <>
           <p data-testid="settings-beta-intro" className="settings-description settings-beta-intro">{t('Try things we’re still working on. They may change or have rough edges.')}</p>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
+            <AlwaysThereToggle id="settings-beta-live-chat" label={t('Team chat')} description={unsupported ? t('Team chat unavailable') : [t('Participants only. Excluded from AI, search, sharing and exports.'), t('No push notifications when the app is closed. Screen sharing may still reveal messages.')].join(' ')}
+              on={chat.enabled} disabled={!prefs || unsupported && !chat.enabled || chatBusy} onChange={on => !on && warnBeforeDisabling ? confirm(true) : saveChat(on)} />
+            {warnBeforeDisabling && confirmOff && <div className="settings-row" role="alert">
+              <p className="settings-description">{chat.connection === 'reconnecting' && !chat.heldRecording ? t('If you turn this off while disconnected, recording may stop and be saved after a minute.') : t('This may stop and save your recording.')}</p>
+              <button className="workspace-button" disabled={chatBusy} onClick={() => confirm(false)}>{t('Cancel')}</button>
+              <button className="workspace-button" disabled={chatBusy} onClick={() => void saveChat(false)}>{t('Continue')}</button>
+            </div>}
             {BETA_FEATURES.map(({ key, title, description }) => {
               const on = !!prefs?.beta?.[key]
               return (

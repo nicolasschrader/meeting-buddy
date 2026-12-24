@@ -1,3 +1,4 @@
+import { Gap, LiveButton, useLive } from '../liveChat/context'
 import { IdeationControls } from '../components/Ideation'
 import { RecordingLeaseBanner, MeetingVisibility } from '../components/RecordingLeaseBanner'
 import { PreCallStatus, PreparedRecording, usePreCall } from '../components/PreparedRecording'
@@ -104,6 +105,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const [startFailed, setStartFailed] = useState(false)
   const [resumeConfirm, setResumeConfirm] = useState(false)
   const [resumeFailed, setResumeFailed] = useState(false)
+  const held = useLive().state.heldRecording?.meetingId === id
   const controls = useRecordingControls(id, m?.state === 'recording' && !stopRequested, !!m?.paused)
   const { pausing, pauseFailed } = controls
   const [notes, setNotes] = useState<NoteView>()
@@ -473,6 +475,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
       <div className="note-layout relative flex min-w-0 flex-1 flex-col" data-tab-pointer={tabPointer}>
         <header className="note-header note-page-width">
           {m.kind === 'note' && <NoteCover id={id} />}
+          <Gap id={id} />
           <RecordingLeaseBanner meeting={m} />
           <Title id={id} title={m.title} editing={renaming} onEdit={setRenaming} />
           <div className="note-meta-row">
@@ -486,6 +489,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                 onRewrite={generation.reason ? undefined : requestRewrite} />}
             </div>
             <div data-testid={recording ? 'rec-bar' : 'note-bar'} className="note-header-actions">
+              {(recording || finished) && <LiveButton note={id} recording={recording} />}
               <div className="note-recorder-controls">
                 {recording && !finishing && <>
                   <LevelBars height={14} testId="note-wave" paused={!!m.paused} restOpacity={0.7} className={m.paused ? 'text-muted' : 'text-accent'} />
@@ -494,10 +498,10 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                 <div data-testid="note-state" data-state={m.state} data-paused={!!m.paused} className="note-recording-group" data-treatment={RECORDING_CONTROL_TREATMENT} data-recording={recording && !finishing} role="group" aria-label={recording ? m.paused ? t('Paused') : t('Recording') : t('Meeting controls')}>
                   {recording && !finishing && <>
                     <MicToggle id={id} state={recorder?.micState} paused={!!m.paused || recorder?.kind !== 'recording' || recorder.meetingId !== id} />
-                    <RecordingAction data-testid="note-pause" disabled={pausing} onClick={() => { void togglePause() }}
+                    {!held && <RecordingAction data-testid="note-pause" disabled={pausing} onClick={() => { void togglePause() }}
                       label={m.paused ? t('Resume recording') : t('Pause recording')} className="note-record-action note-pause-action">
                       <Swap show={m.paused ? 'play' : 'pause'} options={{ pause: <Pause className="flex-none" size={14} fill="currentColor" strokeWidth={0} />, play: <Play className="flex-none" size={14} fill="currentColor" strokeWidth={0} /> }} />
-                    </RecordingAction>
+                    </RecordingAction>}
                     <RecordingAction data-testid="note-stop" onClick={e => stopRecording(e.detail > 0)} label={t('Stop recording')} className="note-record-action note-finish-action">
                       <span className="note-stop-label">{t('Stop')}</span>
                     </RecordingAction>

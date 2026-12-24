@@ -24,6 +24,7 @@ vi.mock('react', async original => ({
   useCallback: (fn: unknown) => fn,
   useEffect: () => {}, useLayoutEffect: () => {},
 }))
+vi.mock('../src/renderer/src/liveChat/context', async original => ({ ...await original<typeof import('../src/renderer/src/liveChat/context')>(), useLive: (await import('./helpers/liveOff')).useLiveOff }))
 vi.mock('../src/renderer/src/useScrollMemory', () => ({ useScrollMemory: () => ({ current: null }), rememberedScroll: () => 0 }))
 vi.mock('../src/renderer/src/components/TrashToast', () => ({ toasts: { close: vi.fn() }, retryToast: vi.fn() }))
 import { retryToast } from '../src/renderer/src/components/TrashToast'
@@ -51,7 +52,7 @@ it('clicking one setting leaves sibling toggles enabled and preserves their save
   const saved = deferred(), write = vi.fn(() => saved.promise)
   vi.stubGlobal('window', { yogurt: { os: 'darwin', capabilities: {}, settings: { setOpenAtLogin: write } } })
   // indexing: every page at once, so the login switch (General) and the indicator (Appearance) share one render and its saves
-  const settings = host(() => Settings({ indexing: true }), [{}, 'notDetermined', { openAtLogin: false, showInMenuBar: true, recordingIndicator: 'pill' }])
+  const settings = host(() => Settings({ indexing: true }), [{}, 'notDetermined', false, { openAtLogin: false, showInMenuBar: true, recordingIndicator: 'pill' }])
   const find = (id: string) => elements(settings()).find(e => e.props['data-testid'] === id)!
   const login = host(() => SettingsToggle(find('login-toggle').props as any))
   const indicator = () => find('recording-indicator')

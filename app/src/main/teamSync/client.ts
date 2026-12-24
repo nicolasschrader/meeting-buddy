@@ -11,7 +11,14 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 export const netFetch: Fetch = (url, init) => fetch(url, init)
 
 export class TeamHttpError extends Error {
-  constructor(readonly status: number, readonly code: string, message?: string) { super(message ?? code) }
+  constructor(readonly status: number, readonly code: string, message?: string, /** what else the answer said */ readonly extra: Record<string, unknown> = {}) { super(message ?? code) }
+}
+
+/** no connection was ever made, so the server can't have heard the request. A cut line or a timeout doesn't say that */
+const neverSent = (e: unknown): boolean => {
+  const c = (e instanceof Error ? e.cause : null) as { code?: unknown; syscall?: unknown; errors?: Array<{ syscall?: unknown }> } | null
+  const before = (x: { syscall?: unknown }) => x.syscall === 'connect' || x.syscall === 'getaddrinfo'
+  return !!c && (c.code === 'UND_ERR_CONNECT_TIMEOUT' || before(c) || (!!c.errors?.length && c.errors.every(before)))
 }
 
 export const AUTH_CALLBACK = 'meetingbuddy://auth-callback'
@@ -108,6 +115,11 @@ export type WireFolder = { id: string; name: string; icon: string | null; color:
 export type WireLeaseResult = { ok: true; lease: TeamLease } | { ok: false; activeHolder: { userId: string; name: string; meetingId: string | null; expiresAt: string } }
 export type PresignedUpload = { method: 'PUT'; url: string; headers: Record<string, string>; objectKey: string; expiresAt: string; meetingVersion: number }
 
+const httpError = (status: number, body: unknown) => {
+  const { error, message, ...extra } = body && typeof body === 'object' ? body as Record<string, unknown> : {}
+  return new TeamHttpError(status, typeof error === 'string' ? error : `http_${status}`, typeof message === 'string' ? message : undefined, extra)
+}
+
 type CallOptions = { body?: unknown; auth?: boolean; org?: boolean; signal?: AbortSignal }
 
 export class TeamClient {
@@ -129,17 +141,36 @@ export class TeamClient {
     try {
       res = await this.o.fetch(`${this.o.serverUrl}${path}`, { method, headers: this.headers(o), body: o.body === undefined ? undefined : JSON.stringify(o.body), signal: o.signal })
     } catch (e) {
-      throw new TeamHttpError(0, 'network', e instanceof Error ? e.message : String(e))
+      throw new TeamHttpError(0, 'network', e instanceof Error ? e.message : String(e), neverSent(e) ? { neverSent: true } : {})
     }
-    const text = await res.text().catch(() => '')
+    // a body that is cut off is no empty one: whatever was asked may have been done
+    const text = await res.text().catch((e: unknown) => { throw new TeamHttpError(0, 'network', e instanceof Error ? e.message : String(e)) })
     let body: unknown = null
     try { body = text ? JSON.parse(text) : null } catch { body = null }
     // a lease taken by someone else is an answer, not a failure
     if (!res.ok && !(res.status === 409 && path.startsWith('/v1/leases/'))) {
-      const err = body && typeof body === 'object' ? body as { error?: unknown; message?: unknown } : {}
-      throw new TeamHttpError(res.status, typeof err.error === 'string' ? err.error : `http_${res.status}`, typeof err.message === 'string' ? err.message : undefined)
+      throw httpError(res.status, body)
     }
     return body as T
+  }
+
+  /** a file up (raw bytes, JSON back) or down, for the live chat */
+  async bytes(method: 'GET' | 'POST', path: string, o: { body?: Uint8Array; headers?: Record<string, string>; max?: number; signal?: AbortSignal } = {}): Promise<Uint8Array> {
+    let res: Response, out: Uint8Array
+    try {
+      res = await this.o.fetch(`${this.o.serverUrl}${path}`, { method, headers: { ...this.headers({}), ...o.headers }, body: o.body as unknown as BodyInit | undefined, signal: o.signal })
+      if (o.max !== undefined && Number(res.headers.get('content-length')) > o.max) { await res.body?.cancel(); throw new TeamHttpError(413, 'file_too_large') }
+      out = new Uint8Array(await res.arrayBuffer())
+    } catch (e) {
+      throw e instanceof TeamHttpError ? e : new TeamHttpError(0, 'network', e instanceof Error ? e.message : String(e))
+    }
+    if (!res.ok) {
+      let body: unknown = null
+      try { body = JSON.parse(new TextDecoder().decode(out)) } catch { /* no JSON */ }
+      throw httpError(res.status, body)
+    }
+    if (o.max !== undefined && out.length > o.max) throw new TeamHttpError(413, 'file_too_large')
+    return out
   }
 
   // ---- handshake and sign-in ----
@@ -208,9 +239,9 @@ export class TeamClient {
   }
 
   // ---- live events ----
-  async *events(signal: AbortSignal): AsyncGenerator<SseEvent> {
+  async *events(signal: AbortSignal, o: { chat?: boolean } = {}): AsyncGenerator<SseEvent> {
     let res: Response
-    try { res = await this.o.fetch(`${this.o.serverUrl}/v1/events`, { method: 'GET', headers: { ...this.headers({}), accept: 'text/event-stream' }, signal }) } catch (e) {
+    try { res = await this.o.fetch(`${this.o.serverUrl}/v1/events${o.chat ? '?chat=1' : ''}`, { method: 'GET', headers: { ...this.headers({}), accept: 'text/event-stream' }, signal }) } catch (e) {
       throw new TeamHttpError(0, 'network', e instanceof Error ? e.message : String(e))
     }
     if (!res.ok || !res.body) throw new TeamHttpError(res.status, `http_${res.status}`)

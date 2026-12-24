@@ -22,6 +22,8 @@
 //   yogurt-mac audio-auth            → asks to record the computer's sound once, then {"status":0|1|2}
 //   yogurt-mac media-pause           → {"paused":[bundle ids]}: pauses Music and Spotify, only those running and playing
 //   yogurt-mac media-resume ID...    → {"resumed":[bundle ids]}: plays those again, unless they are already playing
+//   yogurt-mac screen-watch          → one JSON line every quarter second until stdin closes: {"t","watched","mirrored","sharing","trusted"}, each
+//                                       bool|null: whether something captures or mirrors the screen now (null: can't tell)
 //   yogurt-mac mic-devices           → {"devices":[{"uid","name","default":bool}]}: every microphone, and which one the Mac uses now
 //   yogurt-mac ax-auth               → asks for Accessibility once (the system's own prompt), then {"trusted":bool}
 //   yogurt-mac fn-watch [KEY]        → standalone Fn (or right-shift, right-option, right-command, right-control) down/up/cancel until stdin closes; requires Accessibility
@@ -504,6 +506,66 @@ func callWindowOutOfSight(_ app: AXUIElement, _ pid: pid_t) -> Bool {
   return !known.intersection(alive).subtracting(listed).isEmpty
 }
 
+/// Whether a window's title says that this person shares their screen. Chromium's are its own texts (generated_resources), English and
+/// German; "zoom share…" is the same in every language. Teams' German bar is only guessed at, by its words.
+func isShareTitle(_ raw: String, teams: Bool) -> Bool {
+  let title = raw.lowercased()
+  if title == "zoom floating video window" || title.hasPrefix("zoom share") || title.contains("sharing control bar") { return true }
+  if ["is sharing your screen", "is sharing a window", "hat deinen bildschirm freigegeben", "hat ein fenster geteilt", "teilt bildschirm und audio", "teilt ein fenster und audio"].contains(where: title.contains) { return true }
+  return teams && title.contains("freigabe") && (title.contains("leiste") || title.contains("steuer"))
+}
+
+/// The windows call apps put up while this person shares their screen, read through accessibility: true when one is there,
+/// false when none is, null when a call app or browser runs whose windows can't all be read in time. Titles are the apps'
+/// own and partly translated, so false alone never proves that nothing is shared.
+let shareApps: Set<String> = chromium.union(["us.zoom.xos", "Cisco-Systems.Spark", "com.cisco.webexmeetingsapp", "com.apple.FaceTime", "com.tinyspeck.slackmacgap", "com.hnc.Discord", "net.whatsapp.WhatsApp", "com.apple.Safari", "org.mozilla.firefox"])
+func shareWindow(until: Date) -> Bool? {
+  let running = NSWorkspace.shared.runningApplications.filter { r in r.bundleIdentifier.map { shareApps.contains($0) } ?? false }
+  if running.isEmpty { return false }
+  guard AXIsProcessTrusted() else { return nil }
+  var unread = false
+  for r in running {
+    let app = AXUIElementCreateApplication(r.processIdentifier)
+    AXUIElementSetMessagingTimeout(app, 0.2)
+    guard Date() < until, let windows = axAttr(app, kAXWindowsAttribute) as? [AXUIElement] else { unread = true; continue }
+    if windows.count > 20 { unread = true }
+    for w in windows.prefix(20) {
+      guard Date() < until else { unread = true; break }
+      AXUIElementSetMessagingTimeout(w, 0.2)
+      if isShareTitle(axText(axAttr(w, kAXTitleAttribute)) ?? "", teams: r.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true) { return true }
+    }
+  }
+  return unread ? nil : false
+}
+
+/// Whether something captures the screen (a call's screen share, a recording). "watched" is the window server's own answer:
+/// private, so looked up by name, and null on a macOS without it. The app needs it and shareWindow() both to say no.
+func watchScreen() {
+  DispatchQueue.global().async { _ = FileHandle.standardInput.readDataToEndOfFile(); exit(0) }
+  let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+  let symbol = library.flatMap { dlsym($0, "SLSIsScreenWatcherPresent") ?? dlsym($0, "CGSIsScreenWatcherPresent") }
+  let present = symbol.map { unsafeBitCast($0, to: (@convention(c) () -> Bool).self) }
+  while true {
+    autoreleasepool {
+      // before the first read: an answer is never younger than it says (presentation.ts, FRESH_MS)
+      let started = Date()
+      let sharing: Any = shareWindow(until: started.addingTimeInterval(0.4)) ?? NSNull()
+      var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+      let listed = CGGetActiveDisplayList(16, &ids, &count) == .success
+      let mirrored: Any = listed ? ids.prefix(Int(count)).contains { CGDisplayIsInMirrorSet($0) != 0 } : NSNull()
+      let trusted = AXIsProcessTrusted()
+      // last: the slow reads above must not delay the one that knows
+      let watched: Any = present.map { $0() } ?? NSNull()
+      let v: [String: Any] = ["t": Int(started.timeIntervalSince1970 * 1000), "watched": watched, "mirrored": mirrored, "sharing": sharing, "trusted": trusted]
+      if let d = try? JSONSerialization.data(withJSONObject: v) {
+        FileHandle.standardOutput.write(d); FileHandle.standardOutput.write("\n".data(using: .utf8)!)
+      }
+    }
+    // running applications are only kept up to date by a run loop
+    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+  }
+}
+
 func watchCalls(every: Int, ids: [String], pids: [pid_t] = []) {
   // Yogurt closes stdin to stop the watch (and a crashed Yogurt closes it too)
   DispatchQueue.global().async { _ = FileHandle.standardInput.readDataToEndOfFile(); DispatchQueue.main.sync { resetTrees() }; exit(0) }
@@ -842,8 +904,10 @@ case "call-watch":
   var rest = Array(args.dropFirst(2)), pids: [pid_t] = []
   while rest.count >= 2, rest[0] == "--pid", let pid = pid_t(rest[1]) { pids.append(pid); rest.removeFirst(2) }
   watchCalls(every: max(100, every), ids: rest, pids: pids)
+case "screen-watch":
+  watchScreen()
 case "mic-devices":
   out(["devices": inputDevices()])
 default:
-  fail("usage: yogurt-mac display-notch | computer-name | calendar-status | calendar-auth | calendars | events FROM TO | mic-apps | mic-watch | running-apps ID... | browser-title ID | permissions | media-auth | mic-auth | audio-auth | media-pause | media-resume ID... | mic-devices | ax-auth | dictation-deliver paste|copy|copy-only [restore] | dictation-sound start|done | fn-watch | held KEYS | call-watch MS [--pid N]... ID...")
+  fail("usage: yogurt-mac display-notch | computer-name | calendar-status | calendar-auth | calendars | events FROM TO | mic-apps | mic-watch | running-apps ID... | browser-title ID | permissions | media-auth | mic-auth | audio-auth | media-pause | media-resume ID... | screen-watch | mic-devices | ax-auth | dictation-deliver paste|copy|copy-only [restore] | dictation-sound start|done | fn-watch | held KEYS | call-watch MS [--pid N]... ID...")
 }
