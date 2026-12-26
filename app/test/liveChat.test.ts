@@ -4,7 +4,7 @@ import { joinCode, type WireRoom } from '../src/main/liveChat/client'
 import { createPresentation, FRESH_MS, type ScreenLine } from '../src/main/liveChat/presentation'
 import type { WatchLine } from '../src/main/callNames'
 import type { Fetch } from '../src/main/teamSync/client'
-import { cutBody, fakeTimers, mac, turns, until, UNREADABLE, type Mac } from './helpers/liveChat'
+import { cutBody, fakeTimers, FOREIGN, mac, turns, until, UNREADABLE, type Mac } from './helpers/liveChat'
 
 const SECRET = 'Untergrenze-40k-geheim'
 const MEMBERS = [{ userId: 'u1', name: 'Nico Schmidt', email: 'nico@team.example' }, { userId: 'u2', name: 'Max Muster', email: 'max@team.example' }]
@@ -431,6 +431,67 @@ describe('a host without an answer for a minute', () => {
     b.m.stop(); await b.pass(60_000)
     expect(stops(b.m)).toBe(2)
   })
+  describe.each(FOREIGN)('%s from something in between', (_what, foreign) => {
+    const STOP = 'POST /v1/chat/rooms/r1/stop', stops = (m: Mac) => m.requests.filter((r) => r.path.endsWith('/stop')).length
+    it('to the heartbeat: the recording goes on within the minute, and pauses at it', async () => {
+      const a = await hosting()
+      a.answer(foreign); await a.pass(40_000)
+      expect(a.m.chat.state()).toMatchObject({ availability: 'ready', connection: 'reconnecting', room: { host: true } })
+      a.up(); await a.pass(60_000)
+      expect(a.m.s.log).toEqual([])
+      expect(a.m.chat.state()).toMatchObject({ connection: 'online' })
+      const b = await hosting()
+      b.answer(foreign); await b.pass(59_000)
+      expect(b.m.s.log).toEqual([])
+      await b.pass(1_000)
+      expect(b.m.s.log).toEqual(['pause m1'])
+      b.up(); await b.pass(10_000)
+      expect(b.m.chat.state()).toMatchObject({ heldRecording: { reason: 'still_host' }, takeover: { kind: 'resume' } })
+    })
+    it('to Stop: asked again until the server itself says the room is gone', async () => {
+      const { m, pass, server } = await hosting()
+      server.live.fail[STOP] = foreign
+      m.stop(); await pass(120_000)
+      const tried = stops(m)
+      expect(tried).toBeGreaterThan(20)
+      server.live.fail[STOP] = () => json({ error: 'not_found' }, 404)
+      await pass(60_000)
+      expect(stops(m)).toBe(tried + 1)
+    })
+    it('to the last word when switched off or signed out: the recording ends or waits at the minute, not before and not never', async () => {
+      const a = await hosting()
+      a.server.live.fail[STOP] = foreign
+      const off = a.m.chat.setEnabled(false)
+      await turns(); await a.pass(2_000); await off; await a.pass(57_000)
+      expect(a.m.s.log).toEqual([])
+      await a.pass(2_000)
+      expect(a.m.s.log).toEqual(['stop m1'])
+      const out = async () => { const x = await hosting(); x.server.live.fail[STOP] = foreign; x.m.s.signedIn = false; x.m.chat.sessionChanged(); await x.pass(40_000); expect(x.m.s.log).toEqual([]); return x }
+      const b = await out()
+      await b.pass(21_000)
+      expect(b.m.s.log).toEqual(['pause m1'])
+      const c = await out()
+      delete c.server.live.fail[STOP]; await c.pass(60_000)
+      expect(c.m.s.log).toEqual([])
+    })
+    it('to everything while the room is made: it can’t have been made, so the recording goes on without a chat', async () => {
+      const { m, pass, server } = await idle()
+      server.live.fail['POST /v1/chat/rooms'] = server.live.fail['GET /v1/chat/rooms'] = foreign
+      m.record('m1', 'Titel', ['max@team.example']); await pass(120_000)
+      expect(m.s.log).toEqual([])
+      expect(m.chat.state()).toMatchObject({ availability: 'ready', room: null, heldRecording: null })
+    })
+  })
+  it('signed out before the room was answered for, and the list is a foreign page: nothing is decided before the minute', async () => {
+    const { m, pass, server } = await idle()
+    server.live.fail['POST /v1/chat/rooms'] = () => { throw new Error('socket hang up') }
+    server.live.fail['GET /v1/chat/rooms'] = () => new Response('<html>Sign in</html>', { status: 200 })
+    m.record('m1', 'Titel', ['max@team.example']); await turns()
+    m.s.signedIn = false; m.chat.sessionChanged(); await pass(50_000)
+    expect(m.s.log).toEqual([])
+    await pass(11_000)
+    expect(m.s.log).toEqual(['pause m1'])
+  })
   describe('stopped after the role was lost', () => {
     const STOP = 'POST /v1/chat/rooms/r1/stop', stops = (m: Mac) => m.requests.filter((r) => r.path.endsWith('/stop'))
     /** over a minute away, back, and not the host any more; nobody has taken over. The room's own epoch is not what this Mac may use */
@@ -818,7 +879,7 @@ describe('a host without an answer for a minute', () => {
       await until(() => free.m.chat.state().takeover)
       expect(free.m.s.log).toEqual(['pause m1'])
     })
-    it.each([['cut', cut], ['broken', () => json({}, 503)], ['unreadable', () => json({})]])('409 and the room can’t be read (%s): paused until the list says whose it is, and never stopped for another note’s room', async (_how, fail) => {
+    it.each([['cut', cut], ['broken', () => json({}, 503)], ['unreadable', () => json({})], ...FOREIGN])('409 and the room can’t be read (%s): paused until the list says whose it is, and never stopped for another note’s room', async (_how, fail) => {
       for (const [meetingId, log] of [['other-note', ['pause m1']], ['m1', ['pause m1', 'stop m1']]] as const) {
         const x = await idle()
         x.server.live.fail[MAKE] = exists

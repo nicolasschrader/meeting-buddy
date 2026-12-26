@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Fetch } from '../src/main/teamSync/client'
-import { cutBody, fakeTimers, mac, turns, until, type Mac } from './helpers/liveChat'
+import { cutBody, fakeTimers, FOREIGN, mac, turns, until, type Mac } from './helpers/liveChat'
 
 /**
  * The Mac's live chat against the team server's own code (server/: its routes, its Postgres schema in PGlite, its clock).
@@ -22,8 +22,11 @@ describe.skipIf(!there)('live chat with the real server', () => {
   const macs: Mac[] = [], offline = new Set<string>()
   /** by person: what becomes of an answer on its way back, once the server has done what was asked */
   const spoil = new Map<string, (method: string, path: string, r: Response) => Response>()
+  /** by person: something in between that answers every chat request itself, so the server never hears of them */
+  const proxy = new Map<string, () => Response>()
   const open = async (u: User, o: { device?: string; enabled?: boolean; hosted?: Map<string, number>; line?: string } = {}) => {
     const fetch: Fetch = async (url, init) => { if (offline.has(o.line ?? o.device ?? u.id)) throw new Error('offline'); 
+      if (proxy.has(u.id) && url.includes('/v1/chat/')) return proxy.get(u.id)!()
       const r = await h.app.request(url.replace('https://mb.example.com', ''), init)
       // called in process, the server never hears of an abort: the network's part is done here
       return url.includes('/v1/events') && r.body ? new Response(r.body.pipeThrough(new TransformStream(), { signal: init!.signal! }), r) : spoil.get(u.id)?.(init?.method ?? 'GET', url.replace('https://mb.example.com', ''), r) ?? r
@@ -63,7 +66,7 @@ describe.skipIf(!there)('live chat with the real server', () => {
   }, 30_000)
   afterEach(async () => {
     vi.useRealTimers()
-    offline.clear(); spoil.clear()
+    offline.clear(); spoil.clear(); proxy.clear()
     for (const m of macs.splice(0)) { m.s.stream = null; m.s.abort?.abort() }
     // requests still on their way finish before the database closes
     await turns()
@@ -400,6 +403,59 @@ describe.skipIf(!there)('live chat with the real server', () => {
     expect(b.chat.state().room).toMatchObject({ roomId: second, host: true, phase: 'recording' })
     expect((await h.call('POST', `/v1/chat/rooms/${second}/stop`, { as: nico, org, body: { deviceId: 'mac-Nico', hostEpoch: 1 } })).status).toBe(409)
   }, 30_000)
+
+  describe.each(FOREIGN.slice(0, 3))('%s from a proxy', (_what, foreign) => {
+    it('for half a minute: the host stays the host and records on; Stop reaches the server once the proxy is gone', async () => {
+      const { a, b, roomId } = await meeting()
+      proxy.set(nico.id, foreign); await pass(30_000)
+      expect(a.s.log).toEqual([])
+      proxy.clear(); await pass(20_000)
+      expect(a.chat.state()).toMatchObject({ connection: 'online', room: { roomId, host: true } })
+      proxy.set(nico.id, foreign)
+      a.stop(); await pass(20_000)
+      expect(b.chat.state()).toMatchObject({ closed: null, room: { roomId } })
+      proxy.clear(); await pass(10_000)
+      expect(b.chat.state()).toMatchObject({ room: null, closed: { reason: 'ended' }, takeover: null })
+      const told = a.requests.filter((r) => r.path.endsWith('/stop')).length
+      await pass(30_000)
+      expect(a.requests.filter((r) => r.path.endsWith('/stop')).length).toBe(told)
+    }, 20_000)
+    it('for longer than the minute: the microphone stops before a colleague is offered the recording, and never both record', async () => {
+      const { a, b } = await meeting()
+      proxy.set(nico.id, foreign)
+      for (let i = 0; i < 16; i++) {
+        await pass(5_000)
+        if (b.chat.state().takeover) expect(a.s.recording).toMatchObject({ paused: true })
+      }
+      expect(a.s.log).toEqual(['pause m1'])
+      expect((await b.chat.acceptTakeover()).ok).toBe(true)
+      proxy.clear(); await pass(30_000)
+      expect(a.s.log).toEqual(['pause m1', 'stop m1'])
+      expect(b.s.recording).toMatchObject({ id: 'taken-1', paused: false })
+    }, 20_000)
+  })
+  it('the server’s own 404: a heartbeat to an ended room saves the recording, and a Stop whose yes was cut off is asked once more', async () => {
+    const codes: string[] = [], own = (method: string, path: string, r: Response) => { if (r.status === 404) void r.clone().json().then((x: { error: string }) => codes.push(`${method} ${path.split('/').at(-1)} ${x.error}`)); return r }
+    const { a, roomId } = await meeting()
+    spoil.set(nico.id, own)
+    // the end is heard of by the heartbeat only
+    await pass(5_000)
+    a.s.stream = null; a.s.abort?.abort()
+    const key = { deviceId: 'mac-Nico', hostEpoch: 1 }
+    expect((await h.call('POST', `/v1/chat/rooms/${roomId}/stop`, { as: nico, org, body: key })).status).toBe(200)
+    await pass(20_000)
+    expect(codes).toEqual(['POST heartbeat not_found'])
+    expect(a.s.log).toEqual(['pause m1', 'stop m1'])
+    codes.length = 0
+    a.record('m2', 'Zweites', ['max@example.com'])
+    await until(() => a.chat.state().room?.host)
+    let cuts = 0
+    spoil.set(nico.id, (method, path, r) => (path.endsWith('/stop') && !cuts++ ? cutBody(r.status) : own(method, path, r)))
+    const before = a.requests.filter((r) => r.path.endsWith('/stop')).length
+    a.stop(); await pass(30_000)
+    expect(codes).toEqual(['POST stop not_found'])
+    expect(a.requests.filter((r) => r.path.endsWith('/stop')).length).toBe(before + 2)
+  }, 20_000)
 
   it('another room of the same person for the same event leaves a new recording alone: hosted on their phone, or ended here a moment ago', async () => {
     const key = { icalUid: 'abc@google.com', recurrenceStartUtc: '2026-12-16T10:00:00.000Z' }

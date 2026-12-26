@@ -91,5 +91,13 @@ export const UNREADABLE: Array<[string, (status: number) => Response]> = [
   ['cut off', cutBody], ['empty', (status) => new Response('', { status })], ['not JSON', (status) => new Response('<html>Sign in</html>', { status })],
   ['without a room', (status) => new Response('{}', { status })], ['with half a room', (status) => new Response('{"room":{"id":"r1"}}', { status })],
 ]
+/** a refusal the team's server never wrote: a proxy, a sign-in page or another app answered in its place */
+export const FOREIGN: Array<[string, () => Response]> = [
+  ['an empty 404', () => new Response('', { status: 404 })],
+  ['an HTML 404', () => new Response('<html>404 Not Found</html>', { status: 404, headers: { 'content-type': 'text/html' } })],
+  ['another app’s JSON 404', () => new Response('{"error":"Not Found","path":"/"}', { status: 404, headers: { 'content-type': 'application/json' } })],
+  ['an HTML 401', () => new Response('<html>Sign in</html>', { status: 401 })],
+  ['an HTML 403', () => new Response('<html>Blocked</html>', { status: 403 })],
+]
 export const TIMERS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const
 export const fakeTimers = () => vi.useFakeTimers({ toFake: [...TIMERS] })

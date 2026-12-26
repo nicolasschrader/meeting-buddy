@@ -44,12 +44,26 @@ export const chatMime = (path: string) => TYPES[path.split('.').pop()!.toLowerCa
 
 const TIMEOUT_MS = 15_000, FILE_TIMEOUT_MS = 120_000
 const id = encodeURIComponent
+
+/** every code the server's chat routes refuse with (test/liveChatClient.test.ts compares them with its source) */
+const CODES = new Set(['invalid_json', 'invalid_request', 'invalid_query', 'org_required', 'unauthenticated', 'invalid_token', 'session_required', 'not_an_org_member', 'token_org_mismatch', 'insufficient_scope',
+  'join_required', 'code_required', 'host_required', 'not_allowed', 'not_found', 'invalid_code', 'not_host', 'room_exists', 'recording_lease_held', 'room_frozen', 'claim_not_available', 'host_cannot_leave',
+  'device_not_joined', 'version_conflict', 'room_full', 'file_too_large', 'room_storage_full', 'room_not_needed', 'invitee_not_member', 'occurrence_not_shared', 'cannot_remove_self', 'not_a_participant',
+  'mic_confirmation_required', 'cannot_host', 'mention_not_participant', 'reply_not_found', 'attachment_not_found', 'too_many_reactions', 'assignee_not_eligible', 'pin_is_immutable', 'not_a_task', 'invalid_emoji',
+  'empty_file', 'invalid_file_name', 'too_many_attempts', 'too_many_messages', 'live_chat_disabled', 'chat_key_unavailable', 'internal_error'])
+/**
+ * A refusal without one of the server's codes (a proxy's 404 page) says nothing about the room or the session: it is a lost
+ * connection. Whoever refused, the request wasn't done; a 5xx leaves that open and stays what it is
+ */
+const known = (e: unknown): never => {
+  throw e instanceof TeamHttpError && e.status >= 400 && e.status < 500 && !CODES.has(e.code) ? new TeamHttpError(0, 'network', e.message, { neverSent: true }) : e
+}
 const room = (roomId: string, rest = '') => `/v1/chat/rooms/${id(roomId)}${rest}`
 
 /** cut: ends every request still under way, once and for all (the chat is switched off) */
 export function chatApi(c: TeamClient, cut: AbortSignal) {
   const within = (ms: number) => { if (cut.aborted) throw new TeamHttpError(0, 'network'); return AbortSignal.any([cut, AbortSignal.timeout(ms)]) }
-  const call = async <T>(method: string, path: string, body?: unknown) => c.call<T>(method, path, { body, signal: within(TIMEOUT_MS) })
+  const call = async <T>(method: string, path: string, body?: unknown) => c.call<T>(method, path, { body, signal: within(TIMEOUT_MS) }).catch(known)
   const asRoom = async (p: Promise<{ room: WireRoom }>) => (await p).room
   /** a yes that doesn't say which room this device is host of now tells nothing: the server may have done it (contract 4e) */
   const asHosted = async <T extends { room: WireRoom }>(p: Promise<T>, deviceId: string): Promise<T> => {
@@ -63,7 +77,11 @@ export function chatApi(c: TeamClient, cut: AbortSignal) {
     info: () => call<WireInfo>('GET', '/v1/server/info'),
     members: async () => (await call<{ members: WireMember[] }>('GET', '/v1/orgs/members')).members,
 
-    rooms: () => call<{ rooms: WireRoom[]; serverTime: string }>('GET', '/v1/chat/rooms'),
+    rooms: async () => {
+      const r = await call<{ rooms: WireRoom[]; serverTime: string } | null>('GET', '/v1/chat/rooms')
+      if (!Array.isArray(r?.rooms)) throw new TeamHttpError(0, 'network')
+      return r
+    },
     room: (r: string) => asRoom(call('GET', room(r))),
     /** a meeting's title and id, team members' ids and an occurrence the server already has: nothing else about it is ever sent */
     create: (o: { meetingId: string; title: string; deviceId: string; inviteeUserIds: string[]; withCode: boolean; occurrence?: TeamLeaseKey }) =>
@@ -99,8 +117,8 @@ export function chatApi(c: TeamClient, cut: AbortSignal) {
 
     upload: async (r: string, f: { name: string; mime: string; bytes: Uint8Array }) =>
       (JSON.parse(new TextDecoder().decode(await c.bytes('POST', room(r, '/attachments'), { body: f.bytes, signal: within(FILE_TIMEOUT_MS),
-        headers: { 'content-type': f.mime, 'x-mb-file-name': id(f.name) } }))) as { attachment: WireFile }).attachment,
-    download: (fileId: string, max: number) => c.bytes('GET', `/v1/chat/attachments/${id(fileId)}/content`, { max, signal: within(FILE_TIMEOUT_MS) }),
+        headers: { 'content-type': f.mime, 'x-mb-file-name': id(f.name) } }).catch(known))) as { attachment: WireFile }).attachment,
+    download: (fileId: string, max: number) => c.bytes('GET', `/v1/chat/attachments/${id(fileId)}/content`, { max, signal: within(FILE_TIMEOUT_MS) }).catch(known),
 
     saved: (o: { roomId?: string; meetingId?: string } = {}) => call<{ items: WireSaved[]; rooms: WireSavedRoom[] }>('GET', `/v1/chat/saved?${new URLSearchParams(o)}`),
     pin: (r: string, messageId: string) => asItem(call('POST', room(r, '/pins'), { messageId })),

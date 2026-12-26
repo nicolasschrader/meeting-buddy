@@ -1,9 +1,12 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { chatApi } from '../src/main/liveChat/client'
 import { chatHostedHere, chatRoomOf, withChatHosted, withChatRoom, type Settings } from '../src/main/settings'
 import { netFetch, TeamClient, TeamHttpError } from '../src/main/teamSync/client'
+import { FOREIGN } from './helpers/liveChat'
 
 const servers: Server[] = []
 const listen = async (answer: Parameters<typeof createServer>[1]) => {
@@ -55,6 +58,25 @@ describe('a request without an answer, over a real connection', () => {
     expect(await make(url, line.signal)).toMatchObject({ status: 0, extra: {} })
     expect(await make(url, line.signal)).toMatchObject({ status: 0 })
     expect(heard).toBe(1)
+  })
+})
+
+describe('a refusal', () => {
+  const api = (answer: () => Response) => chatApi(new TeamClient({ fetch: async () => answer(), serverUrl: 'https://mb.example.com', token: 't', orgId: 'o' }), new AbortController().signal)
+  const refusal = (p: Promise<unknown>) => p.then(() => null, (e: TeamHttpError) => e)
+  it('keeps every code the server’s chat routes have', async () => {
+    const codes = new Set<string>()
+    for (const f of ['chat/service.ts', 'routes/chat.ts', 'auth.ts', 'http.ts', 'app.ts']) {
+      for (const m of readFileSync(join(__dirname, '../../server/src', f), 'utf8').matchAll(/(?:ApiError\(\s*\d{3},\s*|\berror: )'([a-z_]+)'/g)) codes.add(m[1])
+    }
+    expect(codes.size).toBeGreaterThan(40)
+    for (const code of codes) expect(await refusal(api(() => new Response(JSON.stringify({ error: code, roomId: 'r9' }), { status: 409 })).stop('r1', { deviceId: 'd', hostEpoch: 1 }))).toMatchObject({ status: 409, code, extra: { roomId: 'r9' } })
+  })
+  it.each(FOREIGN)('that isn’t the server’s (%s) is no answer, and nothing was done', async (_what, foreign) => {
+    const a = api(foreign)
+    for (const p of [a.stop('r1', { deviceId: 'd', hostEpoch: 1 }), a.rooms(), a.download('f1', 10), a.upload('r1', { name: 'a.txt', mime: 'text/plain', bytes: new Uint8Array([1]) })]) {
+      expect(await refusal(p)).toMatchObject({ status: 0, code: 'network', extra: { neverSent: true } })
+    }
   })
 })
 
