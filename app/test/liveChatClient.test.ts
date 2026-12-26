@@ -66,13 +66,26 @@ describe('a request without an answer, over a real connection', () => {
 describe('a refusal', () => {
   const api = (answer: () => Response) => chatApi(new TeamClient({ fetch: async () => answer(), serverUrl: 'https://mb.example.com', token: 't', orgId: 'o' }), new AbortController().signal)
   const refusal = (p: Promise<unknown>) => p.then(() => null, (e: TeamHttpError) => e)
-  it('keeps every code the server’s chat routes have', async () => {
-    const codes = new Set<string>()
+  it('keeps every code the server’s chat routes have, with the status it has there and no other', async () => {
+    const codes = new Map<string, number>()
     for (const f of ['chat/service.ts', 'routes/chat.ts', 'auth.ts', 'http.ts', 'app.ts']) {
-      for (const m of readFileSync(join(__dirname, '../../server/src', f), 'utf8').matchAll(/(?:ApiError\(\s*\d{3},\s*|\berror: )'([a-z_]+)'/g)) codes.add(m[1])
+      const source = readFileSync(join(__dirname, '../../server/src', f), 'utf8')
+      const found = [...[...source.matchAll(/new ApiError\(\s*(\d{3}),\s*'([a-z_]+)'/g)].map((m) => [m[2], Number(m[1])] as const), ...[...source.matchAll(/c\.json\(\{ error: '([a-z_]+)'.*?\}, (\d{3})\)/g)].map((m) => [m[1], Number(m[2])] as const)]
+      // one written in another way would be missed here, and taken for a lost connection by the Mac
+      expect([f, found.length]).toEqual([f, source.match(/new ApiError\(|\berror: '/g)?.length ?? 0])
+      for (const [code, status] of found) { expect([code, codes.get(code) ?? status]).toEqual([code, status]); codes.set(code, status) }
     }
     expect(codes.size).toBeGreaterThan(40)
-    for (const code of codes) expect(await refusal(api(() => new Response(JSON.stringify({ error: code, roomId: 'r9' }), { status: 409 })).stop('r1', { deviceId: 'd', hostEpoch: 1 }))).toMatchObject({ status: 409, code, extra: { roomId: 'r9' } })
+    const answered = (code: string, status: number) => {
+      const a = api(() => new Response(JSON.stringify({ error: code, roomId: 'r9' }), { status }))
+      return refusal(code === 'invalid_code' ? a.joinByCode({ code: '000000', deviceId: 'd', canHost: false }) : a.room('r1'))
+    }
+    for (const [code, status] of codes) {
+      expect(await answered(code, status)).toMatchObject({ status, code, extra: { roomId: 'r9' } })
+      for (const other of [400, 401, 403, 404, 409, 422]) if (other !== status) expect(await answered(code, other)).toMatchObject({ status: 0, code: 'network' })
+      // a 5xx leaves open whether it was done, and its words count for nothing
+      if (status !== 502) expect(await answered(code, 502)).toMatchObject({ status: 502, code: 'http_502' })
+    }
   })
   it.each(FOREIGN)('that isn’t the server’s (%s) is no answer, and nothing was done', async (_what, foreign) => {
     const a = api(foreign)

@@ -96,6 +96,12 @@ export const FOREIGN: Array<[string, () => Response]> = [
   ['an empty 404', () => new Response('', { status: 404 })],
   ['an HTML 404', () => new Response('<html>404 Not Found</html>', { status: 404, headers: { 'content-type': 'text/html' } })],
   ['another app’s JSON 404', () => new Response('{"error":"Not Found","path":"/"}', { status: 404, headers: { 'content-type': 'application/json' } })],
+  ['a 404 with a code the server has for another status', () => new Response('{"error":"invalid_request"}', { status: 404 })],
+  ['a 404 with the code of a crash', () => new Response('{"error":"internal_error"}', { status: 404 })],
+  ['a 404 only joining by code gets', () => new Response('{"error":"invalid_code"}', { status: 404 })],
+  ['“not found” with another status', () => new Response('{"error":"not_found"}', { status: 409 })],
+  ['“not the host” with another status', () => new Response('{"error":"not_host"}', { status: 403 })],
+  ['“signed out” with another status', () => new Response('{"error":"unauthenticated"}', { status: 400 })],
   ['an HTML 401', () => new Response('<html>Sign in</html>', { status: 401 })],
   ['an HTML 403', () => new Response('<html>Blocked</html>', { status: 403 })],
 ]

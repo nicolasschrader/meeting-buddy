@@ -404,7 +404,7 @@ describe.skipIf(!there)('live chat with the real server', () => {
     expect((await h.call('POST', `/v1/chat/rooms/${second}/stop`, { as: nico, org, body: { deviceId: 'mac-Nico', hostEpoch: 1 } })).status).toBe(409)
   }, 30_000)
 
-  describe.each([...FOREIGN.slice(0, 3), ...FOREIGN_YES.slice(0, 2)])('%s from a proxy', (_what, foreign) => {
+  describe.each([...FOREIGN.slice(0, 4), ...FOREIGN_YES.slice(0, 2)])('%s from a proxy', (_what, foreign) => {
     it('for half a minute: the host stays the host and records on; Stop reaches the server once the proxy is gone', async () => {
       const { a, b, roomId } = await meeting()
       proxy.set(nico.id, foreign); await pass(30_000)

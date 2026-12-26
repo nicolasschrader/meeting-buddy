@@ -95,6 +95,8 @@ const ERRORS: Record<string, LiveChatError> = {
   too_many_attempts: 'too_many_tries', too_many_messages: 'too_fast', room_frozen: 'frozen', claim_not_available: 'taken', room_exists: 'taken', recording_lease_held: 'taken',
   cannot_host: 'cannot_host', not_a_participant: 'cannot_host', version_conflict: 'conflict', file_too_large: 'file_too_large', room_storage_full: 'file_too_large',
 }
+/** the server has no such room for this person */
+const gone = (e: unknown): boolean => e instanceof TeamHttpError && e.status === 404 && e.code === 'not_found'
 /** no answer, or none that says whether it was done */
 const lost = (e: unknown): boolean => e instanceof TeamHttpError && (e.status === 0 || e.status >= 500)
 /** it can't have been done: the request never left this Mac */
@@ -226,7 +228,7 @@ export function createLiveChat(d: LiveChatDeps) {
     byes.set(roomId, bye)
     const run = (async () => {
       for (let i = 0; i < (hurry ? 2 : tries) && !bye.dropped && !cut.aborted; i++) {
-        try { await tell(); told('done'); return } catch (e) { if (!lost(e)) { told(e instanceof TeamHttpError && e.status === 404 ? 'done' : 'refused'); return } }
+        try { await tell(); told('done'); return } catch (e) { if (!lost(e)) { told(gone(e) ? 'done' : 'refused'); return } }
         await new Promise<void>((r) => { bye.wake = r; setTimeout(r, hurry ? 1000 : RETRY_MS).unref?.() })
       }
       told('unreached')
@@ -381,7 +383,7 @@ export function createLiveChat(d: LiveChatDeps) {
     if (e.code === 'not_host') { demote(j); void refresh(j); return true }
     if (e.code === 'join_required') { demote(j); wipe('lost'); void sync(); return true }
     if (e.code === 'device_not_joined') { wipe('lost'); void sync(); return true }
-    if (roomRoute && e.status === 404) { rooms.delete(j.id); demote(j); wipe('ended'); if (held?.roomId === j.id) settle(undefined); return true }
+    if (roomRoute && gone(e)) { rooms.delete(j.id); demote(j); wipe('ended'); if (held?.roomId === j.id) settle(undefined); return true }
     return false
   }
 

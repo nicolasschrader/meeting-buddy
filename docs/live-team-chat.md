@@ -91,6 +91,7 @@ Sizes and counts: 10 files of 10 MiB per message, 200 MiB per chat, 100 particip
 - After a transfer, both devices can record for a moment: until the old host hears of the takeover. That is normally at once, by event. If the event is lost, it is the next heartbeat (15 seconds, 5 on a Mac that offered the transfer), and up to 60 seconds if the old host is offline.
 - An iPhone does not send the calendar occurrence. A Mac and an iPhone recording the same event therefore get two rooms and two recordings.
 - If a stop never reaches the server, the chat stays open for up to about 8 minutes and someone may be offered the recording.
+- The Mac takes a refusal as the team server's only if code and status belong together, and a stop as done only with `"ok": true`. Everything else counts as no connection. An answer that is identical to the server's own cannot be told apart, because the server does not mark its answers. If a proxy or another app at the same address answers `404 {"error":"not_found"}`, a running recording is stopped and saved, and a stop is not repeated: the chat then stays open as above. If the last stop of someone who signs out or turns the chat off gets that 404 or a foreign `{"ok":true}`, the recording goes on past the minute and two devices can record.
 - Saving a chat note or task again after a lost answer can create it twice.
 - After the meeting, editing a saved item can hide it from people who left earlier. Ticking off a task does not.
 

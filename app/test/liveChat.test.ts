@@ -495,6 +495,14 @@ describe('a host without an answer for a minute', () => {
     await pass(11_000)
     expect(m.s.log).toEqual(['pause m1'])
   })
+  it.each([['not_host', 503], ['unauthenticated', 502], ['live_chat_disabled', 503], ['code_required', 500]])('a gateway’s %s with %i says nothing about the role, the session or the room: paused at the minute, not before', async (error, status) => {
+    const { m, pass, answer } = await hosting()
+    answer(() => json({ error }, status)); await pass(59_000)
+    expect(m.s.log).toEqual([])
+    expect(m.chat.state()).toMatchObject({ availability: 'ready', room: { host: true } })
+    await pass(1_000)
+    expect(m.s.log).toEqual(['pause m1'])
+  })
   describe('stopped after the role was lost', () => {
     const STOP = 'POST /v1/chat/rooms/r1/stop', stops = (m: Mac) => m.requests.filter((r) => r.path.endsWith('/stop'))
     /** over a minute away, back, and not the host any more; nobody has taken over. The room's own epoch is not what this Mac may use */
