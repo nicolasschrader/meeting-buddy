@@ -41,7 +41,7 @@ What the code does today:
 
 What does stay on a device or in a recording:
 
-- Both apps keep a random device id and room ids in their settings, plus the host turn for rooms they hosted. No chat text.
+- Both apps keep a random device id and room ids in their settings, plus the host turn for rooms they hosted. No chat text. The iPhone keeps a turn (server and team, room id, turn number, time) only until the role ends, the chat is turned off or the person signs out. After a crash it goes with the next connection to that team if the room is over or somebody else's by then.
 - The meeting title given in the chat becomes the recording's title, and a takeover writes the start and end time of the gap into the transcript.
 - A chat file opened on the iPhone is written to a temporary folder. The app empties it when the chat closes or, for saved items, at the next app start at the latest.
 - A file someone saves from the chat is an ordinary file from then on.
@@ -90,6 +90,9 @@ Sizes and counts: 10 files of 10 MiB per message, 200 MiB per chat, 100 particip
 - A server outage of more than 60 seconds pauses every recording that has a chat.
 - After a transfer, both devices can record for a moment: until the old host hears of the takeover. That is normally at once, by event. If the event is lost, it is the next heartbeat (15 seconds, 5 on a Mac that offered the transfer), and up to 60 seconds if the old host is offline.
 - An iPhone does not send the calendar occurrence. A Mac and an iPhone recording the same event therefore get two rooms and two recordings.
+- If the iPhone app dies while it hosts, or its recorder breaks, and a new recording starts on that iPhone, the old chat is ended as Stop would have done: unsaved messages are deleted, pins, notes and tasks stay. Otherwise a teammate would be offered the old room and could record the same meeting a second time. This happens only when a recording that is not a private note starts, and only with this iPhone's own turn as host. A room somebody else, or another device of the same person, has taken over is not ended. No microphone starts by itself.
+  - The iPhone cannot tell whether the new recording is of the same event. A different meeting recorded within about 8 minutes ends the old chat too.
+  - Two recordings remain possible if the iPhone cannot reach the server after the crash, is signed out or has the chat turned off by then, or if the app died before it heard that it had become host and the server's minute is over when it connects again.
 - If a stop never reaches the server, the chat stays open for up to about 8 minutes and someone may be offered the recording.
 - The Mac takes a refusal as the team server's only if code and status belong together, and a stop as done only with `"ok": true`. Everything else counts as no connection. An answer that is identical to the server's own cannot be told apart, because the server does not mark its answers. If a proxy or another app at the same address answers `404 {"error":"not_found"}`, a running recording is stopped and saved, and a stop is not repeated: the chat then stays open as above. If the last stop of someone who signs out or turns the chat off gets that 404 or a foreign `{"ok":true}`, the recording goes on past the minute and two devices can record.
 - Saving a chat note or task again after a lost answer can create it twice.
