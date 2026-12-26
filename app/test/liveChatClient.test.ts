@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { chatApi } from '../src/main/liveChat/client'
 import { chatHostedHere, chatRoomOf, withChatHosted, withChatRoom, type Settings } from '../src/main/settings'
 import { netFetch, TeamClient, TeamHttpError } from '../src/main/teamSync/client'
-import { FOREIGN } from './helpers/liveChat'
+import { FOREIGN, FOREIGN_YES } from './helpers/liveChat'
 
 const servers: Server[] = []
 const listen = async (answer: Parameters<typeof createServer>[1]) => {
@@ -44,12 +44,14 @@ describe('a request without an answer, over a real connection', () => {
     const api = chatApi(new TeamClient({ fetch: netFetch, serverUrl: url, token: 't', orgId: 'o' }), new AbortController().signal)
     expect(await api.claim('r1', 'd').catch((x: unknown) => x)).toMatchObject({ status: 0, code: 'network', extra: {} })
   })
-  it('an empty answer that arrived whole stays an answer', async () => {
+  it('an empty answer that arrived whole stays an answer, but to a Stop it says nothing', async () => {
     for (const status of [200, 204]) {
       const url = await listen((q, r) => { q.resume(); r.writeHead(status); r.end() }), c = new TeamClient({ fetch: netFetch, serverUrl: url, token: 't', orgId: 'o' })
       expect(await c.call('POST', '/v1/x', { body: {} })).toBeNull()
       await c.revokeToken('t1')
-      await chatApi(c, new AbortController().signal).stop('r1', { deviceId: 'd', hostEpoch: 1 })
+      const api = chatApi(c, new AbortController().signal)
+      await api.leave('r1', 'd')
+      expect(await api.stop('r1', { deviceId: 'd', hostEpoch: 1 }).catch((x: unknown) => x)).toMatchObject({ status: 0, code: 'network', extra: {} })
     }
   })
   it('once the chat is off, a request under way ends and no other starts', async () => {
@@ -78,6 +80,17 @@ describe('a refusal', () => {
       expect(await refusal(p)).toMatchObject({ status: 0, code: 'network', extra: { neverSent: true } })
     }
   })
+})
+
+it('a Stop is done only once the server itself says so; other requests keep the answers they had', async () => {
+  const api = (answer: () => Response) => chatApi(new TeamClient({ fetch: async () => answer(), serverUrl: 'https://mb.example.com', token: 't', orgId: 'o' }), new AbortController().signal)
+  const stop = (answer: () => Response) => api(answer).stop('r1', { deviceId: 'd', hostEpoch: 1 }).then(() => 'done', (e: TeamHttpError) => [e.status, e.code, e.extra])
+  for (const body of ['{"ok":true}', '{"ok":true,"savedItems":2}']) expect(await stop(() => new Response(body))).toBe('done')
+  // whether it was done stays open: no neverSent
+  for (const [, foreign] of FOREIGN_YES) expect(await stop(foreign)).toEqual([0, 'network', {}])
+  for (const body of ['{"ok":false}', '{"ok":1}', 'true', '[]', 'null']) expect(await stop(() => new Response(body))).toEqual([0, 'network', {}])
+  await expect(api(() => new Response('{"ok":true,"left":true}')).leave('r1', 'd')).resolves.toMatchObject({ left: true })
+  await expect(api(() => new Response(null, { status: 204 })).read('r1', 1)).resolves.toBeNull()
 })
 
 it('the rooms this Mac hosted are kept with its turn as host, the newest 20; a broken file says nothing', () => {

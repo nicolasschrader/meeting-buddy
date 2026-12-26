@@ -99,5 +99,13 @@ export const FOREIGN: Array<[string, () => Response]> = [
   ['an HTML 401', () => new Response('<html>Sign in</html>', { status: 401 })],
   ['an HTML 403', () => new Response('<html>Blocked</html>', { status: 403 })],
 ]
+/** a yes the team's server never wrote: a sign-in page or a hotspot answered in its place */
+export const FOREIGN_YES: Array<[string, () => Response]> = [
+  ['a 200 sign-in page', () => new Response('<html>Sign in</html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+  ['an empty 200', () => new Response('', { status: 200 })],
+  ['an empty 204', () => new Response(null, { status: 204 })],
+  ['a 200 {}', () => new Response('{}', { status: 200 })],
+  ['a 200 {"ok":"true"}', () => new Response('{"ok":"true"}', { status: 200 })],
+]
 export const TIMERS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const
 export const fakeTimers = () => vi.useFakeTimers({ toFake: [...TIMERS] })

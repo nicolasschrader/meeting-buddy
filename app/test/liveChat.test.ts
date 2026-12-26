@@ -4,7 +4,7 @@ import { joinCode, type WireRoom } from '../src/main/liveChat/client'
 import { createPresentation, FRESH_MS, type ScreenLine } from '../src/main/liveChat/presentation'
 import type { WatchLine } from '../src/main/callNames'
 import type { Fetch } from '../src/main/teamSync/client'
-import { cutBody, fakeTimers, FOREIGN, mac, turns, until, UNREADABLE, type Mac } from './helpers/liveChat'
+import { cutBody, fakeTimers, FOREIGN, FOREIGN_YES, mac, turns, until, UNREADABLE, type Mac } from './helpers/liveChat'
 
 const SECRET = 'Untergrenze-40k-geheim'
 const MEMBERS = [{ userId: 'u1', name: 'Nico Schmidt', email: 'nico@team.example' }, { userId: 'u2', name: 'Max Muster', email: 'max@team.example' }]
@@ -420,10 +420,10 @@ describe('a host without an answer for a minute', () => {
     await pass(30_000)
     expect(stops()).toBe(tried + 1)
   })
-  it('stopping: an empty yes is enough, one that was cut off is asked again', async () => {
+  it('stopping: the server’s own yes is enough, one that was cut off is asked again', async () => {
     const STOP = 'POST /v1/chat/rooms/r1/stop', stops = (m: Mac) => m.requests.filter((r) => r.path.endsWith('/stop')).length
     const a = await hosting()
-    a.server.live.fail[STOP] = () => new Response('', { status: 200 })
+    a.server.live.fail[STOP] = () => json({ ok: true, savedItems: 0 })
     a.m.stop(); await a.pass(60_000)
     expect(stops(a.m)).toBe(1)
     const b = await hosting()
@@ -431,7 +431,7 @@ describe('a host without an answer for a minute', () => {
     b.m.stop(); await b.pass(60_000)
     expect(stops(b.m)).toBe(2)
   })
-  describe.each(FOREIGN)('%s from something in between', (_what, foreign) => {
+  describe.each([...FOREIGN, ...FOREIGN_YES])('%s from something in between', (_what, foreign) => {
     const STOP = 'POST /v1/chat/rooms/r1/stop', stops = (m: Mac) => m.requests.filter((r) => r.path.endsWith('/stop')).length
     it('to the heartbeat: the recording goes on within the minute, and pauses at it', async () => {
       const a = await hosting()
@@ -474,12 +474,15 @@ describe('a host without an answer for a minute', () => {
       delete c.server.live.fail[STOP]; await c.pass(60_000)
       expect(c.m.s.log).toEqual([])
     })
-    it('to everything while the room is made: it can’t have been made, so the recording goes on without a chat', async () => {
-      const { m, pass, server } = await idle()
+    // a refusal made no room; behind a yes there may be one
+    it(`to everything while the room is made: the recording ${foreign().ok ? 'pauses at the minute' : 'goes on without a chat'}`, async () => {
+      const { m, pass, server } = await idle(), made = foreign().ok
       server.live.fail['POST /v1/chat/rooms'] = server.live.fail['GET /v1/chat/rooms'] = foreign
-      m.record('m1', 'Titel', ['max@team.example']); await pass(120_000)
+      m.record('m1', 'Titel', ['max@team.example']); await pass(59_000)
       expect(m.s.log).toEqual([])
-      expect(m.chat.state()).toMatchObject({ availability: 'ready', room: null, heldRecording: null })
+      await pass(61_000)
+      expect(m.s.log).toEqual(made ? ['pause m1'] : [])
+      expect(m.chat.state()).toMatchObject({ availability: 'ready', room: null, heldRecording: made ? { reason: 'offline' } : null })
     })
   })
   it('signed out before the room was answered for, and the list is a foreign page: nothing is decided before the minute', async () => {

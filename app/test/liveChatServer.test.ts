@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Fetch } from '../src/main/teamSync/client'
-import { cutBody, fakeTimers, FOREIGN, mac, turns, until, type Mac } from './helpers/liveChat'
+import { cutBody, fakeTimers, FOREIGN, FOREIGN_YES, mac, turns, until, type Mac } from './helpers/liveChat'
 
 /**
  * The Mac's live chat against the team server's own code (server/: its routes, its Postgres schema in PGlite, its clock).
@@ -404,7 +404,7 @@ describe.skipIf(!there)('live chat with the real server', () => {
     expect((await h.call('POST', `/v1/chat/rooms/${second}/stop`, { as: nico, org, body: { deviceId: 'mac-Nico', hostEpoch: 1 } })).status).toBe(409)
   }, 30_000)
 
-  describe.each(FOREIGN.slice(0, 3))('%s from a proxy', (_what, foreign) => {
+  describe.each([...FOREIGN.slice(0, 3), ...FOREIGN_YES.slice(0, 2)])('%s from a proxy', (_what, foreign) => {
     it('for half a minute: the host stays the host and records on; Stop reaches the server once the proxy is gone', async () => {
       const { a, b, roomId } = await meeting()
       proxy.set(nico.id, foreign); await pass(30_000)
@@ -432,6 +432,18 @@ describe.skipIf(!there)('live chat with the real server', () => {
       proxy.clear(); await pass(30_000)
       expect(a.s.log).toEqual(['pause m1', 'stop m1'])
       expect(b.s.recording).toMatchObject({ id: 'taken-1', paused: false })
+    }, 20_000)
+  })
+  describe.each([...FOREIGN.slice(1, 2), ...FOREIGN_YES.slice(0, 2)])('%s to the last word of a host who', (_what, foreign) => {
+    const records = (m: Mac) => !!m.s.recording && !m.s.recording.paused
+    it.each([['signs out', (a: Mac) => { a.s.signedIn = false; a.chat.sessionChanged() }, 'pause m1'], ['switches the chat off', (a: Mac) => { void a.chat.setEnabled(false) }, 'stop m1']] as const)('%s: a colleague takes over, and never both record', async (_how, go, log) => {
+      const { a, b } = await meeting()
+      proxy.set(nico.id, foreign)
+      go(a); await turns()
+      for (let i = 0; i < 16; i++) { await pass(5_000); if (b.chat.state().takeover) expect(records(a)).toBe(false) }
+      expect((await b.chat.acceptTakeover()).ok).toBe(true)
+      await pass(20_000)
+      expect([a.s.log, records(a), records(b)]).toEqual([[log], false, true])
     }, 20_000)
   })
   it('the server’s own 404: a heartbeat to an ended room saves the recording, and a Stop whose yes was cut off is asked once more', async () => {

@@ -91,7 +91,12 @@ export function chatApi(c: TeamClient, cut: AbortSignal) {
     code: (r: string, k: HostKey) => asRoom(call('POST', room(r, '/code'), k)),
     remove: (r: string, k: HostKey, userId: string) => asRoom(call('DELETE', room(r, `/participants/${id(userId)}?deviceId=${id(k.deviceId)}&hostEpoch=${k.hostEpoch}`))),
     recording: (r: string, k: HostKey, recording: 'recording' | 'paused') => asRoom(call('POST', room(r, '/recording'), { ...k, recording })),
-    stop: (r: string, k: HostKey) => call('POST', room(r, '/stop'), k),
+    /** its yes ends the retries and lets the recording go on past the minute, so it has to be the server's own: a sign-in page is a 200 too */
+    stop: async (r: string, k: HostKey) => {
+      const a = await call<{ ok: true } | null>('POST', room(r, '/stop'), k)
+      if (a?.ok !== true) throw new TeamHttpError(0, 'network')
+      return a
+    },
     transfer: (r: string, k: HostKey, userId: string) => asRoom(call('POST', room(r, '/host/transfer'), { ...k, userId })),
 
     join: (r: string, o: { deviceId: string; canHost: boolean }) => asRoom(call('POST', room(r, '/join'), o)),
