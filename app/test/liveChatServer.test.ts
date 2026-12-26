@@ -22,11 +22,12 @@ describe.skipIf(!there)('live chat with the real server', () => {
   const macs: Mac[] = [], offline = new Set<string>()
   /** by person: what becomes of an answer on its way back, once the server has done what was asked */
   const spoil = new Map<string, (method: string, path: string, r: Response) => Response>()
-  /** by person: something in between that answers every chat request itself, so the server never hears of them */
-  const proxy = new Map<string, () => Response>()
+  /** by person: something in between that answers chat requests itself, so the server never hears of them. undefined: this one gets through */
+  const proxy = new Map<string, (method: string, path: string) => Response | undefined>()
   const open = async (u: User, o: { device?: string; enabled?: boolean; hosted?: Map<string, number>; line?: string } = {}) => {
     const fetch: Fetch = async (url, init) => { if (offline.has(o.line ?? o.device ?? u.id)) throw new Error('offline'); 
-      if (proxy.has(u.id) && url.includes('/v1/chat/')) return proxy.get(u.id)!()
+      const between = url.includes('/v1/chat/') && proxy.get(u.id)?.(init?.method ?? 'GET', url.replace('https://mb.example.com', ''))
+      if (between) return between
       const r = await h.app.request(url.replace('https://mb.example.com', ''), init)
       // called in process, the server never hears of an abort: the network's part is done here
       return url.includes('/v1/events') && r.body ? new Response(r.body.pipeThrough(new TransformStream(), { signal: init!.signal! }), r) : spoil.get(u.id)?.(init?.method ?? 'GET', url.replace('https://mb.example.com', ''), r) ?? r
@@ -545,6 +546,99 @@ describe.skipIf(!there)('live chat with the real server', () => {
       expect(await savedBy(max)).toEqual(['aufgehoben'])
       expect(await savedBy(nico)).toEqual(['aufgehoben'])
     }, 30_000)
+
+    describe('“take over” was pressed for the old room first, and its answer was lost', () => {
+      const cutLine = (): Response => { throw new Error('socket hang up') }
+      /** frozen, this Mac is back and the person presses. claim: what becomes of that; blind: the room can't be read either for as long as the press lasts */
+      const pressed = async (claim: 'foreign' | 'cut' | 'done', blind: boolean) => {
+        const { b, roomId, restart } = await crashed()
+        await pass(100_000)
+        const a = await restart(), at = `/v1/chat/rooms/${roomId}`
+        await until(() => a.chat.state().takeover?.kind === 'own', 'own room offered')
+        proxy.set(nico.id, (method, path) => {
+          if (path === `${at}/host/claim` && claim !== 'done') return claim === 'cut' ? cutLine() : FOREIGN[1][1]()
+          return blind && method === 'GET' && path === at ? cutLine() : undefined
+        })
+        if (claim === 'done') spoil.set(nico.id, (_method, path, r) => (path === `${at}/host/claim` ? cutBody(r.status) : r))
+        const press = a.chat.acceptTakeover()
+        for (let i = 0; i < 4; i++) { await turns(); await vi.advanceTimersByTimeAsync(2_000) }
+        expect(await press).toEqual({ ok: false, error: 'network' })
+        expect(a.s.recording).toBeNull()
+        proxy.clear(); spoil.clear()
+        const room = async (as: User) => (await h.call('GET', at, { as, org }))
+        expect((await room(max)).json.room.state).toBe(claim === 'done' ? 'active' : 'frozen')
+        return { a, b, roomId, room }
+      }
+      /** the new note records, the old room is over, and Max is asked nothing */
+      const alone = async (x: Awaited<ReturnType<typeof pressed>>, epoch: number) => {
+        const { a, b, roomId, room } = x
+        a.record('m2', 'Zweite Notiz', ['max@example.com'])
+        for (let i = 0; i < 30; i++) { await pass(5_000); expect(b.chat.state().takeover).toBeNull() }
+        expect(stops(a, roomId).at(-1)).toEqual({ deviceId: 'mac-Nico', hostEpoch: epoch })
+        expect((await room(max)).status).toBe(404)
+        expect(a.s.recording).toMatchObject({ id: 'm2', paused: false })
+        expect(a.s.log.filter((l) => l !== 'microphone')).toEqual([])
+        expect(b.s.log).toEqual([])
+        expect(await savedBy(max)).toEqual(['aufgehoben'])
+      }
+      it.each([['foreign', false], ['cut', false], ['cut', true]] as const)('it never got there (%s, the room unreadable too: %s): the new note ends the old room', async (claim, blind) => {
+        await alone(await pressed(claim, blind), 1)
+      }, 30_000)
+      it('the server had done it: this Mac is host again without recording, and the new note ends that turn', async () => {
+        const x = await pressed('done', true)
+        await alone(x, 2)
+        // before the new room is made the old one's end is asked for once more; never with another turn
+        expect(stops(x.a, x.roomId).map((s) => s.hostEpoch)).toEqual([2, 2])
+      }, 30_000)
+      it('the server had done it, and that turn has run out as well: ended all the same', async () => {
+        const x = await pressed('done', true)
+        await pass(100_000)
+        expect((await x.room(max)).json.room.state).toBe('frozen')
+        await alone(x, 2)
+      }, 30_000)
+      it('it was done, but the recorder didn’t start: the new note ends that turn', async () => {
+        const { b, roomId, restart } = await crashed()
+        await pass(100_000)
+        const a = await restart()
+        await until(() => a.chat.state().takeover?.kind === 'own')
+        a.s.starts = false
+        expect(await a.chat.acceptTakeover()).toEqual({ ok: false, error: 'failed' })
+        a.s.log.length = 0
+        await pass(70_000)
+        a.record('m2', 'Zweite Notiz', ['max@example.com'])
+        await pass(20_000)
+        expect(stops(a, roomId).at(-1)).toEqual({ deviceId: 'mac-Nico', hostEpoch: 2 })
+        expect(b.chat.state().takeover).toBeNull()
+        expect((await h.call('GET', `/v1/chat/rooms/${roomId}`, { as: max, org })).status).toBe(404)
+      }, 30_000)
+      it.each([['this Mac knows', true], ['this Mac doesn’t know yet', false]])('Max took over meanwhile (%s): his room and recording stay', async (_how, heard) => {
+        const { a, b, roomId } = await pressed('cut', true)
+        if (!heard) { a.s.stream = null; a.s.abort?.abort() }
+        expect((await b.chat.acceptTakeover()).ok).toBe(true)
+        await turns()
+        a.record('m2', 'Zweite Notiz', [], false)
+        await pass(60_000)
+        // never with his turn; an old one of this Mac's own is refused, once each
+        const asked = stops(a, roomId)
+        if (heard) expect(asked).toEqual([])
+        expect(new Set(asked.map((s) => s.hostEpoch)).size).toBe(asked.length)
+        expect(asked.every((s) => s.deviceId === 'mac-Nico')).toBe(true)
+        expect(b.chat.state()).toMatchObject({ closed: null, room: { roomId, host: true } })
+        expect(b.s.recording).toMatchObject({ paused: false })
+        expect(a.s.recording).toMatchObject({ id: 'm2', paused: false })
+      }, 30_000)
+      it('their phone took it meanwhile, with the very turn this Mac had asked for: never ended from here, recording or gone', async () => {
+        const { a, roomId, room } = await pressed('cut', true)
+        expect((await h.call('POST', `/v1/chat/rooms/${roomId}/host/claim`, { as: nico, org, body: { deviceId: 'iphone', micConfirmed: true } })).json.room.member.hostEpoch).toBe(2)
+        await turns()
+        a.record('m2', 'Zweite Notiz', [], false)
+        await pass(30_000)
+        expect(stops(a, roomId)).toEqual([])
+        await pass(70_000)
+        expect((await room(nico)).status).toBe(200)
+        expect(a.s.recording).toMatchObject({ id: 'm2', paused: false })
+      }, 30_000)
+    })
 
     it('Max has taken over by then: his room and recording stay, and nothing is asked to stop', async () => {
       const { b, roomId, restart } = await crashed()

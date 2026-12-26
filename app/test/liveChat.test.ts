@@ -227,6 +227,22 @@ describe('the server gives this Mac the recording, and it doesn’t start', () =
     expect((await m.chat.acceptTakeover()).ok).toBe(true)
     expect(m.s.recording).toMatchObject({ id: 'taken-1' })
   })
+  it('someone else got it, and is gone too: the next claim counts the gap from then, not from the first one', async () => {
+    const { server, m } = await offered(), at = (s: number) => new Date(Date.now() - s * 1000).toISOString()
+    server.live.fail[CLAIM] = lost; server.live.fail[ROOM] = lost
+    const pressed = m.chat.acceptTakeover()
+    for (let i = 0; i < 4; i++) { await turns(); await vi.advanceTimersByTimeAsync(2_000) }
+    expect(await pressed).toEqual({ ok: false, error: 'network' })
+    const theirs = { host: { userId: 'u2', name: 'Max Muster' } }
+    event(m, 'chat.room.updated', { rev: 7, room: server.room({ rev: 7, ...theirs }, { isHost: false, hostDeviceId: null, hostEpoch: 2 }) })
+    const since = at(10)
+    event(m, 'chat.room.updated', { rev: 8, room: server.room({ rev: 8, state: 'handover', ...theirs }, { isHost: false, hostDeviceId: null, hostEpoch: 2,
+      handover: { kind: 'host_lost', hostLostAt: since, offeredTo: { userId: 'u1', name: 'Nico Schmidt' }, offerExpiresAt: at(-30), openToAll: false, deadlineAt: null } }) })
+    delete server.live.fail[ROOM]
+    server.live.fail[CLAIM] = () => { server.live.room = server.room({ rev: 9 }, { hostEpoch: 3 }); return lost() }
+    const r = await m.chat.acceptTakeover()
+    expect(r.ok && r.value.gap?.from).toBe(Date.parse(since))
+  })
   it('someone else got it: nothing is recorded', async () => {
     const { server, m } = await offered()
     server.live.fail[CLAIM] = () => { server.live.room = server.room({ rev: 8, host: { userId: 'u2', name: 'Max Muster' } }, { isHost: false, hostDeviceId: null }); return lost() }

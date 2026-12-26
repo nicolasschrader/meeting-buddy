@@ -142,8 +142,11 @@ export function createLiveChat(d: LiveChatDeps) {
   const drafts = new Map<string, Draft>()
   /** files of the internal areas read last, and their items' versions */
   let areas = new Map<string, WireSaved>()
-  /** rooms the server gave this Mac without a recording having started here: the answer was lost, or the recorder failed. Since when nothing is recorded. Only the button goes on */
-  const claimed = new Map<string, number | null>()
+  /**
+   * rooms the server gave this Mac, or may have, without a recording having started here: the answer was lost, or the recorder failed.
+   * Only the button goes on. since: when nothing is recorded any more. epoch: the turn as host that is or would be this Mac's
+   */
+  const claimed = new Map<string, { since: number | null; epoch: number | null }>()
   /** recordings whose room was asked for without a clear answer, and since when: it may exist, and after a minute somebody else may record there */
   const making = new Map<string, Stamp>()
   let makingTimer: ReturnType<typeof setTimeout> | null = null
@@ -328,24 +331,33 @@ export function createLiveChat(d: LiveChatDeps) {
   /**
    * The app went down as host, and another note of the same event records here now. Nobody keeps that room alive, so within a minute
    * somebody else would be asked to record beside this Mac: it is ended, as Stop would have done (what was kept in it stays).
-   * Only with this Mac's own turn as host: the server names it while this Mac is the host, afterwards only this Mac knows it.
-   * The server refuses it once anybody has taken over.
+   * Only with this Mac's own turn as host: the server names it while this Mac is the host, afterwards only this Mac knows it (the one
+   * it recorded in, or the one it claimed since). The server refuses it once anybody has taken over.
    */
   function endOrphans() {
     const rec = d.recording(), a = api, lease = rec && d.lease(rec.id)
     if (!rec || !a || !lease || availability !== 'ready' || accepting || held) return
     for (const r of [...rooms.values()]) {
-      if (r.meetingId === rec.id || !same(r.occurrence, lease) || r.host.userId !== me() || claimed.has(r.id) || byes.has(r.id) || (joined?.id === r.id && joined.hosting)) continue
-      const epoch = r.state !== 'active' ? d.hostedHere(r.id) : r.member?.isHost && r.member.hostDeviceId === d.deviceId() ? r.member.hostEpoch : null
-      if (epoch === null || (r.member && r.member.hostEpoch !== epoch) || orphans.has(`${r.id} ${epoch}`)) continue
+      if (r.meetingId === rec.id || !same(r.occurrence, lease) || r.host.userId !== me() || byes.has(r.id) || (joined?.id === r.id && joined.hosting)) continue
+      const own = r.state !== 'active' ? [claimed.get(r.id)?.epoch, d.hostedHere(r.id)] : hostHere(r) ? [r.member!.hostEpoch] : []
+      const epoch = own.find((e) => e != null && (!r.member || r.member.hostEpoch === e) && !orphans.has(`${r.id} ${e}`))
+      if (epoch == null) continue
       orphans.add(`${r.id} ${epoch}`)
       stopLost(a, r.id, rec.id, epoch)
     }
   }
   /** nobody has it yet and this person may still claim it: the recording waits, paused. Anything else saves it as it is */
   const recoverable = (r: WireRoom | undefined) => !!r && r.host.userId === me() && (r.state !== 'active' || stranded(r))
+  const hostHere = (r: WireRoom) => r.state === 'active' && !!r.member?.isHost && r.member.hostDeviceId === d.deviceId()
   /** the server counts on this Mac, and it records nothing for that room */
-  const stranded = (r: WireRoom) => claimed.has(r.id) && r.state === 'active' && !!r.member?.isHost && r.member.hostDeviceId === d.deviceId()
+  const stranded = (r: WireRoom) => claimed.has(r.id) && hostHere(r)
+  /** what a room says about this Mac's claim. It is over only once somebody else had that turn: until then the claim may still arrive */
+  function weigh(r: WireRoom) {
+    const c = claimed.get(r.id), m = r.member
+    if (!c || !m) return
+    if (hostHere(r)) c.epoch = m.hostEpoch
+    else if (c.epoch !== null && (m.hostEpoch > c.epoch || (m.hostEpoch === c.epoch && (r.state === 'active' || r.host.userId !== me())))) claimed.delete(r.id)
+  }
   /**
    * There is no way to hand such a room back but silence: a heartbeat, even a participant's, may keep the server from asking somebody
    * else. So this Mac is out of it, and in again with the button (takeover "own").
@@ -435,6 +447,7 @@ export function createLiveChat(d: LiveChatDeps) {
         if (syncAgain) continue
         skew = (ms(r.serverTime) ?? now()) - now()
         rooms = new Map(r.rooms.filter((x) => !over(x.id)).map((x) => [x.id, x]))
+        for (const x of rooms.values()) weigh(x)
         made()
         if (held) settle(rooms.get(held.roomId))
         endOrphans()
@@ -589,6 +602,7 @@ export function createLiveChat(d: LiveChatDeps) {
     const known = rooms.get(room.id)
     if (known && room.rev < known.rev) return
     rooms.set(room.id, room)
+    weigh(room)
     const j = joined
     if (j?.id !== room.id && held?.roomId === room.id) settle(room)
     // one that was made after all, late
@@ -920,11 +934,14 @@ export function createLiveChat(d: LiveChatDeps) {
         if (r.recordingGap) gap = { from: ms(r.recordingGap.fromAt)!, to: ms(r.recordingGap.toAt)! }
       } catch (e) {
         error = e
-        if (live(g) && lost(e) && !claimed.has(t.roomId)) claimed.set(t.roomId, t.kind === 'transfer' ? null : ms(before?.member?.handover?.hostLostAt))
+        if (live(g) && lost(e)) {
+          const c = claimed.get(t.roomId), last = before?.member?.hostEpoch ?? d.hostedHere(t.roomId)
+          claimed.set(t.roomId, { since: c ? c.since : t.kind === 'transfer' ? null : ms(before?.member?.handover?.hostLostAt), epoch: last === null ? null : last + 1 })
+        }
       }
       if (!got && live(g) && claimed.has(t.roomId)) {
         got = await regain(a, t.roomId, g)
-        const from = claimed.get(t.roomId)
+        const from = claimed.get(t.roomId)?.since
         if (got && from != null) gap = { from, to: now() + skew }
       }
       if (!got) {
@@ -948,7 +965,7 @@ export function createLiveChat(d: LiveChatDeps) {
         if (meetingId) d.stopRecording(meetingId)
         if (live(g)) {
           // host without a recording (hush): the others see that nothing is recorded, and this person may try once more
-          claimed.set(room.id, gap?.from ?? null)
+          claimed.set(room.id, { since: gap?.from ?? null, epoch: room.member?.hostEpoch ?? null })
           applyRoom(room)
           void a.recording(room.id, { deviceId: d.deviceId(), hostEpoch: room.member?.hostEpoch ?? 1 }, 'paused').catch(() => undefined)
         }
