@@ -258,6 +258,25 @@ import Testing
         #expect(max.recorder.live == nil && dead.user == "u1")
     }
 
+    /// Max took the role, his microphone didn't start, and he taps Record himself. The role is his iPhone's all the same: left alone,
+    /// the room would go to somebody else beside his recording. The Mac does the same.
+    @Test func aTakeoverThatNeverRecordedAndThenARecordingOfHisOwn() async throws {
+        let (_, max, room) = try await crashed(.handover)
+        await soon { max.chat.takeover != nil }
+        // alone in the chat, the room would end at once
+        room.devices["u3"] = ["eva"]; room.joinOrder.append("u3")
+        max.recorder.starts = false
+        await #expect(throws: LiveChatError.microphoneOff) { try await max.chat.acceptTakeover() }
+        await seconds(30)
+        // until then it is there for the others
+        #expect(server.calls("/stop").isEmpty && server.rooms.first === room)
+        max.recorder.begin("rec-max")
+        await soon("the old chat is over") { !self.server.rooms.contains { $0 === room } }
+        await seconds(60)
+        #expect(server.calls("/stop").map { "\($0.user) \($0.body["hostEpoch"] as? Int ?? 0)" } == ["u2 2"])
+        #expect(max.recorder.log == ["start"] && max.recorder.live?.isPaused == false)
+    }
+
     @Test func onlyIdsAreKeptAndNotForLong() async throws {
         let (nico, _) = await phone("u1")
         nico.recorder.around = around
