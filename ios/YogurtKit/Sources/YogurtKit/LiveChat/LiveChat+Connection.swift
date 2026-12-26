@@ -94,6 +94,8 @@ extension LiveChat {
         try Task.checkCancellation()
         rooms = list
         for r in list { revs[r.id] = max(revs[r.id] ?? 0, r.rev) }
+        weighTurns(list)
+        endOrphans()
         if let orphan { try await resolve(orphan) }
         await checkRecovery()
         if let open = room {
@@ -307,6 +309,7 @@ extension LiveChat {
 
     private func ended(_ id: String, savedItems: Int) {
         rooms.removeAll { $0.id == id }
+        forgetTurn(id)
         if recordingRoom == id { finish(.ended, id, title: nil, savedItems: savedItems) }
         else if room?.id == id { close(.ended, savedItems: savedItems) }
         updateRunner()

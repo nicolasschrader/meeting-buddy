@@ -2,7 +2,7 @@ import Foundation
 
 /// The recording's side: opening a room for it, keeping both in step, and the host role changing hands.
 extension LiveChat {
-    static let stopsKey = "liveChatStops"
+    static let stopsKey = "liveChatStops", turnsKey = "liveChatTurns"
 
     /// A chat can be opened for what this iPhone records.
     public var canHost: Bool { isEnabled && availability == .ready && recording != nil && parting == nil && (room == nil || hosting != nil) }
@@ -13,6 +13,7 @@ extension LiveChat {
     public func recordingStarted(_ new: LiveChatRecording) {
         recording = new
         customTitle = nil
+        endOrphans()
         // after a takeover the room is there already
         guard isEnabled, client != nil, hosting == nil, orphan == nil, !held, room == nil, !new.isPrivate else { return }
         autoPending = true
@@ -328,6 +329,7 @@ extension LiveChat {
     /// `until`: a minute after the request was sent, not answered: that is the latest moment the server knew this iPhone was there.
     private func hosts(_ host: Hosting, until: TimeInterval) {
         hosting = host; orphan = nil; recovery = nil; parting = nil; asked = nil
+        keepTurn(host.roomId, host.epoch)
         trustedUntil = until
         watch()
     }
@@ -446,6 +448,7 @@ extension LiveChat {
     /// Someone else records now, or the room is gone: this iPhone stops and keeps what it has as a meeting.
     func handedOver() {
         let mine = recording?.id
+        if let id = recordingRoom { forgetTurn(id) }
         release()
         hosting = nil; autoPending = false; hostRequest = nil
         room?.isHostHere = false
@@ -501,6 +504,7 @@ extension LiveChat {
             // the role back and never got the answer.
             let host = Hosting(roomId: host.roomId, epoch: member.hostEpoch, userId: host.userId)
             hosting = host; orphan = nil
+            keepTurn(host.roomId, host.epoch)
             if room == nil { await open(fresh) } else { apply(fresh); room?.isHostHere = hosting == host }
             await beat()
             if hosting == host { announce(fresh.id, title: fresh.title, name: fresh.host.name) }
@@ -666,6 +670,8 @@ extension LiveChat {
         checkAuthority()
         guard hosting?.roomId == offer.roomId else { throw LiveChatError.takeoverGone }
         let gap = room?.recordingGap
+        taking = offer.roomId
+        defer { taking = nil }
         let started = await recorder.startRecording(gap: gap)
         guard let started else {
             recordingFailed()
@@ -706,19 +712,73 @@ extension LiveChat {
         var meetingId: String?
         var epoch: Int
         var at: Date
+        /// never asked again with a newer turn, see `endOrphans`
+        var onlyThisTurn: Bool?
     }
 
-    private var stops: [Stop] {
-        get { defaults.data(forKey: Self.stopsKey).flatMap { try? JSONDecoder().decode([Stop].self, from: $0) } ?? [] }
-        set {
-            if newValue.isEmpty { defaults.removeObject(forKey: Self.stopsKey) } else { defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.stopsKey) }
-        }
+    private var stops: [Stop] { get { stored(Self.stopsKey) } set { store(newValue, Self.stopsKey) } }
+    private func stored(_ key: String) -> [Stop] { defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([Stop].self, from: $0) } ?? [] }
+    private func store(_ list: [Stop], _ key: String) {
+        if list.isEmpty { defaults.removeObject(forKey: key) } else { defaults.set(try? JSONEncoder().encode(list), forKey: key) }
     }
 
     /// Kept over a relaunch (ids only), so a recording stopped offline still deletes its chat.
-    private func addStop(_ roomId: String?, meetingId: String? = nil, epoch: Int) {
+    private func addStop(_ roomId: String?, meetingId: String? = nil, epoch: Int, onlyThisTurn: Bool? = nil) {
         guard let client else { return }
-        stops.append(Stop(key: Self.key(client.credentials), roomId: roomId, meetingId: meetingId, epoch: epoch, at: now()))
+        stops.append(Stop(key: Self.key(client.credentials), roomId: roomId, meetingId: meetingId, epoch: epoch, at: now(), onlyThisTurn: onlyThisTurn))
+        if let roomId { forgetTurn(roomId) }
+    }
+
+    // MARK: - A role left behind
+
+    /// The rooms this iPhone is host of, as the stop each would need (ids only). They outlive the app: once the host's minute is
+    /// over the server names neither the device nor the turn.
+    private var turns: [Stop] { get { stored(Self.turnsKey) } set { if newValue != turns { store(newValue, Self.turnsKey) } } }
+
+    /// Only for a turn the server gave this iPhone.
+    private func keepTurn(_ roomId: String, _ epoch: Int) {
+        guard let client else { return }
+        let key = Self.key(client.credentials)
+        guard !turns.contains(where: { $0.key == key && $0.roomId == roomId && $0.epoch == epoch }) else { return }
+        turns = turns.filter { $0.roomId != roomId } + [Stop(key: key, roomId: roomId, epoch: epoch, at: now())]
+    }
+
+    func forgetTurn(_ roomId: String) { turns.removeAll { $0.roomId == roomId } }
+
+    /// What a fresh list says about them. A turn it names as this iPhone's counts also when the answer that gave it got lost.
+    func weighTurns(_ list: [LiveChatRoomInfo]) {
+        guard let client else { return }
+        for r in list where r.state == .active && !stops.contains(where: { $0.roomId == r.id }) {
+            if let member = r.member, member.isHost, member.hostDeviceId == client.deviceId { keepTurn(r.id, member.hostEpoch) }
+        }
+        turns.removeAll { turn in
+            if turn.roomId == recordingRoom || turn.roomId == hosting?.roomId { return false }
+            guard turn.key == Self.key(client.credentials) else { return now().timeIntervalSince(turn.at) >= 24 * 3600 }
+            return !list.contains { isOwn(turn, $0) }
+        }
+    }
+
+    /// As far as the room shows: still this person's, on this iPhone while it names a device, and nobody had a later turn.
+    private func isOwn(_ turn: Stop, _ r: LiveChatRoomInfo) -> Bool {
+        r.id == turn.roomId && (me == nil || r.host.userId == me) && (r.state != .active || r.member?.hostDeviceId == client?.deviceId)
+            && (r.member == nil || r.member?.hostEpoch == turn.epoch)
+    }
+
+    /// The app went down as host, or its recorder broke, and something new is recorded here. Nobody keeps the old room alive, so within
+    /// a minute somebody else would be asked to record beside this iPhone: it is ended, as Stop would have done. Unlike on the Mac
+    /// (contract 4f) the event can't be compared, an iPhone names none. The server refuses the old turn once anybody took over.
+    func endOrphans() {
+        guard let rec = recording, !rec.isPrivate, parting == nil, let client else { return }
+        let left = turns.filter { turn in
+            turn.key == Self.key(client.credentials) && turn.roomId != recordingRoom && turn.roomId != taking
+                && rooms.contains { $0.meetingId != rec.id && isOwn(turn, $0) }
+        }
+        guard !left.isEmpty else { return }
+        for turn in left {
+            addStop(turn.roomId, epoch: turn.epoch, onlyThisTurn: true)
+            if let room, room.id == turn.roomId { close(.ended) }
+        }
+        Task { await flushStops(); stopAgain() }
     }
 
     /// Again while the app runs, until the server has closed the room by itself.
@@ -746,7 +806,8 @@ extension LiveChat {
                 if let meeting = stop.meetingId, making == meeting { continue }
                 do {
                     let found = stop.roomId == nil ? try await client.rooms().first { $0.meetingId == stop.meetingId } : nil
-                    if let id = stop.roomId ?? found?.id { try await end(id, epoch: found?.member?.hostEpoch ?? stop.epoch, client) }
+                    if stop.onlyThisTurn == true, let id = stop.roomId { try await client.stop(id, epoch: stop.epoch) }
+                    else if let id = stop.roomId ?? found?.id { try await end(id, epoch: found?.member?.hostEpoch ?? stop.epoch, client) }
                 } catch {
                     // only the chat itself says that there is nothing left to end (contract 4d)
                     guard let failure = error as? LiveChatFailure, failure.isGone || failure.code == "not_host" && !claiming else { continue }

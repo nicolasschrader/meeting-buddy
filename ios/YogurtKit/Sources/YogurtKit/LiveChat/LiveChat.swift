@@ -97,6 +97,8 @@ public final class LiveChat {
     @ObservationIgnored var autoPending = false
     /// taking the role, or taking it back: its event can arrive before the answer
     @ObservationIgnored var claiming = false
+    /// the room taken over while its recording is only starting
+    @ObservationIgnored var taking: String?
     /// taking this iPhone's own recording back, until its answer has been dealt with
     @ObservationIgnored var reclaiming: Task<Void, Error>?
     @ObservationIgnored var opening: Task<Void, Error>?
@@ -202,7 +204,7 @@ public final class LiveChat {
         rooms = []; members = []; me = nil; info = nil; revs = [:]; savedByMeeting = [:]; closed = nil
         wipeFiles()
         // at launch nobody was signed in yet: a stop from before still has to go out
-        if old != nil { defaults.removeObject(forKey: Self.stopsKey) }
+        if old != nil { defaults.removeObject(forKey: Self.stopsKey); defaults.removeObject(forKey: Self.turnsKey) }
         availability = isEnabled ? .signedOut : .off
         // the last request: nothing is tried again once the chat is off
         if let old, let host { await end(host, old, recording: running) } else if let old, let open { try? await old.leave(open, allDevices: false) }

@@ -7,13 +7,23 @@ private let liveServer = ProcessInfo.processInfo.environment["LIVE_CHAT_TEST_SER
 
 /// The real transports with a plug to pull.
 final class Plug: ServerHTTPTransport, ServerEventTransport, @unchecked Sendable {
-    private let lock = NSLock(), http = URLSessionServerTransport.cookieless(), stream = URLSessionEventTransport.cookieless()
+    private let lock = NSLock(), http: any ServerHTTPTransport, stream: any ServerEventTransport
+    private var calls: [String] = [], deaf = false
     private var out = false, cuts = false, lost: String?, pages: [String: (Int, String)] = [:], open: [AsyncThrowingStream<ServerSentEvent, Error>.Continuation] = []
+
+    init(http: any ServerHTTPTransport = URLSessionServerTransport.cookieless(), stream: any ServerEventTransport = URLSessionEventTransport.cookieless()) {
+        self.http = http; self.stream = stream
+    }
 
     func pull() { for c in lock.withLock({ out = true; defer { open = [] }; return open }) { c.finish(throwing: ServerSyncError.network("unplugged")) } }
     func plugIn() { lock.withLock { out = false } }
     /// The next call whose "METHOD path" ends so reaches the server, and its answer gets lost; `out`: with the connection.
     func loseAnswer(_ suffix: String, out: Bool = false) { lock.withLock { lost = suffix; cuts = out } }
+
+    /// The stream stays open and says nothing more.
+    func loseEvents() { lock.withLock { deaf = true } }
+    /// How many calls whose "METHOD path" ends so went out.
+    func sent(_ suffix: String) -> Int { lock.withLock { calls.filter { $0.hasSuffix(suffix) }.count } }
 
     /// Until `noPages()`, calls whose "METHOD path" contains this never reach the server and get this answer.
     func page(_ part: String, _ status: Int, _ body: String) { lock.withLock { pages[part] = (status, body) } }
@@ -22,6 +32,7 @@ final class Plug: ServerHTTPTransport, ServerEventTransport, @unchecked Sendable
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         if lock.withLock({ out }) { throw URLError(.notConnectedToInternet) }
         let what = "\(request.httpMethod ?? "GET") \(request.url!.path)"
+        lock.withLock { calls.append(what) }
         if let page = lock.withLock({ pages.first { what.contains($0.key) }?.value }) {
             return (Data(page.1.utf8), HTTPURLResponse(url: request.url!, statusCode: page.0, httpVersion: nil, headerFields: nil)!)
         }
@@ -40,7 +51,7 @@ final class Plug: ServerHTTPTransport, ServerEventTransport, @unchecked Sendable
     func events(for request: URLRequest) -> AsyncThrowingStream<ServerSentEvent, Error> {
         AsyncThrowingStream { c in
             guard lock.withLock({ if !out { open.append(c) }; return !out }) else { c.finish(throwing: ServerSyncError.network("unplugged")); return }
-            let task = Task { do { for try await e in self.stream.events(for: request) { c.yield(e) }; c.finish() } catch { c.finish(throwing: error) } }
+            let task = Task { do { for try await e in self.stream.events(for: request) where !self.lock.withLock({ self.deaf }) { c.yield(e) }; c.finish() } catch { c.finish(throwing: error) } }
             c.onTermination = { _ in task.cancel() }
         }
     }
@@ -191,6 +202,61 @@ final class Plug: ServerHTTPTransport, ServerEventTransport, @unchecked Sendable
         plug.plugIn()
         try await pass(15)
         await soon { nico.recorder.log == ["pause", "resume", "pause", "stop"] && nico.chat.closed?.reason == .ended }
+    }
+
+    /// The iPhone's app dies as host with Max in the chat, `gone` seconds pass, and Nico taps Record again.
+    @Test(arguments: [5, 65, 100]) func theAppDiesAsHostAndANewRecordingStarts(gone: Int) async throws {
+        let all = try await team(), nico = all[0].phone, max = all[1].phone, around = [occasion(max.account.email!.lowercased())]
+        nico.recorder.around = around
+        nico.recorder.begin(UUID().uuidString.lowercased())
+        await soon { max.chat.liveMeetings.count == 1 }
+        try await max.chat.join(max.chat.liveMeetings[0])
+        try await max.chat.saveNote("aufgehoben")
+        let old = max.chat.room!.id
+        all[0].plug.pull()
+        try await pass(gone)
+        #expect(max.chat.room?.state == (gone < 60 ? .active : gone < 90 ? .handover : .frozen))
+
+        let again = await nico.relaunched(http: Plug(), clock: clock)
+        again.recorder.around = around
+        again.recorder.begin(UUID().uuidString.lowercased())
+        await soon("the old chat is over") { max.chat.closed?.reason == .ended && max.chat.closed?.roomId == old }
+        await soon("and there is a new one") { again.chat.room?.isHostHere == true && max.chat.liveMeetings.map(\.id) == [again.chat.room!.id] }
+        try await max.chat.join(max.chat.liveMeetings[0])
+        for _ in 0..<26 { try await pass(5); #expect(max.chat.takeover == nil) }
+        #expect(again.recorder.log.isEmpty && again.recorder.live?.isPaused == false && max.recorder.log.isEmpty)
+        #expect(try await max.chat.client!.saved(roomId: old).items.map(\.text) == ["aufgehoben"])
+        again.recorder.end()
+        await again.chat.stopsSent()
+    }
+
+    /// Max took over while the app was dead: his room and his recording stay. `heard`: whether the new app knows that when Nico
+    /// taps Record; if not, the server refuses the old turn.
+    @Test(arguments: [true, false]) func theAppDiesAsHostAndMaxTookOver(heard: Bool) async throws {
+        let all = try await team(), nico = all[0].phone, max = all[1].phone
+        nico.recorder.around = [occasion(max.account.email!.lowercased())]
+        nico.recorder.begin(UUID().uuidString.lowercased())
+        await soon { max.chat.liveMeetings.count == 1 }
+        try await max.chat.join(max.chat.liveMeetings[0])
+        let room = max.chat.room!.id
+        all[0].plug.pull()
+        try await pass(65)
+        await soon { max.chat.takeover?.reason == .hostLost }
+        let plug = Plug()
+        var again: Phone!
+        if !heard {
+            again = await nico.relaunched(http: plug, clock: clock)
+            plug.loseEvents()
+        }
+        try await max.chat.acceptTakeover()
+        if heard { again = await nico.relaunched(http: plug, clock: clock) }
+        again.recorder.begin(UUID().uuidString.lowercased())
+        try await pass(130)
+        #expect(plug.sent("/stop") == (heard ? 0 : 1))
+        #expect(max.chat.room?.id == room && max.chat.room?.isHostHere == true && max.recorder.log == ["start"] && max.recorder.live?.isPaused == false)
+        #expect(again.recorder.log.isEmpty && again.recorder.live?.isPaused == false)
+        max.recorder.end()
+        await max.chat.stopsSent()
     }
 
     /// The server gives the role back and the answer gets lost; Stop then comes with the old epoch. `later`: only after the

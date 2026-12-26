@@ -323,6 +323,37 @@ private extension JSONValue {
         #expect(nico.chat.savedByMeeting[original]?.items.count == 1)
     }
 
+    /// Nico's app dies while it records and he taps Record again: the Mac isn't asked to record the same meeting as well.
+    @Test(arguments: [5, 65, 100]) func theIPhonesAppDiesAndItRecordsAgain(gone: Int) async throws {
+        let team = try await team()
+        let (dead, line, mac) = try await phoneHosts(team)
+        let old = try #require(dead.chat.room?.id)
+        line.pull()
+        for _ in 0..<gone / 5 {
+            _ = try await order("tick", ["ms": .number(5000)])
+            clock.advance(5)
+            _ = try await order("advance", ["ms": .number(5000)])
+        }
+        let nico = await dead.relaunched(http: Plug(), clock: clock)
+        nico.recorder.around = [meeting(team.max.email)]
+        nico.recorder.begin(UUID().uuidString.lowercased())
+        await soon { nico.chat.room?.isHostHere == true }
+        let new = try #require(nico.chat.room?.id)
+        try await mac.until("the old chat is over, the new one is offered") { chat in
+            chat.at("room") == .null && chat.at("liveMeetings").list.map { $0.at("roomId").string } == [new]
+        }
+        try await mac.done("join", .object(["roomId": .string(new)]))
+        for _ in 0..<13 {
+            try await pass(10, nico, mac)
+            #expect(try await mac.chat().at("takeover") == .null)
+        }
+        #expect(old != new && records(nico) && nico.recorder.log.isEmpty)
+        #expect(try await mac.log().isEmpty)
+        #expect(try await calls(of: team.nico).filter { $0.at("call").string == "POST /v1/chat/rooms/\(old)/stop" }.map { $0.at("status").int } == [200])
+        nico.recorder.end()
+        await nico.chat.stopsSent()
+    }
+
     @Test func theMacIsLostAndTheIPhoneTakesOver() async throws {
         let team = try await team()
         let (mac, max, plug) = try await macHosts(team)

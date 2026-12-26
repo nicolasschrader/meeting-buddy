@@ -45,6 +45,8 @@ final class TestClock: @unchecked Sendable {
     var canRecord = true
     var microphone = true
     var starts = true
+    /// what happens while the microphone starts
+    var starting: () async -> Void = {}
     var asked = 0
     var around: [LiveChatOccasion] = []
     var live: LiveChatRecording?
@@ -64,6 +66,7 @@ final class TestClock: @unchecked Sendable {
     func occasions() async -> [LiveChatOccasion] { around }
     func startRecording(gap: DateInterval?) async -> String? {
         log.append("start"); self.gap = gap
+        await starting()
         guard starts else { return nil }
         begin("taken-over")
         return "taken-over"
@@ -92,11 +95,13 @@ final class TestClock: @unchecked Sendable {
         await self.init(user, email: server.people.first { $0.id == user }!.email, org: "org-1", at: URL(string: "https://mb.example.com")!, http: link, events: link, clock: clock, enabled: enabled)
     }
 
-    init(_ user: String, email: String, org: String, at url: URL, http: any ServerHTTPTransport, events: any ServerEventTransport, clock: TestClock, enabled: Bool = true) async {
+    init(_ user: String, email: String, org: String, at url: URL, http: any ServerHTTPTransport, events: any ServerEventTransport, clock: TestClock, enabled: Bool = true,
+         settings: [String: Any] = [:]) async {
         self.user = user
         let id = UUID().uuidString
         folder = FileManager.default.temporaryDirectory.appending(path: "live-chat-test-\(id)")
         defaults = UserDefaults(suiteName: "live-chat-test-\(id)")!
+        for (key, value) in settings { defaults.set(value, forKey: key) }
         defaults.set(enabled, forKey: LiveChat.betaKey)
         chat = LiveChat(recorder: recorder, notifier: notes, folder: folder, defaults: defaults, http: http, events: events,
                         now: { clock.now }, uptime: { clock.uptime }, sleep: { try await clock.sleep($0) })
@@ -105,6 +110,13 @@ final class TestClock: @unchecked Sendable {
         await chat.setAccount(account)
         chat.setForeground(true)
         if enabled { await soon { self.chat.connection == .online } }
+    }
+
+    /// The process is gone and the app opened again: only its settings are left, in a store the old process can't write to any more.
+    func relaunched(http: Plug, clock: TestClock, account other: ServerAccountState? = nil, user: String? = nil, enabled: Bool = true) async -> Phone {
+        let account = other ?? account
+        return await Phone(user ?? self.user, email: account.email!, org: account.orgId!, at: account.baseURL, http: http, events: http, clock: clock, enabled: enabled,
+                           settings: defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("liveChat") })
     }
 }
 
