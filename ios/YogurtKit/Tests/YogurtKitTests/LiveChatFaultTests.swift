@@ -245,23 +245,29 @@ import Testing
         #expect(stops().count == 4)
     }
 
-    @Test func aStopTheChatAnsweredIsNotRepeated() async throws {
+    /// `heard`: whether Nico's iPhone knows of the takeover when he presses Stop. The event decides that, so the test does too.
+    @Test(arguments: [false, true]) func aStopTheChatAnsweredIsNotRepeated(heard: Bool) async throws {
         // carried out, the answer lost: the repeat finds no room
         let (nico, max, _) = try await meeting()
         server.loseAnswer("/stop")
         nico.recorder.end()
         await nico.chat.stopsSent()
         await seconds(300)
-        #expect(stops().count == 2)
+        #expect(stops() == [1, 1])
         // someone else has the role: his to stop
         nico.recorder.begin("rec-2")
-        await soon { nico.chat.room != nil }
+        await soon { nico.chat.room != nil && !nico.chat.autoPending }
+        server.deafen("u1", !heard)
         try await takesOver(max)
+        if heard { await soon { nico.recorder.log == ["pause", "stop"] && nico.chat.closed?.reason == .takenOver } }
+        else { #expect(nico.chat.hosting?.epoch == 1 && nico.recorder.log.isEmpty) }
         server.setOffline("u1", true)
         nico.recorder.end()
         server.setOffline("u1", false)
+        server.deafen("u1", false)
         await seconds(300)
-        #expect(stops().count == 3)
+        // refused once with the old turn, or not even asked
+        #expect(stops() == (heard ? [1, 1] : [1, 1, 1]))
         #expect(server.rooms.count == 1 && max.recorder.live?.isPaused == false)
         #expect(nico.defaults.data(forKey: LiveChat.stopsKey) == nil)
     }
