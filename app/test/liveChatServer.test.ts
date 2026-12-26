@@ -574,7 +574,8 @@ describe.skipIf(!there)('live chat with the real server', () => {
         const { a, b, roomId, room } = x
         a.record('m2', 'Zweite Notiz', ['max@example.com'])
         for (let i = 0; i < 30; i++) { await pass(5_000); expect(b.chat.state().takeover).toBeNull() }
-        expect(stops(a, roomId).at(-1)).toEqual({ deviceId: 'mac-Nico', hostEpoch: epoch })
+        // asked for once more before the new room is made, and only ever with a turn the server is known to have given this Mac (contract 4f)
+        expect(stops(a, roomId)).toEqual([epoch, epoch].map((hostEpoch) => ({ deviceId: 'mac-Nico', hostEpoch })))
         expect((await room(max)).status).toBe(404)
         expect(a.s.recording).toMatchObject({ id: 'm2', paused: false })
         expect(a.s.log.filter((l) => l !== 'microphone')).toEqual([])
@@ -585,10 +586,17 @@ describe.skipIf(!there)('live chat with the real server', () => {
         await alone(await pressed(claim, blind), 1)
       }, 30_000)
       it('the server had done it: this Mac is host again without recording, and the new note ends that turn', async () => {
+        await alone(await pressed('done', true), 2)
+      }, 30_000)
+      it('the server had done it, the app is started anew, and that turn has run out: ended all the same', async () => {
         const x = await pressed('done', true)
-        await alone(x, 2)
-        // before the new room is made the old one's end is asked for once more; never with another turn
-        expect(stops(x.a, x.roomId).map((s) => s.hostEpoch)).toEqual([2, 2])
+        await pass(5_000)
+        x.a.s.stream = null; x.a.s.abort?.abort()
+        const a = await open(nico, { hosted: x.a.hosted })
+        a.s.lease = key
+        await pass(100_000)
+        expect((await x.room(max)).json.room.state).toBe('frozen')
+        await alone({ ...x, a }, 2)
       }, 30_000)
       it('the server had done it, and that turn has run out as well: ended all the same', async () => {
         const x = await pressed('done', true)
@@ -607,7 +615,7 @@ describe.skipIf(!there)('live chat with the real server', () => {
         await pass(70_000)
         a.record('m2', 'Zweite Notiz', ['max@example.com'])
         await pass(20_000)
-        expect(stops(a, roomId).at(-1)).toEqual({ deviceId: 'mac-Nico', hostEpoch: 2 })
+        expect(new Set(stops(a, roomId).map((s) => s.hostEpoch))).toEqual(new Set([2]))
         expect(b.chat.state().takeover).toBeNull()
         expect((await h.call('GET', `/v1/chat/rooms/${roomId}`, { as: max, org })).status).toBe(404)
       }, 30_000)
@@ -618,11 +626,8 @@ describe.skipIf(!there)('live chat with the real server', () => {
         await turns()
         a.record('m2', 'Zweite Notiz', [], false)
         await pass(60_000)
-        // never with his turn; an old one of this Mac's own is refused, once each
-        const asked = stops(a, roomId)
-        if (heard) expect(asked).toEqual([])
-        expect(new Set(asked.map((s) => s.hostEpoch)).size).toBe(asked.length)
-        expect(asked.every((s) => s.deviceId === 'mac-Nico')).toBe(true)
+        // never with the turn he has: this Mac's own old one, refused once
+        expect(stops(a, roomId)).toEqual(heard ? [] : [{ deviceId: 'mac-Nico', hostEpoch: 1 }])
         expect(b.chat.state()).toMatchObject({ closed: null, room: { roomId, host: true } })
         expect(b.s.recording).toMatchObject({ paused: false })
         expect(a.s.recording).toMatchObject({ id: 'm2', paused: false })

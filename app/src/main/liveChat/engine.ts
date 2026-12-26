@@ -144,7 +144,7 @@ export function createLiveChat(d: LiveChatDeps) {
   let areas = new Map<string, WireSaved>()
   /**
    * rooms the server gave this Mac, or may have, without a recording having started here: the answer was lost, or the recorder failed.
-   * Only the button goes on. since: when nothing is recorded any more. epoch: the turn as host that is or would be this Mac's
+   * Only the button goes on. since: when nothing is recorded any more. epoch: the turn as host the claim would bring, only to tell whether somebody else has had it
    */
   const claimed = new Map<string, { since: number | null; epoch: number | null }>()
   /** recordings whose room was asked for without a clear answer, and since when: it may exist, and after a minute somebody else may record there */
@@ -331,17 +331,16 @@ export function createLiveChat(d: LiveChatDeps) {
   /**
    * The app went down as host, and another note of the same event records here now. Nobody keeps that room alive, so within a minute
    * somebody else would be asked to record beside this Mac: it is ended, as Stop would have done (what was kept in it stays).
-   * Only with this Mac's own turn as host: the server names it while this Mac is the host, afterwards only this Mac knows it (the one
-   * it recorded in, or the one it claimed since). The server refuses it once anybody has taken over.
+   * Only with this Mac's own turn as host: the server names it while this Mac is the host, afterwards only this Mac knows it
+   * (hostedHere). The server refuses it once anybody has taken over.
    */
   function endOrphans() {
     const rec = d.recording(), a = api, lease = rec && d.lease(rec.id)
     if (!rec || !a || !lease || availability !== 'ready' || accepting || held) return
     for (const r of [...rooms.values()]) {
       if (r.meetingId === rec.id || !same(r.occurrence, lease) || r.host.userId !== me() || byes.has(r.id) || (joined?.id === r.id && joined.hosting)) continue
-      const own = r.state !== 'active' ? [claimed.get(r.id)?.epoch, d.hostedHere(r.id)] : hostHere(r) ? [r.member!.hostEpoch] : []
-      const epoch = own.find((e) => e != null && (!r.member || r.member.hostEpoch === e) && !orphans.has(`${r.id} ${e}`))
-      if (epoch == null) continue
+      const epoch = r.state !== 'active' ? d.hostedHere(r.id) : hostHere(r) ? r.member!.hostEpoch : null
+      if (epoch === null || (r.member && r.member.hostEpoch !== epoch) || orphans.has(`${r.id} ${epoch}`)) continue
       orphans.add(`${r.id} ${epoch}`)
       stopLost(a, r.id, rec.id, epoch)
     }
@@ -351,12 +350,17 @@ export function createLiveChat(d: LiveChatDeps) {
   const hostHere = (r: WireRoom) => r.state === 'active' && !!r.member?.isHost && r.member.hostDeviceId === d.deviceId()
   /** the server counts on this Mac, and it records nothing for that room */
   const stranded = (r: WireRoom) => claimed.has(r.id) && hostHere(r)
-  /** what a room says about this Mac's claim. It is over only once somebody else had that turn: until then the claim may still arrive */
+  /** a full disk must not cost the host its minute: without this only a crash is answered less well */
+  function keepTurn(roomId: string, epoch: number) { try { if (d.hostedHere(roomId) !== epoch) d.keepHosted(roomId, epoch) } catch { /* not kept */ } }
+  /**
+   * What a room says about this Mac's turn as host. One the server gave it is kept, whether the answer to the claim came or not. A claim
+   * is over only once somebody else had that turn: until then it may still arrive
+   */
   function weigh(r: WireRoom) {
     const c = claimed.get(r.id), m = r.member
-    if (!c || !m) return
-    if (hostHere(r)) c.epoch = m.hostEpoch
-    else if (c.epoch !== null && (m.hostEpoch > c.epoch || (m.hostEpoch === c.epoch && (r.state === 'active' || r.host.userId !== me())))) claimed.delete(r.id)
+    if (!m) return
+    if (hostHere(r)) { keepTurn(r.id, m.hostEpoch); if (c) c.epoch = m.hostEpoch; return }
+    if (c && c.epoch !== null && (m.hostEpoch > c.epoch || (m.hostEpoch === c.epoch && (r.state === 'active' || r.host.userId !== me())))) claimed.delete(r.id)
   }
   /**
    * There is no way to hand such a room back but silence: a heartbeat, even a participant's, may keep the server from asking somebody
@@ -525,8 +529,7 @@ export function createLiveChat(d: LiveChatDeps) {
     rooms.set(room.id, room)
     minute(j)
     nextBeat(j, Math.max(0, heartbeat - since(sent)))
-    // a full disk must not cost the host its minute: without this only a crash is answered less well
-    if (hosting) try { d.keepHosted(room.id, hosting.epoch) } catch { /* not kept */ }
+    if (hosting) keepTurn(room.id, hosting.epoch)
     watchScreen()
     if (!hosting && !d.recording()) d.attendance.start(room.host.name)
     if (keepWindow && clear()) { wantWindow = true; d.window.open() }
