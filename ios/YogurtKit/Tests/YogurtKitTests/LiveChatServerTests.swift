@@ -331,6 +331,34 @@ final class Plug: ServerHTTPTransport, ServerEventTransport, @unchecked Sendable
         await max.chat.stopsSent()
     }
 
+    /// Max's microphone did run after the takeover, and then his app dies: over a minute later only the turn kept on his iPhone can end it.
+    @Test func aTakeoverThatRecordedAndThenTheAppDies() async throws {
+        let all = try await team(), nico = all[0].phone, max = all[1].phone, eva = all[2].phone
+        nico.recorder.around = [occasion(max.account.email!.lowercased(), eva.account.email!.lowercased())]
+        nico.recorder.begin(UUID().uuidString.lowercased())
+        await soon { max.chat.liveMeetings.count == 1 && eva.chat.liveMeetings.count == 1 }
+        try await max.chat.join(max.chat.liveMeetings[0])
+        try await eva.chat.join(eva.chat.liveMeetings[0])
+        let room = eva.chat.room!.id
+        all[0].plug.pull()
+        try await pass(65)
+        await soon { max.chat.takeover?.reason == .hostLost }
+        try await max.chat.acceptTakeover()
+        try await pass(15)
+        all[1].plug.pull()
+        try await pass(65)
+        await soon { eva.chat.takeover?.roomId == room }
+        let plug = Plug(), again = await max.relaunched(http: plug, clock: clock)
+        #expect(plug.sent("/stop") == 0)
+        again.recorder.begin(UUID().uuidString.lowercased())
+        await soon("the old chat is over") { eva.chat.closed?.reason == .ended && eva.chat.closed?.roomId == room }
+        try await pass(60)
+        #expect(plug.sent("/chat/rooms/\(room)/stop") == 1 && eva.chat.takeover == nil && eva.recorder.log.isEmpty)
+        #expect(again.recorder.log.isEmpty && again.recorder.live?.isPaused == false)
+        again.recorder.end()
+        await again.chat.stopsSent()
+    }
+
     /// Max was the only one left in the chat: Nico comes back and takes it, and Max's recording goes on beside it.
     @Test func aTakeoverWithoutAMicrophoneAndTheFirstHostComesBack() async throws {
         let (all, room) = try await tookItAndCouldNotRecord(eva: false), max = all[1].phone
