@@ -360,6 +360,36 @@ import Testing
         #expect(stops() == ["\(room.id) 1"])
     }
 
+    /// He taps Record himself while the server is still being asked, or while the microphone starts for the takeover (`asked`): his
+    /// recording isn't the one for that room.
+    @Test(arguments: [false, true]) func aRecordingOfHisOwnGetsInBetween(asked: Bool) async throws {
+        let (_, max, room) = try await crashed(.handover)
+        await soon { max.chat.takeover != nil }
+        max.recorder.starts = false
+        if asked { max.recorder.starting = { max.recorder.begin("rec-max") } } else { server.holdAnswer("/host/claim", true) }
+        let tap = Task { try await max.chat.acceptTakeover() }
+        await soon { room.epoch == 2 }
+        if !asked { max.recorder.begin("rec-max"); server.holdAnswer("/host/claim", false) }
+        await #expect(throws: LiveChatError.microphoneOff) { try await tap.value }
+        max.chat.stopRunner(); max.chat.updateRunner()
+        await seconds(30)
+        max.recorder.end()
+        await max.chat.stopsSent()
+        max.recorder.begin("rec-max-2")
+        await seconds(30)
+        #expect(server.calls("/stop").isEmpty && server.rooms.contains { $0 === room } && max.recorder.live?.isPaused == false)
+    }
+
+    /// The app made the room for its recording and died before it knew: back within the minute, the list names it.
+    @Test func aRoomTheDeadAppNeverHeardOf() async throws {
+        let (dead, _, room) = try await crashed(.active)
+        dead.defaults.removeObject(forKey: LiveChat.turnsKey)
+        let (nico, _) = await relaunch(dead)
+        nico.recorder.begin("rec-2")
+        await soon("the old chat is over") { !self.server.rooms.contains { $0 === room } }
+        #expect(stops() == ["\(room.id) 1"])
+    }
+
     enum Gone: CaseIterable { case crash, recorder }
     /// The microphone did run after the takeover: a leftover like any other.
     @Test(arguments: Gone.allCases) func aTakeoverThatRecordedIsEnded(_ gone: Gone) async throws {
