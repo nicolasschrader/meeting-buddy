@@ -13,6 +13,7 @@ extension LiveChat {
     public func recordingStarted(_ new: LiveChatRecording) {
         recording = new
         customTitle = nil
+        if let hosting, hosting.roomId == taking { keepTurn(hosting.roomId, hosting.epoch) }
         endOrphans()
         // after a takeover the room is there already
         guard isEnabled, client != nil, hosting == nil, orphan == nil, !held, room == nil, !new.isPrivate else { return }
@@ -329,7 +330,8 @@ extension LiveChat {
     /// `until`: a minute after the request was sent, not answered: that is the latest moment the server knew this iPhone was there.
     private func hosts(_ host: Hosting, until: TimeInterval) {
         hosting = host; orphan = nil; recovery = nil; parting = nil; asked = nil
-        keepTurn(host.roomId, host.epoch)
+        // a role taken over counts from when its microphone runs, see `recordingStarted`
+        if host.roomId == taking { forgetTurn(host.roomId) } else { keepTurn(host.roomId, host.epoch) }
         trustedUntil = until
         watch()
     }
@@ -661,6 +663,10 @@ extension LiveChat {
         guard takeover?.roomId == offer.roomId else { throw LiveChatError.takeoverGone }
         guard !claiming else { throw LiveChatError.busy }
         claiming = true
+        taking = offer.roomId
+        defer { taking = nil }
+        // the answer may get lost: a turn from before must not grow into the one asked for here
+        turns = turns.map { var turn = $0; if turn.roomId == offer.roomId { turn.onlyThisTurn = true }; return turn }
         let lostAt = room?.handover?.hostLostAt
         do {
             defer { claiming = false }
@@ -670,11 +676,15 @@ extension LiveChat {
         checkAuthority()
         guard hosting?.roomId == offer.roomId else { throw LiveChatError.takeoverGone }
         let gap = room?.recordingGap
-        taking = offer.roomId
-        defer { taking = nil }
         let started = await recorder.startRecording(gap: gap)
         guard let started else {
-            recordingFailed()
+            // Nothing was recorded here: falls silent, and the server asks the next one. Not ended, also when nobody else is in it now.
+            if hosting?.roomId == offer.roomId {
+                forgetTurn(offer.roomId)
+                hosting = nil
+                release()
+                close(.recordingFailed)
+            }
             throw LiveChatError.microphoneOff
         }
         keepRoom(offer.roomId, for: started, client)
@@ -731,8 +741,8 @@ extension LiveChat {
 
     // MARK: - A role left behind
 
-    /// The rooms this iPhone is host of, as the stop each would need (ids only). They outlive the app: once the host's minute is
-    /// over the server names neither the device nor the turn.
+    /// The rooms this iPhone is host of and recorded for, as the stop each would need (ids only). They outlive the app: once the
+    /// host's minute is over the server names neither the device nor the turn.
     private var turns: [Stop] { get { stored(Self.turnsKey) } set { if newValue != turns { store(newValue, Self.turnsKey) } } }
 
     /// Only for a turn the server gave this iPhone.
@@ -745,11 +755,13 @@ extension LiveChat {
 
     func forgetTurn(_ roomId: String) { turns.removeAll { $0.roomId == roomId } }
 
-    /// What a fresh list says about them. A turn it names as this iPhone's counts also when the answer that gave it got lost.
+    /// What a fresh list says about them. A turn it names as this iPhone's counts also when the answer that gave it got lost, but only if
+    /// this iPhone recorded for the room: it made it (turn 1), or has a turn there already. Not one from a takeover that never recorded.
     func weighTurns(_ list: [LiveChatRoomInfo]) {
         guard let client else { return }
         for r in list where r.state == .active && !stops.contains(where: { $0.roomId == r.id }) {
-            if let member = r.member, member.isHost, member.hostDeviceId == client.deviceId { keepTurn(r.id, member.hostEpoch) }
+            if let member = r.member, member.isHost, member.hostDeviceId == client.deviceId,
+               member.hostEpoch == 1 || turns.contains(where: { $0.roomId == r.id && $0.onlyThisTurn != true }) { keepTurn(r.id, member.hostEpoch) }
         }
         turns.removeAll { turn in
             if turn.roomId == recordingRoom || turn.roomId == hosting?.roomId { return false }
@@ -764,8 +776,8 @@ extension LiveChat {
             && (r.member == nil || r.member?.hostEpoch == turn.epoch)
     }
 
-    /// The app went down as host, or its recorder broke, and something new is recorded here. Nobody keeps the old room alive, so within
-    /// a minute somebody else would be asked to record beside this iPhone: it is ended, as Stop would have done. Unlike on the Mac
+    /// The app went down as host, or its recorder broke while it ran, and something new is recorded here. Nobody keeps the old
+    /// room alive, so within a minute somebody else would be asked to record beside this iPhone: it is ended, as Stop would have done. Unlike on the Mac
     /// (contract 4f) the event can't be compared, an iPhone names none. The server refuses the old turn once anybody took over.
     func endOrphans() {
         guard let rec = recording, !rec.isPrivate, parting == nil, let client else { return }

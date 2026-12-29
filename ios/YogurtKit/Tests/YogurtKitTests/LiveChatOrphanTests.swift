@@ -258,23 +258,122 @@ import Testing
         #expect(max.recorder.live == nil && dead.user == "u1")
     }
 
-    /// Max took the role, his microphone didn't start, and he taps Record himself. The role is his iPhone's all the same: left alone,
-    /// the room would go to somebody else beside his recording. The Mac does the same.
-    @Test func aTakeoverThatNeverRecordedAndThenARecordingOfHisOwn() async throws {
-        let (_, max, room) = try await crashed(.handover)
+    /// Max accepts the takeover and his microphone doesn't start.
+    private func tookItAndCouldNotRecord(_ max: Phone) async throws {
         await soon { max.chat.takeover != nil }
-        // alone in the chat, the room would end at once
-        room.devices["u3"] = ["eva"]; room.joinOrder.append("u3")
         max.recorder.starts = false
         await #expect(throws: LiveChatError.microphoneOff) { try await max.chat.acceptTakeover() }
+        #expect(max.chat.closed?.reason == .recordingFailed && turns(max).isEmpty)
+    }
+    enum Between: CaseIterable { case nothing, readAgain, relaunched }
+
+    /// What he records later is something else to him: the old room stays for whoever takes it next (decided on 2026-12-29). `alone`:
+    /// nobody else is in it right then, and Nico may still come back.
+    @Test(arguments: Between.allCases, [false, true]) func aTakeoverThatNeverRecordedStaysForTheNext(_ between: Between, alone: Bool) async throws {
+        var (_, max, room) = try await crashed(.handover)
+        if !alone { room.devices["u3"] = ["eva"]; room.joinOrder.append("u3") }
+        try await tookItAndCouldNotRecord(max)
+        #expect(server.rooms.first === room && room.host == "u2" && room.epoch == 2)
+        // the server still names this iPhone as host for a minute
+        switch between {
+        case .nothing: break
+        case .readAgain:
+            max.chat.stopRunner(); max.chat.updateRunner()
+            await soon { max.chat.connection == .online }
+        case .relaunched: max = await relaunch(max, user: "u2").0
+        }
+        let log = max.recorder.log
+        max.recorder.begin("rec-max")
         await seconds(30)
-        // until then it is there for the others
-        #expect(server.calls("/stop").isEmpty && server.rooms.first === room)
+        server.loseHost(room, offerTo: alone ? nil : "u3")
+        await seconds(30)
+        max.recorder.end()
+        max.recorder.begin("rec-max-2")
+        await seconds(300)
+        #expect(!server.calls("/stop").contains { $0.path.contains("/\(room.id)/") })
+        #expect(server.rooms.contains { $0 === room } && room.epoch == 2 && room.offeredTo == (alone ? nil : "u3"))
+        #expect(max.recorder.log == log && max.recorder.live?.isPaused == false && server.calls("/host/claim").count == 1)
+    }
+
+    /// The app is gone before the microphone runs.
+    @Test func theAppDiesWhileTheMicrophoneOfATakeoverStarts() async throws {
+        let (_, max, room) = try await crashed(.handover)
+        await soon { max.chat.takeover != nil }
+        var again: Phone?
+        max.recorder.starting = { again = await self.relaunch(max, user: "u2").0 }
+        max.recorder.starts = false
+        await #expect(throws: LiveChatError.microphoneOff) { try await max.chat.acceptTakeover() }
+        try #require(again).recorder.begin("rec-max")
+        await seconds(60)
+        #expect(server.calls("/stop").isEmpty && server.rooms.contains { $0 === room })
+    }
+
+    /// The server gave him the role, and the answer got lost: he was told that it didn't work, and nothing was recorded.
+    @Test func aTakeoverHeNeverHeardOf() async throws {
+        let (_, max, room) = try await crashed(.handover)
+        await soon { max.chat.takeover != nil }
+        server.loseAnswer("/host/claim", offline: true)
+        let tap = Task { try await max.chat.acceptTakeover() }
+        for _ in 0..<6 { await settle(5); clock.advance(1) }
+        await #expect(throws: LiveChatError.offline) { try await tap.value }
+        #expect(room.host == "u2" && room.epoch == 2 && max.recorder.log.isEmpty)
+        server.setOffline("u2", false)
+        max.recorder.begin("rec-max")
+        await seconds(60)
+        #expect(server.calls("/stop").isEmpty && server.rooms.contains { $0 === room })
+    }
+
+    /// Nico's own old room, taken back after the crash: he recorded in it with his first turn, not with this one. `heard`: whether he
+    /// got the answer to the claim.
+    @Test(arguments: [true, false]) func theOldRoomTakenBackWithoutAMicrophone(heard: Bool) async throws {
+        let (dead, _, room) = try await crashed(.frozen)
+        let (nico, _) = await relaunch(dead)
+        try await nico.chat.join(try #require(nico.chat.liveMeetings.first))
+        if heard { try await tookItAndCouldNotRecord(nico) } else {
+            server.loseAnswer("/host/claim", offline: true)
+            let tap = Task { try await nico.chat.acceptTakeover() }
+            for _ in 0..<6 { await settle(5); clock.advance(1) }
+            await #expect(throws: LiveChatError.offline) { try await tap.value }
+            server.setOffline("u1", false)
+        }
+        #expect(room.epoch == 2)
+        nico.recorder.begin("rec-2")
+        await seconds(30)
+        server.loseHost(room, offerTo: "u2")
+        await seconds(120)
+        #expect(!stops().contains("\(room.id) 2") && server.rooms.contains { $0 === room } && room.offeredTo == "u2")
+    }
+
+    /// The claim never got through: the old turn is still his, and he did record with it.
+    @Test func theOldRoomNotTakenBackIsEnded() async throws {
+        let (dead, _, room) = try await crashed(.frozen)
+        let (nico, _) = await relaunch(dead)
+        try await nico.chat.join(try #require(nico.chat.liveMeetings.first))
+        server.fail("/host/claim", true)
+        let tap = Task { try await nico.chat.acceptTakeover() }
+        for _ in 0..<6 { await settle(5); clock.advance(1) }
+        await #expect(throws: LiveChatError.self) { try await tap.value }
+        #expect(room.epoch == 1)
+        try await nico.chat.leave()
+        nico.recorder.begin("rec-2")
+        await soon("the old chat is over") { !self.server.rooms.contains { $0 === room } }
+        #expect(stops() == ["\(room.id) 1"])
+    }
+
+    enum Gone: CaseIterable { case crash, recorder }
+    /// The microphone did run after the takeover: a leftover like any other.
+    @Test(arguments: Gone.allCases) func aTakeoverThatRecordedIsEnded(_ gone: Gone) async throws {
+        var (_, max, room) = try await crashed(.handover)
+        room.devices["u3"] = ["eva"]; room.joinOrder.append("u3")
+        await soon { max.chat.takeover != nil }
+        try await max.chat.acceptTakeover()
+        await seconds(20)
+        if gone == .crash { server.setOffline("u2", true); let dead = max; server.setOffline("u2", false); max = await relaunch(dead, user: "u2").0 }
+        else { max.recorder.fail(); await settle() }
+        #expect(server.calls("/stop").isEmpty)
         max.recorder.begin("rec-max")
         await soon("the old chat is over") { !self.server.rooms.contains { $0 === room } }
-        await seconds(60)
         #expect(server.calls("/stop").map { "\($0.user) \($0.body["hostEpoch"] as? Int ?? 0)" } == ["u2 2"])
-        #expect(max.recorder.log == ["start"] && max.recorder.live?.isPaused == false)
     }
 
     @Test func onlyIdsAreKeptAndNotForLong() async throws {

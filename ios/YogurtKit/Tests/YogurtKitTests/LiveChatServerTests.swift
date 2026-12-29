@@ -259,6 +259,94 @@ final class Plug: ServerHTTPTransport, ServerEventTransport, @unchecked Sendable
         await max.chat.stopsSent()
     }
 
+    /// Nico's app dies as host, Max accepts and his microphone doesn't start. `eva`: she is in the chat as well.
+    private func tookItAndCouldNotRecord(eva with: Bool) async throws -> (all: [(phone: Phone, plug: Plug)], room: String) {
+        let all = try await team(), nico = all[0].phone, max = all[1].phone, eva = all[2].phone
+        nico.recorder.around = [occasion(max.account.email!.lowercased(), eva.account.email!.lowercased())]
+        nico.recorder.begin(UUID().uuidString.lowercased())
+        await soon { max.chat.liveMeetings.count == 1 && eva.chat.liveMeetings.count == 1 }
+        try await max.chat.join(max.chat.liveMeetings[0])
+        if with { try await eva.chat.join(eva.chat.liveMeetings[0]) }
+        all[0].plug.pull()
+        try await pass(65)
+        await soon { max.chat.takeover?.reason == .hostLost }
+        max.recorder.starts = false
+        await #expect(throws: LiveChatError.microphoneOff) { try await max.chat.acceptTakeover() }
+        max.recorder.starts = true
+        #expect(max.chat.closed?.reason == .recordingFailed && max.recorder.log == ["start"])
+        // his own meetings are with Eva too, so each gets a chat of its own
+        max.recorder.around = [occasion(eva.account.email!.lowercased())]
+        return (all, nico.chat.room?.id ?? max.chat.closed!.roomId)
+    }
+    private func serverNow() async throws -> Date {
+        struct Now: Decodable { let now: String }
+        var url = URLComponents(url: liveServer!, resolvingAgainstBaseURL: false)!
+        url.path = "/__test/advance"; url.queryItems = [URLQueryItem(name: "ms", value: "0")]
+        return try #require(LiveChatJSON.date(try JSONDecoder().decode(Now.self, from: try await URLSession.shared.data(from: url.url!).0).now))
+    }
+
+    /// Max's next recording leaves the offer to Eva and its time alone, whenever it starts, and she can accept.
+    @Test(arguments: [5, 65, 100]) func aTakeoverWithoutAMicrophoneAndTheNextOneAccepts(later: Int) async throws {
+        let (all, room) = try await tookItAndCouldNotRecord(eva: true), max = all[1].phone, eva = all[2].phone
+        try await pass(later)
+        await soon { eva.chat.room?.state == (later < 60 ? .active : later < 90 ? .handover : .frozen) }
+        let before = eva.chat.room?.handover
+        #expect((before == nil) == (later < 60))
+        max.recorder.begin(UUID().uuidString.lowercased())
+        await soon("his own chat") { max.chat.room?.isHostHere == true }
+        try await pass(10)
+        #expect(eva.chat.room?.id == room && eva.chat.closed == nil)
+        #expect(eva.chat.room?.handover?.deadlineAt == before?.deadlineAt && eva.chat.room?.handover?.offerExpiresAt == before?.offerExpiresAt)
+        if later < 60 { try await pass(50) }
+        await soon("Eva is asked") { eva.chat.takeover?.roomId == room }
+        #expect(eva.recorder.log.isEmpty && eva.recorder.asked == 0)
+        try await eva.chat.acceptTakeover()
+        try await pass(90)
+        #expect(eva.chat.room?.id == room && eva.chat.room?.isHostHere == true && eva.recorder.live?.isPaused == false)
+        #expect(all[1].plug.sent("/chat/rooms/\(room)/stop") == 0 && all[1].plug.sent("/host/claim") == 1)
+        #expect(max.recorder.log == ["start"] && max.recorder.live?.isPaused == false && max.chat.room?.isHostHere == true)
+        for phone in [max, eva] { phone.recorder.end(); await phone.chat.stopsSent() }
+    }
+
+    /// Nobody accepts: the server closes the old room when its own five minutes are over, not earlier and not later.
+    @Test func aTakeoverWithoutAMicrophoneAndNobodyAccepts() async throws {
+        let (all, room) = try await tookItAndCouldNotRecord(eva: true), max = all[1].phone, eva = all[2].phone
+        try await pass(100)
+        await soon { eva.chat.room?.state == .frozen }
+        let deadline = try #require(eva.chat.room?.handover?.deadlineAt)
+        #expect(deadline.timeIntervalSince(try await serverNow()) > 280)
+        max.recorder.begin(UUID().uuidString.lowercased())
+        await soon("his own chat") { max.chat.room?.isHostHere == true }
+        let own = max.chat.room!.id
+        while deadline.timeIntervalSince(try await serverNow()) > 5 {
+            #expect(eva.chat.room?.id == room && eva.chat.room?.handover?.deadlineAt == deadline && eva.chat.takeover?.expiresAt == deadline)
+            try await pass(5)
+        }
+        #expect(eva.chat.room?.id == room)
+        try await pass(5)
+        await soon("the time is over") { eva.chat.closed?.reason == .ended && eva.chat.closed?.roomId == room }
+        #expect(all[1].plug.sent("/chat/rooms/\(room)/stop") == 0 && all[1].plug.sent("/host/claim") == 1)
+        #expect(eva.recorder.log.isEmpty && max.recorder.log == ["start"] && max.recorder.live?.isPaused == false && max.chat.room?.id == own)
+        max.recorder.end()
+        await max.chat.stopsSent()
+    }
+
+    /// Max was the only one left in the chat: Nico comes back and takes it, and Max's recording goes on beside it.
+    @Test func aTakeoverWithoutAMicrophoneAndTheFirstHostComesBack() async throws {
+        let (all, room) = try await tookItAndCouldNotRecord(eva: false), max = all[1].phone
+        max.recorder.begin(UUID().uuidString.lowercased())
+        try await pass(70)
+        let plug = Plug(), nico = await all[0].phone.relaunched(http: plug, clock: clock)
+        try await nico.chat.join(try #require(nico.chat.liveMeetings.first { $0.id == room }))
+        await soon { nico.chat.takeover?.roomId == room }
+        #expect(nico.recorder.log.isEmpty && nico.recorder.asked == 0)
+        try await nico.chat.acceptTakeover()
+        try await pass(90)
+        #expect(nico.chat.room?.id == room && nico.chat.room?.isHostHere == true && nico.recorder.log == ["start"])
+        #expect(all[1].plug.sent("/chat/rooms/\(room)/stop") == 0 && max.recorder.live?.isPaused == false)
+        for phone in [max, nico] { phone.recorder.end(); await phone.chat.stopsSent() }
+    }
+
     /// The server gives the role back and the answer gets lost; Stop then comes with the old epoch. `later`: only after the
     /// server's minute, when nobody has the role any more.
     @Test(arguments: [false, true]) func stoppingAfterTheRoleCameBackUnheard(_ later: Bool) async throws {
