@@ -11,7 +11,8 @@
     "start": "node dist/index.js",
     "migrate": "tsx src/db/migrate.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "testenv": "tsx testenv/testenv.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

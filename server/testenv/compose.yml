@@ -1,0 +1,48 @@
+# Throwaway test environment. Start it with `pnpm testenv up` only: the script makes the keys and guards the project name.
+# It lives in its own folder because Compose reads the .env next to the compose file, and ../.env is a real installation's.
+name: mb-test
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: meetingbuddy
+      POSTGRES_PASSWORD: ${MB_TEST_DB_PASSWORD:?start it with pnpm testenv up}
+      POSTGRES_DB: meetingbuddy
+    # in memory, in place of the volume the image would create
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U meetingbuddy -d meetingbuddy"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mail:
+    # Accepts every address on mail:3025 and keeps the mails in memory; the tests read them over the published port.
+    image: greenmail/standalone:2.1.3
+    restart: "no"
+    ports: ["127.0.0.1:18025:8080"]
+    stop_grace_period: 1s # it ignores the stop signal, and there is nothing to save
+    healthcheck:
+      # the image has bash, but neither curl nor wget
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/service/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]] && : </dev/tcp/127.0.0.1/3025"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  server:
+    build: ..
+    image: mb-test-server:local
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://meetingbuddy:${MB_TEST_DB_PASSWORD:?start it with pnpm testenv up}@db:5432/meetingbuddy
+      BETTER_AUTH_SECRET: ${MB_TEST_AUTH_SECRET:?start it with pnpm testenv up}
+      PUBLIC_URL: http://127.0.0.1:18787
+    # the image brings its own healthcheck
+    ports: ["127.0.0.1:18787:8787"]

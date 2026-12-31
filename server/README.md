@@ -226,6 +226,17 @@ DATABASE_URL=postgres://… BETTER_AUTH_SECRET=… pnpm dev
 
 `server/` is its own pnpm root (its own `pnpm-workspace.yaml` and lockfile) and is independent of the desktop app's workspace.
 
+### Throwaway test environment
+
+```sh
+pnpm testenv up       # builds and starts server, Postgres 16 and a mail catcher; returns when they answer
+pnpm testenv status   # exit 0 when they answer
+pnpm testenv down     # removes the containers and the network
+MB_TESTENV_LIVE=1 pnpm vitest run test/testenv.test.ts   # checks all of it for real, needs Docker
+```
+
+It is the Compose project `mb-test` (`testenv/`), separate from any installation on the same machine: other project names are refused, `.env` is not read, and the ports are open on this machine only (server `127.0.0.1:18787`, caught mails `127.0.0.1:18025`). Every `up` starts with new keys and an empty database in memory. The image `mb-test-server:local` stays after `down`. The server has no mailer yet, so nothing it does reaches the mail catcher (`mail:3025`); magic links are still in its container log.
+
 The storage layer is an interface (`src/db/repo.ts`) with two implementations:
 
 - `MemRepo`, a reference implementation;

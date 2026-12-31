@@ -126,7 +126,7 @@ und ihre Meetings, Transkripte und Einstellungen sind auf iPhone und mehreren Ma
   Startskript bricht bei jedem anderen Projektnamen ab; (3) Start, Bereitschaft und Stopp laufen ohne Handgriff;
   (4) Schlüssel entstehen beim Start, nichts davon liegt im Repo.
 - Test zuerst: Skripttest „falscher Projektname bricht ab" und „Port ist nur lokal erreichbar".
-- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-02 Künstliche Altdaten**
 - Ziel: Ein fester Erzeuger für Altdaten, mit denen jeder Upgrade- und Bestandstest läuft.
