@@ -126,8 +126,9 @@ function agreeOnUpdate(db: DatabaseSync) {
   const folder = sharedFolder('meetings.id'), now = 'version IS NOT NULL AND synced_fields IS NULL', updating = `entity_id IN (SELECT id FROM meetings WHERE ${now})`
   const signedOut = 'NOT COALESCE((SELECT org_id IS NOT NULL AND session_sealed IS NOT NULL FROM sync_state WHERE id = 1), 0)'
   const waits = `(${signedOut} OR EXISTS (SELECT 1 FROM sync_queue q WHERE ${own} AND q.quarantined_reason IS NULL))`
-  // trashed_at is taken just before the trigger takes the time: 0 or 1 ms apart. Further apart only sets one more aside
-  const deletedHere = `COALESCE(trashed_at + 1 >= COALESCE((SELECT MIN(q.created_at) FROM sync_queue q WHERE ${own} AND q.quarantined_reason IS NULL), (SELECT last_synced_at FROM sync_state WHERE id = 1)), 0)`
+  // trashed_at is taken just before the trigger takes the time: 0 or 1 ms apart. Further apart only sets one more aside.
+  // Signed out nothing waits, and no time shows whether it was deleted here or read from the server
+  const deletedHere = `COALESCE(trashed_at + 1 >= (SELECT MIN(q.created_at) FROM sync_queue q WHERE ${own} AND q.quarantined_reason IS NULL), 0)`
   db.exec(`INSERT INTO sync_queue (entity_type, entity_id, payload_json, base_version, quarantined_reason, created_at)
     SELECT 'meeting', id, json_object('type', 'meeting', 'id', COALESCE(canonical_server_id, id), 'data', json_patch(json_object('title', title, 'visibility', visibility, 'folderId', ${folder},
       'attendees', json(CASE WHEN json_valid(attendees) THEN attendees ELSE '[]' END)), iif(${deletedHere}, '{}', json_object('deleted', json(iif(trashed_at IS NULL, 'false', 'true')))))), version, '${UNCLEAR}', ${NOW}

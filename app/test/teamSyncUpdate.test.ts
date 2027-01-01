@@ -311,7 +311,7 @@ describe.runIf(inHistory && existsSync(join(server, 'node_modules/@electric-sql/
       // once the server had it as it is here, the other decision is the later one. Else nobody knows whether the person wants it as this Mac shows it: counted
       if (what !== 'deleted') expect(second.team.unclear()).toHaveLength(form === 'answer lost' ? 0 : 1)
       else if (read === 'before') {
-        expect(second.team.unclear()).toMatchObject([{ meetingId: id, here: { deleted: false } }])
+        expect(second.team.unclear()).toMatchObject([{ meetingId: id, here: { deleted: false }, server: { deleted: true } }])
         expect(here(second, id)).toMatchObject({ trashed: 0 })
       }
     })
@@ -339,6 +339,55 @@ describe.runIf(inHistory && existsSync(join(server, 'node_modules/@electric-sql/
       expect(await seen(paul, id)).toMatchObject({ deletedAt: null })
       expect(await task(paul, t)).toMatchObject({ deletedAt: null })
     })
+
+  it('deleted on another Mac and read here, signed out at the update, brought back there: it stays', async () => {
+    const { m, id } = await own(today)
+    let second = await mac(old, paul)
+    m.store.trashMeeting(id)
+    await sync(m); await sync(second)
+    expect(here(second, id)).toMatchObject({ trashed: 1 })
+    await second.team.disconnect()
+    // read in the same millisecond in which that sync ended
+    second.store.db.prepare('UPDATE sync_state SET last_synced_at = (SELECT trashed_at FROM meetings WHERE id = ?)').run(id)
+    second = start(second)
+    title(second, id, 'Typed in the trash')
+    m.store.restoreMeeting(id)
+    await sync(m)
+    await signIn(second)
+    expect((await sync(second)).pending).toBe(0)
+    expect(await seen(paul, id)).toMatchObject({ deletedAt: null, folderId: sales })
+    expect(second.team.unclear()).toMatchObject([{ meetingId: id, here: { deleted: true }, server: { deleted: false } }])
+  })
+
+  it('deleted by hand while signed out: nothing shows that it was done here, so it is kept and counted, and goes when done again', async () => {
+    let { m, id } = await own()
+    await m.team.disconnect()
+    m.store.trashMeeting(id)
+    m = start(m)
+    await signIn(m)
+    expect(await sync(m)).toMatchObject({ pending: 0, quarantined: 1 + refusedFolders })
+    expect(m.team.unclear()).toMatchObject([{ meetingId: id, here: { deleted: true }, server: { deleted: false } }])
+    expect(await seen(paul, id)).toMatchObject({ deletedAt: null })
+    m.store.restoreMeeting(id)
+    await sync(m)
+    m.store.trashMeeting(id)
+    expect(await sync(m)).toMatchObject({ pending: 0, quarantined: refusedFolders })
+    expect(await seen(paul, id)).toMatchObject({ deletedAt: expect.any(String) })
+  })
+
+  it('private here at the update, shared in another folder on another Mac later: this Mac sends nothing', async () => {
+    let { m, id } = await own()
+    const second = await mac(today, paul)
+    await visible(m, id, 'private')
+    m = start(m)
+    await sync(m); await sync(second)
+    await visible(second, id, 'private')
+    second.store.removeFromFolder(sales, id)
+    second.store.addToFolder(other, id)
+    await visible(second, id, 'shared')
+    expect(await sync(m)).toMatchObject({ pending: 0, quarantined: 0 })
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'shared', folderId: other })
+  })
 
   // ---------- someone else's meeting ----------
   it.each(['not built', 'built'] as const)('the list of someone else\'s meeting, %s: not sent, kept as the person set it; the same list is nothing open', async (form) => {
