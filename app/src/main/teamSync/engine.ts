@@ -30,8 +30,8 @@ const PRIORITY_IN: Record<string, number> = { high: 1, medium: 2, low: 3 }
 
 /** who sees a meeting and whether it is there: named in a change only when changed here since the server last agreed (D-17) */
 const RIGHTS = ['visibility', 'folderId', 'attendees', 'icalUid', 'recurrenceStartUtc', 'deleted'] as const
-/** refusals of such a part: the text beside it gets a try of its own */
-const PART_REFUSED = ['content_only', 'folder_not_writable', 'only_owner_moves_meeting', 'only_owner_changes_visibility']
+/** refusals that mean only these parts: what was sent beside them gets a try of its own */
+const PART_REFUSED: Record<string, readonly string[]> = { content_only: RIGHTS, folder_not_writable: ['folderId', 'visibility'], only_owner_moves_meeting: ['folderId'], only_owner_changes_visibility: ['visibility'] }
 
 const iso = (ms: unknown) => (ms == null ? null : new Date(Number(ms)).toISOString())
 const ms = (s: string | null | undefined) => { if (!s) return null; const t = Date.parse(s); return Number.isNaN(t) ? null : t }
@@ -519,8 +519,8 @@ export function createTeamSync(d: TeamSyncDeps) {
     const sent = JSON.parse(row.payload_json!) as Mutation
     if (r.status === 'rejected' || r.status === 'forbidden') {
       quarantine([row], `${r.status}:${r.reason}`)
-      const refused = sent.type === 'meeting' && sent.baseVersion != null && PART_REFUSED.includes(r.reason) ? partsOf(sent.data, RIGHTS) : {}
-      // asked and answered: later changes don't ask again, and the text goes without it
+      const refused = sent.type === 'meeting' && sent.baseVersion != null ? partsOf(sent.data, PART_REFUSED[r.reason] ?? []) : {}
+      // asked and answered: later changes don't ask again, and the rest goes without it
       if (Object.keys(refused).length) { agree(row.entity_id, refused); reopen('meeting', row.entity_id) }
       return null
     }

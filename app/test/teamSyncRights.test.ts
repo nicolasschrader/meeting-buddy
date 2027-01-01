@@ -270,7 +270,7 @@ describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).ea
     expect(await seen(paul, id)).toMatchObject({ folderId: null, visibility: 'shared' })
   })
 
-  it('a move the server refuses does not hold back the text', async () => {
+  it('a move the server refuses holds back neither the text nor the list', async () => {
     const { m, id } = await own()
     const closed = `closed-${kind}-${n}`
     await h.call('POST', '/v1/sync/push', { as: vera, org, body: { mutations: [{ mutationId: closed, type: 'folder', id: closed, data: { name: 'Closed', isShared: true } }] } })
@@ -278,8 +278,11 @@ describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).ea
     await m.team.syncNow()
     m.store.removeFromFolder(sales, id)
     m.store.addToFolder(closed, id)
+    invites(m, id, [as(vera), as(ivo)])
     expect(await retitle(m, id, 'Text first')).toMatchObject({ quarantined: 1, pending: 0 })
     expect(await seen(paul, id)).toMatchObject({ title: 'Text first', folderId: sales })
+    // only the refused part is given up, not what was changed beside it
+    expect(await seen(ivo, id)).toMatchObject({ attendees: [as(vera), as(ivo)] })
   })
 
   it('gone for good here: someone else\'s meeting stays on the server, the own one goes', async () => {
