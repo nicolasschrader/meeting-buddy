@@ -154,7 +154,7 @@ export class SyncService {
       if (copyId) meetingId = (await repo.getNoteById(ctx, copyId))?.meetingId;
     } else if ('transcript' in record) {
       meetingId = record.id;
-      // A later change to the deleted meeting moves only `updatedAt`.
+      // Deleting sets both to the same moment, also when it is sent again. Any other later change moves only `updatedAt`.
       isDeletion = answer.status === 'ok' && record.deletedAt === record.updatedAt;
     } else if ('markdown' in record) meetingId = record.meetingId;
     else return true;

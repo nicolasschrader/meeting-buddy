@@ -212,13 +212,13 @@ for (const kind of SERVER_KINDS) {
 
     it('of a deleted meeting only the answer to the deletion comes out, and only while access has not ended otherwise', async () => {
       const at = await veraShares('folder member');
-      const changes = [meeting(at.shared, { title: `${MARK}, second` }, 1), meeting(at.shared, { deleted: true }, 2), meeting(at.shared, { title: `${MARK}, after the end` }, 3), meeting(at.shared, { title: 'Old title' }, 1)];
+      const changes = [meeting(at.shared, { title: `${MARK}, second` }, 1), meeting(at.shared, { deleted: true }, 2), meeting(at.shared, { title: 'Old title' }, 1), meeting(at.shared, { title: `${MARK}, after the end` }, 3)];
       const answers: any[] = [];
       for (const c of changes) {
         answers.push(...(await h.push(paul, north, [c])));
         h.advance?.(1000);
       }
-      expect(answers.map((a) => [a.status, !!(a.record ?? a.serverRecord).deletedAt])).toEqual([['ok', false], ['ok', true], ['ok', true], ['conflict', true]]);
+      expect(answers.map((a) => [a.status, !!(a.record ?? a.serverRecord).deletedAt])).toEqual([['ok', false], ['ok', true], ['conflict', true], ['ok', true]]);
       const before = await state();
       expect(await h.push(paul, north, changes)).toEqual(noAccess(changes).with(1, answers[1]));
       expect(await state()).toEqual(before);
