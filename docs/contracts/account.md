@@ -37,6 +37,6 @@ Open (decision D-13): what the person sees and can end at a confirmation without
 | 2 | The refusal is `403` with `email_not_verified`. It says whose address is missing and names only ways that are open | Gap, 1-12: nothing refuses |
 | 3 | Who is a member stays one. An unconfirmed member still reads, signs in and can get another role | Holds (read): nothing checks. Lasting test: 1-12 |
 | 4 | Who is removed has no access to the team from then on, and open streams of that team end | Holds for routes and streams: `rbac.test.ts`. Gap for stored answers, 1-03b: see [team-sync.md](team-sync.md) |
-| 5 | A team and a folder always keep an admin | Holds for removing someone, and for changing a folder role: `rbac.test.ts`. Gap, 1-13: the only admin of a team or a folder can add themselves again as a viewer, and nobody is admin then (`1-03`, G and `00b`) |
+| 5 | A team and a folder always keep an admin | Holds for removing the last admin of a folder: `rbac.test.ts`. Holds (read) for removing the last admin of a team and for changing the role of a folder's last admin: `orgs.ts`. Lasting tests: 1-13. Gap, 1-13: the only admin of a team or a folder can add themselves again as a viewer, and nobody is admin then (`1-03`, G and `00b`) |
 
 Open (1-12 settles it): what someone gets who was removed and comes back. Today the old access to single meetings is back at once: added again as a viewer, the account is an editor of the meetings it took part in (`1-03`, E). The plan recommends that only the access given now counts.

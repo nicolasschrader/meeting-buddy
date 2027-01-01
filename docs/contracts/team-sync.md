@@ -29,12 +29,14 @@ A change has a `mutationId`, made once by the device and kept for every retry.
 
 A change that has a receipt is **never applied again**, whatever the answer is. That a `mutationId` was used doesn't expire; how long the content of its receipt is kept is open (see the end of this section).
 
-**The rule.** A stored answer is handed out only while the account may still read what is in it, **today** and **in the team the receipt belongs to**. It never gives more than reading the same things fresh in that team would. Checked at every repeat, for every status:
+**The rule.** A stored answer is handed out only while the account may read the object in it, **today** and **in the team the receipt belongs to**. No object comes out that the account may not read today. Checked at every repeat, for every status:
 
 1. The request comes through the team of the receipt. Through any other team there is no content, even if the account is still in both.
 2. The account may read the object in the answer now.
 3. If the object belongs to a meeting, the account may read that meeting now. This is on purpose stricter than pulling, where a task or a time entry stays visible to its people.
 4. Something deleted counts as no access. Only the answer to the deletion itself is still handed out, to an account whose access has not ended otherwise.
+
+What comes out is the copy from the first answer, not today's state. Who may still read the meeting also gets what it said then, including a passage that was cut since. After a take-back and sharing it again that is the state from before the take-back, until 1-33 empties receipts.
 
 Otherwise the answer is this and nothing else:
 
@@ -42,7 +44,7 @@ Otherwise the answer is this and nothing else:
 { "mutationId": "…", "status": "forbidden", "reason": "no_access" }
 ```
 
-It is the same for every cause and does not give away the earlier status, `canonicalId`, `conflictNoteId`, the team, or whether the thing still exists. `forbidden` is used because both shipped apps take it for every kind of change and keep the person's own text on the device (read in `engine.ts` and `ServerSyncOutbox.swift`; 1-03b tests it). The price: the app lists such a change as refused although it was applied once.
+It is the same for every cause and does not give away the earlier status, `canonicalId`, `conflictNoteId`, the team, or whether the thing still exists. `forbidden` is used because both shipped apps take it for every kind of change, put the change aside and go on with the rest (read in `engine.ts` and `ServerSyncOutbox.swift`; 1-03b tests it). The price: the app counts such a change as refused although it was applied once.
 
 | Stored answer | What is in it | Handed out only while the account |
 |---|---|---|
@@ -50,17 +52,32 @@ It is the same for every cause and does not give away the earlier status, `canon
 | Summary: `ok`, `conflict` | text, and the id of the conflict copy | may read the meeting |
 | Own notes: `ok`, `conflict` | own text | may read the meeting |
 | Task: `ok`, `conflict` | text, quote and speaker from the transcript | may read the task, and its meeting if it has one |
-| Time entry: `ok` | label, which is often the meeting's title, and note | is the owner, and may read its meeting. A meeting this server never had takes no access away: then the entry is handed out |
+| Time entry: `ok` | label, which is often the meeting's title, and note | is the owner, and may read its meeting. A meeting this team never had takes no access away, even if the server knows it from another team: after a change of team the Mac sends all its time entries again. Then the entry is handed out |
 | Folder: `ok` | name, settings | may read the folder |
 | `rejected`, `forbidden` | only a reason | asks through the same team |
 
 The conflict copy itself can carry the meeting's title: the server writes it in when the device sent none. It is read like any note, so only with access to the meeting.
 
+**Limit: a person's own task text is not safe on the device after this answer.** The answer itself changes no text there. A later pull can:
+
+| Own text in | What happens to it after `no_access` |
+|---|---|
+| Meeting, own note, summary | Not lost. When the first answer was `conflict`, or `merged` with another title or transcript, the server kept what was sent as a conflict copy (read). Once the account can't read the meeting any more, nothing newer comes by pull and the text stays on the device (measured for an own note on the Mac, otherwise read) |
+| Time entry, folder | Not lost. `ok` is the only answer with content, so the server took what was sent (read) |
+| **Task** | **Can be replaced without a copy.** The server keeps none for a task, and a task can still come by pull, always to who created it or has it assigned |
+
+It hits a task whose first answer was `conflict`, when the account can't read its meeting any more, or the task or the meeting was deleted. After an earlier `ok` the server has the text. The pull that replaces it can be the one in the same sync, a later one, the one after a new `epoch`, or the catch-up of 1-08. The own text is then left only in the change that was put aside, and no screen shows that.
+
+- **Mac:** measured for each of these pulls. With `conflict` it keeps a copy, with `no_access` it does not.
+- **iPhone:** measured for a task added there. It keeps no copy after a real `conflict` or after any refusal either, and a new `epoch` removes a refused task altogether.
+
+This is a price of giving nothing away, not a promise, and no test may pin it. New builds keep the text: Mac 1-03c, iPhone 1-03d, both before a server with 1-03b is released. Builds that are already installed keep this limit until they are updated.
+
 **Today: gap, 1-03b.** The server looks for the account and the `mutationId` only, not for the team, and hands out whatever is stored. Measured with both of its stores (`1-03`, `00` and `00c`; `1-02/fix1`): after a meeting was taken back, after it was deleted, through another team, and through another team after the account was removed from the first. Out came all of the above, for `ok`, `conflict` and `merged`. No test may pin this, and no example file shows a repeat with content.
 
-**What a repeat has to match** (proposed here, settled and built by 1-06). Kind and target of the change, not its content: after a take-back the Mac sends only the take-back under the same `mutationId`. One exception for the target: after `merged` the Mac rewrites waiting notes, tasks and time entries to the `canonicalId` and keeps their `mutationId`, so a note then names the other meeting. Anything else gets `rejected` with `mutation_id_reused` and no content. Gap, 1-06: nothing is compared.
+**What a repeat has to match** (proposed here, settled and built by 1-06). Kind and target of the change, not its content: after a take-back the Mac sends only the take-back under the same `mutationId`. One exception for the target: after `merged` the Mac rewrites waiting notes, tasks and time entries to the `canonicalId` and keeps their `mutationId`, so a note then names the other meeting. Anything else gets `rejected` with `mutation_id_reused` and no content. Access comes first: without access today the answer is `no_access`, whether the repeat matches or not. Gap, 1-06: nothing is compared.
 
-**Not decided here:** how long the server keeps the content of receipts and what others contributed after a take-back (decision D-14, part 1-33). An emptied receipt still counts as a receipt: no content, not applied again.
+**Not decided here:** how long the server keeps the content of receipts and what others contributed after a take-back (decision D-14, part 1-33). An emptied receipt still counts as a receipt: it is not applied again, and who has no access today gets the answer above. What the owner gets is settled by 1-33, because the Mac catches up on a take-back through the repeated `ok`.
 
 ## Pulling
 

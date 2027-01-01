@@ -12,6 +12,20 @@ private struct Required: Decodable { let always: [String]; let withLiveChat: [St
 /// `ServerInfo` forgives a chat it can't read, and apps from before 9c660c65 don't. So the chat is read on its own too.
 private struct StrictChat: Decodable { let liveChat: LiveChatInfo }
 
+/// The reader in the apps people have installed, frozen: the server info of c1e30333 and the chat of 6dc9577e. It keeps the list
+/// from getting shorter when today's reader asks for less. Add what a newly shipped app needs; never take anything away.
+private struct InstalledApp: Decodable {
+    struct Features: Decodable { let teamFolders, googleCalendar, recordingLeases, audioStorage, agentApi: Bool }
+    struct Auth: Decodable { let pkce: Bool; let providers: [String] }
+    struct Chat: Decodable {
+        struct Timing: Decodable { let heartbeatMs, disconnectGraceMs: Int }
+        struct Limits: Decodable { let maxTextLength, maxFileBytes, maxFilesPerMessage, maxTitleLength: Int }
+        let apiVersion: Int, timing: Timing, limits: Limits
+    }
+    let app, version, mode: String
+    let features: Features, auth: Auth, liveChat: Chat
+}
+
 private func readStrictly(_ data: Data) throws -> ServerInfo {
     _ = try JSONDecoder().decode(StrictChat.self, from: data)
     return try JSONDecoder().decode(ServerInfo.self, from: data)
@@ -48,17 +62,19 @@ private func without(_ path: ArraySlice<String>, _ object: [String: Any]) -> [St
         #expect(info.features.liveChat == true && info.liveChat?.apiVersion == LiveChatInfo.supported)
     }
 
-    /// Both ways: what the list names is needed, and a field that is not on it may be missing. A new need of the app has to be listed.
+    @Test func installedAppsReadTheExample() {
+        #expect(throws: Never.self, "installed apps refuse this answer") { try JSONDecoder().decode(InstalledApp.self, from: data) }
+    }
+
+    /// Both ways: what the list names is needed, by installed apps or by today's, and a field that is not on it may be missing.
+    /// A new need of the app has to be listed; a need it drops stays listed for the apps already installed.
     @Test func exactlyTheListedFieldsAreNeeded() throws {
         let listed = Set(required.always + required.withLiveChat), all = Set(leaves(object))
         #expect(listed.isSubset(of: all))
         for path in all.sorted() {
             let rest = try JSONSerialization.data(withJSONObject: without(path.split(separator: ".").map(String.init)[...], object))
-            if listed.contains(path) {
-                #expect(throws: DecodingError.self, "\(path) is listed, and read without it") { try readStrictly(rest) }
-            } else {
-                #expect(throws: Never.self, "\(path) is needed, and not listed") { try readStrictly(rest) }
-            }
+            let installed = (try? JSONDecoder().decode(InstalledApp.self, from: rest)) == nil, today = (try? readStrictly(rest)) == nil
+            #expect(listed.contains(path) == (installed || today), "\(path): needed by installed apps \(installed), by today's app \(today)")
         }
     }
 }
