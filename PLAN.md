@@ -152,7 +152,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   selbst gestartet hat; (6) keine `.env*`-Datei geht an den Docker-Build.
 - Test zuerst: je Punkt ein Negativfall mit nachgestelltem Docker; dazu live ein echter Portkonflikt vor und während des
   Starts, bei dem das fremde Programm keine Verbindung sieht.
-- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: 0313fa68
 
 **1-02 Künstliche Altdaten**
 - Ziel: Ein fester Erzeuger für Altdaten, mit denen jeder Upgrade- und Bestandstest läuft.
