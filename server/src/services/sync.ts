@@ -3,7 +3,7 @@ import { canWrite } from '../access.js';
 import type { Deps } from '../deps.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type { MeetingWrite, TaskWrite } from '../db/repo.js';
-import type { Attendee, AssignmentStatus, Ctx, Meeting, Task } from '../types.js';
+import type { Attendee, AssignmentStatus, Ctx, Meeting, Receipt, Task } from '../types.js';
 
 // ---------------------------------------------------------------------------------------------
 // Wire format
@@ -115,10 +115,9 @@ export class SyncService {
   async push(ctx: Ctx, mutations: Mutation[]): Promise<MutationResult[]> {
     const results: MutationResult[] = [];
     for (const m of mutations) {
-      // Replay of an already-applied mutation returns the stored answer instead of re-applying it.
-      const prior = (await this.deps.repo.getReceipt(ctx, m.mutationId)) as MutationResult | null;
-      if (prior) {
-        results.push(prior);
+      const receipt = await this.deps.repo.getReceipt(ctx, m.mutationId);
+      if (receipt) {
+        results.push(this.repeat(ctx, m.mutationId, receipt));
         continue;
       }
       const r = await this.apply(ctx, m);
@@ -126,6 +125,15 @@ export class SyncService {
       results.push(r);
     }
     return results;
+  }
+
+  /**
+   * The answer to a change that has a receipt, and the only way out for a stored answer (docs/contracts/team-sync.md,
+   * "Repeating a change"). Without access there is one answer for every cause. Only rule 1, the team, is checked so far.
+   */
+  private repeat(ctx: Ctx, mutationId: string, receipt: Receipt): MutationResult {
+    if (receipt.orgId !== ctx.orgId) return { mutationId, status: 'forbidden', reason: 'no_access' };
+    return receipt.result as MutationResult;
   }
 
   private apply(ctx: Ctx, m: Mutation): Promise<MutationResult> {

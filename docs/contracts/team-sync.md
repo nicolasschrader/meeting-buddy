@@ -12,7 +12,7 @@ A change has a `mutationId`, made once by the device and kept for every retry.
 | 2 | The answers of a push stand in the order of the changes, one each. Each change is its own unit: when a later one fails, earlier ones stay, and sending the whole batch again is safe | Holds as long as nothing breaks off in between: `sync.ts`, `sync.test.ts`. Gap when it does, 1-06 |
 | 3 | `status` is `ok`, `conflict`, `merged`, `rejected` or `forbidden`. There will be no sixth: a shipped iPhone app can't read the whole batch then | Holds (read): `sync.ts`, `ServerSyncModels.swift` |
 | 4 | `merged` has a `canonicalId` and a `serverRecord`. `ok` has a `record`. `rejected` and `forbidden` have a `reason`. None of these is ever `null`: the Mac app reads into them without asking | Holds (read): `sync.ts`, `engine.ts` |
-| 5 | The same change sent twice at the same time is applied once; the other request gets the receipt | Gap, 1-06 |
+| 5 | The same change sent twice at the same time is applied once; the other request gets the receipt | Gap, 1-06, also when the two come through two teams: without a receipt yet, each team applies it |
 
 ## "Busy" can be repeated
 
@@ -32,8 +32,8 @@ A change that has a receipt is **never applied again**, whatever the answer is. 
 **The rule.** A stored answer is handed out only while the account may read the object in it, **today** and **in the team the receipt belongs to**. No object comes out that the account may not read today. Checked at every repeat, for every status:
 
 1. The request comes through the team of the receipt. Through any other team there is no content, even if the account is still in both.
-2. The account may read the object in the answer now.
-3. If the object belongs to a meeting, the account may read that meeting now. This is on purpose stricter than pulling, where a task or a time entry stays visible to its people.
+2. The account may read the object in the answer now. For `merged` that is the meeting in the answer, the `canonicalId`, not the id the device sent: the server never had that one.
+3. If the object belongs to a meeting, the account may read that meeting now. Two meetings count: the one named in the stored answer, and the one the object belongs to today. Both must be readable. Otherwise an account could take its task out of a meeting it can't read any more, or point its time entry elsewhere, and get the old copy. This is on purpose stricter than pulling, where a task or a time entry stays visible to its people.
 4. Something deleted counts as no access. Only the answer to the deletion itself is still handed out, to an account whose access has not ended otherwise.
 
 What comes out is the copy from the first answer, not today's state. Who may still read the meeting also gets what it said then, including a passage that was cut since. After a take-back and sharing it again that is the state from before the take-back, until 1-33 empties receipts.
@@ -48,11 +48,11 @@ It is the same for every cause and does not give away the earlier status, `canon
 
 | Stored answer | What is in it | Handed out only while the account |
 |---|---|---|
-| Meeting: `ok`, `conflict`, `merged` | title, transcript, attendees, calendar event, reference to the audio file | may read the meeting |
+| Meeting: `ok`, `conflict`, `merged` | title, transcript, attendees, calendar event, reference to the audio file | may read the meeting in the answer |
 | Summary: `ok`, `conflict` | text, and the id of the conflict copy | may read the meeting |
 | Own notes: `ok`, `conflict` | own text | may read the meeting |
-| Task: `ok`, `conflict` | text, quote and speaker from the transcript | may read the task, and its meeting if it has one |
-| Time entry: `ok` | label, which is often the meeting's title, and note | is the owner, and may read its meeting. A meeting this team never had takes no access away, even if the server knows it from another team: after a change of team the Mac sends all its time entries again. Then the entry is handed out |
+| Task: `ok`, `conflict` | text, quote and speaker from the transcript | may read the task, and both meetings of rule 3, as far as there are any |
+| Time entry: `ok` | label, which is often the meeting's title, and note | is the owner, and may read both meetings of rule 3. A meeting this team never had takes no access away, even if the server knows it from another team: after a change of team the Mac sends all its time entries again. Each of the two ids is checked by itself: an unknown one today doesn't open an entry whose stored answer names a meeting the account can't read |
 | Folder: `ok` | name, settings | may read the folder |
 | `rejected`, `forbidden` | only a reason | asks through the same team |
 
@@ -62,7 +62,7 @@ The conflict copy itself can carry the meeting's title: the server writes it in 
 
 | Own text in | What happens to it after `no_access` |
 |---|---|
-| Meeting, own note, summary | Not lost. When the first answer was `conflict`, or `merged` with another title or transcript, the server kept what was sent as a conflict copy (read). Once the account can't read the meeting any more, nothing newer comes by pull and the text stays on the device (measured for an own note on the Mac, `1-03/review-logic`; otherwise read) |
+| Meeting, own note, summary | Not lost. When the first answer was `conflict`, or `merged` with another title or transcript, the server kept what was sent as a conflict copy (read). That copy can be read again only with access to the meeting. **Mac:** once the account can't read the meeting any more, nothing newer comes by pull and the text stays, also after a new `epoch` (measured for an own note, `1-03/review-logic` and `1-03/fix1/review-logic`). **iPhone:** the text stays until a new `epoch`. That removes every meeting the account can't read any more, with the own note, also without this answer (measured for an own note, `1-03/fix1/review-logic`). The iPhone never shows a conflict copy, and no screen shows the change that was put aside. Meeting and summary are only read |
 | Time entry, folder | Not lost. `ok` is the only answer with content, so the server took what was sent (read) |
 | **Task** | **Can be replaced without a copy.** The server keeps none for a task, and a task can still come by pull, always to who created it or has it assigned |
 
@@ -75,7 +75,10 @@ The catch-up of 1-08 isn't built yet. It follows from the later pull: it brings 
 
 This is a price of giving nothing away, not a promise, and no test may pin it. 1-03c (Mac) and 1-03d (iPhone) will keep the text in new builds, both before a server with 1-03b is released. Builds that are already installed keep this limit until they are updated.
 
-**Today: gap, 1-03b.** The server looks for the account and the `mutationId` only, not for the team, and hands out whatever is stored. Measured with both of its stores (`1-03`, `00` and `00c`; `1-02/fix1`): after a meeting was taken back, after it was deleted, through another team, and through another team after the account was removed from the first. Out came all of the above, for `ok`, `conflict` and `merged`. No test may pin this, and no example file shows a repeat with content.
+**Today: rule 1 holds, rules 2 to 4 are a gap.**
+
+- **Rule 1 holds** (1-03b-1): `stored-answers.test.ts`, with both stores and against the real server on Postgres 16, for every status, for a member of both teams and for a removed one. Receipts from before count too: the database always kept their team.
+- **Gap in the same team, 1-03b-2 and 1-03b-3:** whoever is still in the team of the receipt gets whatever is stored. Measured with both stores (`1-03`, `00` and `00c`; `1-02/fix1`): after a meeting was taken back and after it was deleted. Out came all of the above, for `ok`, `conflict` and `merged`. No test may pin this, and no example file shows a repeat with content.
 
 **What a repeat has to match** (proposed here, settled and built by 1-06). Kind and target of the change, not its content: after a take-back the Mac sends only the take-back under the same `mutationId`. One exception for the target: after `merged` the Mac rewrites waiting notes, tasks and time entries to the `canonicalId` and keeps their `mutationId`, so a note then names the other meeting. Anything else gets `rejected` with `mutation_id_reused` and no content. Access comes first: without access today the answer is `no_access`, whether the repeat matches or not. Gap, 1-06: nothing is compared.
 
@@ -89,7 +92,7 @@ This is a price of giving nothing away, not a promise, and no test may pin it. 1
 | 2 | Every access given later writes what it opens up into the change log again, so the next pull delivers it | Holds for joining a folder and for sharing a meeting: `sync.test.ts`. Gap for sharing or restoring a folder, 1-05 |
 | 3 | `cursor` belongs to one team and one `epoch`. A new `epoch` means: read everything again | Holds: `ServerSyncClientTests.swift`, `teamSyncClient.test.ts` |
 
-This needs one server process with every writer on the state of 1-05. Not promised: every state in between, and a notice when access ends. The change then just stops coming, and the device keeps its copy.
+This needs one server process with every writer on the state of 1-05. Not promised: every state in between, and a notice when access ends. The change then just stops coming. The Mac keeps its copy. The iPhone keeps it until a new `epoch`, which removes what the account can't read any more.
 
 ## Backups
 

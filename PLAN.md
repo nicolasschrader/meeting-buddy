@@ -207,7 +207,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   selben Team weiter als offen; im selben Commit sind A5, S1 und SC1 im Vertragstext geklärt.
 - Nicht hier: dieselbe Änderung gleichzeitig über zwei Teams, bevor es eine Quittung gibt. Das schließt 1-06 (2).
 - Test zuerst (heute rot): Paul wiederholt je eine Änderung mit jeder Art von Antwort über sein zweites Team.
-- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: in Arbeit · Commit: –
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-03b-2 Meeting, Notiz, Zusammenfassung: Zugriff von heute** · Regeln 2 und 4
 - Ziel: Wer ein Meeting nicht mehr lesen darf, bekommt es und was daran hängt auch aus einer alten Antwort nicht.
@@ -230,8 +230,8 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Fertig wenn: (1) bei Aufgabe und Zeiteintrag werden zwei Meetings geprüft, das im gespeicherten Abzug und das der Zeile von
   heute; beide müssen lesbar sein [S1]; (2) löst Paul die Aufgabe selbst vom Meeting, oder zeigt er seinen Zeiteintrag auf
   eine andere Kennung, bleibt es bei `no_access` [S1]; (3) ein eigener Zeiteintrag, dessen Meeting im Abzug dieses Team nie
-  hatte, kommt unverändert, auch wenn der Server es aus einem anderen Team kennt; die Ausnahme gilt für die Kennung im Abzug,
-  nie für Aufgaben oder `merged`; (4) getestet sind für `ok` und `conflict` die Verluste aus 1-03b-2, dazu Aufgabe neu
+  hatte, kommt unverändert, auch wenn der Server es aus einem anderen Team kennt; die Ausnahme gilt je Kennung und hebt die
+  Prüfung der anderen nie auf, und sie gilt nie für Aufgaben oder `merged`; (4) getestet sind für `ok` und `conflict` die Verluste aus 1-03b-2, dazu Aufgabe neu
   zugewiesen, Aufgabe in ein anderes Meeting verschoben, Aufgabe, Zeiteintrag oder Ordner gelöscht, aus dem Ordner
   entfernt; (5) die Antwort auf die eigene Löschung und der zurückgekehrte Zugriff wie in 1-03b-2.
 - Test zuerst (heute rot): die zwei Fälle aus (2) nach einer Rücknahme; auf den Altdaten `mut-task` und `mut-time`.

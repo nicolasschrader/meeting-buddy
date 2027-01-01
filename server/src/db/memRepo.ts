@@ -16,6 +16,7 @@ import type {
   PatRecord,
   PersonalAccessToken,
   PullResult,
+  Receipt,
   Role,
   SyncChange,
   SyncEntity,
@@ -55,7 +56,7 @@ export class MemRepo implements Repo {
   private leases = new Map<string, Lease>();
   private pats = new Map<string, PatRecord>();
   private log: LogRow[] = [];
-  private receipts = new Map<string, unknown>();
+  private receipts = new Map<string, Receipt>();
   readonly auditLog: Array<{ orgId: string; actorUserId: string; action: string; targetType: string; targetId: string; meta: unknown }> = [];
 
   constructor(private readonly now: () => Date = () => new Date()) {}
@@ -664,7 +665,8 @@ export class MemRepo implements Repo {
     return clone(this.receipts.get(`${ctx.userId}:${mutationId}`) ?? null);
   }
   async saveReceipt(ctx: Ctx, mutationId: string, result: unknown) {
-    this.receipts.set(`${ctx.userId}:${mutationId}`, clone(result));
+    const key = `${ctx.userId}:${mutationId}`;
+    if (!this.receipts.has(key)) this.receipts.set(key, { orgId: ctx.orgId, result: clone(result) });
   }
   async audit(ctx: Ctx, action: string, targetType: string, targetId: string, meta: Record<string, unknown> = {}) {
     this.auditLog.push({ orgId: ctx.orgId, actorUserId: ctx.userId, action, targetType, targetId, meta });

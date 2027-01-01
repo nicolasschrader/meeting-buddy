@@ -16,6 +16,7 @@ import type {
   PatRecord,
   PersonalAccessToken,
   PullResult,
+  Receipt,
   Role,
   Scope,
   SyncChange,
@@ -980,7 +981,10 @@ export class PgRepo implements Repo {
     });
   }
   async getReceipt(ctx: Ctx, mutationId: string) {
-    return this.as(ctx, async (c) => (await c.query(`SELECT result FROM push_receipts WHERE user_id = $1 AND mutation_id = $2`, [ctx.userId, mutationId])).rows[0]?.result ?? null);
+    return this.as(ctx, async (c) => {
+      const row = (await c.query(`SELECT org_id, result FROM push_receipts WHERE user_id = $1 AND mutation_id = $2`, [ctx.userId, mutationId])).rows[0];
+      return row ? { orgId: String(row.org_id), result: row.result } : null;
+    });
   }
   async saveReceipt(ctx: Ctx, mutationId: string, result: unknown) {
     await this.as(ctx, (c) =>

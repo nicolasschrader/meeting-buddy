@@ -39,6 +39,33 @@ export interface TestUser {
   name: string;
 }
 
+/** One request to a server: the one in this process, or one reached over the network (liveServer.ts). */
+export type Call = (method: string, path: string, init?: { as?: TestUser | string; org?: string; body?: unknown }) => Promise<{ status: number; json: any }>;
+
+/** Teams and pushes over the real routes. */
+export function teamApi(call: Call) {
+  /** Creates an org owned by `owner` and adds members with org roles. */
+  async function team(owner: TestUser, members: Array<[TestUser, 'admin' | 'editor' | 'viewer']> = []) {
+    const slug = `t-${randomUUID().slice(0, 8)}`;
+    const r = await call('POST', '/v1/orgs', { as: owner, body: { name: 'Team', slug } });
+    if (r.status !== 201) throw new Error(`org create failed: ${JSON.stringify(r.json)}`);
+    const orgId: string = r.json.org.id;
+    for (const [u, role] of members) {
+      const m = await call('POST', '/v1/orgs/members', { as: owner, org: orgId, body: { email: u.email, role } });
+      if (m.status !== 201) throw new Error(`member add failed: ${JSON.stringify(m.json)}`);
+    }
+    return orgId;
+  }
+
+  async function push(as: TestUser, org: string, mutations: unknown[]) {
+    const r = await call('POST', '/v1/sync/push', { as, org, body: { mutations } });
+    if (r.status !== 200) throw new Error(`push failed ${r.status}: ${JSON.stringify(r.json)}`);
+    return r.json.results as any[];
+  }
+
+  return { team, push };
+}
+
 export async function harness(kind: RepoKind, opts: { env?: Record<string, string>; heartbeatMs?: number; /** Reuse a database: a restarted server. */ db?: SqlDb; startAt?: Date } = {}) {
   let current = opts.startAt ?? new Date('2026-12-16T10:00:00.000Z');
   const now = () => new Date(current);
@@ -87,25 +114,6 @@ export async function harness(kind: RepoKind, opts: { env?: Record<string, strin
       json = text;
     }
     return { status: res.status, json };
-  }
-
-  /** Creates an org owned by `owner` and adds members with org roles. */
-  async function team(owner: TestUser, members: Array<[TestUser, 'admin' | 'editor' | 'viewer']> = []) {
-    const slug = `t-${randomUUID().slice(0, 8)}`;
-    const r = await call('POST', '/v1/orgs', { as: owner, body: { name: 'Team', slug } });
-    if (r.status !== 201) throw new Error(`org create failed: ${JSON.stringify(r.json)}`);
-    const orgId: string = r.json.org.id;
-    for (const [u, role] of members) {
-      const m = await call('POST', '/v1/orgs/members', { as: owner, org: orgId, body: { email: u.email, role } });
-      if (m.status !== 201) throw new Error(`member add failed: ${JSON.stringify(m.json)}`);
-    }
-    return orgId;
-  }
-
-  async function push(as: TestUser, org: string, mutations: unknown[]) {
-    const r = await call('POST', '/v1/sync/push', { as, org, body: { mutations } });
-    if (r.status !== 200) throw new Error(`push failed ${r.status}: ${JSON.stringify(r.json)}`);
-    return r.json.results as any[];
   }
 
   /** Opens /v1/events and returns a reader over parsed SSE frames. */
@@ -182,8 +190,7 @@ export async function harness(kind: RepoKind, opts: { env?: Record<string, strin
     deps,
     user,
     call,
-    team,
-    push,
+    ...teamApi(call),
     sse,
     advance: (ms: number) => {
       current = new Date(current.getTime() + ms);

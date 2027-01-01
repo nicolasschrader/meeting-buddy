@@ -210,3 +210,9 @@ export interface PullResult {
   cursor: number;
   more: boolean;
 }
+
+/** The stored answer to an applied change, and the team it was applied in. */
+export interface Receipt {
+  orgId: string;
+  result: unknown;
+}

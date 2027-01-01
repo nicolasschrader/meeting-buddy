@@ -13,6 +13,7 @@ import type {
   PatRecord,
   PersonalAccessToken,
   PullResult,
+  Receipt,
   Role,
   Scope,
   Task,
@@ -192,7 +193,9 @@ export interface Repo {
 
   // sync
   pull(ctx: Ctx, cursor: number, limit: number): Promise<PullResult>;
-  getReceipt(ctx: Ctx, mutationId: string): Promise<unknown | null>;
+  /** Also finds a receipt of another team: the change was applied there. `null` would mean "not applied yet". */
+  getReceipt(ctx: Ctx, mutationId: string): Promise<Receipt | null>;
+  /** The first receipt of a change stays, with its team. */
   saveReceipt(ctx: Ctx, mutationId: string, result: unknown): Promise<void>;
   audit(ctx: Ctx, action: string, targetType: string, targetId: string, meta?: Record<string, unknown>): Promise<void>;
 }
