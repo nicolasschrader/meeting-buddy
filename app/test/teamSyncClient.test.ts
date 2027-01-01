@@ -689,6 +689,39 @@ describe('privacy and ownership edges', () => {
     expect(queue(store)).toEqual([])
   })
 
+  it('a changed title waiting to go never goes once the meeting is private again', async () => {
+    const { store, server, team } = await connected()
+    const m = meeting(store, 'Plan', { notes: false })
+    await team.setMeetingVisibility(m.id, 'shared')
+    await team.syncNow()
+    server.pushed.length = 0
+    server.pushResponse = () => json({ error: 'down' }, 503)
+    store.updateMeeting(m.id, { title: 'Salary plan' })
+    await team.syncNow()
+    await team.setMeetingVisibility(m.id, 'private')
+    await team.syncNow()
+    store.db.prepare('UPDATE sync_queue SET next_retry_at = 0').run()
+    server.pushResponse = null
+    await team.syncNow()
+    expect(server.pushed.length).toBeGreaterThan(0)
+    for (const p of server.pushed) expect(p.data).toEqual({ visibility: 'private' })
+  })
+
+  it('a server that lost the meeting (an older backup) gets all of it again', async () => {
+    const { store, server, team } = await connected()
+    const m = meeting(store, 'Kept here', { notes: false })
+    await team.setMeetingVisibility(m.id, 'shared')
+    await team.syncNow()
+    server.pushed.length = 0
+    let v = 0
+    server.onPush = (x) => ({ mutationId: x.mutationId, status: 'ok', record: { id: x.id, version: ++v } })
+    store.updateMeeting(m.id, { title: 'Kept here (2)' })
+    await team.syncNow()
+    expect(server.pushed.map((x) => x.baseVersion)).toEqual([11, 1])
+    expect(server.pushed.at(-1)).toMatchObject({ id: m.id, baseVersion: 1, data: { visibility: 'shared', title: 'Kept here (2)', attendees: [{ name: 'Ana', email: 'ana@example.com' }] } })
+    expect(queue(store)).toEqual([])
+  })
+
   it('a conflict never makes a private meeting shared again', async () => {
     const { store, server, team } = await connected()
     const m = meeting(store, 'Was shared', { notes: false })
@@ -726,6 +759,12 @@ describe('privacy and ownership edges', () => {
     expect(server.requests.slice(before).filter((r) => r.path === '/v1/sync/push')).toEqual([])
     expect(store.meeting(m.id)).not.toHaveProperty('visibility')
     expect(store.folder(f.id)).not.toHaveProperty('isShared')
+    expect(store.db.prepare('SELECT count(*) AS n FROM meetings WHERE synced_fields IS NOT NULL OR attendees_edited IS NOT NULL').get()).toEqual({ n: 0 })
+    // shared with this one too: a first sharing names everything again
+    server.pushed.length = 0
+    await team.setMeetingVisibility(m.id, 'shared')
+    await team.syncNow()
+    expect(server.pushed[0]).toMatchObject({ baseVersion: null, data: { visibility: 'shared', folderId: null, attendees: [{ name: 'Ana', email: 'ana@example.com' }], deleted: false } })
   })
 
   it('pull keeps a copy of text the server never had before replacing it', async () => {
@@ -753,7 +792,7 @@ describe('privacy and ownership edges', () => {
     expect(store.folder('a/b')).toBeUndefined()
   })
 
-  it('a teammate\'s meeting: only its title and attendees go up, never its transcript, folder, visibility or a delete', async () => {
+  it('a teammate\'s meeting: only its changed title goes up, never its transcript, list, folder, visibility or a delete', async () => {
     const server = fakeServer()
     server.onPull = () => ({ epoch: 'e1', cursor: 1, serverTime: '', more: false, changes: [{ seq: 1, entity: 'meeting', id: 'srv-a1', deleted: false,
       data: { id: 'srv-a1', ownerUserId: 'u_ana', folderId: 'f-not-here', visibility: 'shared', icalUid: null, recurrenceStartUtc: null, title: 'Ana\'s', startedAt: '2026-12-16T10:00:00.000Z',
@@ -766,7 +805,7 @@ describe('privacy and ownership edges', () => {
     await team.syncNow()
     const pushes = server.pushed.filter((x) => x.id === 'srv-a1')
     expect(pushes.length).toBeGreaterThan(0)
-    for (const p of pushes) expect(Object.keys(p.data).sort()).toEqual(['attendees', 'title'])
+    for (const p of pushes) expect(Object.keys(p.data).sort()).toEqual(['title'])
   })
 
   it('when the server does not say who this is, no task reads as proposed to them', async () => {

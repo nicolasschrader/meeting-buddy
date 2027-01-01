@@ -22,6 +22,15 @@ const tombstone = (type: string, id: string, payload: string, baseVersion: strin
   `DELETE FROM sync_queue WHERE entity_type = '${type}' AND entity_id = ${id} AND payload_json IS NULL;
    INSERT INTO sync_queue (mutation_id, entity_type, entity_id, payload_json, base_version, created_at) VALUES (lower(hex(randomblob(16))), '${type}', ${id}, ${payload}, ${baseVersion}, ${NOW});`
 const sharedMeeting = (id: string) => `EXISTS (SELECT 1 FROM meetings m WHERE m.id = ${id} AND m.visibility = 'shared')`
+/** the one folder of a meeting the server hears of: the first shared one it was put in */
+export const sharedFolder = (meetingId: string, except = "''") =>
+  `(SELECT f.id FROM folder_meetings fm JOIN folders f ON f.id = fm.folder_id WHERE fm.meeting_id = ${meetingId} AND f.is_shared = 1 AND f.id != ${except} ORDER BY fm.added_at LIMIT 1)`
+/** meetings.synced_fields as the row stands now: what this Mac and the server last agreed on (engine.ts, build) */
+export const SYNCED_NOW = `json_object('title', title, 'visibility', visibility, 'folderId', ${sharedFolder('meetings.id')},
+  'attendees', json(CASE WHEN json_valid(attendees) THEN attendees ELSE '[]' END), 'icalUid', ical_uid, 'recurrenceStartUtc', recurrence_start_utc, 'deleted', json(iif(trashed_at IS NULL, 'false', 'true')))`
+/** a folder that goes, or stops being shared, takes no meeting out of itself on the server: the meeting's place here is agreed again */
+const folderGone = `UPDATE meetings SET synced_fields = json_set(synced_fields, '$.folderId', ${sharedFolder('meetings.id', 'OLD.id')})
+  WHERE json_extract(synced_fields, '$.folderId') = OLD.id AND EXISTS (SELECT 1 FROM folder_meetings fm WHERE fm.folder_id = OLD.id AND fm.meeting_id = meetings.id);`
 const changed = (cols: string[]) => `(${cols.map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' OR ')})`
 
 // Columns added late (trashed_at, icon, color) are never compared as OLD.x: tests make an older database by dropping
@@ -47,7 +56,9 @@ const TRIGGERS = `
   END;
   CREATE TRIGGER sync_meetings_trash_au AFTER UPDATE OF trashed_at ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
   CREATE TRIGGER sync_meetings_kind_au AFTER UPDATE OF ${MEETING_KIND_COLS.join(', ')} ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
-  CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND ${ON} BEGIN
+  CREATE TRIGGER sync_meetings_people_au AFTER UPDATE OF keep_attendees ON meetings WHEN NEW.version IS NOT NULL BEGIN UPDATE meetings SET attendees_edited = NEW.attendees WHERE id = NEW.id; END;
+  CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND OLD.canonical_server_id IS NULL
+    AND (OLD.server_owner_id IS NULL OR OLD.server_owner_id IS (SELECT user_id FROM sync_state WHERE id = 1)) AND ${ON} BEGIN
     ${tombstone('meeting', 'OLD.id', "json_object('type', 'meeting', 'id', COALESCE(OLD.canonical_server_id, OLD.id), 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
   END;
   CREATE TRIGGER sync_notes_ai AFTER INSERT ON notes WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN
@@ -69,6 +80,8 @@ const TRIGGERS = `
   CREATE TRIGGER sync_folders_au AFTER UPDATE OF ${FOLDER_COLS.join(', ')} ON folders
     WHEN ${ON} AND (NEW.is_shared = 1 OR OLD.is_shared = 1) AND ${changed(FOLDER_COLS)} BEGIN ${enqueue('folder', 'NEW.id')} END;
   CREATE TRIGGER sync_folders_look_au AFTER UPDATE OF icon, color ON folders WHEN NEW.is_shared = 1 AND ${ON} BEGIN ${enqueue('folder', 'NEW.id')} END;
+  CREATE TRIGGER sync_folders_gone_bu BEFORE UPDATE OF is_shared ON folders WHEN NEW.is_shared = 0 BEGIN ${folderGone} END;
+  CREATE TRIGGER sync_folders_gone_bd BEFORE DELETE ON folders BEGIN ${folderGone} END;
   CREATE TRIGGER sync_folders_ad AFTER DELETE ON folders WHEN OLD.is_shared = 1 AND ${ON} BEGIN
     ${tombstone('folder', 'OLD.id', "json_object('type', 'folder', 'id', OLD.id, 'data', json_object('deleted', json('true')))", 'NULL')}
   END;
@@ -87,7 +100,11 @@ function addColumns(db: DatabaseSync, table: string, cols: Array<[string, string
 }
 
 export function teamSyncTables(db: DatabaseSync) {
-  addColumns(db, 'meetings', [['version', 'INTEGER'], ['visibility', "TEXT NOT NULL DEFAULT 'private'"], ['ical_uid', 'TEXT'], ['recurrence_start_utc', 'TEXT'], ['canonical_server_id', 'TEXT'], ['server_owner_id', 'TEXT']])
+  addColumns(db, 'meetings', [['version', 'INTEGER'], ['visibility', "TEXT NOT NULL DEFAULT 'private'"], ['ical_uid', 'TEXT'], ['recurrence_start_utc', 'TEXT'], ['canonical_server_id', 'TEXT'], ['server_owner_id', 'TEXT'],
+    // the list as the person last set it: names the app adds by itself (callNames/) never go to someone else's meeting
+    ['attendees_edited', 'TEXT']])
+  const before = !columnsOf(db, 'meetings').has('synced_fields')
+  addColumns(db, 'meetings', [['synced_fields', 'TEXT']])
   // the server versions a meeting's own notes and its summary apart
   addColumns(db, 'notes', [['mine_version', 'INTEGER'], ['summary_version', 'INTEGER']])
   addColumns(db, 'meeting_tasks', [['version', 'INTEGER'], ['assignment_status', "TEXT NOT NULL DEFAULT 'none'"], ['assigned_by', 'TEXT']])
@@ -100,6 +117,9 @@ export function teamSyncTables(db: DatabaseSync) {
       last_synced_at INTEGER, session_sealed TEXT, user_id TEXT, user_email TEXT, user_name TEXT, bound_key TEXT, applying INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS meetings_canonical ON meetings(canonical_server_id) WHERE canonical_server_id IS NOT NULL;
     UPDATE sync_state SET applying = 0 WHERE applying != 0;`)
+  // a Mac already in use: how it stands today counts as agreed, except what still waits to go
+  if (before) db.exec(`UPDATE meetings SET synced_fields = ${SYNCED_NOW} WHERE version IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM sync_queue q WHERE q.entity_type = 'meeting' AND q.entity_id = meetings.id AND q.quarantined_reason IS NULL)`)
   // made again on every open, so a database from before gets the current set
   for (const r of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'").all() as Array<{ name: string }>) db.exec(`DROP TRIGGER "${String(r.name)}"`)
   db.exec(TRIGGERS)

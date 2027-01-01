@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual as same } from 'node:util'
 import { notesWithoutAnchors } from '../../shared/markdown'
 import type { MeetingTask, TeamEvent, TeamFolder, TeamFolderMember, TeamLease, TeamLeaseKey, TeamOrg, TeamResult, TeamRole, TeamScope, TeamServerInfo, TeamStatus, TeamToken } from '../../shared/types'
 import { GOOGLE_PREFIX } from '../googleCalendar/sync'
@@ -12,6 +13,7 @@ import {
   type Fetch, type Mutation, type MutationResult, type SseEvent, type SyncChange, type WireFolder, type WireMeeting, type WireNote, type WireTask, type WireTimeEntry,
 } from './client'
 import { createLeases, leaseKey } from './leases'
+import { SYNCED_NOW, sharedFolder } from './schema'
 
 type Row = Record<string, unknown>
 type QueueRow = { seq: number; mutation_id: string | null; entity_type: string; entity_id: string; payload_json: string | null; base_version: number | null; attempts: number }
@@ -26,11 +28,19 @@ const PHASES = [['folder'], ['meeting'], ['note', 'task', 'time_entry']]
 const PRIORITY_OUT: Record<number, string> = { 1: 'high', 2: 'medium', 3: 'low' }
 const PRIORITY_IN: Record<string, number> = { high: 1, medium: 2, low: 3 }
 
+/** who sees a meeting and whether it is there: named in a change only when changed here since the server last agreed (D-17) */
+const RIGHTS = ['visibility', 'folderId', 'attendees', 'icalUid', 'recurrenceStartUtc', 'deleted'] as const
+/** refusals of such a part: the text beside it gets a try of its own */
+const PART_REFUSED = ['content_only', 'folder_not_writable', 'only_owner_moves_meeting', 'only_owner_changes_visibility']
+
 const iso = (ms: unknown) => (ms == null ? null : new Date(Number(ms)).toISOString())
 const ms = (s: string | null | undefined) => { if (!s) return null; const t = Date.parse(s); return Number.isNaN(t) ? null : t }
 const num = (x: unknown) => (x == null ? null : Number(x))
 const str = (x: unknown, max: number) => (x == null || x === '' ? null : String(x).slice(0, max))
 const parseJson = <T>(s: unknown, fallback: T): T => { try { return JSON.parse(String(s)) as T } catch { return fallback } }
+const wirePeople = (list: unknown) => (Array.isArray(list) ? list as Array<{ name?: unknown; email?: unknown } | null> : []).slice(0, 500).map((p) => ({ email: str(p?.email, 320), name: str(p?.name, 300) }))
+/** whether a part differs from what was agreed. No folder here and none known is no change: this Mac may just not have it */
+const changedHere = (key: string, here: unknown, agreed: unknown) => !same(here, agreed) && !(key === 'folderId' && here === null && agreed === undefined)
 const errorCode = (e: unknown) => e instanceof TeamHttpError ? (e.status === 401 ? 'unauthorized' : e.status === 0 ? 'network' : e.code) : 'failed'
 
 export type TeamSyncDeps = {
@@ -115,22 +125,44 @@ export function createTeamSync(d: TeamSyncDeps) {
   const localMeeting = (serverId: string | null | undefined) =>
     !serverId ? undefined : (db.prepare('SELECT * FROM meetings WHERE canonical_server_id = ? ORDER BY started_at LIMIT 1').get(serverId) as Row | undefined) ?? meetingRow(serverId)
   /**
-   * someone else's meeting (pulled, or merged into a teammate's canonical one): this Mac may change its title and
-   * attendees, never its transcript, folder, visibility or existence. Unknown who this is: treated as someone else's
+   * someone else's meeting (pulled, or merged into a teammate's canonical one): this Mac may change its title and, by the
+   * person's own hand, its attendees, never its transcript, folder, visibility or existence. Unknown who this is: treated as someone else's
    */
   const notOwned = (m: Row) => m.canonical_server_id != null || (m.server_owner_id != null && m.server_owner_id !== me())
   const pending = (type: string, id: string) => !!db.prepare('SELECT 1 FROM sync_queue WHERE entity_type = ? AND entity_id = ? AND quarantined_reason IS NULL').get(type, id)
   const sharedFolderOf = (meetingId: string) => {
-    const r = db.prepare('SELECT f.id FROM folder_meetings fm JOIN folders f ON f.id = fm.folder_id WHERE fm.meeting_id = ? AND f.is_shared = 1 ORDER BY fm.added_at LIMIT 1').get(meetingId) as Row | undefined
-    return r ? String(r.id) : null
+    const id = (db.prepare(`SELECT ${sharedFolder('?')} AS id`).get(meetingId) as Row).id
+    return id == null ? null : String(id)
+  }
+  /** what this Mac and the server last agreed on for a meeting; a part that is missing is not known */
+  const agreedOn = (m: Row): Row => {
+    const a = parseJson<Row>(m.synced_fields ?? '{}', {})
+    return 'attendees' in a ? { ...a, attendees: wirePeople(a.attendees) } : a
+  }
+  const agree = (id: string, parts: Row) => {
+    const m = meetingRow(id)
+    if (m) db.prepare('UPDATE meetings SET synced_fields = ? WHERE id = ?').run(JSON.stringify({ ...agreedOn(m), ...parts }), id)
+  }
+  const partsOf = (data: Row, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, data[k]]))
+  /**
+   * After a server record was written here: how the meeting stands now is agreed. What the owner changed here and the
+   * server doesn't have yet stays open; true when there is such a part.
+   */
+  function agreeWith(w: WireMeeting, id: string, was: Row | undefined): boolean {
+    db.prepare(`UPDATE meetings SET synced_fields = ${SYNCED_NOW}, attendees_edited = NULL WHERE id = ?`).run(id)
+    if (!was || notOwned(was)) return false
+    const here = agreedOn(meetingRow(id)!), before = agreedOn(was)
+    const theirs: Row = { visibility: w.visibility, folderId: w.folderId, deleted: w.deletedAt != null }
+    const open = Object.keys(theirs).filter((k) => changedHere(k, here[k], before[k]) && !same(here[k], theirs[k]))
+    if (open.length) agree(id, partsOf(theirs, open))
+    return open.length > 0
   }
 
   function meetingData(m: Row): Record<string, unknown> {
-    const people = parseJson<Array<{ name?: unknown; email?: unknown }>>(m.attendees, [])
     const id = String(m.id)
     return {
       visibility: 'shared', title: String(m.title).slice(0, 1000), startedAt: iso(m.started_at), endedAt: iso(m.ended_at),
-      attendees: people.slice(0, 500).map((p) => ({ email: str(p.email, 320), name: str(p.name, 300) })),
+      attendees: wirePeople(parseJson(m.attendees, [])),
       icalUid: str(m.ical_uid, 1000), recurrenceStartUtc: m.recurrence_start_utc == null ? null : String(m.recurrence_start_utc),
       folderId: sharedFolderOf(id), deleted: m.trashed_at != null,
       noteKind: m.note_kind === 'ideation' ? 'ideation' : 'meeting', ideationFramework: m.note_kind === 'ideation' && isIdeationFramework(m.ideation_framework) ? m.ideation_framework : null,
@@ -144,19 +176,23 @@ export function createTeamSync(d: TeamSyncDeps) {
   /**
    * What a queue row sends, built from the row as it is now. Private content never leaves: a meeting, note or task
    * that is not shared builds nothing, unless the server already has it, and then only the change that takes it
-   * back (visibility private, or deleted).
+   * back (visibility private, or deleted). Of a meeting the server has, the parts in RIGHTS go only when they were
+   * changed here: how they stand on this Mac may be old, or never have been the person's doing.
    */
   function build(type: string, entityId: string): Mutation | null {
     if (type === 'meeting') {
       const m = meetingRow(entityId)
       if (!m) return null
+      const agreed = agreedOn(m)
       if (m.visibility !== 'shared') return m.version != null && !notOwned(m) ? { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data: { visibility: 'private' } } : null
       if (notOwned(m)) {
-        const people = parseJson<Array<{ name?: unknown; email?: unknown }>>(m.attendees, [])
-        return { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data: { title: String(m.title).slice(0, 1000),
-          attendees: people.slice(0, 500).map((p) => ({ email: str(p.email, 320), name: str(p.name, 300) })) } }
+        const here: Row = { title: String(m.title).slice(0, 1000), ...(m.attendees_edited == null ? {} : { attendees: wirePeople(parseJson(m.attendees_edited, [])) }) }
+        const data = partsOf(here, Object.keys(here).filter((k) => changedHere(k, here[k], agreed[k])))
+        return Object.keys(data).length ? { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data } : null
       }
-      return { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data: meetingData(m) }
+      const data = meetingData(m)
+      if (m.version != null) for (const k of RIGHTS) if (!changedHere(k, data[k], agreed[k])) delete data[k]
+      return { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data }
     }
     if (type === 'note') {
       const [meetingId, kind] = entityId.split(':') as [string, 'mine' | 'summary']
@@ -244,8 +280,9 @@ export function createTeamSync(d: TeamSyncDeps) {
     if (sets.length) db.prepare(`UPDATE meeting_tasks SET ${sets.join(', ')} WHERE id = ?`).run(...vals, id)
   }
 
+  const localPeople = (w: WireMeeting) => JSON.stringify((w.attendees ?? []).map((a) => ({ name: a.name ?? a.email ?? '', email: a.email ?? null })))
   function writeMeeting(w: WireMeeting, local: Row | undefined): string {
-    const attendees = JSON.stringify((w.attendees ?? []).map((a) => ({ name: a.name ?? a.email ?? '', email: a.email ?? null })))
+    const attendees = localPeople(w)
     if (local) {
       // its visibility here is this Mac's to choose: a server record never makes a private meeting shared
       db.prepare('UPDATE meetings SET title = ?, ended_at = ?, attendees = ?, ical_uid = ?, recurrence_start_utc = ?, version = ?, server_owner_id = COALESCE(?, server_owner_id), updated_at = ? WHERE id = ?')
@@ -271,11 +308,15 @@ export function createTeamSync(d: TeamSyncDeps) {
     if (deleted) {
       if (!local || local.visibility !== 'shared' || local.trashed_at != null) return false
       db.prepare('UPDATE meetings SET trashed_at = ? WHERE id = ?').run(now(), String(local.id))
+      agree(String(local.id), { deleted: true })
       return true
     }
     if (local && local.version != null && Number(local.version) >= w.version) return false
     const id = writeMeeting(w, local)
-    if (w.folderId && db.prepare('SELECT 1 FROM folders WHERE id = ?').get(w.folderId)) db.prepare('INSERT OR IGNORE INTO folder_meetings (folder_id, meeting_id, added_at) VALUES (?, ?, ?)').run(w.folderId, id, now())
+    // taken out here and not sent yet (it is private): not put back
+    const takenOut = !!local && !notOwned(local) && agreedOn(local).folderId === w.folderId
+    if (w.folderId && !takenOut && db.prepare('SELECT 1 FROM folders WHERE id = ?').get(w.folderId)) db.prepare('INSERT OR IGNORE INTO folder_meetings (folder_id, meeting_id, added_at) VALUES (?, ?, ?)').run(w.folderId, id, now())
+    agreeWith(w, id, local)
     return true
   }
 
@@ -402,7 +443,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       db.prepare('UPDATE sync_queue SET payload_json = ? WHERE seq = ?').run(payload, row.seq)
       return { ...row, payload_json: payload }
     }
-    if (p.type === 'meeting' && p.data.visibility === 'shared') {
+    if (p.type === 'meeting' && 'title' in p.data) {
       const m = meetingRow(row.entity_id)
       if (m?.visibility === 'shared') return row
       return row.attempts === 0 || !m ? drop() : strip({ visibility: 'private' })
@@ -475,12 +516,25 @@ export function createTeamSync(d: TeamSyncDeps) {
   function settle(row: QueueRow, r: MutationResult): 'meeting' | 'task' | null {
     const done = () => db.prepare('DELETE FROM sync_queue WHERE seq = ?').run(row.seq)
     const dropOpen = () => db.prepare('DELETE FROM sync_queue WHERE entity_type = ? AND entity_id = ? AND payload_json IS NULL').run(row.entity_type, row.entity_id)
-    if (r.status === 'rejected' || r.status === 'forbidden') { quarantine([row], `${r.status}:${r.reason}`); return null }
     const sent = JSON.parse(row.payload_json!) as Mutation
+    if (r.status === 'rejected' || r.status === 'forbidden') {
+      quarantine([row], `${r.status}:${r.reason}`)
+      const refused = sent.type === 'meeting' && sent.baseVersion != null && PART_REFUSED.includes(r.reason) ? partsOf(sent.data, RIGHTS) : {}
+      // asked and answered: later changes don't ask again, and the text goes without it
+      if (Object.keys(refused).length) { agree(row.entity_id, refused); reopen('meeting', row.entity_id) }
+      return null
+    }
     if (r.status === 'ok') {
       done()
       const rec = r.record as { version?: number; kind?: string; visibility?: string; ownerUserId?: string } & Partial<WireTask>
-      if (row.entity_type === 'meeting') {
+      if (sent.type === 'meeting') {
+        // a server that counts from the start again had lost the meeting (an older backup) and made it anew from this part: all of it goes
+        const lost = sent.baseVersion != null && rec.version != null && rec.version <= sent.baseVersion && 'title' in sent.data && !('visibility' in sent.data && 'attendees' in sent.data)
+        const m = meetingRow(row.entity_id)
+        if (lost && m && !notOwned(m)) {
+          db.prepare('UPDATE meetings SET synced_fields = NULL WHERE id = ?').run(row.entity_id)
+          reopen('meeting', row.entity_id)
+        } else agree(row.entity_id, partsOf(sent.data, ['title', ...RIGHTS]))
         db.prepare('UPDATE meetings SET version = ?, server_owner_id = COALESCE(?, server_owner_id) WHERE id = ?').run(rec.version ?? null, rec.ownerUserId ?? null, row.entity_id)
         // made private while this was on its way: the server still shows it shared, so it is taken back
         if (rec.visibility === 'shared' && meetingRow(row.entity_id)?.visibility === 'private') reopen('meeting', row.entity_id)
@@ -513,6 +567,10 @@ export function createTeamSync(d: TeamSyncDeps) {
         db.prepare('UPDATE sync_queue SET payload_json = ? WHERE seq = ?').run(JSON.stringify(p), Number(q.seq))
       }
       if (r.conflictNoteId) saveConflictCopy({ title: conflictTitle(String(m.title)), markdown: meetingCopy(m), sourceId: r.conflictNoteId })
+      // its list is the one that counts: a person added here later is added to that one
+      if (Array.isArray(r.serverRecord.attendees)) db.prepare('UPDATE meetings SET attendees = ? WHERE id = ?').run(localPeople(r.serverRecord), row.entity_id)
+      // the title here stays, and replaces the teammate's only once it is changed again
+      if (sent.type === 'meeting') agree(row.entity_id, partsOf(sent.data, ['title']))
       return 'meeting'
     }
     if (r.status !== 'conflict') return null
@@ -526,7 +584,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       if (server) {
         dropOpen()
         writeMeeting(server, m)
-        if (m.visibility !== 'shared' && server.visibility === 'shared') reopen('meeting', row.entity_id)
+        if (agreeWith(server, row.entity_id, m) || (m.visibility !== 'shared' && server.visibility === 'shared')) reopen('meeting', row.entity_id)
       }
       return 'meeting'
     }
@@ -785,7 +843,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       // another server or team: what this Mac knew of the last one means nothing there
       if (s.bound_key !== key) {
         // nothing shared with the last team goes to this one: sharing starts again, one meeting and folder at a time
-        db.exec(`UPDATE meetings SET version = NULL, canonical_server_id = NULL, server_owner_id = NULL WHERE version IS NOT NULL OR canonical_server_id IS NOT NULL OR server_owner_id IS NOT NULL;
+        db.exec(`UPDATE meetings SET version = NULL, canonical_server_id = NULL, server_owner_id = NULL, synced_fields = NULL, attendees_edited = NULL WHERE version IS NOT NULL OR canonical_server_id IS NOT NULL OR server_owner_id IS NOT NULL;
           UPDATE meetings SET visibility = 'private' WHERE visibility != 'private';
           UPDATE folders SET is_shared = 0, audio_sync_enabled = 0 WHERE is_shared != 0 OR audio_sync_enabled != 0;
           UPDATE notes SET mine_version = NULL, summary_version = NULL WHERE mine_version IS NOT NULL OR summary_version IS NOT NULL;
@@ -971,6 +1029,8 @@ export function createTeamSync(d: TeamSyncDeps) {
       const o = m.ical_uid != null || visibility === 'shared' ? occurrenceOf(m) : null
       const icalUid = o?.icalUid ?? null, start = o?.start ?? null
       db.prepare('UPDATE meetings SET visibility = ?, ical_uid = ?, recurrence_start_utc = ? WHERE id = ?').run(visibility, icalUid, start, meetingId)
+      // asked for by hand: it goes even when this Mac thought it was shared all along
+      if (visibility === 'shared') db.prepare("UPDATE meetings SET synced_fields = json_remove(synced_fields, '$.visibility') WHERE id = ?").run(meetingId)
       d.localChanged?.({ meetings: true, tasks: false })
       void syncNow()
       return { ok: true, value: visibility }
