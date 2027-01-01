@@ -638,9 +638,15 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
   bleiben nur Kennung, Team, Besitz, Zähler, „privat" und die Zeitpunkte der Änderung; (7) andere erfahren beim nächsten
   Abruf nur, dass diese Kennung zurückgenommen ist; ihre späteren Änderungen werden abgelehnt und legen nichts neu an;
   (8) Beiträge anderer folgen D-14; bis zur Antwort stehen sie in der Liste „bleibt, weil …" und sind nur für ihre
-  Verfasser abrufbar.
+  Verfasser abrufbar; (9) **heutiger Fehler, belegt beim Bau von 1-02:** Wiederholt ein anderes Konto nach der Rücknahme
+  eine alte Änderung, liefert der Server die gespeicherte Quittung (`conflict`, `merged`) ohne neue Prüfung des Zugriffs
+  aus, samt Titel, Teilnehmenden und Transkript. Soll: Vor jeder Auslieferung wird der heutige Zugriff geprüft; ohne
+  Zugriff kommt eine Antwort ohne Inhalt, und die Änderung wird nicht neu angewendet, auch nicht bei geleerter Quittung.
+  Das gilt sofort auch für früher Zurückgenommenes und wartet nicht auf das Ja aus (4).
 - Test zuerst: „Freigabe zurückgenommen, Transkript, Teilnehmende und Termin stehen noch in der Datenbank" (heute rot): Jede
   Textspalte trägt einen eigenen Markertext, danach wird der ganze Abzug durchsucht.
+- Negativtest zu (9), auf den Altdaten aus 1-02 (heute rot): Paul wiederholt `mut-conflict` und `mut-merged`. Soll: Die
+  Antworten enthalten nichts vom Meeting, und in der Datenbank entsteht keine neue Zeile.
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
 
 **1-33b Server: Ton, Chat-Bezug und Prüfprotokoll nach der Rücknahme**
