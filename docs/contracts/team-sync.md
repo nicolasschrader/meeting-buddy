@@ -62,16 +62,18 @@ The conflict copy itself can carry the meeting's title: the server writes it in 
 
 | Own text in | What happens to it after `no_access` |
 |---|---|
-| Meeting, own note, summary | Not lost. When the first answer was `conflict`, or `merged` with another title or transcript, the server kept what was sent as a conflict copy (read). Once the account can't read the meeting any more, nothing newer comes by pull and the text stays on the device (measured for an own note on the Mac, otherwise read) |
+| Meeting, own note, summary | Not lost. When the first answer was `conflict`, or `merged` with another title or transcript, the server kept what was sent as a conflict copy (read). Once the account can't read the meeting any more, nothing newer comes by pull and the text stays on the device (measured for an own note on the Mac, `1-03/review-logic`; otherwise read) |
 | Time entry, folder | Not lost. `ok` is the only answer with content, so the server took what was sent (read) |
 | **Task** | **Can be replaced without a copy.** The server keeps none for a task, and a task can still come by pull, always to who created it or has it assigned |
 
 It hits a task whose first answer was `conflict`, when the account can't read its meeting any more, or the task or the meeting was deleted. After an earlier `ok` the server has the text. The pull that replaces it can be the one in the same sync, a later one, the one after a new `epoch`, or the catch-up of 1-08. The own text is then left only in the change that was put aside, and no screen shows that.
 
-- **Mac:** measured for each of these pulls. With `conflict` it keeps a copy, with `no_access` it does not.
-- **iPhone:** measured for a task added there. It keeps no copy after a real `conflict` or after any refusal either, and a new `epoch` removes a refused task altogether.
+- **Mac:** measured for the same sync (`1-03/review-logic`), for a later pull, a deletion and a new `epoch` (`1-03/fix1`). With `conflict` it keeps a copy, with `no_access` it does not.
+- **iPhone:** measured for a task added there, in the same sync, a later pull and a new `epoch` (`1-03/fix1`). It keeps no copy after a real `conflict` or after any refusal either, and a new `epoch` removes a refused task altogether.
 
-This is a price of giving nothing away, not a promise, and no test may pin it. New builds keep the text: Mac 1-03c, iPhone 1-03d, both before a server with 1-03b is released. Builds that are already installed keep this limit until they are updated.
+The catch-up of 1-08 isn't built yet. It follows from the later pull: it brings the same row again.
+
+This is a price of giving nothing away, not a promise, and no test may pin it. 1-03c (Mac) and 1-03d (iPhone) will keep the text in new builds, both before a server with 1-03b is released. Builds that are already installed keep this limit until they are updated.
 
 **Today: gap, 1-03b.** The server looks for the account and the `mutationId` only, not for the team, and hands out whatever is stored. Measured with both of its stores (`1-03`, `00` and `00c`; `1-02/fix1`): after a meeting was taken back, after it was deleted, through another team, and through another team after the account was removed from the first. Out came all of the above, for `ok`, `conflict` and `merged`. No test may pin this, and no example file shows a repeat with content.
 

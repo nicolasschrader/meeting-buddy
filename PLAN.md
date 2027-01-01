@@ -176,7 +176,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   als Datei vor, ein Server-Test vergleicht sie mit der echten Antwort, ein Swift-Test liest sie mit dem strengen Leser.
 - Test zuerst: Vergleich mit der Beispielantwort; in einer Kopie mit entferntem Feld gezeigt rot. Was installierte Apps
   brauchen, steht in beiden Tests eigens und unabhängig von der Liste; eine gekürzte Liste ist in einer Kopie gezeigt rot.
-- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: Korrekturrunde 1, wartet auf Review · Commit: –
+- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-03b Gespeicherte Antworten nur mit heutigem Zugriff** · vorgezogen: der nächste Teil nach 1-03, vor 1-03c, 1-03d und 1-04
 - Ziel: Wer eine alte Änderung wiederholt, bekommt kein Objekt, das das Konto heute im ursprünglichen Team nicht lesen darf.
