@@ -5,10 +5,11 @@ Dieser Commit enthält nur die Planung, keinen Produktcode.
 
 Der Plan ist die Arbeitsanweisung für alle, die bauen und prüfen. Er steht für sich: Jedes „Fertig wenn" ist in Worten
 beschrieben. Kürzel in eckigen Klammern (zum Beispiel [R4], [B1], [G3-11]) sind nur Marken für Funde aus früheren Prüfungen.
+Marken mit „P-" ([P-B1], [P-A1], [P-H1]) stammen aus dem Plan-Review vom 2027-01-01; Abschnitt 14 ordnet sie zu.
 
 **Die Reihenfolge der Etappen ist verbindlich: 1 → 2 → 3 → 4 → 5.** Eine Etappe beginnt, wenn das Gate der vorigen GO sagt.
 Einzige Ausnahme: Die Proben 4-01 und 5-01 ändern keinen Produktcode und dürfen früher laufen, weil ein Nein den Schnitt
-ihrer Etappe ändert.
+ihrer Etappe ändert. Innerhalb von Etappe 1 läuft die Probe 1-27 als erste, sobald D-11 beantwortet ist.
 
 Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wartet auf Entscheidung` · `optional` · `zurückgestellt`.
 
@@ -42,7 +43,9 @@ Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wa
    Beispieldateien aus 1-28; ein Test belegt, dass die Apps sie außerhalb von Tests ablehnen.
 8. **Commits.** Ein Teil endet in einem atomaren Commit im Stil des Repos (`art(bereich): …`), mit der Teilnummer in der
    ersten Zeile des Textes. Nach dem zweiten GO trägt der Root Status und Commit hier in einem eigenen `docs`-Commit ein.
-   Signier-, Berechtigungs- und Xcode-Projektdateien committet kein Agent (Entscheidung D-8).
+   Signier-, Berechtigungs- und Xcode-Projektdateien committet kein Agent (Entscheidung D-8). Signierte Builds entstehen
+   nur nach Zustimmung (D-11), lokal und außerhalb des Arbeitsbaums; kein Teil dieses Plans schreibt
+   Kennungen oder Namen von Signaturen ins Repo.
 9. **Bau und Prüfung getrennt.** Reviews und Gates prüfen einen festen Commit in einer Kopie, nie den Arbeitsbaum.
    Vor jedem Teil wird der aktuelle Stand gelesen; hat sich in den betroffenen Pfaden etwas bewegt, wird erst neu geprüft.
 10. **Offene Funde als Tests.** Ein bekannter, noch nicht behobener Fund steht als Test im Repo, der genau an seiner
@@ -98,20 +101,26 @@ das „Fertig wenn" in diesem Plan.
 ## 5. Entscheidungen
 
 Bauende wählen nicht selbst zwischen diesen Wegen. Jede Entscheidung nennt, wer entscheidet und welcher Teil wartet.
-**Entschieden sind D-1, D-2 und D-10**; dort steht der Beschluss. Alle anderen sind offen.
+**Entschieden sind D-1, D-2 und D-10**; dort steht der Beschluss. Alle anderen sind offen. Eine „vorläufige" Regel gilt
+bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 
 | ID | Frage | Empfehlung oder Beschluss | Wer | Vor |
 |---|---|---|---|---|
-| D-1 | Wie bestätigt ein bestehendes unbestätigtes Konto seine Adresse? | **Entschieden.** Der Link warnt vorher und setzt Passwort, Anbieter-Verknüpfungen und Geräteanmeldungen erst nach ausdrücklicher Zustimmung zurück. Alternative ohne Verlust: Google aus der angemeldeten Sitzung verknüpfen. Weder Anmeldung noch Zurücksetzen gibt automatisch Zugriff auf Schlüssel | Auftraggeber, bestätigt (eingetragen 2027-01-01) | 1-14, 1-18, 1-24, 1-30 |
-| D-2 | Wie kommen private Meetings und Transkripte auf die eigenen Geräte, ohne dass der Serverbetreiber sie lesen kann? | **Entschieden.** Standard aus, erst nach Einschalten; Ende-zu-Ende verschlüsselt zwischen eigenen Macs und iPhone. Neue Geräte gibt ein bestätigtes Gerät frei. Sind alle Geräte weg, stellt eine Datei aus dem eigenen, vom Betreiber unabhängigen Postfach wieder her; kein separater Offline-Code. Akzeptiert: Wer auf das Postfach zugreifen kann, kann wiederherstellen. Ohne Datei und ohne Gerät gibt es keine Wiederherstellung | Auftraggeber, verbindlich seit 2026-12-31 | 1-25 bis 1-60 |
+| D-1 | Wie bestätigt ein bestehendes unbestätigtes Konto seine Adresse? | **Entschieden.** Der Link warnt vorher und setzt Passwort, Anbieter-Verknüpfungen und Geräteanmeldungen erst nach ausdrücklicher Zustimmung zurück. Alternative ohne Verlust: Google aus der angemeldeten Sitzung verknüpfen. Weder Anmeldung noch Zurücksetzen gibt automatisch Zugriff auf Schlüssel. Zustimmen kann nur die Person selbst, nie der Betreiber für sie | Auftraggeber, bestätigt (eingetragen 2027-01-01) | 1-14, 1-14b, 1-16, 1-18, 1-24, 1-30, 3-02 |
+| D-2 | Wie kommen private Meetings und Transkripte auf die eigenen Geräte, ohne dass der Serverbetreiber sie lesen kann? | **Entschieden.** Standard aus, erst nach Einschalten; Ende-zu-Ende verschlüsselt zwischen eigenen Macs und iPhone. Neue Geräte gibt ein bestätigtes Gerät frei. Sind alle Geräte weg, stellt eine Datei aus dem eigenen, vom Betreiber unabhängigen Postfach wieder her; kein separater Offline-Code. Akzeptiert: Wer auf das Postfach zugreifen kann, kann wiederherstellen. Ohne Datei und ohne Gerät gibt es keine Wiederherstellung | Auftraggeber, verbindlich seit 2026-12-31 | 1-25 bis 1-60b |
 | D-3 | Echte E-Mail- und Google-Anmeldung brauchen einen Mailanbieter und eine Registrierung beim Anbieter | Bis dahin laufen alle Teile gegen Auffangdienst und nachgebildeten Anbieter; „live geprüft" steht erst nach dem echten Lauf | Auftraggeber | Abnahme von 1-17, 1-18, 1-20 |
 | D-4 | Welche Vereinfachung des Chats wird gebaut? Dazu: Verlangt der Chat das Echo immer (dann kein Chat gegen ältere Server)? | Vorschlag aus 2-02; Echo immer verlangen | Auftraggeber | 2-06 bis 2-15 |
 | D-5 | Marke für offene Funde: eigener Helfer, der die Ursache prüft, statt der üblichen „darf scheitern"-Marke, die jeden Fehlschlag durchlässt | Helfer annehmen | Root | 2-03 |
 | D-6 | Wann laufen die 18 Freigabetests? Etappe 4 und 5 ändern Fenster und Aufnahmeansicht und machen betroffene Zeilen ungültig | einmal am Ende auf dem endgültigen Commit; früher nur mit Wiederholung der betroffenen Zeilen | Auftraggeber | 2-19 |
 | D-7 | Meet-Fenster bauen? | nur wenn die Probe 4-01 alle Fragen mit Ja beantwortet; sonst Etappe 4 neu schneiden, keine Umgehung | Auftraggeber | 4-03 bis 4-09 |
-| D-8 | Widgets brauchen ein neues Ziel im Xcode-Projekt und wahrscheinlich einen gemeinsamen Datenbereich. Solche Dateien committet kein Agent | Der Auftraggeber committet diese wenigen Dateien aus einer vorbereiteten Änderung; alles andere liegt in normalen Quelldateien | Auftraggeber | 5-03 bis 5-05; in 1-41 nur das direkte Öffnen aus der Mail |
-| D-9 | Wer wird Admin eines neuen Kundenservers? | Offen. Empfehlung: ein einmaliger Admin-Code aus dem lokalen Serverprotokoll; niemand wird automatisch Admin, auch nicht das erste Konto | Auftraggeber | 3-02 |
-| D-10 | Testansicht über Tailscale | **Entschieden: Ja.** 5-09 ist verbindlich: nur privat über die genannte Tailscale-Adresse, mit isolierten Testdaten und geprüftem Zugriff, keine öffentliche Freigabe | Auftraggeber, bestätigt (eingetragen 2027-01-01) | 5-09 |
+| D-8 | Widgets brauchen ein neues Ziel im Xcode-Projekt und wahrscheinlich einen gemeinsamen Datenbereich. Solche Dateien committet kein Agent | Der Auftraggeber committet diese wenigen Dateien aus einer vorbereiteten Änderung; alles andere liegt in normalen Quelldateien | Auftraggeber | 5-03 bis 5-05; in 1-41 nur das direkte Öffnen aus der Mail; 1-27, 1-34 und 1-35 nur, wenn die Schlüsselablage eine Berechtigungsdatei braucht |
+| D-9 | Wer wird Admin eines neuen Kundenservers? | Offen. Empfehlung: ein einmaliger Admin-Code aus dem lokalen Serverprotokoll; niemand wird automatisch Admin, auch nicht das erste Konto | Auftraggeber | 3-02, mittelbar 3-05 bis 3-12 und 3-14 |
+| D-10 | Testansicht über Tailscale | **Entschieden: Ja.** 5-09 ist verbindlich: eine eigenständige Ansicht, nur privat über die genannte Tailscale-Adresse, mit isolierten Testdaten und einer Anmeldung, die nachweislich gelingt, keine öffentliche Freigabe. Die Adresse steht nie im Repo | Auftraggeber, bestätigt (eingetragen 2027-01-01) | 5-09 |
+| D-11 | Womit werden die Builds für die Probe und den privaten Abgleich signiert? | **Offen, Zustimmung steht aus.** Empfehlung: die eigene Apple-Development-Signatur des Auftraggebers, nur lokal auf dem eigenen Mac, ohne Weitergabe. Die Identität wird ausdrücklich genannt; die im Release-Skript voreingestellte und jede andere fremde ist ausgeschlossen. Ein signierter Build auf dem echten iPhone, auch der für 2-19 und die Schlussabnahme, ist eine eigene Zustimmung in derselben Frage. Ohne Antwort wird nichts signiert | Auftraggeber | 1-27, 1-34 bis 1-60b |
+| D-12 | Wer ist Herausgeber der App, und mit welchem Schlüssel unterschreibt er Updates? | **Offen**, getrennt von D-11: Eine lokale Entwicklungssignatur ist kein Herausgeberschlüssel. Bis dahin nimmt die App bei eingerichtetem privatem Abgleich gar kein Update vom Teamserver an (1-54) | Auftraggeber | jedes Update über den Teamserver bei privatem Abgleich (Abschnitt 11) |
+| D-13 | Was geschieht bei einer Bestätigung ohne Verlust und beim Passwortreset mit dem, was daneben besteht? | **Vorläufig:** Google-Verknüpfungen werden angezeigt und bleiben. Andere Sitzungen werden bei der Bestätigung über Google angezeigt und bleiben, beim Reset enden sie. Agentenzugänge werden ausdrücklich genannt: Sie enden mit der ersten Bestätigung (1-16) und bleiben bei einem späteren Reset. Alles lässt sich einzeln beenden, nichts ist vorausgewählt | Auftraggeber bestätigt oder ändert | Abnahme von 1-14b, 1-18, 1-24 |
+| D-14 | Was geschieht bei einer Rücknahme mit Beiträgen anderer: eigene Notizen, angenommene Aufgaben, Zeiteinträge mit dem Titel, Chatbeiträge? | **Offen.** Empfehlung: Der Server löscht auch sie, die Geräte der anderen behalten ihre Kopie; was dort noch nicht angekommen ist, geht verloren. **Vorläufig** bleiben sie am Server und für ihre Verfasser abrufbar, und die App sagt vor der Rücknahme, dass der Betreiber sie weiter lesen kann | Auftraggeber | Abnahme von 1-33, 1-33b, 1-60b |
+| D-15 | Reserviert auch ein privates Meeting die Aufnahme seines Termins? Das nennt dem Server die Kalenderkennung | **Offen, ohne vorläufige Änderung.** Laut Code reserviert der Mac heute jede Aufnahme eines Kalendertermins, und neue Meetings sind privat. Ein Nein für alle würde die Reservierung und die Übergabe im Chat, die darauf aufsetzt, also fast überall abschalten. Empfehlung: nein, sobald die Person den privaten Abgleich eingeschaltet hat; sonst wie heute, und die App sagt es. Der Preis: Zwei Personen können denselben Termin aufnehmen, ohne es voneinander zu wissen | Auftraggeber | 1-33c, Punkt 2 |
 
 ---
 
@@ -147,11 +156,12 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 
 **1-02 Künstliche Altdaten**
 - Ziel: Ein fester Erzeuger für Altdaten, mit denen jeder Upgrade- und Bestandstest läuft.
-- Fertig wenn: (1) Konten in jeder Form, die die Vorabprüfung zeigte: bestätigt; unbestätigt mit Passwort; nur Link;
-  nur Google; Passwort und Google; unbestätigter einziger Admin; entferntes Mitglied; (2) zwei Teams, geteilte und private
+- Fertig wenn: (1) Konten in jeder Form, die die Vorabprüfung zeigte: bestätigt; unbestätigt mit Passwort; nur Link; nur
+  Google; Passwort und Google; unbestätigter einziger Admin; entferntes Mitglied; (2) zwei Teams, geteilte und private
   Ordner, je Art von Eintrag lebende und gelöschte Zeilen; ein früher geteiltes, jetzt privates Meeting, dessen Text
-  noch am Server liegt; (3) eine Lücke im Änderungsprotokoll mit einem Gerät dahinter; (4) ein beendeter und ein
-  laufender Chatraum; (5) zwei Läufe ergeben dieselben Zeilen.
+  noch am Server liegt, samt Teilnehmenden, Termin, zwei Tonverweisen, Quittungen, Beiträgen anderer und Zeiteintrag;
+  (3) eine Lücke im Änderungsprotokoll mit einem Gerät dahinter; (4) ein beendeter und ein laufender Chatraum; (5) zwei
+  Läufe ergeben dieselben Zeilen.
 - Test zuerst: „Der Erzeuger deckt jede Zeile der Inhaltsliste".
 - Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -256,9 +266,28 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Alternative: Die Person verknüpft Google aus der angemeldeten Sitzung; das bestätigt nur, wenn Google genau diese Adresse
   als bestätigt meldet; ein Wechsel des Browsers unterwegs endet in einer klaren Meldung; (4) Teams und Rollen bleiben auf
   jedem Weg; (5) der Schutz gegen vorab fremd angelegte Konten bleibt eingeschaltet, als Wächtertest; (6) weder Anmeldung
-  noch Zurücksetzen gibt Zugriff auf Schlüssel für Privates oder gibt ein Gerät frei (1-30).
+  noch Zurücksetzen gibt Zugriff auf Schlüssel für Privates oder gibt ein Gerät frei (1-30), und keines von beiden nimmt
+  einem Gerät seine Schlüssel (1-25); (7) die Warnung nennt auch die Agentenzugänge, die nach 1-16 enden.
+- Voraussetzung: (1) und (3) vertragen sich nur, solange an einem unbestätigten Passwortkonto keine Sitzung ohne dessen
+  Passwort entsteht. Das sichert 1-14b; (3) wird erst mit 1-14b eingeschaltet.
 - Test zuerst: die Fälle der Vorabprüfung als bleibende Tests; rot ist „Link ohne bestätigte Ansage nimmt das Passwort".
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-14b Verlustfreier Weg: Voraussetzung, Anzeige, Zustimmung (Server)** · nach D-1, vorläufig nach D-13
+- Ziel: Die Bestätigung ohne Verlust trägt nur, wer das Passwort des Kontos kennt, und niemand stimmt für die Person zu.
+- Fertig wenn: (1) ein Wächtertest führt jeden Weg, auf dem eine Sitzung entsteht, in genau einer Liste, mit seinem
+  Verhalten an einem unbestätigten Passwortkonto: nur mit dessen Passwort oder Ablehnung; ein neuer Weg ohne Eintrag
+  scheitert; (2) meldet Google eine andere oder eine unbestätigte Adresse, wird weder verknüpft noch bestätigt, und die
+  Meldung sagt das; (3) vor der Bestätigung liefert der Server die anderen Sitzungen, die vorhandenen Verknüpfungen und
+  die Agentenzugänge, je mit dem, was daraus wird; Sitzungen und Verknüpfungen bleiben und lassen sich einzeln beenden,
+  auch danach; (4) hat der Server keinen Mailversand, liegt der Link beim Betreiber: Dann genügt er allein nie. Zugestimmt
+  wird nur in einer Sitzung dieses Kontos, die mit dessen Passwort entstand; ohne sie ändert der Link nichts und meldet
+  niemanden an; (5) das Prüfprotokoll hält fest, auf welchem Weg zugestimmt wurde, ohne Link und ohne Geheimnis.
+- Grenze, die die Anleitung nennt: Wer den Server betreibt, kann dessen Datenbank ändern und sich als jedes Konto anmelden.
+  Das verhindert kein Ablauf; Privates schützt davor D-2. Wer sein Passwort vergessen hat und weder bestätigt ist noch
+  einen Mailversand hat, kommt auf diesem Weg nicht hinein.
+- Test zuerst: „Betreiber öffnet den Link aus dem Protokoll und stimmt zu" (Soll: nichts geändert, keine Sitzung).
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-15 Gehosteter Betrieb: kein Link und kein Konto für unbekannte Adressen**
 - Ziel: Im gehosteten Betrieb kann niemand über den Anmeldelink Konten anlegen oder erfragen.
@@ -270,9 +299,10 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 
 **1-16 Agentenzugänge enden mit der ersten Bestätigung**
 - Ziel: Ein Zugang für Agenten, der vor der Bestätigung entstand, überlebt sie nicht.
-- Fertig wenn: (1) solche Zugänge werden bei der ersten Bestätigung des Kontos ungültig, ihre offenen Ströme enden
-  sofort; (2) Zugänge, die danach entstehen, bleiben; (3) eine spätere erneute Bestätigung widerruft nichts; (4) der
-  Vorgang steht im Prüfprotokoll des Servers.
+- Fertig wenn: (1) solche Zugänge werden bei der ersten Bestätigung des Kontos ungültig, auf beiden Wegen aus 1-14, auch
+  auf dem verlustfreien, und die Person liest das vorher; ihre offenen Ströme enden sofort; (2) Zugänge, die danach
+  entstehen, bleiben; (3) eine spätere erneute Bestätigung widerruft nichts; (4) der Vorgang steht im Prüfprotokoll des
+  Servers.
 - Test zuerst: „Zugang von vor der Bestätigung gilt danach weiter" (Soll: abgelehnt, heute gültig).
 - Rolle: Server (Opus) · Umfang: ~200 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -280,19 +310,22 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Ziel: Bestätigung und Anmeldelink kommen per Mail.
 - Fertig wenn: (1) beide Mails laufen lokal gegen den Auffangdienst; (2) der gehostete Betrieb startet nicht ohne
   Mailversand und schreibt nie einen Link ins Protokoll; (3) ein eigener Server ohne Mailversand behält den Link im
-  Protokoll des Betreibers; (4) Links gelten kurz und einmal.
+  Protokoll des Betreibers; an einem unbestätigten Passwortkonto bewirkt dieser Link allein nichts (1-14b); (4) Links
+  gelten kurz und einmal.
 - Test zuerst: „Gehostet ohne Mailversand startet" (Soll: Abbruch mit Nennung der fehlenden Einstellung).
 - Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-18 Passwort zurücksetzen per Mail**
 - Ziel: Wer sein Passwort vergessen hat, setzt es über seine bestätigte Adresse neu.
 - Fertig wenn: (1) keine Antwort verrät, ob es ein Konto gibt; (2) der Link gilt kurz und einmal; (3) vor dem
-  Zurücksetzen steht da, was endet (altes Passwort, alle Geräteanmeldungen) und was bleibt (Anbieter-Verknüpfungen, Teams,
-  Rollen); ohne ausdrückliches Ja geschieht nichts; (4) danach enden wirklich alle Sitzungen des Kontos, Verknüpfungen,
-  Teams und Rollen sind unverändert; (5) ohne Mailversand gibt es den Weg nicht, und die Seite sagt das; (6) für eine
-  unbestätigte Adresse führt nur die Mail, nicht die Antwort der Seite, zum Weg aus 1-14; (7) die Seite sagt,
-  dass ein neues Passwort private Inhalte nicht wiederherstellt; dafür braucht es ein freigegebenes Gerät oder die
-  Maildatei (1-42).
+  Zurücksetzen steht da, was endet (altes Passwort, alle Geräteanmeldungen) und was bleibt (Anbieter-Verknüpfungen,
+  Agentenzugänge, Teams, Rollen, Schlüssel für Privates auf den eigenen Geräten); ohne ausdrückliches Ja geschieht
+  nichts; (4) danach enden wirklich alle Sitzungen des Kontos, Verknüpfungen, Teams und Rollen sind unverändert; (5)
+  ohne Mailversand gibt es den Weg nicht, und die Seite sagt das; (6) für eine unbestätigte Adresse führt nur die Mail,
+  nicht die Antwort der Seite, zum Weg aus 1-14; (7) die Seite sagt, dass ein neues Passwort private Inhalte nicht
+  wiederherstellt; dafür braucht es ein freigegebenes Gerät oder die Maildatei (1-42); (8) der Reset löscht keinen
+  Schlüssel: Geräteliste, Hüllen und Wiederherstellungskopie sind danach unverändert, und ein freigegebenes Gerät
+  braucht nach neuer Anmeldung keinen neuen Code (1-34b, 1-35b).
 - Test zuerst: „Antwort unterscheidet bekannte und unbekannte Adresse" (Soll: gleich).
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -334,8 +367,11 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 **1-24 Kontoseite mit den Bestätigungswegen** · nach D-1
 - Ziel: Die Person sieht, ob ihre Adresse bestätigt ist, und wählt einen Weg in Kenntnis der Folge.
 - Fertig wenn: (1) jeder Weg aus 1-14 nennt vor dem Start, was bleibt und was endet: Passwort, Anbieter-Verknüpfungen,
-  Geräteanmeldungen; (2) das Zurücksetzen verlangt ein ausdrückliches Ja, nichts ist vorausgewählt; (3) die verlustfreie
-  Alternative „Google verknüpfen" steht daneben, wo Google eingerichtet ist; (4) Desktop-Breite und 375 px.
+  Geräteanmeldungen und, auf beiden Wegen, Agentenzugänge; (2) das Zurücksetzen verlangt ein ausdrückliches Ja, nichts
+  ist vorausgewählt; (3) die verlustfreie Alternative „Google verknüpfen" steht daneben, wo Google eingerichtet ist; (4)
+  Desktop-Breite und 375 px; (5) vor „Google verknüpfen" stehen die anderen Sitzungen und vorhandenen Verknüpfungen da,
+  als „bleibt", einzeln beendbar, nichts vorausgewählt; (6) ohne Mailversand sagt die Seite, dass der Betreiber den Link
+  weitergibt, dass nur die angemeldete Person zustimmt und dass sie ihm ihr Passwort nicht geben soll.
 - Test zuerst: Ablauftest „Zurücksetzen ohne ausdrückliches Ja" (Soll: nichts geändert).
 - Rolle: Oberfläche (Astra) · Umfang: ~300 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
 
@@ -344,9 +380,10 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 Heute gleicht der Server nur geteilte Team-Inhalte ab; private Meetings verlassen den Mac nicht, und Einstellungen kennt
 der Abgleich gar nicht. Die Kopplung zwischen Mac und iPhone im lokalen Netz bleibt unverändert; sie ersetzt keine
 Gerätefreigabe aus 1-36. Die Teile ab 1-25 sind am 2027-01-01 nach D-2 neu geschnitten und neu nummeriert; die Nummern
-1-25 bis 1-37 der ersten Fassung (`a70c7344`) gelten nicht mehr.
+1-25 bis 1-37 der ersten Fassung (`a70c7344`) gelten nicht mehr. Teile mit Buchstaben (1-14b, 1-33b und weitere) kamen nach
+dem ersten Plan-Review dazu; sie stehen an der Stelle, an der sie gebaut werden.
 
-#### Schutzmodell (D-2, gilt für 1-25 bis 1-60)
+#### Schutzmodell (D-2, gilt für 1-25 bis 1-60b)
 
 **In einem Satz:** Was privat ist, wird auf dem eigenen Gerät verschlüsselt und nur auf eigenen, freigegebenen Geräten
 wieder lesbar; der Server bewahrt Pakete auf, die er nicht öffnen kann.
@@ -360,11 +397,14 @@ wieder lesbar; der Server bewahrt Pakete auf, die er nicht öffnen kann.
 | Wer auf das Postfach mit der Wiederherstellungsdatei zugreifen kann | mit einer Anmeldung am Konto **alles Private wiederherstellen**; vom Auftraggeber ausdrücklich akzeptiert | dabei unbemerkt bleiben, solange noch ein freigegebenes Gerät online geht |
 | Mailanbieter oder Organisation mit Zugriff auf dieses Postfach | dasselbe wie die Zeile darüber | – |
 | Widerrufenes oder verlorenes Gerät | behalten, was es schon hatte | Neues lesen, sobald Widerruf und Schlüsselwechsel fertig sind |
+| Wer ein freigegebenes Gerät entsperrt in der Hand hat | alles Private darauf lesen, andere Geräte widerrufen, den Schlüssel wechseln und damit die ursprüngliche Maildatei ungültig machen | auf den übrigen Geräten löschen, was dort lokal liegt; unbemerkt bleiben, sobald eines davon online geht |
 
 Betreibt dieselbe Stelle Server und Postfach, ist der Schutz vor ihr dahin. Deshalb muss das Postfach vom Serverbetreiber
-unabhängig sein. Technisch beweisen lässt sich das nicht: Die App lehnt eine Adresse unter dem Namen des Servers ab und
-verlangt sonst eine ausdrückliche Bestätigung. Auch wer den Server selbst betreibt,
-nimmt ein Postfach, das weder auf diesem Server liegt noch an dessen Mailversand hängt.
+unabhängig sein. Technisch beweisen lässt sich das nicht: Die App fragt nach der Adresse, an die die Person senden will,
+prüft sie nur auf dem Gerät und lehnt eine Adresse unter dem Namen des Servers ab; sonst verlangt sie eine ausdrückliche
+Bestätigung. Ob die Person wirklich dorthin sendet, sieht die App nicht. Die genaue Regel steht in 1-25. Auch wer den
+Server selbst betreibt, nimmt ein Postfach, das weder auf diesem Server liegt noch an dessen Mailversand hängt; betreibt
+eine Firma Server und Postfach, ist das ein privates.
 
 *Schlüssel.* Nur Funktionen von libsodium, das in Mac- und iPhone-App schon steckt (beide Stand 1.0.22); keine neue
 Bibliothek, kein selbst gebautes Verfahren. Passwort und Anmeldung gehen in keinen Schlüssel ein.
@@ -377,10 +417,11 @@ Bibliothek, kein selbst gebautes Verfahren. Passwort und Anmeldung gehen in kein
 | Wiederherstellungsgeheimnis, 256 Bit, je Version des Hauptschlüssels | zufällig und unabhängig von allem anderen, in der nativen App | nur in der Maildatei der Person; die App vergisst es nach der Prüfung | nirgends, auch nicht am Server |
 
 Was ein Gerät an Schlüsseln behält, liegt in der Schlüsselablage des Systems, an das Gerät gebunden, ohne Abgleich in
-eine Cloud und nicht
-im Backup der App. Kann ein Mac das nicht (die App ist ohne feste Signatur gebaut und nutzt heute eine Schlüsseldatei im
-Profil, oder es gibt keine Schlüsselablage), lässt sich der private Abgleich dort nicht einschalten, und die App sagt
-warum. Einen schwächeren Ersatz gibt es nicht. Windows, Linux und Web-App bekommen den Schalter nicht.
+eine Cloud und nicht im Backup der App. Woran „an das Gerät gebunden" gemessen wird und ob die Ablage, die die Mac-App
+heute nutzt, dafür genügt, beantwortet die Probe 1-27. Kann ein Mac das nicht (die App ist ohne feste Signatur gebaut
+und nutzt heute eine Schlüsseldatei im Profil, oder es gibt keine Schlüsselablage), lässt sich der private Abgleich dort
+nicht einschalten, und die App sagt warum. Einen schwächeren Ersatz gibt es nicht. Windows, Linux und Web-App bekommen
+den Schalter nicht.
 
 *Neues Gerät.* Angemeldet ist nicht freigegeben. Das neue Gerät zeigt einen einmaligen, zufälligen Code (128 Bit, zehn
 Minuten gültig); die Person scannt ihn mit einem freigegebenen Gerät oder tippt ihn dort ein. Der Code geht nie an den
@@ -388,10 +429,21 @@ Server. Mit ihm prüfen beide Geräte die öffentlichen Schlüssel und die Über
 Server untergeschobenes Gerät und ein untergeschobener Hauptschlüssel fallen auf. Die Geräteliste ist unterschrieben und
 nummeriert, eine ältere Liste wird abgelehnt.
 
+*Abmelden und Schlüssel.* Nur die Person selbst entfernt Schlüssel von einem Gerät, mit „Trennen" und nach Warnung. Endet
+eine Sitzung aus einem anderen Grund (Passwortreset, Zurücksetzen bei der Bestätigung, Sperre, Beenden durch einen Admin,
+Ablauf, eine fremde oder gefälschte Antwort), bleiben Schlüssel, Geräteliste, Hüllen und Wiederherstellungskopie
+unverändert; die Schlüssel sind auf dem Gerät nur gesperrt: Es gleicht nicht ab, gibt nichts frei und widerruft nichts.
+Meldet sich dieselbe Person am selben Server neu an, weist sich das Gerät mit seinem Geräteschlüssel aus und macht ohne
+neuen Code weiter. Für ein anderes Konto öffnen sich die Schlüssel nie. Ausgenommen ist ein Gerät, das auf der gültigen,
+unterschriebenen Geräteliste nicht mehr steht, weil es widerrufen wurde oder eine Wiederherstellung oder ein Neubeginn es
+abgelöst hat: Es macht auch nach neuer Anmeldung nicht weiter und braucht eine neue Freigabe mit Code.
+
 *Widerruf und Schlüsselwechsel.* Ein freigegebenes Gerät widerruft ein anderes: Dessen Anmeldung und Abruf enden sofort,
 dann entstehen neuer Hauptschlüssel, neue Hüllen, neues Wiederherstellungsgeheimnis und neue Maildatei. Bis die neue Datei
 geprüft ist, ruht der private Abgleich auf allen Geräten; Änderungen warten lokal. Die alte Wiederherstellungskopie wird
-am Server gelöscht, die alte Maildatei öffnet die neue nicht.
+am Server gelöscht, die alte Maildatei öffnet die neue nicht. Einträge von vor dem Wechsel bleiben für jedes freigegebene
+Gerät lesbar, auch für später freigegebene und für die Wiederherstellung mit der neuen Datei. Solange der Abgleich ruht,
+gibt es keine gültige Maildatei: Gehen in dieser Zeit alle Geräte verloren, ist das Private am Server verloren.
 
 *Wiederherstellung per E-Mail, wenn alle Geräte weg sind.*
 1. Beim Einrichten erzeugt die native App das Geheimnis auf dem Gerät. Nur damit entsteht eine authentifiziert
@@ -410,19 +462,29 @@ nicht der Betreiber, kann Datei oder Link neu ausstellen. **Ohne Datei und ohne 
 Server endgültig verloren.** Dann bleibt nur ein Neubeginn mit leerem privatem Abgleich, nach einer klaren Ansage.
 
 *Was der Server trotzdem sieht:* Konto, Zahl der Geräte, Schlüsselversion, zufällige Kennungen und Änderungszähler der
-Einträge, ihre auf Stufen aufgefüllte Größe, Zeitpunkt und Netzadresse der Übertragung. *Was er nicht sieht:* Art des
-Eintrags, Titel, Termin, Teilnehmende, Kalenderkennung, Ordner, Gerätenamen, Namen und Werte von Einstellungen.
+Einträge, ihre auf Stufen aufgefüllte Größe, Zeitpunkt und Netzadresse der Übertragung; bei einem zurückgenommenen
+Meeting, dass es einmal geteilt war (Kennung, Team, Besitz, Zähler, Zeitpunkte der Änderung); bei Zeiteinträgen, wann
+und wie lange, also auch, dass zu dieser Zeit ein privates Meeting lief; und bis D-15 entschieden ist, die
+Kalenderkennung eines Termins, solange er aufgenommen wird. *Was er nicht sieht:* Art des verschlüsselten Eintrags,
+Titel, Termin, Teilnehmende, Kalenderkennung, Ordner, Gerätenamen, Namen und Werte von Einstellungen.
 
 *Kein Klartext auf Nebenwegen.* Suchindex, Vorschau und Zusammenfassung von Privatem entstehen nur auf dem Gerät. Der
 private Abgleich schickt nichts an einen KI-Dienst, Webhook oder automatischen Export, und der Server kann nichts davon
-durchsuchen, zusammenfassen oder in Mails und Ereignissen nennen. Server-Backups enthalten nur verschlüsselte Pakete.
+durchsuchen, zusammenfassen oder in Mails und Ereignissen nennen. Server-Backups enthalten von nie
+Geteiltem nur verschlüsselte Pakete.
 Ruft die Person selbst einen fremden KI-Anbieter auf oder exportiert ein Backup, verlässt dieser Inhalt den Schutz; die
 App sagt das an dieser Stelle.
 
 *Teilen.* Nichts Privates wird von selbst geteilt, auch nicht über Kalendereinladung, Ordner oder Teamwechsel. Teilen ist
 eine eigene Handlung mit dem Hinweis, dass der Teamserver den Inhalt dann lesen kann. Der Team-Abgleich selbst bleibt für
-den Betreiber lesbar, samt der eigenen Notizen an einem geteilten Meeting und der Zeiteinträge; die App
-behauptet dort nichts anderes.
+den Betreiber lesbar, samt der eigenen Notizen an einem geteilten Meeting und der Zeiteinträge dazu; die App
+behauptet dort nichts anderes. Zeiteinträge privater Meetings gehen ohne Titel, Notiz und Bezug zum Meeting an den Server
+(laut Code heute mit, Teil 1-33c). Was die Person selbst als Namen eines freien Zeiteintrags eintippt, bleibt lesbar.
+
+*Zurücknehmen.* Nimmt die Person eine Freigabe zurück, leert der Server alles, was an diesem Meeting hängt: Text,
+Teilnehmende, Termin, Kalenderkennung, Aufgaben, Zeitachse, Konfliktkopien, Quittungen und die Tondateien selbst.
+Beiträge anderer folgen D-14. Zurücknehmen macht nicht ungelesen: Der Betreiber konnte den Inhalt lesen, und Kopien auf
+Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt das vor der Rücknahme.
 
 *Grenzen, die bleiben:*
 - Ein Gerät, das schon gelesen hat, behält das Gelesene; ein Widerruf löscht nicht aus der Ferne.
@@ -430,21 +492,61 @@ behauptet dort nichts anderes.
   die alte Mail zu löschen, auch aus „Gesendet" und Papierkorb.
 - Hält der Server Neues zurück, merkt es ein Gerät erst an einer Lücke oder am Vergleich mit einem anderen Gerät. Nach dem
   Verlust aller Geräte fehlt dieser Vergleich; ein älterer, in sich stimmiger Stand ist dann nicht erkennbar.
+- Gelöschtes kann im Speicher der Datenbank (alte Zeilenstände, Schreibprotokoll), in einem Tonspeicher mit Versionen und
+  in Server-Backups liegen, bis es dort überschrieben oder abgelaufen ist. Ein Datenbankabzug ohne Fund belegt das nicht.
+- Kopien auf Geräten anderer löscht niemand aus der Ferne. Ältere Apps zeigen sie weiter als geteilt.
+- Ein entsperrt gestohlenes, freigegebenes Gerät kann die übrigen aussperren. Dann helfen nur deren lokaler Stand, ein neues
+  Passwort und ein Neubeginn.
 - Wer die App selbst austauscht, liest mit. Deshalb 1-54; der allgemeine Update-Weg bleibt zurückgestellt (Abschnitt 11).
 - Auf dem Gerät liegen Meetings wie heute in der Datenbank der App, geschützt durch Gerätesperre und Plattenverschlüsselung.
 
 #### Verträge und Probe
 
+**1-27 Probe: Mailanhang, Rückweg und Schlüsselablage** · zuerst in diesem Block · wartet auf D-11
+- Ziel: Vor dem Bau ist mit signierten Builds und einer wirklich empfangenen Mail belegt, dass der Weg aus D-2 auf Mac und
+  iPhone trägt.
+- Fertig wenn: je Frage Ja, Nein oder „nicht gelaufen" mit Beleg, in einer Wegwerf-Kopie mit erfundener Datei: (1) Übergibt
+  die App auf Mac und iPhone eine Datei als echten Anhang an das Mailprogramm, ohne Adresszeile und ohne Parameter? (2) Was
+  erfährt die App über das Senden, und was nicht? (3) Lässt sich der Anhang aus der empfangenen Mail in der App öffnen, auf
+  dem iPhone auch nur über die Dateiauswahl, also ohne Projektdateien? Welche Projektdateien bräuchte das direkte Öffnen?
+  (4) Welche Mac-Builds haben eine Schlüsselablage nach dem Schutzmodell, und liest ein zweiter, neuerer Build derselben
+  Signatur den Eintrag ohne Nachfrage? (5) Ist der Eintrag an das Gerät gebunden? Maßstab: Er fehlt oder bleibt zu, wenn
+  das Profil der App auf einem anderen Mac liegt, und ebenso nach einem Umzug aus einer Systemsicherung oder einem
+  iPhone-Backup auf ein anderes Gerät. Genügt dafür die heute genutzte Ablage, oder braucht es eine Berechtigungsdatei
+  (dann D-8)? (6) Trägt jeder Build genau die Identität, die der Auftraggeber für D-11 genannt hat, und keine
+  voreingestellte? Der Bericht nennt nur Ja oder Nein, keine Kennung.
+- Folge: Ein Nein oder „nicht gelaufen" bei (1), (3), (4), (5) oder (6) hält die Teile ab 1-34 an und geht an den
+  Auftraggeber; keine Umgehung. 1-25, 1-26 und, nach deren GO, 1-28 bis 1-33c warten nicht auf die Probe; 1-25 nimmt die
+  Ergebnisse auf.
+- Prüfung statt Test: der Probenbericht, von einem frischen Lauf gegengelesen. Ein Simulator oder ein nachgebildetes
+  Mailprogramm beantwortet keine dieser Fragen mit Ja.
+- Braucht vom Auftraggeber: die Zustimmung nach D-11 für Mac und, getrennt, iPhone; einmal die erfundene Datei aus dem
+  eigenen Postfach an sich selbst senden und öffnen, auf beiden Geräten; für (5) ein zweites Gerät. Kein Agent sendet eine
+  echte E-Mail.
+- Rolle: Mac-Kern und iPhone-Logik (Opus) · Umfang: kein Produktcode · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
+
 **1-25 Vertrag: Schlüssel, Geräte und Wiederherstellung**
 - Ziel: Das Schutzmodell steht unter `docs/contracts/` so genau, dass Mac, iPhone und Server unabhängig dasselbe bauen.
-- Fertig wenn: (1) je Schlüssel: Länge, Funktion von libsodium, Ort, Lebensdauer, wer ihn löscht; (2) Format und gebundene
-  Angaben (Konto, Server, Art, Kennung, Zähler, Schlüsselversion) für Eintrag, Hülle, Geräteliste, Wiederherstellungskopie
-  und Maildatei; (3) Ablauf von Einrichtung, Freigabe, Widerruf, Wechsel, Wiederherstellung und Neubeginn, je Schritt mit
-  dem Verhalten bei Abbruch und bei zwei Geräten zugleich; (4) ein Gerät weist sich beim Schreiben mit seinem
-  Geräteschlüssel aus, nicht nur mit der Anmeldung; (5) das Bedrohungsmodell und jede Grenze von oben stehen darin;
-  (6) Liste aller Metadaten, die der Server sieht, als abschließende Liste.
+- Fertig wenn: (1) je Schlüssel: Länge, Funktion von libsodium, Ort, Lebensdauer, wer ihn löscht; (2) Format und
+  gebundene Angaben (Konto, Server, Art, Kennung, Zähler, Schlüsselversion) für Eintrag, Hülle, Geräteliste,
+  Wiederherstellungskopie und Maildatei; (3) Ablauf von Einrichtung, Freigabe, Widerruf, Wechsel, Wiederherstellung und
+  Neubeginn, je Schritt mit dem Verhalten bei Abbruch und bei zwei Geräten zugleich; (4) ein Gerät weist sich beim
+  Schreiben mit seinem Geräteschlüssel aus, nicht nur mit der Anmeldung; (5) das Bedrohungsmodell und jede Grenze von
+  oben stehen darin; (6) Liste aller Metadaten, die der Server sieht, als abschließende Liste; (7) Tabelle aller Gründe,
+  aus denen eine Sitzung endet, je mit der Folge für die Schlüssel: nur „Trennen" löscht, jeder andere Grund sperrt, und
+  ein Grund ohne Zeile gilt als Sperren; eigene Zeile für widerrufene und abgelöste Geräte: gesperrt, kein Fortsetzen,
+  nur neue Freigabe mit Code, erkannt allein an der unterschriebenen Geräteliste; (8) „Trennen" nimmt das Gerät mit
+  einer eigenen Unterschrift aus der Geräteliste, ohne Schlüsselwechsel und ohne neue Mail; wer dem Gerät nicht traut,
+  widerruft es stattdessen; (9) „Fortsetzen nach Anhalten" je Ursache: Neubeginn an anderer Stelle (1-31),
+  Wiederherstellung an anderer Stelle (1-42), altes Backup am Server (1-44), je mit dem Weg zurück, dem nötigen Ja und
+  dem Verbleib wartender Änderungen; (10) wie nach einem Wechsel jeder ältere Eintrag mit dem neuen Hauptschlüssel
+  lesbar bleibt, auch bei einem Abbruch; (11) die Postfachregel: verglichen wird der Name hinter dem @ der Adresse, die
+  die Person in der App eintippt, mit dem Namen des Servers; gleich, über- oder untergeordnet heißt Ablehnung; hat der
+  Server nur eine IP-Adresse oder einen Tailscale- oder lokalen Namen, sagt die App, dass sie nicht vergleichen kann,
+  und verlangt die Bestätigung; die Adresse geht nicht an den Server; (12) die Antworten der Probe 1-27 sind
+  eingearbeitet; solange sie fehlen, steht die Schlüsselablage hier als offen, und 1-34 und 1-35 beginnen nicht.
 - Prüfung statt Test: Je Zeile der Tabelle „Gegen wen es schützt" spielt ein frischer Lauf den Angriff auf dem Papier durch.
-  Vor dem GO beider Reviews beginnt kein Teil ab 1-28.
+  Vor dem GO beider Reviews von 1-25 und 1-26 beginnt kein Teil ab 1-28.
 - Rolle: Server (Opus) · Umfang: nur Vertragstext · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-26 Vertrag: Inhalte, Konflikte, Löschen**
@@ -455,20 +557,18 @@ behauptet dort nichts anderes.
   und die Person sieht es; der Server führt nie zusammen; (3) doppelte Kalendertermine erkennt nur das Gerät;
   (4) Löschen ist ein unterschriebener Eintrag; „nicht gefunden" vom Server löscht nirgends etwas; (5) Ausschalten lässt
   lokale Daten stehen und löscht nach Bestätigung die Pakete am Server; was ältere Server-Backups noch enthalten, steht da;
-  (6) Liste der Einstellungen, die wandern, und derer, die nie wandern: Geheimnisse, Pfade, Geräteauswahl, Modelldateien.
+  (6) Liste der Einstellungen, die wandern, und derer, die nie wandern: Geheimnisse, Pfade, Geräteauswahl, Modelldateien;
+  (7) Teilen: Erst wenn der Teamserver das Meeting angenommen hat, weicht das private Paket auf allen eigenen Geräten
+  einem unterschriebenen Verweis auf das geteilte; eine noch private Änderung eines anderen eigenen Geräts wird nie von
+  selbst geteilt, sondern bleibt als private Kopie; (8) Zurücknehmen: Das auslösende Gerät holt zuerst den neuesten Stand,
+  legt dann das Paket an, und erst nach dessen Annahme löscht der Server den Klartext; die frühere Kennung am Teamserver
+  steht im verschlüsselten Teil, damit andere eigene Geräte kein Doppel anlegen; nehmen zwei Geräte zugleich zurück,
+  gewinnt eines; ist der Abgleich aus, behält jedes eigene Gerät seine Kopie als privat; (9) Beiträge anderer: gemeinsame
+  Texte (Zusammenfassung, Transkript, Aufgaben der Person) wandern mit, eigene Notizen anderer nie, denn die Person durfte
+  sie nicht lesen; ihr Verbleib folgt D-14; (10) Titel und Bezug eines Zeiteintrags zu einem privaten Meeting reisen im
+  verschlüsselten Meeting-Eintrag.
 - Prüfung statt Test: Gegenlesen gegen den Code beider Apps und des Servers durch einen frischen Lauf.
 - Rolle: Server (Opus) · Umfang: nur Vertragstext · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
-
-**1-27 Probe: Mailanhang, Rückweg und Schlüsselablage**
-- Ziel: Vor dem Bau ist belegt, dass der Weg aus D-2 auf Mac und iPhone trägt.
-- Fertig wenn: je Frage ein Ja oder Nein mit Beleg, in einer Wegwerf-Kopie mit erfundener Datei: (1) Übergibt die App auf Mac
-  und iPhone eine Datei als echten Anhang an das Mailprogramm, ohne Adresszeile und ohne Parameter? (2) Was erfährt die App
-  über das Senden, und was nicht? (3) Lässt sich der Anhang aus der Mail in der App öffnen, auf dem iPhone auch nur über die
-  Dateiauswahl, also ohne Projektdateien? Welche Projektdateien bräuchte das direkte Öffnen? (4) Welche Mac-Builds haben eine
-  Schlüsselablage nach dem Schutzmodell, und übersteht der Eintrag ein Update? Ein Nein bei (1), (3) oder (4) hält die Teile
-  ab 1-34 an und geht an den Auftraggeber; keine Umgehung.
-- Prüfung statt Test: der Probenbericht, von einem frischen Lauf gegengelesen. Kein Agent sendet eine echte E-Mail.
-- Rolle: Mac-Kern und iPhone-Logik (Opus) · Umfang: kein Produktcode · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 #### Bausteine und Server
 
@@ -493,7 +593,9 @@ behauptet dort nichts anderes.
   Wiederherstellungskopie holen, mit Begrenzung der Versuche; (3) ein Schlüsselwechsel verlangt
   den Nachweis eines freigegebenen Geräts oder des entschlüsselten Hauptschlüssels, ersetzt Liste, Hüllen und Kopie in
   einer Einheit, von zwei zugleich gewinnt einer, die alte Kopie ist danach gelöscht; (4) nur Konten mit bestätigter Adresse
-  richten ein; (5) ein Feld, das nicht im Vertrag steht, wird abgelehnt, und ein Geheimnis kommt in keinem Feld vor.
+  richten ein; (5) ein Feld, das nicht im Vertrag steht, wird abgelehnt, und ein Geheimnis kommt in keinem Feld vor; (6) was
+  nach einem Wechsel zum Lesen älterer Einträge nötig ist, liegt in derselben Einheit wie (3); (7) das Ende einer Sitzung,
+  gleich aus welchem Grund, ändert weder Liste noch Hüllen noch Kopie.
 - Test zuerst: „Sitzung nach Passwortreset trägt ein eigenes Gerät als freigegeben ein" (Soll: abgelehnt).
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
 
@@ -506,7 +608,8 @@ behauptet dort nichts anderes.
   und weil es keinen Altbestand gibt, entfällt das Nachholen aus 1-08; bei veraltetem
   Zähler kommt das aktuelle Paket zurück, der Server führt nichts zusammen; (4) Standard aus; nach bestätigtem Ausschalten,
   das ein freigegebenes Gerät unterschreibt, ist jedes Paket weg; (5) ein Neubeginn ohne Gerät und ohne Datei geht nur nach
-  der Ansage aus dem Vertrag; noch vorhandene Geräte halten dann an und melden es, statt ihm zu folgen; (6) der
+  der Ansage aus dem Vertrag; noch vorhandene Geräte halten dann an und melden es, statt ihm zu folgen, und setzen nach 1-25
+  fort; (6) der
   Ereignisstrom sagt nur „es gibt Neues".
 - Test zuerst: „Team-Admin ruft einen privaten Eintrag ab" (Soll: nicht gefunden).
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
@@ -520,35 +623,102 @@ behauptet dort nichts anderes.
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-33 Server: kein Privates im Klartext**
-- Ziel: Über den lesbaren Team-Abgleich gelangt und bleibt nichts Privates auf dem Server.
+- Ziel: Über den lesbaren Team-Abgleich gelangt und bleibt nichts Privates in der Datenbank des Servers.
 - Fertig wenn: (1) ein neues privates Meeting im Klartext wird abgelehnt, auch von älteren Apps, und bleibt auf dem Gerät;
-  (2) nimmt die Person eine Freigabe zurück, löscht der Server Titel, Transkript, Notizen, Aufgaben, Zeitachse,
-  Konfliktkopien und Quittungstexte dieses Meetings; heute bleibt der Text dort liegen; (3) gelöscht wird nur, wenn das Gerät
-  den neuesten Stand aller Teile nennt, auch der Beiträge anderer, sonst holt es ihn zuerst; (4) früher Zurückgenommenes
-  und Rücknahmen älterer Apps listet der Server der Person auf und löscht sie erst nach ihrem Ja (Ansicht in 1-55);
-  (5) was alte Server-Backups noch enthalten, steht im Vertrag.
-- Test zuerst: „Freigabe zurückgenommen, Transkript steht noch in der Datenbank" (heute rot).
-- Rolle: Server und die Rücknahme im Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
+  (2) nimmt die Person eine Freigabe zurück, leert der Server in einer Einheit alles, was an diesem Meeting hängt. Was das
+  ist, sagt keine Aufzählung im Code, sondern ein Wächtertest, der das laufende Schema ausliest: Jede Spalte jeder Tabelle
+  mit Bezug zu einem Meeting, einem Termin oder einer Quittung steht in genau einer von zwei Listen, „wird geleert" oder
+  „bleibt, weil …"; eine neue Spalte ohne Eintrag scheitert; (3) gelöscht wird nur, wenn das Gerät den neuesten Stand aller
+  Teile nennt, auch der gemeinsamen Beiträge anderer, sonst holt es ihn zuerst; (4) früher Zurückgenommenes und Rücknahmen
+  älterer Apps listet der Server der Person auf und löscht sie erst nach ihrem Ja (Ansicht in 1-55); (5) was alte
+  Server-Backups und der Speicher der Datenbank noch enthalten, steht im Vertrag und in der Anleitung; (6) geleert werden
+  mindestens: Titel, Zeiten, Art, Transkript, Teilnehmende samt Rollen, Termin, Kalenderkennung und Serienzeitpunkt,
+  Ordner, Notizen, Konfliktkopien, Aufgaben, Zeitachse, Quittungen aller Konten, die Reservierung der Aufnahme
+  sowie Titel, Notiz und Bezug der eigenen Zeiteinträge dazu. Es
+  bleiben nur Kennung, Team, Besitz, Zähler, „privat" und die Zeitpunkte der Änderung; (7) andere erfahren beim nächsten
+  Abruf nur, dass diese Kennung zurückgenommen ist; ihre späteren Änderungen werden abgelehnt und legen nichts neu an;
+  (8) Beiträge anderer folgen D-14; bis zur Antwort stehen sie in der Liste „bleibt, weil …" und sind nur für ihre
+  Verfasser abrufbar.
+- Test zuerst: „Freigabe zurückgenommen, Transkript, Teilnehmende und Termin stehen noch in der Datenbank" (heute rot): Jede
+  Textspalte trägt einen eigenen Markertext, danach wird der ganze Abzug durchsucht.
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
+
+**1-33b Server: Ton, Chat-Bezug und Prüfprotokoll nach der Rücknahme**
+- Ziel: Auch was nicht in der Meeting-Zeile steht, ist nach einer Rücknahme weg.
+- Vorgänger: 1-33.
+- Fertig wenn: (1) die Tondateien selbst werden aus dem Tonspeicher gelöscht, nicht nur der Verweis, und der Server prüft
+  danach, dass sie fehlen; laut Code kann er heute nur Links zum Laden und Ablegen ausstellen; (2) das gilt für jede Datei
+  des Meetings: Ein neuer Upload überschreibt heute den Verweis, der ältere steht nur noch im Prüfprotokoll; (3) ab der
+  Rücknahme gibt es keine neuen Links; schon ausgestellte laufen ab (heute 15 Minuten zum Ablegen, 10 zum Laden), danach
+  wird noch einmal gelöscht; (4) antwortet der Tonspeicher nicht, sieht die Person „Ton noch nicht gelöscht", und der
+  Server versucht es weiter; die Rücknahme gilt bis dahin nicht als fertig; (5) hält der Tonspeicher alte Versionen, sagt
+  die Anleitung dem Betreiber, was er einstellen muss, und die App verspricht nichts darüber hinaus; (6) Titel, Termin und
+  Meeting-Bezug eines Chatraums, die der Server öffnen kann, sind geleert, die Chatbeiträge folgen D-14; (7) das
+  Prüfprotokoll behält nur Kennungen und Vorgänge, nie Titel, Namen oder Text, als Wächtertest über alle seine Einträge.
+- Test zuerst: „Zwei Tondateien hochgeladen, Freigabe zurückgenommen" (Soll: beide fehlen; heute liegen beide noch da), mit
+  nachgebildetem Tonspeicher.
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
+
+**1-33c Mac: nichts Privates über Zeiteinträge und Aufnahme-Reservierung** · Punkt 2 wartet auf D-15
+- Ziel: Ein privates Meeting verrät dem Teamserver keinen Titel, und was es sonst verrät, ist entschieden und benannt.
+- Fertig wenn: (1) der Zeiteintrag eines privaten Meetings oder einer Aufgabe daraus geht ohne Titel, Notiz und Kennung
+  an den Server; laut Code schickt der Mac heute den Titel mit; (2) ob ein privates Meeting seine Aufnahme beim Server
+  reserviert, folgt D-15; bis zur Antwort bleibt es wie heute, und die App nennt es vor dem Einschalten; (3) wird ein
+  Meeting geteilt oder zurückgenommen, folgen seine Zeiteinträge in beide Richtungen; (4) Titel, die schon am Server
+  stehen, zeigt die App in der Liste aus 1-33 und leert sie nach einem Ja; (5) lokal bleiben Titel und Auswertung der
+  Zeiten unverändert.
+- Grenze: Der Server erkennt Titel älterer Apps nicht als privat; die Anleitung sagt, dass alle eigenen Macs aktuell sein
+  müssen. Ob es weitere Wege gibt, etwa über den Chatraum einer laufenden Aufnahme, ist nicht geprüft; das entscheidet der
+  Markerlauf in 1-52, nicht diese Liste.
+- iPhone: Laut Code ruft die iPhone-App heute weder Zeiteinträge noch Reservierung auf; der Markerlauf in 1-53 hält das fest.
+- Test zuerst: „Privates Meeting mit Zeiterfassung aufnehmen" gegen den echten Servercode (Soll: Titel steht nirgends in der
+  Datenbank; laut Code heute doch).
+- Rolle: Mac-Kern (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 #### Geräte und Schlüssel
 
-**1-34 Mac: Schlüsselablage und Einrichtung**
+**1-34 Mac: Schlüsselablage und Einrichtung** · wartet auf D-11
 - Ziel: Der erste Mac richtet den privaten Abgleich ein, ohne dass schon etwas Privates hinausgeht.
 - Fertig wenn: (1) Schlüssel liegen nur in der Ablage nach dem Schutzmodell; fehlt sie, wird die Einrichtung mit Grund
   abgelehnt, ohne Schlüsseldatei und ohne verschleierten Klartext als Ersatz; (2) Schlüssel stehen in keinem Protokoll,
   keinem Absturzbericht, keinem Export und keinem Backup der App; (3) bis 1-40 die Datei geprüft hat, sendet die App keinen
-  Eintrag; (4) ein Abbruch an jeder Stelle lässt sich fortsetzen oder verwerfen; (5) „Trennen" löscht die Schlüssel dieses
-  Geräts, nach Warnung, wenn es das letzte ist; Meetings bleiben lokal; (6) eine Anmeldung allein legt keinen Schlüssel an
+  Eintrag; (4) ein Abbruch an jeder Stelle lässt sich fortsetzen oder verwerfen; (5) „Trennen" durch die Person löscht die
+  Schlüssel dieses Geräts und nimmt es nach 1-25 aus der Geräteliste, nach Warnung, wenn es das letzte ist; Meetings
+  bleiben lokal; (6) eine Anmeldung allein legt keinen Schlüssel an
   und holt keinen; (7) Testläufe ohne gepackte App bekommen eine nachgebildete Ablage eingesetzt, und ein Wächtertest
-  zeigt, dass eine gepackte App sie nicht wählen kann.
+  zeigt, dass eine gepackte App sie nicht wählen kann; (8) nur Mac: Verliert die App durch ein Update ihre feste Signatur,
+  ruht der private Abgleich mit Grund; Schlüssel werden weder gelöscht noch in eine Datei übernommen.
+- Vorgänger: 1-27 mit Ja. Die nachgebildete Ablage aus (7) belegt die Abläufe, nicht die echte Ablage; die belegen nur 1-27
+  und der echte Weg in 1-60.
 - Test zuerst: „Keine Schlüsselablage vorhanden" (Soll: Ablehnung, keine Datei).
-- Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
 
-**1-35 iPhone: Schlüsselablage und Einrichtung**
+**1-34b Mac: erzwungenes Abmelden sperrt Schlüssel und löscht keinen**
+- Ziel: Ein Passwortreset oder eine Sperre kostet niemanden den Zugang zu seinem Privaten.
+- Vorgänger: 1-34.
+- Fertig wenn: (1) für jeden Grund aus der Tabelle in 1-25 außer „Trennen" sind danach alle Schlüssel noch da, und die App
+  nutzt sie nicht: kein Abgleich, keine Freigabe, kein Widerruf; (2) nach neuer Anmeldung am selben Konto und Server läuft
+  der Abgleich ohne Code und ohne Maildatei weiter, wartende Änderungen eingeschlossen, aber nur, solange das
+  Gerät auf der unterschriebenen Geräteliste steht; ein widerrufenes oder abgelöstes braucht eine neue Freigabe mit Code und
+  behält seine wartenden Änderungen lokal; (3) meldet sich ein anderes Konto
+  an, bleiben die Schlüssel zu und unverändert; (4) keine Antwort des Servers löst das Löschen aus, auch keine gefälschte;
+  (5) die Person liest „gesperrt, bis du dich wieder anmeldest" statt „getrennt"; ihre Meetings bleiben lokal sichtbar.
+- Test zuerst: „Passwort zurückgesetzt, dann neu angemeldet" gegen den echten Servercode (Soll: gleicht ohne Code ab) und
+  „Gerät widerrufen, dann neu angemeldet" (Soll: bekommt nichts ohne neue Freigabe).
+- Rolle: Mac-Kern (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-35 iPhone: Schlüsselablage und Einrichtung** · wartet auf D-11
 - Ziel und Fertig wenn: wie 1-34, für das iPhone; dazu: Der Eintrag ist an dieses Gerät gebunden und wandert weder in ein
   Gerätebackup noch in eine Cloud, und eine Neuinstallation übernimmt keine alten Schlüssel.
+- Vorgänger: 1-27 mit Ja für das iPhone.
 - Test zuerst: „Neue Installation findet einen alten Schlüssel" (Soll: verworfen).
-- Rolle: iPhone-Logik (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: iPhone-Logik (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
+
+**1-35b iPhone: erzwungenes Abmelden sperrt Schlüssel und löscht keinen**
+- Ziel und Fertig wenn: wie 1-34b, für das iPhone.
+- Vorgänger: 1-35.
+- Test zuerst: wie 1-34b.
+- Rolle: iPhone-Logik (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-36 Mac: neues Gerät freigeben und aufgenommen werden**
 - Ziel: Nur ein freigegebenes Gerät nimmt ein neues auf, und beide erkennen ein Unterschieben.
@@ -572,7 +742,8 @@ behauptet dort nichts anderes.
   geprüften neuen Maildatei ruht der private Abgleich sichtbar; (4) ein Abbruch hinterlässt alten oder neuen Stand, nie
   einen gemischten; zwei Wechsel zugleich enden in einem; (5) ein freigegebenes Gerät, das offline war, bekommt die neue
   Hülle und sendet seine wartenden Änderungen neu verschlüsselt; (6) Änderungen eines widerrufenen Geräts zählen nur, wenn
-  sie beim Wechsel schon im Bestand waren; (7) ein Wechsel geht auch ohne Widerruf, etwa wenn die Mail in falsche Hände kam.
+  sie beim Wechsel schon im Bestand waren; (7) ein Wechsel geht auch ohne Widerruf, etwa wenn die Mail in falsche Hände kam;
+  (8) nach dem Wechsel liest ein neu freigegebenes Gerät jeden Eintrag von davor.
 - Test zuerst: „Widerrufenes Gerät und Server legen zusammen, was sie haben" (Soll: Neues bleibt zu).
 - Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -586,8 +757,10 @@ behauptet dort nichts anderes.
 **1-40 Mac: Wiederherstellungsdatei senden und prüfen**
 - Ziel: Vor dem Einschalten ist bewiesen, dass die Person aus ihrer Mail heraus wiederherstellen kann.
 - Fertig wenn: (1) die App erzeugt Geheimnis, Kopie und Datei lokal und übergibt die Datei als Anhang an das Mailprogramm,
-  nach dem Weg aus 1-27; die Mail nennt weder Inhalte noch das Geheimnis im Text; (2) eine Adresse unter dem Namen des
-  Servers wird abgelehnt, sonst bestätigt die Person, dass der Serverbetreiber keinen Zugriff auf das Postfach hat; (3) die
+  nach dem Weg aus 1-27; die Mail nennt weder Inhalte noch das Geheimnis im Text; (2) die Adresse, die
+  die Person eintippt, wird nach der Postfachregel aus 1-25 geprüft, sonst bestätigt sie, dass der Serverbetreiber keinen
+  Zugriff auf das Postfach hat; drei Fälle als Tests: Adresse unter dem Namen des Servers (abgelehnt), fremde Adresse
+  (Bestätigung), Server mit IP-Adresse oder Tailscale-Namen (Hinweis „nicht vergleichbar" und Bestätigung); (3) die
   Übergabedatei ist nur für die Person lesbar und wird nach Übergabe, Abbruch und spätestens beim nächsten Start gelöscht,
   danach kennt die App das Geheimnis nicht mehr; (4) eingeschaltet wird erst, wenn die wieder geöffnete Datei die Kopie vom
   Server öffnet; „gesendet" allein genügt nie; (5) kommt die Mail nicht an, bleibt der Abgleich aus, und ein neuer Versuch
@@ -605,12 +778,14 @@ behauptet dort nichts anderes.
 
 **1-42 Mac: wiederherstellen, wenn alle Geräte weg sind**
 - Ziel: Mit Anmeldung und ursprünglicher Maildatei ist alles Private wieder da, ohne sie nichts.
-- Fertig wenn: (1) ein neuer Mac meldet sich an, liest die Datei, entschlüsselt lokal und zeigt alle Einträge; (2) eigene,
-  verständliche Meldungen für: falsches Konto, falscher Server, veraltete Datei nach einem Wechsel, beschädigte oder
-  manipulierte Datei; keine davon ändert etwas; (3) danach sind Hauptschlüssel gewechselt, frühere Geräte widerrufen und
-  eine neue Datei geprüft, sonst ruht der Abgleich; (4) ein früheres Gerät, das noch lebt, meldet die Wiederherstellung und
-  behält seine wartenden Änderungen lokal; (5) Passwortreset, Link oder Anbieter-Anmeldung ohne Datei geben nichts heraus;
-  (6) ohne Datei und ohne Gerät sagt die App, dass nichts zu retten ist, und bietet nur den Neubeginn an.
+- Fertig wenn: (1) ein neuer Mac meldet sich an, liest die Datei, entschlüsselt lokal und zeigt alle Einträge; (2)
+  eigene, verständliche Meldungen für: falsches Konto, falscher Server, veraltete Datei nach einem Wechsel, beschädigte
+  oder manipulierte Datei; keine davon ändert etwas; (3) danach sind Hauptschlüssel gewechselt, frühere Geräte
+  widerrufen und eine neue Datei geprüft, sonst ruht der Abgleich; (4) ein früheres Gerät, das noch lebt, meldet die
+  Wiederherstellung, behält seine wartenden Änderungen lokal und setzt nach 1-25 fort; (5) Passwortreset, Link oder
+  Anbieter-Anmeldung ohne Datei geben nichts heraus; (6) ohne Datei und ohne Gerät sagt die App, dass nichts zu retten
+  ist, und bietet nur den Neubeginn an; (7) nach einem früheren Schlüsselwechsel öffnet die neue Datei auch alle
+  Einträge von vor dem Wechsel.
 - Test zuerst: „Anmeldung nach Passwortreset ohne Datei" (Soll: kein Inhalt) und je Meldung aus (2) ein Fall.
 - Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -626,7 +801,8 @@ behauptet dort nichts anderes.
 - Fertig wenn: (1) gefälschte, vertauschte, doppelte und ältere Stände werden abgelehnt; der lokale Stand bleibt, die Person
   sieht „Daten vom Server passen nicht"; (2) fehlt in der Folge eines Geräts eine Nummer, wird die Lücke gemeldet; (3) eine
   Löschung ohne gültige Unterschrift löscht nichts; (4) Entschlüsseltes mit ungültigem Aufbau landet beiseite, sichtbar und
-  ohne Absturz; (5) spielt der Betreiber ein altes Backup ein, halten die Geräte an und verlieren nichts.
+  ohne Absturz; (5) spielt der Betreiber ein altes Backup ein, halten die Geräte an, verlieren nichts
+  und setzen nach 1-25 fort: Ein freigegebenes Gerät lädt seinen neueren Stand nach einem Ja wieder hoch.
 - Test zuerst: gegen den echten Servercode mit veränderter Datenbank: „Server liefert den Stand von gestern" (Soll:
   abgelehnt).
 - Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
@@ -654,6 +830,21 @@ behauptet dort nichts anderes.
 - Test zuerst: „Beide Macs ändern dieselbe Notiz" (Soll: Kopie, heute für Privates kein Weg).
 - Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
+**1-47b Mac: teilen und zurücknehmen**
+- Ziel: Ein Meeting wechselt zwischen privat und geteilt, ohne Verlust und ohne Doppel, und die Person weiß, wer es lesen
+  konnte.
+- Vorgänger: 1-33, 1-33b, 1-33c, 1-47.
+- Fertig wenn: (1) Teilen und Zurücknehmen laufen nach 1-26, auf allen eigenen Geräten steht danach genau ein Meeting;
+  (2) eine offline gemachte private Änderung eines anderen eigenen Geräts wird nie von selbst geteilt; (3) bei der
+  Rücknahme liegt der vollständige Stand erst privat vor, dann wird am Server gelöscht; mit ausgeschaltetem Abgleich liegt
+  er lokal; (4) nehmen zwei eigene Geräte zugleich zurück, entsteht ein Eintrag; (5) ein Abbruch an jeder Stelle lässt sich
+  fortsetzen, und bis zum Ende steht da „am Server noch nicht gelöscht", auch für den Ton; (6) vor dem Teilen steht da, dass
+  der Teamserver mitliest; vor dem Zurücknehmen, dass der Betreiber lesen konnte, dass Backups, geladener Ton und Kopien
+  auf Geräten anderer bleiben, und was mit deren Beiträgen geschieht (D-14); (7) nimmt jemand anderes zurück, bleibt die
+  Kopie auf diesem Mac, ist als „zurückgenommen" benannt und sendet nichts mehr.
+- Test zuerst: „Zurücknehmen mit eingeschaltetem Abgleich auf zwei Macs" (Soll: ein Meeting, nichts mehr am Server).
+- Rolle: Mac-Kern (Opus), Hinweise: Oberfläche (Astra) · Umfang: ~400 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
+
 **1-48 Mac: Einstellungen abgleichen**
 - Ziel: Eine Einstellung, die wandern darf, gilt auf allen eigenen Geräten.
 - Fertig wenn: (1) Einstellungen reisen als verschlüsselte Einträge; der Server kennt weder Namen noch Wert; (2) nur
@@ -677,6 +868,13 @@ behauptet dort nichts anderes.
 - Test zuerst: „iPhone und Mac ändern dieselbe Notiz" (Soll: Kopie).
 - Rolle: iPhone-Logik (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
+**1-50b iPhone: teilen und zurücknehmen**
+- Ziel und Fertig wenn: wie 1-47b, für das iPhone, für eigene Meetings. Heute zeigt das iPhone nur an, ob etwas geteilt ist,
+  und kann es nicht ändern; bis dieser Teil steht, sagt es das und nennt den Mac.
+- Vorgänger: 1-47b, 1-50.
+- Test zuerst: „Am iPhone zurückgenommen, am Mac geöffnet" und umgekehrt (Soll: ein Meeting, privat auf beiden).
+- Rolle: iPhone-Logik (Opus), Hinweise: Oberfläche (Astra) · Umfang: ~400 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
+
 **1-51 iPhone: Einstellungen abgleichen**
 - Ziel und Fertig wenn: wie 1-48, für das iPhone; Einstellungen, die es dort nicht gibt, bleiben erhalten und gehen
   beim Zurückschreiben nicht verloren.
@@ -687,7 +885,8 @@ behauptet dort nichts anderes.
 
 **1-52 Mac: kein Klartext auf Nebenwegen**
 - Ziel: Ein privates Meeting verlässt das Gerät nur als Paket oder durch eine eigene Handlung der Person.
-- Fertig wenn: ein erfundenes Meeting mit Markertexten in Titel, Notiz und Transkript wird abgeglichen, und die Marker stehen
+- Fertig wenn: ein erfundenes Meeting mit Markertexten in Titel, Notiz, Transkript, Teilnehmenden und Kalenderkennung wird
+  aufgenommen, mit Zeiterfassung und eingeschaltetem Chat, und abgeglichen, und die Marker stehen (Kalenderkennung nach D-15)
   in keinem davon: (1) Protokolle, Absturz- und Fehlerberichte, Telemetrie; (2) Anfragen an irgendeinen Server; (3) Anfragen
   an KI-Dienste, Webhooks und automatische Exporte, auch wenn sie für anderes eingerichtet sind; (4) Suchindex und Vorschau
   entstehen nur lokal; (5) ruft die Person selbst einen fremden KI-Anbieter auf, teilt oder exportiert ein Backup, sagt die
@@ -702,9 +901,10 @@ behauptet dort nichts anderes.
 
 **1-54 Mac: kein App-Update allein auf das Wort des Teamservers**
 - Ziel: Der Betreiber kann den Schutz nicht umgehen, indem er eine veränderte App ausliefert.
-- Fertig wenn: (1) bei eingerichtetem privatem Abgleich installiert die App nichts vom Teamserver, was nicht eine vom Server
-  unabhängige, gültige Signatur des Herausgebers trägt; heute kommen App und Prüfsumme vom selben Server; (2) die Ablehnung
-  ist sichtbar; (3) ohne privaten Abgleich ändert sich nichts.
+- Fertig wenn: (1) bei eingerichtetem privatem Abgleich installiert die App gar nichts vom Teamserver; heute kommen App und
+  Prüfsumme vom selben Server, und wer Herausgeber ist, steht nicht fest (D-12); (2) die Ablehnung ist sichtbar und sagt,
+  dass ein neuer Stand von Hand kommt; (3) ohne privaten Abgleich ändert sich nichts; (4) das gilt auch, solange der
+  Abgleich ruht oder gesperrt ist.
 - Test zuerst: „Teamserver liefert veränderte App mit passender Prüfsumme" (Soll: abgelehnt; laut Code heute
   installiert, wenn die laufende App keine Developer-ID-Signatur hat).
 - Rolle: Mac-Kern (Opus) · Umfang: ~200 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
@@ -716,7 +916,8 @@ behauptet dort nichts anderes.
 - Fertig wenn: (1) Standard aus; vor dem Einschalten steht in einfachen Sätzen, was auf dem Server liegt, dass der Betreiber
   es nicht lesen kann, dass jeder mit Zugriff auf das Postfach wiederherstellen kann und dass ohne Datei und ohne Gerät
   nichts zu retten ist; (2) die Schritte Mail senden, Mail öffnen, geprüft sind einzeln sichtbar, samt „Mail kam nicht an";
-  (3) Status: aktuell, läuft, wartet, ruht bis zur neuen Datei, Konflikt, Daten passen nicht; (4) ein Konflikt führt zur
+  (3) Status: aktuell, läuft, wartet, gesperrt bis zur Anmeldung, Konflikt, Daten passen nicht, ruht bis zur neuen Datei,
+  dieser mit dem Satz, dass bis dahin bei Verlust aller Geräte nichts zu retten ist; (4) ein Konflikt führt zur
   Kopie; (5) die Aussage „bleibt auf deinem Mac" stimmt in jedem Zustand, und geteilte Meetings sind als für den Teamserver
   lesbar benannt; (6) die Liste aus 1-33 mit Löschen nach einem Ja.
 - Test zuerst: Ablauftest „Einschalten ohne geprüfte Datei" (Soll: bleibt aus).
@@ -727,7 +928,8 @@ behauptet dort nichts anderes.
 - Fertig wenn: (1) Liste der Geräte mit Namen und Stand, „angemeldet" und „freigegeben" klar getrennt; (2) Code zeigen und
   eingeben; (3) Widerruf nennt vorher, was das Gerät behält und dass eine neue Mail nötig ist; (4) Wiederherstellen mit jeder
   Meldung aus 1-42; (5) Neubeginn verlangt ein ausdrückliches Ja nach der Ansage, dass alte Pakete verloren sind;
-  (6) Tastatur und Bildschirmleser kommen durch.
+  (6) Tastatur und Bildschirmleser kommen durch; (7) hat das Gerät angehalten, nennt die Ansicht die Ursache und den Weg
+  zurück nach 1-25, je Ursache einen.
 - Test zuerst: Ablauftest „Neubeginn ohne ausdrückliches Ja" (Soll: nichts geschieht).
 - Rolle: Oberfläche (Astra) · Umfang: ~400 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
 
@@ -745,25 +947,47 @@ behauptet dort nichts anderes.
 - Ziel: Ein Lauf zeigt den ganzen Weg der Etappe.
 - Fertig wenn: zwei Mac-Instanzen und ein iPhone-Client laufen gegen den echten Servercode: (1) Einrichten, zwei Geräte
   freigeben, Meeting, Transkript und Einstellung wandern in jede Richtung; (2) gleichzeitige und offline gemachte Änderungen
-  folgen der Konfliktregel; (3) ein abgemeldetes und ein widerrufenes Gerät bekommen nichts mehr; (4) ein Teamkollege sieht
-  nichts Privates; (5) der Lauf wiederholt sich zehnmal grün.
-- Test zuerst: dieser Lauf selbst; er ist rot, bis 1-28 bis 1-51 stehen.
-- Rolle: Tests (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+  folgen der Konfliktregel; (3) ein abgemeldetes und ein widerrufenes Gerät bekommen nichts mehr, das
+  widerrufene auch nicht nach neuer Anmeldung; (4) ein Teamkollege sieht
+  nichts Privates; (5) der Lauf wiederholt sich zehnmal grün; (6) nach einem Passwortreset melden sich beide Geräte neu an
+  und gleichen ohne neuen Code ab; (7) je Ursache aus „Fortsetzen nach Anhalten" (Neubeginn, Wiederherstellung, altes
+  Backup) kommt das angehaltene Gerät zurück, ohne Verlust; (8) ein Meeting wird geteilt und zurückgenommen, je einmal von
+  Mac und iPhone, und steht überall genau einmal.
+- Test zuerst: dieser Lauf selbst; er ist rot, bis 1-28 bis 1-51 samt den Teilen mit Buchstaben stehen.
+- Rolle: Tests (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-60 Abnahme: neugieriger Betreiber und Verlust aller Geräte**
 - Ziel: Das Versprechen aus D-2 ist gegen einen feindlichen Server belegt, nicht nur behauptet.
 - Fertig wenn: mit erfundenen Daten: (1) Markertexte und Geheimnis stehen nach vollem Betrieb nirgends in Datenbankabzug,
   Backup, Protokollen, Quittungen, Ereignissen, Mail-Auffangdienst, Agenten- und Admin-Schnittstelle; (2) mit allem, was der
   Server hat, samt Anmeldung als dieses Konto, lässt sich kein Eintrag öffnen; (3) alle Geräte weg, neuer Mac und neues
-  iPhone stellen mit der ursprünglichen Datei alles wieder her; (4) falsches Konto, fehlgeschlagene Zustellung, manipulierte
+  iPhone stellen mit der ursprünglichen Datei alles wieder her, und nach einem Schlüsselwechsel mit der neuen Datei auch
+  alles von davor; (4) falsches Konto, fehlgeschlagene Zustellung, manipulierte
   Datei und fehlende Datei enden wie in 1-40 und 1-42 beschrieben; (5) untergeschobenes Gerät, alter Stand und gefälschte
   Löschung werden erkannt.
 - Test zuerst: der Lauf selbst, mit Gegenprobe: Ein absichtlich im Klartext gesendeter Marker wird gefunden.
-- Braucht vom Auftraggeber: einmal den echten Weg mit eigenem Postfach, Mac und iPhone; bis dahin steht er als offen da.
+- Braucht vom Auftraggeber: einmal den echten Weg mit eigenem Postfach, Mac und iPhone, mit signierten Builds nach D-11; bis
+  dahin steht er als offen da.
 - Rolle: Tests (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
+**1-60b Abnahme: teilen, zurücknehmen, Abzug**
+- Ziel: Nach einer Rücknahme ist am Server belegt nur noch da, was der Plan nennt.
+- Vorgänger: 1-33 bis 1-33c, 1-47b, 1-50b.
+- Fertig wenn: ein erfundenes Meeting trägt in jedem Feld einen eigenen Markertext, dazu zwei Tondateien, Kalendertermin,
+  Zeiteintrag, Aufgaben und Beiträge eines zweiten Kontos; es wird geteilt und zurückgenommen, einmal am Mac und einmal am
+  iPhone: (1) vor der Rücknahme findet der Abzug jeden Marker, als Gegenprobe; (2) danach keinen, in Datenbankabzug,
+  Quittungen, Prüfprotokoll, Ereignissen, Agenten- und Admin-Schnittstelle, außer dem, was D-14 stehen lässt, einzeln
+  benannt; (3) beide Tondateien fehlen im nachgebildeten Tonspeicher, auch nach einem Upload über einen vorher
+  ausgestellten Link; (4) das zweite Konto erfährt die Rücknahme, behält seine lokale Kopie und kann das Meeting nicht
+  wieder auf den Server bringen; (5) ein Backup von vor der Rücknahme enthält die Marker noch, und App und Anleitung sagen
+  genau das.
+- Test zuerst: der Lauf selbst (heute rot).
+- Rolle: Tests (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Offen
-bleibt danach nur, was D-3 verlangt, und der echte Mailweg aus 1-60.
+bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12). Ohne Antwort auf D-11 laufen
+1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis
+D-15.
 
 ---
 
@@ -949,16 +1173,20 @@ Einstellungen in einem Dashboard, das aussieht wie die App.
 - Fertig wenn: (1) der Server startet nicht mit fehlendem oder mit dem Beispiel-Geheimnis und nennt die fehlende
   Einstellung; (2) die Bereitschaftsprüfung prüft die Datenbank; (3) Daten liegen in einem benannten Datenbereich und
   überleben ein Upgrade; (4) die Anleitung führt von null bis zum ersten Konto und nennt Backup und Upgrade, auch dass
-  Backups Privates nur verschlüsselt enthalten und dem Betreiber keine Wiederherstellung davon erlauben.
+  Backups nie Geteiltes nur verschlüsselt enthalten und dem Betreiber keine Wiederherstellung davon erlauben, früher
+  Geteiltes aber im Klartext, bis sie abgelaufen sind.
 - Test zuerst: „Start mit Beispiel-Geheimnis" (Soll: Abbruch).
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **3-02 Ersteinrichtung und Server-Admin** · wartet auf D-9
 - Ziel: Das erste Konto entsteht direkt am Kundenserver, ohne Cloud und ohne fremden Dienst.
 - Fertig wenn: (1) vor der Einrichtung nimmt der Server keine Registrierung an; (2) der Server-Admin wird nach D-9
-  benannt, niemand wird es von selbst; ein Einmal-Code gilt kurz und einmal; (3) ohne Mailversand bestätigt der
-  Betreiber Adressen über den Weg aus 1-14, mit Ansage; (4) der letzte Server-Admin lässt sich nicht entfernen.
-- Test zuerst: „Registrierung vor der Einrichtung" (Soll: abgelehnt).
+  benannt, niemand wird es von selbst; ein Einmal-Code gilt kurz und einmal; (3) ohne Mailversand gibt der Betreiber den
+  Link nur weiter; zustimmen kann allein die Person in ihrer eigenen Sitzung (1-14b). Kein Weg der Einrichtung und kein
+  Admin-Weg bestätigt eine Adresse oder setzt etwas an ihrer Stelle zurück, als Wächtertest; (4) der letzte Server-Admin
+  lässt sich nicht entfernen.
+- Test zuerst: „Registrierung vor der Einrichtung" (Soll: abgelehnt) und „Server-Admin bestätigt ein fremdes Konto" (Soll:
+  kein Weg).
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Entscheidung · Commit: –
 
 **3-03 Mac: Konto am eigenen Server**
@@ -986,7 +1214,8 @@ Einstellungen in einem Dashboard, das aussieht wie die App.
   Strom; (2) Entsperren stellt den Zugang wieder her, Teams und Inhalte sind unverändert; (3) Sitzungen und
   Agentenzugänge eines Kontos lassen sich einzeln beenden; (4) der letzte Server-Admin lässt sich nicht sperren;
   (5) jede Handlung steht im Prüfprotokoll; (6) Sperren und Beenden ändern keine Schlüssel: Kein Admin gibt Geräte frei,
-  widerruft ihre Schlüssel oder setzt die Wiederherstellung zurück, und die Antwort sagt das.
+  widerruft ihre Schlüssel oder setzt die Wiederherstellung zurück, und die Antwort sagt das; nach Entsperren und neuer
+  Anmeldung gleicht ein freigegebenes Gerät ohne neuen Code ab (1-34b).
 - Test zuerst: „Gesperrtes Konto nutzt einen bestehenden Agentenzugang" (Soll: abgelehnt).
 - Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
 
@@ -1208,19 +1437,30 @@ Heute hat das iPhone nur die Anzeige der laufenden Aufnahme (Live-Aktivität), k
 - Prüfung statt Test: Vollständigkeit gegen diese Liste durch die visuelle Prüfung.
 - Rolle: Oberfläche (Astra) · Umfang: kein Code · Prüfung: visuell · Status: offen · Commit: –
 
-**5-09 Testansicht über Tailscale** · verbindlich nach D-10
-- Ziel: Der Auftraggeber sieht den Stand von seinen eigenen Geräten aus, ohne Deploy.
-- Fertig wenn: (1) die Testumgebung aus 1-01 ist zusätzlich nur an der einen Tailscale-Adresse erreichbar, die der Auftrag
-  nennt (sie steht in der Statusdatei außerhalb von git, weil dieses Repo öffentlich ist); fehlt sie oder gehört sie nicht
-  zur Tailscale-Schnittstelle dieses Rechners, bricht der Start ab; (2) keine öffentliche Freigabe: Lokales Netz und
+**5-09 Eigenständige Testansicht über Tailscale** · verbindlich nach D-10
+- Ziel: Der Auftraggeber meldet sich von seinen eigenen Geräten aus an und sieht den Stand, ohne Deploy.
+- Vorgänger: 1-01b.
+- Fertig wenn: (1) die Ansicht ist ein eigener, benannter Modus mit eigenem Compose-Projekt, eigenen Ports und eigenen
+  Daten; das Startskript lässt genau diesen zweiten Projektnamen zu. Der Normalfall aus 1-01 bleibt unverändert nur lokal
+  erreichbar: Seine Tests bleiben grün, auch während die Ansicht läuft, und die Ansicht hat eigene Tests; (2) sie antwortet
+  nur an der einen Tailscale-Adresse, die der Auftrag nennt. Die Adresse liest das Skript aus einer Datei außerhalb des
+  Arbeitsbaums; fehlt sie oder gehört sie nicht zur Tailscale-Schnittstelle dieses Rechners, bricht der Start ab; (3) weder
+  Adresse noch Zugangsdaten stehen im Repo, in Commits oder in einer Datei im Arbeitsbaum, auch nicht in einer unverfolgten;
+  ein Test vergleicht alle Dateien des Arbeitsbaums mit beiden; (4) keine öffentliche Freigabe: Lokales Netz und
   öffentliche Adresse antworten nicht, eine öffentliche Weiterleitung von Tailscale ist aus, beides wird vor jeder Übergabe
-  geprüft; (3) Datenbank und Mail-Auffangdienst bleiben nur lokal erreichbar; (4) eigene, isolierte Testdaten: nur
-  erfundene Konten und Inhalte, keine Verbindung zu Daten, Schlüsseln oder Netzen der laufenden Installation; (5) Zugriff
-  geprüft: Ein eigenes Gerät im Tailnet erreicht die Ansicht, ohne Anmeldung zeigt sie keine Inhalte, und wer sonst im
-  Tailnet sie erreichen könnte, ist benannt; (6) standardmäßig aus, ein Befehl startet und einer stoppt.
-- Test zuerst: „Dienst antwortet im lokalen Netz oder an einer öffentlichen Adresse" (Soll: nein).
-- Braucht vom Auftraggeber: einmal öffnen auf einem eigenen Gerät im Tailnet.
-- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+  geprüft; (5) Datenbank und Mail-Auffangdienst bleiben nur lokal erreichbar; (6) nur erfundene Konten und Inhalte, keine
+  Verbindung zu Daten, Schlüsseln oder Netzen der laufenden Installation; (7) die Anmeldung ist möglich: Der Server kennt
+  die Tailscale-Adresse als eigene Adresse und zugelassenen Ursprung; die Zugangsdaten eines erfundenen, schon bestätigten
+  Kontos entstehen beim Start und liegen außerhalb des Arbeitsbaums, nur für den eigenen Benutzer lesbar; kein Schritt
+  braucht eine Mail; (8) Zugriff geprüft von einem eigenen Gerät im Tailnet: Mit den Zugangsdaten gelingt die Anmeldung und
+  Inhalte erscheinen, ohne oder mit falschen erscheint nichts; wer sonst im Tailnet die Ansicht erreichen könnte, ist
+  benannt; (9) standardmäßig aus, ein Befehl startet und einer stoppt; danach antwortet die Adresse nicht mehr und die
+  Zugangsdaten gelten nicht mehr.
+- Umfang der Ansicht: die Webseiten des Servers, also Anmeldung, Konto und Dashboard. Mac- und iPhone-App gehören nicht dazu.
+- Test zuerst: „Anmeldung über die Adresse der Ansicht gelingt" (heute rot: Der Testserver kennt nur die lokale Adresse) und
+  „Dienst antwortet im lokalen Netz oder an einer öffentlichen Adresse" (Soll: nein).
+- Braucht vom Auftraggeber: einmal anmelden auf einem eigenen Gerät im Tailnet.
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **Gate G-5 und Schlussabnahme:** ganzer Diff der Etappe; danach, je nach D-6, die 18 Freigabetests (2-19) auf dem
 endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
@@ -1232,6 +1472,7 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 | Thema | Grund |
 |---|---|
 | Update-Weg absichern | eigener Auftrag; bis dahin wird kein Release gebaut. Nur die Lücke, über die ein Teamserver den Schutz aus D-2 umgehen könnte, schließt 1-54 |
+| Update über den Teamserver trotz privatem Abgleich | braucht einen Herausgeber und dessen Schlüssel (D-12); bis dahin lehnt 1-54 es ab |
 | Prüfnetz in der CI für diesen Branch | braucht einen Push und eingeschaltete Actions, also den Root; bis dahin laufen alle Prüfungen lokal |
 | Kontolöschung mit Anonymisierung | braucht eigene Entscheidungen zu Fristen und Nachfolge; verschlüsseltes Privates löscht die Person schon mit 1-31 |
 | Private Tonaufnahmen abgleichen | nicht im Auftrag; sie bleiben auf dem Gerät |
@@ -1251,15 +1492,18 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 | Apple optional | 1-21 |
 | Abmeldung beendet den Aufgabenstrom | 1-09, 1-10, 1-11 |
 | Unbestätigte Agentenzugänge nach erster Bestätigung ungültig | 1-16 |
-| Sicherer Bestätigungsweg ohne überraschenden Verlust von Passwort oder Verknüpfung, ohne Fremdzugriff | D-1, 1-14, 1-15, 1-24 |
+| Sicherer Bestätigungsweg ohne überraschenden Verlust von Passwort oder Verknüpfung, ohne Fremdzugriff | D-1, D-13, 1-14, 1-14b, 1-15, 1-24 |
+| Betreiber stimmt nicht für Nutzer zu | D-1, 1-14b, 1-17, 3-02 |
 | Bestehende Mitgliedschaften erhalten, neue nur bestätigt | 1-12, 1-13, 3-07 |
-| Abgleich von Meetings, Transkripten, Einstellungen zwischen iPhone und mehreren Macs | 1-04 bis 1-08, 1-31, 1-32, 1-46 bis 1-51, 1-55, 1-57, 1-59 |
-| Privates auch vor dem Betreiber geschützt, Standard aus | D-2, Schutzmodell, 1-25, 1-28 bis 1-35, 1-52 bis 1-55, 1-57, 1-60 |
+| Abgleich von Meetings, Transkripten, Einstellungen zwischen iPhone und mehreren Macs | 1-04 bis 1-08, 1-31, 1-32, 1-46 bis 1-51, 1-47b, 1-50b, 1-55, 1-57, 1-59 |
+| Privates auch vor dem Betreiber geschützt, Standard aus | D-2, D-11, Schutzmodell, 1-25, 1-27 bis 1-35, 1-33b, 1-33c, 1-52 bis 1-55, 1-57, 1-60 |
+| Zwischen privat und geteilt wechseln; Rücknahme leert Text, Termin, Teilnehmende, Ton und Abhängiges, Grenzen ehrlich | D-14, 1-26, 1-33, 1-33b, 1-33c, 1-47b, 1-50b, 1-60b |
+| Erzwungenes Abmelden sperrt Schlüssel und löscht keinen | 1-18, 1-25, 1-30, 1-34b, 1-35b, 1-59, 3-06 |
 | Neue Geräte durch ein bestätigtes Gerät freigeben, Widerruf, Schlüsselwechsel | 1-25, 1-30, 1-36 bis 1-39, 1-56, 1-58 |
 | Wiederherstellung per E-Mail, kein Offline-Code, Grenzen verständlich | 1-25, 1-27, 1-40 bis 1-43, 1-55 bis 1-58 |
 | Tests: alle Geräte weg, falsches Konto, Zustellung gescheitert, Datei manipuliert, Server ohne Geheimnis | 1-40 bis 1-43, 1-60 |
 | Manipulierte Daten erkennen | 1-28, 1-29, 1-32, 1-44, 1-45, 1-60 |
-| Kein Klartext über Titel, Suchindex, Vorschau, Protokolle, KI, Abgleich, Backups | 1-25, 1-33, 1-52, 1-53, 1-60 |
+| Kein Klartext über Titel, Suchindex, Vorschau, Protokolle, KI, Abgleich, Backups | 1-25, 1-33 bis 1-33c, 1-52, 1-53, 1-60, 1-60b |
 | Anmeldung und Reset geben keinen Schlüssel | D-1, 1-14, 1-18, 1-30, 1-42 |
 | Konflikt- und Datenschutzregeln, auch offline | D-2, 1-25, 1-26, 1-47, 1-48, 1-50, 1-51 |
 | Chat: Bestand analysieren, Vereinfachung vorschlagen, umsetzen | 2-01, 2-02, 2-13 bis 2-15 |
@@ -1278,7 +1522,7 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 | iPhone und Widgets klein, mittel, groß mit nächstem Termin und direktem Beitritt | 5-01 bis 5-06, D-8 |
 | Simulator ohne sichtbare Oberfläche | 5-07, dazu 1-23, 1-57, 1-58, 2-17 |
 | Bildschirmfotos Start, Meet mit Transkript und Chat, Widgets, Login, Admin | 5-08 |
-| Isolierte Tailscale-Testansicht, nur privat, ohne Deploy | 5-09, D-10 |
+| Eigenständige, isolierte Tailscale-Testansicht mit prüfbarer Anmeldung, nur privat, ohne Deploy | 5-09, D-10 |
 | Etwa 400 Zeilen je Teil, Test zuerst, Rollen, zwei Reviews nacheinander, visuelle Prüfung, Funktionsregister | Abschnitt 1 und 2, je Teil die Zeilen „Test zuerst" und „Rolle" |
 | Neue und erledigte Arbeit getrennt | Abschnitt 3 und 4 gegen Abschnitt 6 bis 10 |
 
@@ -1287,11 +1531,14 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 - Für diesen Plan lief kein Test, kein Build, kein Gerät. Gelesen wurden die Eingänge aus Abschnitt 4 und gezielt Code:
   Anmeldung, Ereignisstrom, Agentenzugänge, Wartefristen des Chats, Abgleich am Mac, Compose-Datei, Widget-Ziel am iPhone.
   Für die Fassung vom 2027-01-01 dazu: Schlüsselablage und Verschlüsselung in beiden Apps, Rücknahme einer Freigabe,
-  App-Update über den Teamserver.
+  App-Update über den Teamserver. Für die Überarbeitung nach dem ersten Plan-Review dazu: alle Spalten des Datenbankschemas,
+  Tonablage, Prüfprotokoll, Abruf nach einer Rücknahme, Zeiteinträge, Aufnahme-Reservierung, Anzeige „geteilt" am iPhone.
+  „Laut Code" heißt gelesen, nicht ausgeführt.
   Von der Roadmap wurden Vorgaben, Entscheidungen, Schnittstellen, Phasen und offene Fragen gelesen, die Abnahmematrix
   und der Löschvertrag nicht.
-- Mit D-2 wächst Etappe 1 von 37 auf 60 Teile. Dazu kommt 1-01b aus den Reviews von 1-01. Die Umfänge sind geschätzt. Vorläufig geschnitten sind 2-13 bis 2-15 (bis
-  D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
+- Mit D-2 wuchs Etappe 1 von 37 auf 60 Teile. Dazu kommen 1-01b aus den Reviews von 1-01 und acht Teile aus dem ersten
+  Plan-Review: 1-14b, 1-33b, 1-33c, 1-34b, 1-35b, 1-47b, 1-50b und 1-60b, zusammen 69. Die Umfänge sind geschätzt.
+  Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
   sind sie kein Abnahmebeleg.
 - Die Aussagen zur Anmeldung stammen aus Läufen mit nachgebildeten Anbietern und einer Ersatzdatenbank. Echte Anbieter,
@@ -1300,5 +1547,34 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   Etappe 4.
 - Das Schutzmodell ist ein Entwurf. Es gilt als geprüft erst nach beiden Reviews von 1-25. Ob Mailprogramme den Anhang wie
   vorgesehen annehmen und zurückgeben, zeigt erst 1-27; echte Zustellung zeigt erst 1-60.
-- Der private Abgleich braucht Mac-Builds mit fester Signatur. Ohne sie bleibt er auf diesem Mac aus.
-- Diese Fassung ist nicht unabhängig geprüft. Das Plan-Review ist Sache des Roots, spätestens vor Teil 1-25.
+- Der private Abgleich braucht Mac-Builds mit fester Signatur. Ohne sie bleibt er auf diesem Mac aus. Die Zustimmung dazu
+  (D-11) steht aus; bis heute ist für diesen Plan nichts signiert.
+- Eine lokale Entwicklungssignatur trägt Probe und eigene Geräte. Ein Weg, die App an andere zu geben, ist sie nicht (D-12).
+- Das erste Plan-Review (2027-01-01, Fassung `3e5e3501`) urteilte: D-1 und D-10 GO mit Auflagen, D-2 NO-GO. Diese Fassung
+  arbeitet die Befunde ein und ist selbst noch nicht geprüft. Das neue Plan-Review startet der Root, vor 1-14, 1-25 und
+  5-09; bis zu seinem GO gilt für D-2 das NO-GO.
+
+## 14. Befunde des ersten Plan-Reviews → Teile
+
+| Befund | Worum es ging | Eingearbeitet in |
+|---|---|---|
+| [P-B1] | Niemand lieferte signierte Builds; Herausgeber ungeklärt | D-11, D-12, D-8, Regel 8, 1-27, 1-34, 1-35, 1-54 (kommt jetzt ohne Herausgeberschlüssel aus), 1-60, G-1 |
+| [P-B2] | Nach Rücknahme blieben Teilnehmende, Termin, Kalenderkennung und Ton am Server | Schutzmodell „Zurücknehmen", 1-02, 1-33, 1-33b, 1-60b, D-14. Beim Nachlesen gefunden: Zeiteinträge und Reservierung, 1-33c, 1-52, D-15 |
+| [P-A1] | Verlustfreier Weg trägt nur ohne Sitzung am Passwort vorbei; was daneben besteht | 1-14, 1-14b, 1-24, D-13 |
+| [P-A2] | Agentenzugänge enden auch auf dem verlustfreien Weg | 1-14, 1-14b, 1-16, 1-18, 1-24 |
+| [P-A3] | Ohne Mailversand lag der Link beim Betreiber | D-1, 1-14b, 1-17, 1-24, 3-02 |
+| [P-A4] | Probe braucht empfangene Mail und signierte Builds | 1-27, jetzt zuerst und mit „Braucht vom Auftraggeber" |
+| [P-A5] | Erzwungenes Abmelden durfte Schlüssel löschen | Schutzmodell „Abmelden und Schlüssel", 1-14, 1-18, 1-25, 1-30, 1-34, 1-34b, 1-35b, 1-59, 3-06 |
+| [P-A6] | Übergang zwischen privat und geteilt fehlte, auch am iPhone | 1-26, 1-47b, 1-50b, 1-59, 1-60b |
+| [P-A7] | Ansicht widersprach „nur lokal" aus 1-01 | 5-09, eigener Modus |
+| [P-A8] | Kein Anmeldeweg vom Tailnet-Gerät | 5-09, Punkte 7 und 8 |
+| [P-A9] | Adresse stand im Arbeitsbaum eines öffentlichen Repos | D-10, 5-09, Punkte 2 und 3 |
+| [P-H1] | Prüfregel für das Postfach | Schutzmodell, 1-25, 1-40, 1-41 |
+| [P-H2] | Alte Einträge nach einem Schlüsselwechsel | Schutzmodell, 1-25, 1-30, 1-38, 1-39, 1-42, 1-43, 1-60 |
+| [P-H3] | Keine gültige Maildatei, solange der Abgleich ruht | als Grenze benannt: Schutzmodell, 1-55, 1-57. Die Reihenfolge bleibt, weil eine länger aufbewahrte alte Kopie den Wechsel nach einer verlorenen Mail entwerten würde |
+| [P-H4] | Kein Ausgang aus „Geräte halten an" | 1-25, 1-31, 1-42, 1-44, 1-56, 1-58, 1-59 |
+| [P-H5] | Entsperrt gestohlenes Gerät sperrt andere aus | Schutzmodell, Tabelle und Grenzen |
+| [P-H6] | Keine eigene Kryptoprüfung im Review | unverändert: Review von 1-25, externes Gutachten in Abschnitt 11 |
+| [P-A10] | Oberfläche der Ansicht nicht genannt | 5-09: nur die Webseiten des Servers |
+| [P-A11] | Ansicht kommt als Letztes | nicht geändert; früher nur auf Wunsch des Auftraggebers |
+| D-9 | offen; Spalte „Vor" nannte nur 3-02 | bleibt offen; Spalte ergänzt |
