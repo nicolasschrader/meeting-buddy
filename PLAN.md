@@ -326,7 +326,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   heraus, ist der Ordner ein fremder wie jeder andere. Löschen darf, wer im Ordner schreibt, weiter; herausnehmen kann der Ordner ein Meeting
   nicht mehr, auch nicht das eines Entfernten. Löscht jemand den Ordner oder teilt ihn nicht mehr, ist das keine Änderung am Meeting.
 - Test zuerst (heute rot): Schreibende und Admin ohne Besitz nehmen heraus; erste Freigabe ohne Ordnerrecht.
-- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 7ba2eb5b
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 7ba2eb5b, 9938b835, 5be30950
 
 **1-03h Eingeladene ohne Ordnerrecht ändern nur Inhalte** · D-17 (c) · direkt nach 1-03g, vor jeder Freigabe
 - Ziel: Wer nur zu einem Meeting eingeladen ist, bearbeitet es, und bestimmt nicht, ob es da ist und wer es sieht.
