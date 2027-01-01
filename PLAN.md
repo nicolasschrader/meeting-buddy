@@ -25,7 +25,7 @@ Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wa
    Eine Prüfung, die abbricht, leer bleibt oder übersprungen wird, zählt als „nicht gelaufen".
    Jeder Lauf, auf den sich ein Review oder Gate stützt, liegt mit Prüfsumme an einem bleibenden Ort außerhalb des
    Repos, nie nur in einem temporären Ordner; frühere Belege gingen so verloren.
-   Die Zeilen in 14.1 bis 14.7, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
+   Die Zeilen in 14.1 bis 14.8, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
 3. **Zwei Reviews, nacheinander, auf dem Diff des Teils.** Erst Logik und Fehler, nach deren GO Sicherheit. Beide sind
    frische, nur lesende Läufe auf einem anderen Modell als dem, das gebaut hat (Abschnitt 2). Bei NO-GO geht der Teil mit
    den Funden zurück, danach laufen beide Reviews neu. Höchstens zwei Korrekturrunden für beide zusammen; was dann offen
@@ -179,11 +179,11 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   brauchen, steht in beiden Tests eigens und unabhängig von der Liste; eine gekürzte Liste ist in einer Kopie gezeigt rot.
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: de538695, c2858aa9, 153a9024
 
-**1-03b** **Gespeicherte Antworten nur mit heutigem Zugriff** · sechs Teile, direkt nacheinander, vor 1-03c, 1-03d und 1-04
-- Kein eigener Teil: Verweise auf „1-03b" meinen alle sechs, 1-03b-1 bis 1-03b-3 und 1-03b-4a bis 1-03b-4c.
-  „1-03b-4" meint die letzten drei.
+**1-03b** **Gespeicherte Antworten nur mit heutigem Zugriff** · sieben Teile, direkt nacheinander, vor 1-03c, 1-03d und 1-04
+- Kein eigener Teil: Verweise auf „1-03b" meinen alle sieben: 1-03b-1 bis 1-03b-3, 1-03b-4a, 1-03b-4b-1,
+  1-03b-4b-2 und 1-03b-4c. „1-03b-4" meint die letzten vier, „1-03b-4b" die beiden mit 4b.
 - Ziel: Wer eine alte Änderung wiederholt, bekommt kein Objekt, das das Konto heute im ursprünglichen Team nicht lesen darf.
-- Freigabe: Ein Server mit einem dieser Teile geht erst hinaus, wenn alle sechs, 1-03c und 1-03d (Grenze im Vertrag,
+- Freigabe: Ein Server mit einem dieser Teile geht erst hinaus, wenn alle sieben, 1-03c und 1-03d (Grenze im Vertrag,
   [L3-B1]) und 1-06 fertig sind (dieselbe Änderung gleichzeitig über zwei Teams, 14.5).
 - Heutiger Fehler, gemessen in beiden Speicherarten des Servers (Belege: 1-03, `00` und `00c`): Die gespeicherte
   Antwort wird nur nach Konto und Änderungskennung gesucht und ungeprüft ausgeliefert, auch nach Rücknahme, nach dem
@@ -194,7 +194,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   und nichts wird neu angewendet. Wer Zugriff hat, bekommt die Antwort unverändert. Jeder Test über die
   Serverwege läuft in beiden Speicherarten und gegen den echten Server mit Postgres 16 aus 1-01. Aufgeschoben,
   nicht erlassen, sind dort nur Tests, die die Datenbank selbst in der Hand brauchen, weil ihr Port in 1-01 zu ist und zu
-  bleibt: direkt an der Speicherart (nachgeholt in 1-06 (2)) und auf den Altdaten (nachgeholt in 1-03b-4b). Jede
+  bleibt: direkt an der Speicherart (nachgeholt in 1-06 (2)) und auf den Altdaten (nachgeholt in 1-03b-4b-2). Jede
   Zugriffsregel ist trotzdem sofort über die Serverwege gegen Postgres 16 belegt.
 - „Derselbe Leseweg wie beim Abruf" allein reicht nicht: Der Abruf liefert Gelöschtes weiter aus und Aufgaben an Ersteller
   und Zuständige ohne ihr Meeting. Löschung und Meeting brauchen je eine eigene Prüfung obendrauf [C8, SC2].
@@ -251,7 +251,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Zeitpunkte.
 - Freigabe: (6) und (7) sind fertig, bevor ein Server hinausgeht.
 - Test zuerst (heute rot): die zwei Fälle aus (2) nach einer Rücknahme; auf den Altdaten `mut-task` und `mut-time`. Beides im
-  Prozess; die Altdaten auf Postgres 16 folgen in 1-03b-4b.
+  Prozess; die Altdaten auf Postgres 16 folgen in 1-03b-4b-2.
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: e61eaf20
 
 **1-03b-4a Nur vollständig geprüfte Antworten kommen heraus** · vor 1-33
@@ -268,27 +268,42 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   schrieb, kommt unverändert, auch aus den Altdaten.
 - Grenze: Eine in sich stimmige Fälschung oder fremder Text in einem erlaubten Feld fällt nicht auf. Das trägt 1-33 (9).
 - Test zuerst (heute rot): die zwölf von Hand gespeicherten Formen aus dem Sicherheits-Review, in beiden Speicherarten.
-  Die Serverwege laufen wie bisher auch gegen Postgres 16; die zwölf Formen dort folgen in 1-03b-4b.
+  Die Serverwege laufen wie bisher auch gegen Postgres 16; die zwölf Formen dort folgen in 1-03b-4b-2.
+- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: 4d05ee36
+
+**1-03b-4b-1 Notizen gegen die Zeile von heute, Lücken im Test geschlossen** · direkt danach, vor jeder Freigabe und vor 1-33
+- Ziel: Eine gespeicherte Antwort mit falschem Besitzer, falscher Art oder falschem Meeting gibt keine fremde Notiz heraus.
+- Vorgänger: 1-03b-4a.
+- Fertig wenn [14.8]: (1) bei jeder Notiz in einer Antwort zählt die Zeile von heute, gelesen mit den Rechten des Kontos: Sie
+  muss da sein, Art und Meeting müssen stimmen, eine eigene Notiz oder Konfliktkopie gehört dem Konto, und dieses Meeting ist
+  lesbar. Die zehn Formen aus SA1 werden abgelehnt, auch nach der Rücknahme, dazu Formen mit Notizen, die das Konto heute
+  findet; (2) jede gültige Antwort kommt unverändert, auch wenn die Notiz später geändert wurde oder die Zusammenfassung
+  heute jemand anderem gehört, und aus den Altdaten; (3) die sieben Lücken aus A1 sind im Test, und ein Test hält fest, dass
+  jedes Merkmal nur in der Liste seiner Art steht; (4) `mut-refused` kommt nur über das eigene Team wieder und ändert nichts;
+  (5) ein Test über die Serverwege hält `conflict` zu einer Aufgabe fest, die in ein anderes Meeting kam [14.7 H1].
+- Test zuerst (heute rot): die zehn Formen aus SA1, in beiden Speicherarten. Was schon gilt, also (3) bis (5), bekommt seinen
+  roten Beleg durch Fehlereinbauten. Die Serverwege laufen auch gegen Postgres 16, die Formen dort in 1-03b-4b-2.
 - Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
-**1-03b-4b Altdaten und von Hand gespeicherte Antworten, auch auf Postgres 16** · direkt danach, vor jeder Freigabe und vor 1-33
+**1-03b-4b-2 Altdaten und von Hand gespeicherte Antworten, auch auf Postgres 16** · direkt danach, vor jeder Freigabe und vor 1-33
 - Ziel: Die Regel ist an vollständigen Altdaten belegt, auf der Datenbank, die ausgeliefert wird.
-- Vorgänger: 1-03b-4a.
+- Vorgänger: 1-03b-4b-1.
 - Fertig wenn: (1) die Altdaten aus 1-02 sind ergänzt und gebunden, siehe 14.1, und jede Quittung darin hat ein Soll für das
   eigene und ein anderes Team; (2) das ist auch auf Postgres 16 belegt, ohne dessen Port zu öffnen, samt Vergleich aller
-  Zeilen davor und danach (14.5 N3); (3) ebenso die von Hand gespeicherten Formen aus 1-03b-3 (7) und 1-03b-4a [14.7 S4, A2];
-  (4) ein Test über die Serverwege hält `conflict` zu einer Aufgabe fest, die in ein anderes Meeting kam [14.7 H1].
+  Zeilen davor und danach (14.5 N3); (3) ebenso die von Hand gespeicherten Formen aus 1-03b-3 (7), 1-03b-4a und 1-03b-4b-1
+  [14.7 S4, A2].
 - Test zuerst: Paul wiederholt die ergänzten Quittungen. Was schon gilt, bekommt seinen roten Beleg durch Fehlereinbauten.
-- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03b-4c Ausgelieferte Apps geprüft, Vertrag und Anleitung** · direkt danach, vor jeder Freigabe und vor 1-33
 - Ziel: Beide Apps kommen mit der Antwort zurecht, und Vertrag und Anleitung sagen genau, was gilt.
-- Vorgänger: 1-03b-4b.
+- Vorgänger: 1-03b-4b-2.
 - Fertig wenn: (1) beide ausgelieferten Apps nehmen
   genau diese Antwort an: Sie legen die Änderung beiseite, senden sie nicht noch einmal, und die übrigen Antworten des
   Stapels gelten; die Antwort selbst ändert am Gerät keinen Text, geprüft mit leerem Abruf danach. Mehr sagt dieser Punkt
   nicht zu: Einen Aufgabentext kann ein späterer Abruf ersetzen; das steht als Grenze im Vertrag, kein Test hält es fest,
   und 1-03c und 1-03d beheben es; (2) der Vertrag nennt keine Lücke zu 1-03b mehr, und `server/README.md` sagt dasselbe;
+  beide sagen, was eine gespeicherte Antwort erfüllen muss [14.8 H3, SH2];
   (3) der Vertrag nennt bei Zeiteinträgen beide Grenzen [14.7 S2]: Die Ausnahme für ausgelieferte Macs bleibt, und die
   Wiederholung verrät damit, ob eine bekannte Kennung im eigenen Team ein Meeting ist, das das Konto nicht lesen darf oder
   das gelöscht ist; und ein Zeiteintrag, der nur eine Aufgabe nennt, kommt auch, wenn deren Meeting nicht lesbar ist.
@@ -840,7 +855,10 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
   auch, dass eine Kennung benutzt bleibt, wenn ihre Quittung ganz verschwindet, etwa mit einem gelöschten Team, und dass die
   Kennung eines Meetings nie neu vergeben wird, falls seine Zeile je ganz verschwindet [14.6 L5]. Bis dahin bekommt auch der
   Besitzer auf eine geleerte Quittung `no_access` (1-03b-3 (7)). Dieser Teil leert Quittungen und füllt nie eine, mit Test:
-  Eine in sich stimmige falsche Quittung erkennt die Prüfung nicht (1-03b-4a) [14.7 S1].
+  Eine in sich stimmige falsche Quittung erkennt die Prüfung nicht (1-03b-4a) [14.7 S1]. Das sind fremder Text unter der
+  Kennung eines eigenen oder heute lesbaren Datensatzes jeder Art und fremder Text in `reason` einer Ablehnung, der ohne
+  Frage nach dem Zugriff herauskommt. Der Teil legt fest, ob `reason` an die festen Gründe des Servers, auch die früheren,
+  gebunden wird [14.8 SA1, SH1].
 - Test zuerst: „Freigabe zurückgenommen, Transkript, Teilnehmende und Termin stehen noch in der Datenbank" (heute rot): Jede
   Textspalte trägt einen eigenen Markertext, danach wird der ganze Abzug durchsucht.
 - Zu (9): Die Tests aus 1-03b laufen nach dem Leeren noch einmal, über jede Quittung eines Kontos ohne heutigen Zugriff.
@@ -1191,7 +1209,7 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Ohne
 1-03c, 1-03d und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
-1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5, H2 aus 14.6 und S2 aus 14.7.
+1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5, H2 aus 14.6, S2 aus 14.7 und SH3 aus 14.8.
 Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12).
 Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
 
@@ -1746,7 +1764,7 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   Plan-Review: 1-14b, 1-33b, 1-33c, 1-34b, 1-35b, 1-47b, 1-50b und 1-60b, 1-03b aus den Reviews von 1-02
   und 1-03c und 1-03d aus dem Logik-Review von 1-03, zusammen 72. Nach den Reviews der Korrekturrunde wurde 1-03b in vier
   Teile geschnitten, und 1-03e kam dazu: zusammen 76. Nach den Reviews von 1-03b-3 wurde 1-03b-4 in drei Teile geschnitten:
-  zusammen 78. Die Umfänge sind geschätzt.
+  zusammen 78, und vor dem Bau von 1-03b-4b dieser in zwei: zusammen 79. Die Umfänge sind geschätzt.
   Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
   sind sie kein Abnahmebeleg.
@@ -1797,9 +1815,9 @@ Logik (L) und Sicherheit (S), Belege in `1-02/fix1/`.
 |---|---|
 | L-N1, S-L1: jede Antwort eines Kontos ohne heutigen Zugriff, auch `ok`, auch über ein anderes Team, für entfernte Mitglieder und gelöschte Meetings | 1-03 (Vertrag), 1-03b |
 | S: Was eine Antwort ohne Inhalt noch verraten darf | 1-03, 1-03b-1: nur `forbidden` und `no_access` |
-| L-N1, L-N4, S-S4: In den Altdaten fehlen `ok` mit ganzem Meeting, `merged` mit eigenem Transkript und Konfliktkopie, je ein `conflict` zu Zusammenfassung und Aufgabe, alle in Pauls Konto. Die Konfliktkopie trägt einen Platzhalter, der Server schreibt den Titel des Meetings hinein, wenn das Gerät keinen sendet. `mut-refused` ließ sich am Server nicht erzeugen | 1-03b-4b |
-| L-N2: Werte von `mut-share`, `mut-note` und `mut-refused`, dazu Team und Datum jeder Quittung, im Test binden | 1-03b-4b |
-| L-F6: Wer die Altdaten ändert, schreibt keine Zeile über 160 Zeichen dazu | 1-03b-4b |
+| L-N1, L-N4, S-S4: In den Altdaten fehlen `ok` mit ganzem Meeting, `merged` mit eigenem Transkript und Konfliktkopie, je ein `conflict` zu Zusammenfassung und Aufgabe, alle in Pauls Konto. Die Konfliktkopie trägt einen Platzhalter, der Server schreibt den Titel des Meetings hinein, wenn das Gerät keinen sendet. `mut-refused` ließ sich am Server nicht erzeugen | 1-03b-4b-2 (1) |
+| L-N2: Werte von `mut-share`, `mut-note` und `mut-refused`, dazu Team und Datum jeder Quittung, im Test binden | 1-03b-4b-2 (1) |
+| L-F6: Wer die Altdaten ändert, schreibt keine Zeile über 160 Zeichen dazu | 1-03b-4b-2 |
 | L-N3: Vertrag und Quittung schwiegen zum Zugriff; die Beispielantwort bindet keine Wiederholung | 1-03, 1-06 |
 | S-L2: Passt die Wiederholung nicht zur gespeicherten Änderung | 1-06 (4) |
 | L-N5: Größe mit üblichem Transkript messen, der Tonverweis zählt mit | 1-06 (3) |
@@ -1812,7 +1830,7 @@ Logik (L) und Sicherheit (S), Belege in `1-02/fix1/`.
 | S: Die eigenen Notizen an einem zurückgenommenen Meeting liefert der Abruf ihren Verfassern heute nicht, die Aufgabe und den Zeiteintrag mit Titel aber doch. „Für ihre Verfasser abrufbar" genau festlegen | 1-33 (8), nach D-14 |
 | S: Der Tonverweis in gespeicherten Antworten gehört in die Liste „wird geleert" | 1-33 (6), 1-33b (3) |
 | S: Drei Prüfungen in `legacyData.test.ts` halten heutiges Verhalten fest, das D-14 noch entscheidet: Paul liest Aufgabe, Zeiteintrag mit Titel und im Chat des zurückgenommenen Meetings auch Veras Beiträge. Neu entscheiden, nie als Begründung nehmen | 1-33, 1-33b |
-| L, S: Zugriffsregeln und Altdaten liefen nur auf der Test-Datenbank im Prozess, nicht auf Postgres 16; die zweite Speicherart war nicht gemessen (seit 1-03 gemessen) | Zugriffsregeln: jeder Teil von 1-03b; Altdaten auf Postgres 16: 1-03b-4b, ohne den Port aus 1-01 zu öffnen |
+| L, S: Zugriffsregeln und Altdaten liefen nur auf der Test-Datenbank im Prozess, nicht auf Postgres 16; die zweite Speicherart war nicht gemessen (seit 1-03 gemessen) | Zugriffsregeln: jeder Teil von 1-03b; Altdaten auf Postgres 16: 1-03b-4b-2, ohne den Port aus 1-01 zu öffnen |
 
 ### 14.2 Auflagen des zweiten Plan-Reviews → Teile
 
@@ -1880,8 +1898,8 @@ Wortlaut in `1-03b-team/review-logic.txt` (N) und `review-security.txt` (S, H).
 | Auflage oder Hinweis | Teil |
 |---|---|
 | N1, S2 Dieselbe Änderung gleichzeitig über zwei Teams: Sie kann in beiden landen, und die Quittung kann dem Team gehören, das nur abgelehnt hat | Bau und Test mit zwei Verbindungen auf Postgres 16: 1-06 (2), vor jeder Freigabe. Wortlaut im Vertrag: 1-03b-2 |
-| N2, S3 Tests direkt an der Speicherart und auf den Altdaten liefen nicht auf Postgres 16 | begrenzt aufgeschoben: 1-06 (2) und 1-03b-4b. Zugriffsregeln über die Serverwege laufen dort in jedem Teil |
-| N3 „Keine Zeile ändert sich" vergleicht nur auf der Test-Datenbank alle Zeilen, sonst Abruf und Zeiger | bekannt, gilt auch für 1-03b-2 und 1-03b-3; auf Postgres 16 mit 1-03b-4b |
+| N2, S3 Tests direkt an der Speicherart und auf den Altdaten liefen nicht auf Postgres 16 | begrenzt aufgeschoben: 1-06 (2) und 1-03b-4b-2. Zugriffsregeln über die Serverwege laufen dort in jedem Teil |
+| N3 „Keine Zeile ändert sich" vergleicht nur auf der Test-Datenbank alle Zeilen, sonst Abruf und Zeiger | bekannt, gilt auch für 1-03b-2 und 1-03b-3; auf Postgres 16 mit 1-03b-4b-2 |
 | N4 Status und Commits von 1-03b-1 | hier eingetragen |
 | N5 Postgres gibt die Felder in anderer Reihenfolge zurück | kein Bedarf: „unverändert" meint den Inhalt |
 | S1 Ein Test verlangte die Antwort auf das Anlegen eines inzwischen gelöschten Meetings | 1-03b-2, erster roter Test |
@@ -1917,9 +1935,9 @@ Wortlaut in `1-03b-objects/review-logic.txt` (A, H) und `review-security.txt` (S
 | S2, A1 Die Ausnahme für Zeiteinträge verrät, ob eine bekannte Kennung im eigenen Team ein nicht lesbares oder gelöschtes Meeting ist | Entschieden vom Root: Weg A, die Ausnahme bleibt für ausgelieferte Macs. Wortlaut im Vertrag: 1-03b-4c (3); Schutzmodell, Gate G-1. Weg B (Regel streichen) mit D-14 und 1-33c |
 | S2, H2 Ein Zeiteintrag, der nur eine Aufgabe nennt, kommt auch ohne Zugriff auf deren Meeting; seine Bezeichnung ist oft der Text der Aufgabe | Grenze im Vertrag: 1-03b-4c (3). Was der Server behält: D-14 |
 | S3 In Postgres überlebt die Mitgliedschaft in einem Ordner das Entfernen aus dem Team, wenn der entfernende Admin ihn nicht sieht. Bestand, nicht aus 1-03b | 1-12 (5) mit Test, spätestens Gate G-1 |
-| S4, A2 Von Hand gespeicherte Formen liefen nicht auf Postgres 16 | 1-03b-4b (3) |
+| S4, A2 Von Hand gespeicherte Formen liefen nicht auf Postgres 16 | 1-03b-4b-2 (3) |
 | A2 Die gleiche Millisekunde lief nicht auf Postgres 16 | hingenommen: Über die Serverwege steht keine Uhr still, die Zeitpunkte setzt der Server, nicht die Datenbank |
-| H1, SH3 `conflict` zu einer verschobenen Aufgabe steht in keinem Test, der Vertrag liest sich anders | 1-03b-4b (4) |
+| H1, SH3 `conflict` zu einer verschobenen Aufgabe steht in keinem Test, der Vertrag liest sich anders | 1-03b-4b-1 (5) |
 | H1 Die gleiche Millisekunde hält der Test nur für Meetings fest | hingenommen: für Aufgabe und Ordner im Review gemessen, derselbe Code |
 | H1 `getTimeEntry` im Prozess ohne Frage nach dem Besitzer bliebe grün; nicht erreichbar | 1-06 (2), Tests direkt an der Speicherart |
 | H3 Wem eine Aufgabe aus einem nicht lesbaren Meeting zugewiesen ist, bekommt erst `ok`, dann `no_access`, und die App zählt sie als abgelehnt | so gewollt; mitdenken in 1-03c und 1-03d |
@@ -1927,3 +1945,24 @@ Wortlaut in `1-03b-objects/review-logic.txt` (A, H) und `review-security.txt` (S
 | H5, SH4 Status und Commit von 1-03b-3 | hier eingetragen |
 | SH1 Ersteller und Zuständige bekommen die Aufgabe über den Abruf und neue Änderungen weiter | bekannte Grenze [C8, SC2]: D-14, 1-33 (8) |
 | SH2 Keine Spur einer Ablehnung im Prüfprotokoll, Dauer je Ursache | wie 14.5 H3 und 14.6 H2: Schutzmodell, Gate G-1 |
+
+### 14.8 Auflagen und Hinweise der beiden Reviews von 1-03b-4a → Teile
+
+Wortlaut in `1-03b-shape/review-logic.txt` (A, H) und `review-security.txt` (SA, SH für seine Hinweise). D-14 bleibt offen.
+
+| Auflage oder Hinweis | Teil |
+|---|---|
+| A1 Sieben Fehlereinbauten blieben im Test grün; der Code war in allen sieben richtig | 1-03b-4b-1 (3), auf Postgres 16: 1-03b-4b-2 (3) |
+| A2, SA1 Wem eine Notiz gehört, sagte die gespeicherte Antwort und nicht die Zeile von heute | 1-03b-4b-1 (1), auf Postgres 16: 1-03b-4b-2 (3) |
+| SA1, Grenzen a bis c: fremder Text unter der Kennung einer eigenen Notiz, einer lesbaren Zusammenfassung oder des eigenen Meetings | 1-33 (9): der Teil leert und füllt nie |
+| SA2 Die Punkte dieser Runde hatten keine Zeile | diese Tabelle |
+| H1 Kein Test hielt fest, dass jedes Merkmal nur in der Liste seiner Art steht | 1-03b-4b-1 (3) |
+| H2 Der Dienst holt die Liste der Felder aus einer der beiden Speicherarten | hingenommen: läuft in beiden, das Laden hat keine Nebenwirkung |
+| H3 Vertrag und Anleitung sagen nicht, was eine gespeicherte Antwort erfüllen muss: fünf Formen mit genau ihren Feldern, Kennung der Änderung, eine Art je Datensatz, Kopie im selben Meeting, Besitzer der eigenen Notiz. Für 1-33 ist das die Vorgabe | 1-03b-4c (2) |
+| H4 `mut-refused` war als einzige Quittung nicht wiederholt | 1-03b-4b-1 (4) |
+| H5, SH5 Status und Commit von 1-03b-4a | hier eingetragen |
+| SH1 `reason` einer gespeicherten Ablehnung kommt ungeprüft heraus, auch mit fremdem Text | 1-33 (9) |
+| SH2 Drei Formen mit eigenem Inhalt nimmt die Prüfung an, obwohl der Server sie nie schreibt: eigene Konfliktkopie als Datensatz, `conflict` zu einer Notiz ohne Kopie, Meeting mit wenigen Feldern | hingenommen; der Vertrag sagt, dass weniger Felder erlaubt sind: 1-03b-4c (2) |
+| SH3 Die Ablehnung braucht je Ursache verschieden viele Lesevorgänge; 1-03b-4b-1 fügt bei Notizen einen hinzu | wie 14.6 H2 und H3: Schutzmodell, Gate G-1; Last in 1-04 |
+| SH4 Nach der Prüfung der Feldnamen gilt ein Datensatz im Code als vollständig | hingenommen: Er geht nur als JSON hinaus. Wer dort Felder liest, prüft sie selbst |
+| SH6 Zwei Ordner unter `.git` änderten sich während des Reviews | kein Teil: Stand und Arbeitsbaum waren gleich, den eigenen Lauf kennt der Root |
