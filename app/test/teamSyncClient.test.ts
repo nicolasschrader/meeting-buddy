@@ -719,6 +719,8 @@ describe('privacy and ownership edges', () => {
     await team.syncNow()
     expect(server.pushed.map((x) => x.baseVersion)).toEqual([11, 1])
     expect(server.pushed.at(-1)).toMatchObject({ id: m.id, baseVersion: 1, data: { visibility: 'shared', title: 'Kept here (2)', attendees: [{ name: 'Ana', email: 'ana@example.com' }] } })
+    // in no folder here, and what the server knew is gone: this Mac can't say it was taken out of one
+    expect(server.pushed.at(-1)!.data).not.toHaveProperty('folderId')
     expect(queue(store)).toEqual([])
   })
 
@@ -806,6 +808,12 @@ describe('privacy and ownership edges', () => {
     const pushes = server.pushed.filter((x) => x.id === 'srv-a1')
     expect(pushes.length).toBeGreaterThan(0)
     for (const p of pushes) expect(Object.keys(p.data).sort()).toEqual(['title'])
+    // also when the server counts from the start again: it is the owner's to bring back
+    server.pushed.length = 0
+    server.onPush = (x) => ({ mutationId: x.mutationId, status: 'ok', record: { id: x.id, version: 1 } })
+    store.updateMeeting('srv-a1', { title: 'Ana\'s (again)' })
+    await team.syncNow()
+    expect(server.pushed.map((x) => x.data)).toEqual([{ title: 'Ana\'s (again)' }])
   })
 
   it('when the server does not say who this is, no task reads as proposed to them', async () => {

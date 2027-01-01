@@ -139,6 +139,7 @@ export function createTeamSync(d: TeamSyncDeps) {
     const a = parseJson<Row>(m.synced_fields ?? '{}', {})
     return 'attendees' in a ? { ...a, attendees: wirePeople(a.attendees) } : a
   }
+  /** parts set to undefined are forgotten */
   const agree = (id: string, parts: Row) => {
     const m = meetingRow(id)
     if (m) db.prepare('UPDATE meetings SET synced_fields = ? WHERE id = ?').run(JSON.stringify({ ...agreedOn(m), ...parts }), id)
@@ -152,6 +153,7 @@ export function createTeamSync(d: TeamSyncDeps) {
     db.prepare(`UPDATE meetings SET synced_fields = ${SYNCED_NOW}, attendees_edited = NULL WHERE id = ?`).run(id)
     if (!was || notOwned(was)) return false
     const here = agreedOn(meetingRow(id)!), before = agreedOn(was)
+    if (before.folderRefused && here.folderId !== w.folderId) agree(id, { folderRefused: true })
     const theirs: Row = { visibility: w.visibility, folderId: w.folderId, deleted: w.deletedAt != null }
     const open = Object.keys(theirs).filter((k) => changedHere(k, here[k], before[k]) && !same(here[k], theirs[k]))
     if (open.length) agree(id, partsOf(theirs, open))
@@ -177,7 +179,8 @@ export function createTeamSync(d: TeamSyncDeps) {
    * What a queue row sends, built from the row as it is now. Private content never leaves: a meeting, note or task
    * that is not shared builds nothing, unless the server already has it, and then only the change that takes it
    * back (visibility private, or deleted). Of a meeting the server has, the parts in RIGHTS go only when they were
-   * changed here: how they stand on this Mac may be old, or never have been the person's doing.
+   * changed here: how they stand on this Mac may be old, or never have been the person's doing. Sharing names the folder
+   * too while the server has refused the one shown here (folderRefused): it would open the meeting in the one before.
    */
   function build(type: string, entityId: string): Mutation | null {
     if (type === 'meeting') {
@@ -191,7 +194,7 @@ export function createTeamSync(d: TeamSyncDeps) {
         return Object.keys(data).length ? { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data } : null
       }
       const data = meetingData(m)
-      if (m.version != null) for (const k of RIGHTS) if (!changedHere(k, data[k], agreed[k])) delete data[k]
+      if (m.version != null) for (const k of RIGHTS) if (!changedHere(k, data[k], agreed[k]) && !(k === 'folderId' && agreed.folderRefused && 'visibility' in data)) delete data[k]
       return { type: 'meeting', id: wireId(m), baseVersion: num(m.version), data }
     }
     if (type === 'note') {
@@ -521,7 +524,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       quarantine([row], `${r.status}:${r.reason}`)
       const refused = sent.type === 'meeting' && sent.baseVersion != null ? partsOf(sent.data, PART_REFUSED[r.reason] ?? []) : {}
       // asked and answered: later changes don't ask again, and the rest goes without it
-      if (Object.keys(refused).length) { agree(row.entity_id, refused); reopen('meeting', row.entity_id) }
+      if (Object.keys(refused).length) { agree(row.entity_id, { ...refused, ...('folderId' in refused ? { folderRefused: true } : {}) }); reopen('meeting', row.entity_id) }
       return null
     }
     if (r.status === 'ok') {
@@ -534,7 +537,7 @@ export function createTeamSync(d: TeamSyncDeps) {
         if (lost && m && !notOwned(m)) {
           db.prepare('UPDATE meetings SET synced_fields = NULL WHERE id = ?').run(row.entity_id)
           reopen('meeting', row.entity_id)
-        } else agree(row.entity_id, partsOf(sent.data, ['title', ...RIGHTS]))
+        } else agree(row.entity_id, { ...partsOf(sent.data, ['title', ...RIGHTS]), ...('folderId' in sent.data ? { folderRefused: undefined } : {}) })
         db.prepare('UPDATE meetings SET version = ?, server_owner_id = COALESCE(?, server_owner_id) WHERE id = ?').run(rec.version ?? null, rec.ownerUserId ?? null, row.entity_id)
         // made private while this was on its way: the server still shows it shared, so it is taken back
         if (rec.visibility === 'shared' && meetingRow(row.entity_id)?.visibility === 'private') reopen('meeting', row.entity_id)

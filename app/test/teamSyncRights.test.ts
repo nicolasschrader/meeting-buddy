@@ -289,6 +289,104 @@ describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).ea
     expect(await seen(ivo, id)).toMatchObject({ attendees: [as(vera), as(ivo)] })
   })
 
+  /** Paul's meeting of Sales, put in Closed on his Mac, where he may only read, and refused there */
+  async function refused(moved: 'while private' | 'while shared') {
+    const { m, id } = await own(), other = await mac(paul)
+    const closed = `closed-${kind}-${n}`
+    await h.call('POST', '/v1/sync/push', { as: vera, org, body: { mutations: [{ mutationId: closed, type: 'folder', id: closed, data: { name: 'Closed', isShared: true } }] } })
+    await member(paul, 'viewer', closed)
+    await m.team.syncNow()
+    const again = async () => { await m.team.setMeetingVisibility(id, 'private'); await m.team.syncNow(); await share(m, id); return m.team.syncNow() }
+    if (moved === 'while private') { await m.team.setMeetingVisibility(id, 'private'); await m.team.syncNow() }
+    m.store.removeFromFolder(sales, id)
+    m.store.addToFolder(closed, id)
+    if (moved === 'while private') await share(m, id)
+    expect(await m.team.syncNow()).toMatchObject({ quarantined: 1, pending: 0 })
+    expect(await seen(paul, id)).toMatchObject({ folderId: sales, visibility: moved === 'while private' ? 'private' : 'shared' })
+    return { m, id, closed, again, other }
+  }
+
+  it.each(['while private', 'while shared'] as const)('moved %s and refused: shared again by hand it never opens in the old folder, and goes once the new one takes it', async (moved) => {
+    const { m, id, closed, again, other } = await refused(moved)
+    expect(await again()).toMatchObject({ quarantined: 2, pending: 0 })
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'private' })
+    expect(await seen(ana, id)).toBeNull()
+    await retitle(m, id, 'Only the text')
+    expect(await seen(paul, id)).toMatchObject({ title: 'Only the text', visibility: 'private' })
+    // what comes in from another Mac does not make the old folder the right one
+    await other.team.syncNow()
+    await retitle(other, id, 'From my other Mac')
+    await m.team.syncNow()
+    expect(m.store.meeting(id)?.title).toBe('From my other Mac')
+    await again()
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'private' })
+    expect(await seen(ana, id)).toBeNull()
+    expect((await h.call('PATCH', `/v1/folders/${closed}/members/${paul.id}`, { as: vera, org, body: { role: 'editor' } })).status).toBeLessThan(300)
+    await again()
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'shared', folderId: closed })
+  })
+
+  it('moved and refused, then the new folder is gone here: shared in no folder, as this Mac shows it, not in the old one', async () => {
+    const gone = await refused('while private')
+    gone.m.store.deleteFolder(gone.closed)
+    await gone.again()
+    expect(await seen(paul, gone.id)).toMatchObject({ visibility: 'shared', folderId: null })
+    expect(await seen(ana, gone.id)).toBeNull()
+  })
+
+  it('moved and refused, then put back in the old folder: shared there, and from then on as agreed', async () => {
+    const { m, id, closed, again } = await refused('while private')
+    m.store.removeFromFolder(closed, id)
+    m.store.addToFolder(sales, id)
+    await again()
+    expect(await seen(ana, id)).toMatchObject({ visibility: 'shared', folderId: sales })
+    m.store.deleteFolder(sales)
+    await again()
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'shared', folderId: sales })
+  })
+
+  it('a first sharing the server refuses is asked once, not over and over', async () => {
+    const { m, closed } = await refused('while private')
+    const fresh = recorded(m, [as(vera)], `fresh-${EVENT}`)
+    await share(m, fresh, closed)
+    expect(await m.team.syncNow()).toMatchObject({ quarantined: 2, pending: 0 })
+    expect(await seen(paul, fresh)).toBeNull()
+  })
+
+  it('taken out of the folder offline, then the folder is deleted here: it still leaves it', async () => {
+    const { m, id } = await own()
+    m.net.down = true
+    m.store.removeFromFolder(sales, id)
+    m.store.deleteFolder(sales)
+    m.net.down = false
+    await m.team.syncNow()
+    expect(await seen(paul, id)).toMatchObject({ folderId: null })
+    expect(await seen(ana, id)).toBeNull()
+  })
+
+  it('a list set by hand goes once: not again over the owner\'s newer one', async () => {
+    const { hers, id, m, copy } = await merged(ana)
+    invites(m, copy, [as(paul), as(vera), as(ana)])
+    await m.team.syncNow()
+    await hers.team.syncNow()
+    invites(hers, id, [as(vera)])
+    await hers.team.syncNow()
+    await m.team.syncNow()
+    await retitle(m, copy, 'Only the text')
+    expect(await seen(vera, id)).toMatchObject({ title: 'Only the text', attendees: [as(vera)] })
+  })
+
+  it('a list set by hand before it was shared and merged invites nobody later', async () => {
+    const hers = await mac(vera), id = recorded(hers, [as(paul), as(vera)])
+    await share(hers, id, sales)
+    const m = await mac(ana), copy = recorded(m, [as(vera)])
+    invites(m, copy, [as(vera), as(ivo)])
+    await share(m, copy, sales)
+    await retitle(m, copy, 'Only the text')
+    expect(await seen(vera, id)).toMatchObject({ title: 'Only the text', attendees: [as(paul), as(vera)] })
+    expect(await seen(ivo, id)).toBeNull()
+  })
+
   it('gone for good here: someone else\'s meeting stays on the server, the own one goes', async () => {
     const { m, copy, id } = await merged(ana)
     m.store.deleteMeeting(copy)
