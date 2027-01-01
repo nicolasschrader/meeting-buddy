@@ -503,4 +503,90 @@ describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).ea
     await retitle(second, id, 'After the update')
     expect(await seen(paul, id)).toMatchObject({ title: 'After the update', visibility: 'private' })
   })
+
+  /**
+   * Changed offline with the version before, still waiting when the app is updated: nothing built yet, or built, as it is after the
+   * first failed try. That version named every right each time, as they stood on this Mac
+   */
+  async function waits(m: Mac, id: string, form: string, change: () => unknown, named: object = {}): Promise<Mac> {
+    m.net.down = true
+    m.store.db.prepare('UPDATE meetings SET synced_fields = NULL WHERE id = ?').run(id)
+    await change()
+    await m.team.syncNow()
+    const row = m.store.db.prepare("SELECT seq, payload_json AS p FROM sync_queue WHERE entity_type = 'meeting' AND entity_id = ?").all(id) as Array<{ seq: number; p: string }>
+    expect(row).toHaveLength(1)
+    const built = JSON.parse(row[0].p)
+    Object.assign(built.data, named)
+    if (form === 'built') m.store.db.prepare('UPDATE sync_queue SET next_retry_at = 0, payload_json = ? WHERE seq = ?').run(JSON.stringify(built), row[0].seq)
+    else m.store.db.prepare('UPDATE sync_queue SET next_retry_at = 0, payload_json = NULL, mutation_id = NULL, base_version = NULL WHERE seq = ?').run(row[0].seq)
+    return updated(m)
+  }
+  const forms = ['not built', 'built']
+
+  it.each(forms.flatMap((form) => ['taken back', 'deleted', 'taken out'].flatMap((what) => ['before', 'after'].map((read) => [what, form, read]))))(
+    '%s on another Mac stays so when this one is updated with a title waiting, %s, typed %s it read that', async (what, form, read) => {
+      const { m, id } = await own()
+      let second = await mac(paul)
+      const there = async () => {
+        if (what === 'taken back') await m.team.setMeetingVisibility(id, 'private')
+        else if (what === 'deleted') m.store.trashMeeting(id)
+        else m.store.removeFromFolder(sales, id)
+        await m.team.syncNow()
+        await m.team.syncNow()
+      }
+      if (read === 'after') { await there(); await second.team.syncNow() }
+      const typed = () => second.store.updateMeeting(id, { title: 'Typed before the update' })
+      if (read === 'before') { second.net.down = true; typed(); await there() }
+      const before = (await seen(paul, id))!
+      second = await waits(second, id, form, read === 'after' ? typed : () => undefined)
+      expect(await second.team.syncNow()).toMatchObject({ pending: 0, quarantined: 0 })
+      const { visibility, folderId, deletedAt } = before
+      expect(await seen(paul, id)).toMatchObject({ visibility, folderId, deletedAt: deletedAt && expect.any(String), title: read === 'after' && what !== 'deleted' ? 'Typed before the update' : before.title })
+      if (what !== 'deleted') expect(await seen(ana, id)).toBeNull()
+    })
+
+  it.each(forms)('an update with a title waiting, %s: someone else\'s meeting gets the title and no list', async (form) => {
+    const { id, m, copy, before } = await merged(ana)
+    await waits(m, copy, form, () => m.store.updateMeeting(copy, { title: 'Typed before the update' }), { attendees: [as(vera), as(ivo)] })
+    await macs.at(-1)!.team.syncNow()
+    expect(await seen(vera, id)).toMatchObject({ title: 'Typed before the update', attendees: before.attendees })
+    expect(await seen(ivo, id)).toBeNull()
+  })
+
+  it.each(forms)('an update with a title waiting, %s, on a Mac without the folder: the meeting stays in it', async (form) => {
+    const { id } = await own()
+    await out(paul)
+    const second = await mac(paul)
+    await (await waits(second, id, form, () => second.store.updateMeeting(id, { title: 'Typed before the update' }), { folderId: null })).team.syncNow()
+    expect(await seen(ana, id)).toMatchObject({ title: 'Typed before the update', folderId: sales })
+  })
+
+  it.each(forms)('what the person took back, deleted or changed in the list offline goes after an update, %s', async (form) => {
+    const { m, id } = await own()
+    let now = await waits(m, id, form, () => { invites(m, id, [as(ivo)]); m.store.trashMeeting(id) })
+    await now.team.syncNow()
+    expect(await seen(paul, id)).toMatchObject({ deletedAt: expect.any(String), attendees: [as(ivo)], folderId: sales })
+    now = await waits(now, id, form, () => now.team.setMeetingVisibility(id, 'private'))
+    await now.team.syncNow()
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'private' })
+  })
+
+  it.each(forms)('a first sharing still waiting at the update, %s, goes with its list and folder', async (form) => {
+    await member(paul, 'editor')
+    const m = await mac(paul), id = recorded(m, [as(vera)], `own-${EVENT}`)
+    m.store.addToFolder(sales, id)
+    await (await waits(m, id, form, () => m.team.setMeetingVisibility(id, 'shared'))).team.syncNow()
+    expect(await seen(ana, id)).toMatchObject({ visibility: 'shared', folderId: sales, attendees: [as(vera)], deletedAt: null })
+  })
+
+  it('a move refused before the update: shared again by hand it does not open in the old folder', async () => {
+    const { m, id } = await refused('while private')
+    const next = updated(m)
+    await next.team.syncNow()
+    await next.team.setMeetingVisibility(id, 'private')
+    await next.team.syncNow()
+    await share(next, id)
+    expect(await seen(paul, id)).toMatchObject({ visibility: 'private' })
+    expect(await seen(ana, id)).toBeNull()
+  })
 })

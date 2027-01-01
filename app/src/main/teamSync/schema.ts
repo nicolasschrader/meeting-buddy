@@ -102,6 +102,24 @@ function addColumns(db: DatabaseSync, table: string, cols: Array<[string, string
   for (const [name, type] of cols) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
 }
 
+/**
+ * A Mac already in use: how a meeting stands today counts as agreed. Where a change still waits to go, nobody can tell
+ * which part the person changed: sharing, folder and a restore may be old and would undo what another device decided, so
+ * they count as agreed too. The rest goes: a take-back (always sent), a deletion, title and list, which a newer version on
+ * the server overrules. A change built already named sharing and folder as they stood here, so they are taken out of it
+ * (not a restore: a deletion from elsewhere leaves the version here behind, which is a conflict).
+ */
+function agreeOnUpdate(db: DatabaseSync) {
+  const waiting = "SELECT 1 FROM sync_queue q WHERE q.entity_type = 'meeting' AND q.entity_id = meetings.id AND q.quarantined_reason"
+  db.exec(`UPDATE meetings SET synced_fields = iif(EXISTS (${waiting} IS NULL),
+      json_object('visibility', visibility, 'folderId', ${sharedFolder('meetings.id')}, 'deleted', json('false')), ${SYNCED_NOW}) WHERE version IS NOT NULL;
+    UPDATE meetings SET synced_fields = json_set(synced_fields, '$.folderRefused', json('true')) WHERE version IS NOT NULL AND EXISTS (${waiting} = 'forbidden:folder_not_writable');
+    UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.visibility', '$.data.folderId')
+      WHERE entity_type = 'meeting' AND base_version IS NOT NULL AND quarantined_reason IS NULL AND json_extract(payload_json, '$.data.visibility') = 'shared';
+    UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.attendees') WHERE entity_type = 'meeting' AND base_version IS NOT NULL AND quarantined_reason IS NULL
+      AND EXISTS (SELECT 1 FROM meetings m WHERE m.id = entity_id AND (m.canonical_server_id IS NOT NULL OR m.server_owner_id != (SELECT user_id FROM sync_state WHERE id = 1)));`)
+}
+
 export function teamSyncTables(db: DatabaseSync) {
   addColumns(db, 'meetings', [['version', 'INTEGER'], ['visibility', "TEXT NOT NULL DEFAULT 'private'"], ['ical_uid', 'TEXT'], ['recurrence_start_utc', 'TEXT'], ['canonical_server_id', 'TEXT'], ['server_owner_id', 'TEXT'],
     // the list as the person last set it: names the app adds by itself (callNames/) never go to someone else's meeting
@@ -120,9 +138,7 @@ export function teamSyncTables(db: DatabaseSync) {
       last_synced_at INTEGER, session_sealed TEXT, user_id TEXT, user_email TEXT, user_name TEXT, bound_key TEXT, applying INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS meetings_canonical ON meetings(canonical_server_id) WHERE canonical_server_id IS NOT NULL;
     UPDATE sync_state SET applying = 0 WHERE applying != 0;`)
-  // a Mac already in use: how it stands today counts as agreed, except what still waits to go
-  if (before) db.exec(`UPDATE meetings SET synced_fields = ${SYNCED_NOW} WHERE version IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM sync_queue q WHERE q.entity_type = 'meeting' AND q.entity_id = meetings.id AND q.quarantined_reason IS NULL)`)
+  if (before) agreeOnUpdate(db)
   // made again on every open, so a database from before gets the current set
   for (const r of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'").all() as Array<{ name: string }>) db.exec(`DROP TRIGGER "${String(r.name)}"`)
   db.exec(TRIGGERS)
