@@ -326,7 +326,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Ordner, in dem es geteilt war. Löschen darf, wer im Ordner schreibt, weiter; herausnehmen kann der Ordner ein Meeting
   nicht mehr, auch nicht das eines Entfernten. Löscht jemand den Ordner oder teilt ihn nicht mehr, ist das keine Änderung am Meeting.
 - Test zuerst (heute rot): Schreibende und Admin ohne Besitz nehmen heraus; erste Freigabe ohne Ordnerrecht; Freigabe nach dem Herausnehmen.
-- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: in Arbeit · Commit: –
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 7ba2eb5b
 
 **1-03h Eingeladene ohne Ordnerrecht ändern nur Inhalte** · D-17 (c) · direkt nach 1-03g, vor jeder Freigabe
 - Ziel: Wer nur zu einem Meeting eingeladen ist, bearbeitet es, und bestimmt nicht, ob es da ist und wer es sieht.
@@ -341,7 +341,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Grenze: Aufgaben am Meeting zählen als Inhalt: Er ändert und löscht sie weiter und schlägt sie jemandem im Team vor. Das gibt
   Zugriff auf die Aufgabe, nicht auf das Meeting.
 - Test zuerst (heute rot): jede Ablehnung aus (2) und (3). Gegenprobe: (1) und (5).
-- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 2f10d9dd
 
 **1-03i Helfer der Datenbank enger, Besitzer und Sichtbarkeit auch ohne den Dienst** · verbindlich vor Gate G-1 und vor jeder Freigabe
 - Ziel: Was der Dienst verbietet, lässt auch die Datenbank allein nicht zu, und ihre Helfer verraten und glauben nichts Falsches.
