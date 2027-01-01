@@ -102,7 +102,7 @@ das „Fertig wenn" in diesem Plan.
 ## 5. Entscheidungen
 
 Bauende wählen nicht selbst zwischen diesen Wegen. Jede Entscheidung nennt, wer entscheidet und welcher Teil wartet.
-**Entschieden sind D-1, D-2, D-10 und D-17**; dort steht der Beschluss. Alle anderen sind offen. Eine „vorläufige" Regel gilt
+**Entschieden sind D-1, D-2, D-10, D-16 und D-17**; dort steht der Beschluss. Alle anderen sind offen. Eine „vorläufige" Regel gilt
 bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 
 | ID | Frage | Empfehlung oder Beschluss | Wer | Vor |
@@ -122,7 +122,7 @@ bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 | D-13 | Was geschieht bei einer Bestätigung ohne Verlust und beim Passwortreset mit dem, was daneben besteht? | **Vorläufig:** Google-Verknüpfungen werden angezeigt und bleiben. Andere Sitzungen werden bei der Bestätigung über Google angezeigt und bleiben, beim Reset enden sie. Agentenzugänge werden ausdrücklich genannt: Sie enden mit der ersten Bestätigung (1-16) und bleiben bei einem späteren Reset. Alles lässt sich einzeln beenden, nichts ist vorausgewählt | Auftraggeber bestätigt oder ändert | Abnahme von 1-14b, 1-18, 1-24 |
 | D-14 | Was geschieht bei einer Rücknahme mit Beiträgen anderer: eigene Notizen, angenommene Aufgaben, Zeiteinträge mit dem Titel, Chatbeiträge? | **Offen.** Empfehlung: Der Server löscht auch sie, die Geräte der anderen behalten ihre Kopie; was dort noch nicht angekommen ist, geht verloren. **Vorläufig** bleiben sie am Server und für ihre Verfasser abrufbar, und die App sagt vor der Rücknahme, dass der Betreiber sie weiter lesen kann. Die Frage betrifft nur das Aufbewahren; was eine gespeicherte Antwort noch herausgibt, regelt 1-03b unabhängig davon | Auftraggeber | Abnahme von 1-33, 1-33b, 1-60b |
 | D-15 | Reserviert auch ein privates Meeting die Aufnahme seines Termins? Das nennt dem Server die Kalenderkennung | **Offen, ohne vorläufige Änderung.** Laut Code reserviert der Mac heute jede Aufnahme eines Kalendertermins, und neue Meetings sind privat. Ein Nein für alle würde die Reservierung und die Übergabe im Chat, die darauf aufsetzt, also fast überall abschalten. Empfehlung: nein, sobald die Person den privaten Abgleich eingeschaltet hat; sonst wie heute, und die App sagt es. Der Preis: Zwei Personen können denselben Termin aufnehmen, ohne es voneinander zu wissen | Auftraggeber | 1-33c, Punkt 2 |
-| D-16 | Bekommt das iPhone eine Ansicht für eigenen Text aus Notiz und Titel, den der Server nicht übernommen hat? | **Vorläufig: Ja**, als private Ansicht nur auf diesem Gerät, ohne automatischen Versand. Ob eine Freigabe darauf wartet, ist offen; 1-03c und 1-03d sind davon unabhängig Pflicht | Auftraggeber bestätigt oder ändert | 1-03e |
+| D-16 | Bekommt das iPhone eine Ansicht für eigenen Text aus Notiz und Titel, den der Server nicht übernommen hat? | **Entschieden: Ja.** Das iPhone bekommt einen privaten Bereich „Nicht synchronisiert" für eigene Änderungen, die der Server abgelehnt hat. Er liegt nur auf diesem Gerät, der Text lässt sich dort kopieren, und nichts daraus wird automatisch gesendet. Fremde Inhalte zeigt er nicht. Nicht Teil des Beschlusses und weiter offen: ob eine Freigabe auf 1-03e wartet. 1-03c und 1-03d sind davon unabhängig Pflicht | Auftraggeber, entschieden (eingetragen 2027-01-01) | 1-03e |
 | D-17 | Wer nimmt ein Meeting aus einem Ordner, wer gibt es dort wieder frei, und was darf ein eingeladener Bearbeiter ohne Ordnerzugriff? | **Entschieden.** (a) Nur der Besitzer nimmt ein Meeting aus seinem Ordner oder verschiebt es. Schreibrecht im Ordner oder die Adminrolle allein reichen nicht. (b) Nach einer Rücknahme gibt er es im bisherigen Ordner auch ohne Ordnerrolle wieder frei, wenn der Server selbst belegt, dass es dort geteilt war und den Ordner seitdem nicht verlassen hat. Zum ersten Mal zeigt es dort nur, wer im Ordner schreiben darf. (c) Ein Eingeladener ohne Schreibrecht im Ordner ändert nur Inhalte. Er entfernt, löscht und stellt nichts wieder her, lädt niemanden ein und ändert weder Rechte noch Teilnehmende. Berichtigt [14.10 A1]: Die erneute Freigabe ohne Ordnerrolle ging nicht schon immer, sie geht auf der ausgelieferten Datenbank erst seit 1-03f; ebenso das Wiederherstellen, die erste Freigabe eines privat abgelegten Meetings und das Löschen und Einladen durch Eingeladene | Auftraggeber, entschieden (eingetragen 2027-01-01) | 1-03g, 1-03h |
 
 ---
@@ -415,8 +415,10 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Vorgänger: 1-03b-4c.
 - Fertig wenn: (1) wird das Anlegen abgelehnt oder mit `conflict` und anderem Text beantwortet, bleibt der eigene Text am
   iPhone lesbar; (2) bis (4) wie 1-03c, auch wenn das Meeting vom iPhone verschwindet; (5) der behaltene Text geht weder von
-  selbst noch einmal an den Teamserver noch an den Mac; (6) er steht in einer schon vorhandenen Ansicht. Braucht er neue
-  Oberfläche, ist sie ein zweiter Commit der Oberflächen-Spur mit visueller Prüfung; (7) Trennen und Teamwechsel leeren wie
+  selbst noch einmal an den Teamserver noch an den Mac; das Kopieren von Hand aus 1-03e ist kein solcher Versand; (6) er
+  steht bis 1-03e in einer schon vorhandenen Ansicht, danach im Bereich „Nicht synchronisiert" (D-16). Braucht er schon
+  vorher neue Oberfläche, ist sie der Anfang dieses Bereichs, als zweiter Commit der Oberflächen-Spur mit visueller
+  Prüfung; (7) Trennen und Teamwechsel leeren wie
   heute; (8) die Grenze im Vertrag nennt danach nur noch ältere Stände.
 - Nicht hier: der Haken an einer Aufgabe. Er ist kein Text; nach einer Ablehnung gilt der Stand des Servers.
 - Test zuerst (heute rot): Aufgabe angelegt, Antwort `no_access`, dann je ein Abruf: im selben Abgleich, später, neuer `epoch`
@@ -424,15 +426,20 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Fassung, und eine fremde Aufgabe, an der nur der Haken gesetzt wurde (Soll: nichts Neues behalten).
 - Rolle: iPhone-Logik (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
-**1-03e iPhone: eigener Text aus Notiz und Titel bleibt lesbar** · direkt nach 1-03d, vorläufig nach D-16
-- Ziel: Wer nur ein iPhone hat, findet den eigenen Text wieder, den der Server nicht übernommen hat.
+**1-03e iPhone: Bereich „Nicht synchronisiert", auch für eigenen Text aus Notiz und Titel** · direkt nach 1-03d, nach D-16
+- Ziel: Wer nur ein iPhone hat, findet den eigenen Text wieder, den der Server nicht übernommen hat, und kann ihn kopieren.
 - Heutiger Stand [C10]: Das iPhone zeigt weder Konfliktkopien noch beiseitegelegte Änderungen, bei jedem `conflict`.
 - Vorgänger: 1-03d.
-- Fertig wenn: (1) eine private Ansicht, nur auf diesem iPhone, zeigt eigene Notizen und Titel nach `conflict` und nach einer
-  Ablehnung; (2) nichts daraus wird von selbst gesendet, weder an den Teamserver noch an andere eigene Geräte; (3) sie zeigt
-  nur eigenen Text, nie den Abzug des Servers; (4) Trennen und Teamwechsel leeren sie wie in 1-03d.
+- Fertig wenn: (1) der private Bereich „Nicht synchronisiert", nur auf diesem iPhone, zeigt eigene Notizen und Titel nach
+  `conflict` und nach einer Ablehnung, dazu den in 1-03d behaltenen Aufgabentext; (2) nichts daraus wird von selbst
+  gesendet, weder an den Teamserver noch an andere eigene Geräte; (3) er zeigt nur eigenen Text, nie den Abzug des Servers
+  oder andere fremde Inhalte; (4) Trennen und Teamwechsel leeren ihn wie in 1-03d; (5) jeder Eintrag lässt sich kopieren,
+  nur auf Antippen und nur mit dem eigenen Text. Die Kopie bleibt in der Zwischenablage dieses iPhones und geht nicht über
+  die gemeinsame Zwischenablage an andere Geräte.
+- Vor dem Bau festzulegen, wie C7 in 1-03c: Hat die Person den Titel eines fremden Meetings geändert, kann ihre Eingabe
+  fremde Worte enthalten.
 - Test zuerst: eigene Notiz, Antwort `conflict`, dann `no_access` (heute in keiner Ansicht); Markertext aus dem Abzug des
-  Servers darf nicht erscheinen.
+  Servers darf weder im Bereich noch in der Zwischenablage erscheinen.
 - Rolle: iPhone-Logik (Opus), Ansicht: Oberfläche (Astra) · Umfang: ~300 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
 
 **1-04 Schreibeinheit mit Sperre je Team**
@@ -1962,7 +1969,7 @@ Wortlaut in `1-03/fix1/review-logic.txt` (A, C) und `review-security.txt` (S, SC
 | C8 Als Teilnehmende entfernt: Heute entfernt kein Weg eine solche Zeile | 1-12 (4) |
 | C7, SC3 Geänderter Text einer fremden Aufgabe; die Kopie verlässt das Gerät nie | 1-03c, 1-03d, vor dem Bau festzulegen |
 | C9, SC5 Serverauskunft: `app` und „Chat an" binden; kein Feld außerhalb des Beispiels, auch im Modus `hosted`. Änderungen nur unter `docs/` lösen den automatischen Lauf nicht aus | vorläufig 1-30, das die Auskunft als Erstes erweitert; der Root kann es vorziehen |
-| C10 iPhone zeigt weder Konfliktkopien noch beiseitegelegte Änderungen | 1-03d für Aufgaben, 1-03e für Notiz und Titel, D-16 |
+| C10 iPhone zeigt weder Konfliktkopien noch beiseitegelegte Änderungen | D-16, entschieden: Bereich „Nicht synchronisiert". 1-03d behält den Aufgabentext, 1-03e baut den Bereich für Notiz, Titel und Aufgabentext |
 | SC4 Zugang eines getrennten Geräts bis zum Nachholen | 1-10 (4), damit auch 1-11 |
 | SC6 Was ein altes Backup noch zurückbringt | 1-07 (4) |
 | W1 Veröffentlichung vor 1-03b, W2 Freigabe von Regel 1 vorab | Root. W2: Der Auftrag zu 1-03b-1 lässt es bei „keine Freigabe vor allen vier Teilen, 1-03c und 1-03d" |
