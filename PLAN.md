@@ -25,6 +25,7 @@ Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wa
    Eine Prüfung, die abbricht, leer bleibt oder übersprungen wird, zählt als „nicht gelaufen".
    Jeder Lauf, auf den sich ein Review oder Gate stützt, liegt mit Prüfsumme an einem bleibenden Ort außerhalb des
    Repos, nie nur in einem temporären Ordner; frühere Belege gingen so verloren.
+   Die Zeilen in 14.1 und 14.2, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
 3. **Zwei Reviews, nacheinander, auf dem Diff des Teils.** Erst Logik und Fehler, nach deren GO Sicherheit. Beide sind
    frische, nur lesende Läufe auf einem anderen Modell als dem, das gebaut hat (Abschnitt 2). Bei NO-GO geht der Teil mit
    den Funden zurück, danach laufen beide Reviews neu. Höchstens zwei Korrekturrunden für beide zusammen; was dann offen
@@ -119,7 +120,7 @@ bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 | D-11 | Womit werden die Builds für die Probe und den privaten Abgleich signiert? | **Offen, Zustimmung steht aus.** Empfehlung: die eigene Apple-Development-Signatur des Auftraggebers, nur lokal auf dem eigenen Mac, ohne Weitergabe. Die Identität wird ausdrücklich genannt; die im Release-Skript voreingestellte und jede andere fremde ist ausgeschlossen. Ein signierter Build auf dem echten iPhone, auch der für 2-19 und die Schlussabnahme, ist eine eigene Zustimmung in derselben Frage. Ohne Antwort wird nichts signiert | Auftraggeber | 1-27, 1-34 bis 1-60b |
 | D-12 | Wer ist Herausgeber der App, und mit welchem Schlüssel unterschreibt er Updates? | **Offen**, getrennt von D-11: Eine lokale Entwicklungssignatur ist kein Herausgeberschlüssel. Bis dahin nimmt die App bei eingerichtetem privatem Abgleich gar kein Update vom Teamserver an (1-54) | Auftraggeber | jedes Update über den Teamserver bei privatem Abgleich (Abschnitt 11) |
 | D-13 | Was geschieht bei einer Bestätigung ohne Verlust und beim Passwortreset mit dem, was daneben besteht? | **Vorläufig:** Google-Verknüpfungen werden angezeigt und bleiben. Andere Sitzungen werden bei der Bestätigung über Google angezeigt und bleiben, beim Reset enden sie. Agentenzugänge werden ausdrücklich genannt: Sie enden mit der ersten Bestätigung (1-16) und bleiben bei einem späteren Reset. Alles lässt sich einzeln beenden, nichts ist vorausgewählt | Auftraggeber bestätigt oder ändert | Abnahme von 1-14b, 1-18, 1-24 |
-| D-14 | Was geschieht bei einer Rücknahme mit Beiträgen anderer: eigene Notizen, angenommene Aufgaben, Zeiteinträge mit dem Titel, Chatbeiträge? | **Offen.** Empfehlung: Der Server löscht auch sie, die Geräte der anderen behalten ihre Kopie; was dort noch nicht angekommen ist, geht verloren. **Vorläufig** bleiben sie am Server und für ihre Verfasser abrufbar, und die App sagt vor der Rücknahme, dass der Betreiber sie weiter lesen kann | Auftraggeber | Abnahme von 1-33, 1-33b, 1-60b |
+| D-14 | Was geschieht bei einer Rücknahme mit Beiträgen anderer: eigene Notizen, angenommene Aufgaben, Zeiteinträge mit dem Titel, Chatbeiträge? | **Offen.** Empfehlung: Der Server löscht auch sie, die Geräte der anderen behalten ihre Kopie; was dort noch nicht angekommen ist, geht verloren. **Vorläufig** bleiben sie am Server und für ihre Verfasser abrufbar, und die App sagt vor der Rücknahme, dass der Betreiber sie weiter lesen kann. Die Frage betrifft nur das Aufbewahren; was eine gespeicherte Antwort noch herausgibt, regelt 1-03b unabhängig davon | Auftraggeber | Abnahme von 1-33, 1-33b, 1-60b |
 | D-15 | Reserviert auch ein privates Meeting die Aufnahme seines Termins? Das nennt dem Server die Kalenderkennung | **Offen, ohne vorläufige Änderung.** Laut Code reserviert der Mac heute jede Aufnahme eines Kalendertermins, und neue Meetings sind privat. Ein Nein für alle würde die Reservierung und die Übergabe im Chat, die darauf aufsetzt, also fast überall abschalten. Empfehlung: nein, sobald die Person den privaten Abgleich eingeschaltet hat; sonst wie heute, und die App sagt es. Der Preis: Zwei Personen können denselben Termin aufnehmen, ohne es voneinander zu wissen | Auftraggeber | 1-33c, Punkt 2 |
 
 ---
@@ -168,12 +169,35 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 **1-03 Verträge für Konto, Abgleich und Server-Auskunft ins Repo**
 - Ziel: Was Server und Apps einander zusagen, liegt unter `docs/contracts/` und ist durch Tests gebunden.
 - Fertig wenn: (1) Konto: Abmelden, Bestätigung, Beitrittsregel; (2) Abgleich der Team-Inhalte (Privates regeln 1-25 und
-  1-26): eine Änderung ist eine Einheit samt Quittung, „belegt" ist wiederholbar, kein Rückspielen eines Backups, sobald
+  1-26): eine Änderung ist eine Einheit samt Quittung, „belegt" ist wiederholbar, eine gespeicherte Antwort gibt es nur
+  mit heutigem Zugriff im ursprünglichen Team (gebaut in 1-03b), kein Rückspielen eines Backups, sobald
   der Server wieder geantwortet hat; die Zusage „nichts wird übersprungen" steht in der Fassung, die 1-04 und 1-05
   einlösen; (3) Server-Auskunft: kein Feld entfällt, das ausgelieferte Apps verlangen; (4) eine Beispielantwort liegt
   als Datei vor, ein Server-Test vergleicht sie mit der echten Antwort, ein Swift-Test liest sie mit dem strengen Leser.
 - Test zuerst: Vergleich mit der Beispielantwort; in einer Kopie mit entferntem Feld gezeigt rot.
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-03b Gespeicherte Antworten nur mit heutigem Zugriff** · vorgezogen, direkt nach 1-03 und vor 1-04
+- Ziel: Wer eine alte Änderung wiederholt, bekommt nur, was das Konto heute im ursprünglichen Team noch lesen darf.
+- Heutiger Fehler, gemessen in beiden Speicherarten des Servers (Belege: 1-03, `00` und `00c`): Die gespeicherte
+  Antwort wird nur nach Konto und Änderungskennung gesucht und ungeprüft ausgeliefert, auch nach Rücknahme, nach dem
+  Löschen und über ein anderes Team, selbst nach dem Entfernen aus dem ursprünglichen. Heraus kommen Titel, Transkript,
+  Teilnehmende, Termin, Tonverweis, Zusammenfassung und Aufgaben anderer, bei `ok`, `conflict` und `merged`.
+- Fertig wenn: (1) genau eine Stelle prüft vor jeder Auslieferung: Die Anfrage kommt über das Team der Quittung, und das
+  Konto darf dort jetzt lesen, was die Antwort enthält; hängt der Inhalt an einem Meeting (Notiz, Zusammenfassung,
+  Aufgabe, Zeiteintrag), muss es auch dieses Meeting lesen dürfen; (2) jede Zeile der Tabelle „Repeating a change" in
+  `docs/contracts/team-sync.md` hat einen Test, für `ok`, `conflict` und `merged`, nach Rücknahme, Löschen, Entzug des
+  Ordners und Entfernen aus dem Team, über das eigene und ein anderes Team, in beiden Speicherarten und auf Postgres 16;
+  (3) ohne Zugriff kommt immer dieselbe Antwort ohne Inhalt, `forbidden` mit `no_access`, ohne früheren Status,
+  `canonicalId`, `conflictNoteId` oder Team; nichts wird neu angewendet, auch nicht bei geleerter Quittung (1-33);
+  (4) wer Zugriff hat, bekommt die Antwort unverändert, auch wenn der Mac unter derselben Kennung nur noch die Rücknahme
+  schickt; (5) beide ausgelieferten Apps verarbeiten die Antwort ohne Inhalt, und der eigene Text bleibt auf dem Gerät;
+  (6) die Altdaten aus 1-02 sind ergänzt, siehe 14.1; (7) `server/README.md` sagt dasselbe wie der Vertrag.
+- Nicht hier: was der Server aufbewahrt oder löscht. Das regeln D-14 (offen) und 1-33.
+- Test zuerst, auf den Altdaten aus 1-02 (heute rot): Paul wiederholt `mut-conflict`, `mut-merged`, `mut-task`, `mut-time`,
+  `mut-note` und die ergänzten Quittungen. Soll: alle ohne Inhalt, keine neue Zeile in der Datenbank. Dazu ein entferntes
+  Mitglied über sein anderes Team. Gegenprobe: Vera erhält `mut-share` und `mut-take-back` unverändert.
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-04 Schreibeinheit mit Sperre je Team**
 - Ziel: Schreiber eines Teams werden geordnet, damit kein Gerät Änderungen wegen der Reihenfolge von Commits verpasst.
@@ -195,7 +219,13 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 **1-06 Quittung in derselben Einheit**
 - Ziel: Eine wiederholte Änderung wird nie doppelt und nie halb angewendet.
 - Fertig wenn: (1) bricht etwas ab, gibt es weder Änderung noch Quittung; (2) kommt dieselbe Änderung zweimal zugleich,
-  wendet eine an und die andere liest die Quittung; (3) die Größe der Quittungen ist auf den Altdaten gemessen.
+  wendet eine an und die andere liest die Quittung, durch dieselbe Zugriffsprüfung wie in 1-03b, nicht an ihr vorbei;
+  (3) die Größe der Quittungen ist gemessen, mit einem Transkript üblicher Länge: Die Altdaten haben je Transkript nur eine
+  Zeile, und eine `conflict`-Quittung speichert den Tonverweis mit; (4) eine Wiederholung muss nach Art und Ziel zur
+  gespeicherten Änderung passen, sonst kommt `rejected` mit `mutation_id_reused`, ohne Inhalt. Der Inhalt wird nicht
+  verglichen, weil der Mac unter derselben Kennung auch nur die Rücknahme schickt; nach `merged` darf das Ziel die
+  `canonicalId` sein.
+- Kein Test zu (2) verlangt für ein Konto ohne heutigen Zugriff gleichen Inhalt.
 - Test zuerst: Abbruch zwischen Anwenden und Quittung (heute zwei getrennte Schritte).
 - Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -638,15 +668,12 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
   bleiben nur Kennung, Team, Besitz, Zähler, „privat" und die Zeitpunkte der Änderung; (7) andere erfahren beim nächsten
   Abruf nur, dass diese Kennung zurückgenommen ist; ihre späteren Änderungen werden abgelehnt und legen nichts neu an;
   (8) Beiträge anderer folgen D-14; bis zur Antwort stehen sie in der Liste „bleibt, weil …" und sind nur für ihre
-  Verfasser abrufbar; (9) **heutiger Fehler, belegt beim Bau von 1-02:** Wiederholt ein anderes Konto nach der Rücknahme
-  eine alte Änderung, liefert der Server die gespeicherte Quittung (`conflict`, `merged`) ohne neue Prüfung des Zugriffs
-  aus, samt Titel, Teilnehmenden und Transkript. Soll: Vor jeder Auslieferung wird der heutige Zugriff geprüft; ohne
-  Zugriff kommt eine Antwort ohne Inhalt, und die Änderung wird nicht neu angewendet, auch nicht bei geleerter Quittung.
-  Das gilt sofort auch für früher Zurückgenommenes und wartet nicht auf das Ja aus (4).
+  Verfasser abrufbar; (9) gespeicherte Antworten: Die Prüfung des heutigen Zugriffs kommt aus 1-03b, gebaut davor;
+  sie gilt sofort auch für früher Zurückgenommenes und wartet nicht auf das Ja aus (4). Neu ist hier nur: Auch eine
+  geleerte Quittung führt zur Antwort ohne Inhalt, und die Änderung wird nicht neu angewendet.
 - Test zuerst: „Freigabe zurückgenommen, Transkript, Teilnehmende und Termin stehen noch in der Datenbank" (heute rot): Jede
   Textspalte trägt einen eigenen Markertext, danach wird der ganze Abzug durchsucht.
-- Negativtest zu (9), auf den Altdaten aus 1-02 (heute rot): Paul wiederholt `mut-conflict` und `mut-merged`. Soll: Die
-  Antworten enthalten nichts vom Meeting, und in der Datenbank entsteht keine neue Zeile.
+- Zu (9): Die Tests aus 1-03b laufen nach dem Leeren noch einmal, über jede Quittung eines Kontos ohne heutigen Zugriff.
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
 
 **1-33b Server: Ton, Chat-Bezug und Prüfprotokoll nach der Rücknahme**
@@ -1501,9 +1528,9 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 | Sicherer Bestätigungsweg ohne überraschenden Verlust von Passwort oder Verknüpfung, ohne Fremdzugriff | D-1, D-13, 1-14, 1-14b, 1-15, 1-24 |
 | Betreiber stimmt nicht für Nutzer zu | D-1, 1-14b, 1-17, 3-02 |
 | Bestehende Mitgliedschaften erhalten, neue nur bestätigt | 1-12, 1-13, 3-07 |
-| Abgleich von Meetings, Transkripten, Einstellungen zwischen iPhone und mehreren Macs | 1-04 bis 1-08, 1-31, 1-32, 1-46 bis 1-51, 1-47b, 1-50b, 1-55, 1-57, 1-59 |
+| Abgleich von Meetings, Transkripten, Einstellungen zwischen iPhone und mehreren Macs | 1-03b bis 1-08, 1-31, 1-32, 1-46 bis 1-51, 1-47b, 1-50b, 1-55, 1-57, 1-59 |
 | Privates auch vor dem Betreiber geschützt, Standard aus | D-2, D-11, Schutzmodell, 1-25, 1-27 bis 1-35, 1-33b, 1-33c, 1-52 bis 1-55, 1-57, 1-60 |
-| Zwischen privat und geteilt wechseln; Rücknahme leert Text, Termin, Teilnehmende, Ton und Abhängiges, Grenzen ehrlich | D-14, 1-26, 1-33, 1-33b, 1-33c, 1-47b, 1-50b, 1-60b |
+| Zwischen privat und geteilt wechseln; Rücknahme leert Text, Termin, Teilnehmende, Ton und Abhängiges, Grenzen ehrlich | D-14, 1-03b, 1-26, 1-33, 1-33b, 1-33c, 1-47b, 1-50b, 1-60b |
 | Erzwungenes Abmelden sperrt Schlüssel und löscht keinen | 1-18, 1-25, 1-30, 1-34b, 1-35b, 1-59, 3-06 |
 | Neue Geräte durch ein bestätigtes Gerät freigeben, Widerruf, Schlüsselwechsel | 1-25, 1-30, 1-36 bis 1-39, 1-56, 1-58 |
 | Wiederherstellung per E-Mail, kein Offline-Code, Grenzen verständlich | 1-25, 1-27, 1-40 bis 1-43, 1-55 bis 1-58 |
@@ -1543,7 +1570,7 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   Von der Roadmap wurden Vorgaben, Entscheidungen, Schnittstellen, Phasen und offene Fragen gelesen, die Abnahmematrix
   und der Löschvertrag nicht.
 - Mit D-2 wuchs Etappe 1 von 37 auf 60 Teile. Dazu kommen 1-01b aus den Reviews von 1-01 und acht Teile aus dem ersten
-  Plan-Review: 1-14b, 1-33b, 1-33c, 1-34b, 1-35b, 1-47b, 1-50b und 1-60b, zusammen 69. Die Umfänge sind geschätzt.
+  Plan-Review: 1-14b, 1-33b, 1-33c, 1-34b, 1-35b, 1-47b, 1-50b und 1-60b, und 1-03b aus den Reviews von 1-02, zusammen 70. Die Umfänge sind geschätzt.
   Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
   sind sie kein Abnahmebeleg.
@@ -1556,9 +1583,10 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 - Der private Abgleich braucht Mac-Builds mit fester Signatur. Ohne sie bleibt er auf diesem Mac aus. Die Zustimmung dazu
   (D-11) steht aus; bis heute ist für diesen Plan nichts signiert.
 - Eine lokale Entwicklungssignatur trägt Probe und eigene Geräte. Ein Weg, die App an andere zu geben, ist sie nicht (D-12).
-- Das erste Plan-Review (2027-01-01, Fassung `3e5e3501`) urteilte: D-1 und D-10 GO mit Auflagen, D-2 NO-GO. Diese Fassung
-  arbeitet die Befunde ein und ist selbst noch nicht geprüft. Das neue Plan-Review startet der Root, vor 1-14, 1-25 und
-  5-09; bis zu seinem GO gilt für D-2 das NO-GO.
+- Das erste Plan-Review (2027-01-01, Fassung `3e5e3501`) urteilte: D-1 und D-10 GO mit Auflagen, D-2 NO-GO. Das zweite
+  (Fassung `ad7ca4b3`) urteilte: D-1 und D-10 GO mit Auflagen; D-2 GO mit Auflagen für 1-25, 1-26 und 1-28 bis 1-33c,
+  OPEN für 1-27 und alles ab 1-34, bis D-11 beantwortet ist. Seine Auflagen stehen in 14.2. Sie sind zugeordnet, noch
+  nicht in die Texte der Teile eingearbeitet.
 
 ## 14. Befunde des ersten Plan-Reviews → Teile
 
@@ -1584,3 +1612,51 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
 | [P-A10] | Oberfläche der Ansicht nicht genannt | 5-09: nur die Webseiten des Servers |
 | [P-A11] | Ansicht kommt als Letztes | nicht geändert; früher nur auf Wunsch des Auftraggebers |
 | D-9 | offen; Spalte „Vor" nannte nur 3-02 | bleibt offen; Spalte ergänzt |
+
+### 14.1 Folgehinweise der beiden Reviews von 1-02 → Teile
+
+Logik (L) und Sicherheit (S), Belege in `1-02/fix1/`.
+
+| Hinweis | Teil |
+|---|---|
+| L-N1, S-L1: jede Antwort eines Kontos ohne heutigen Zugriff, auch `ok`, auch über ein anderes Team, für entfernte Mitglieder und gelöschte Meetings | 1-03 (Vertrag), 1-03b |
+| S: Was eine Antwort ohne Inhalt noch verraten darf | 1-03, 1-03b (3): nur `forbidden` und `no_access` |
+| L-N1, L-N4, S-S4: In den Altdaten fehlen `ok` mit ganzem Meeting, `merged` mit eigenem Transkript und Konfliktkopie, je ein `conflict` zu Zusammenfassung und Aufgabe, alle in Pauls Konto. Die Konfliktkopie trägt einen Platzhalter, der Server schreibt den Titel des Meetings hinein, wenn das Gerät keinen sendet. `mut-refused` ließ sich am Server nicht erzeugen | 1-03b |
+| L-N2: Werte von `mut-share`, `mut-note` und `mut-refused`, dazu Team und Datum jeder Quittung, im Test binden | 1-03b |
+| L-F6: Wer die Altdaten ändert, schreibt keine Zeile über 160 Zeichen dazu | 1-03b |
+| L-N3: Vertrag und Quittung schwiegen zum Zugriff; die Beispielantwort bindet keine Wiederholung | 1-03, 1-06 |
+| S-L2: Passt die Wiederholung nicht zur gespeicherten Änderung | 1-06 (4) |
+| L-N5: Größe mit üblichem Transkript messen, der Tonverweis zählt mit | 1-06 (3) |
+| S-S1, S-S3: Der Erzeuger füllt nur Wegwerf-Datenbanken, mit je Lauf gewürfeltem Schlüssel und Passwort, nie mit Schlüsseln einer Umgebung in Benutzung; die Ausgabe von `dumpRows` einer anderen Datenbank kommt in kein Protokoll; sein zusammengesetztes SQL ist kein Muster für Produktcode | 1-07 und jeder Upgrade-Test |
+| L-F5: Das Änderungsprotokoll der Altdaten hat zum zurückgenommenen Meeting und dem, was daran hängt, 6 Einträge, der Server schriebe 13 | 1-08 |
+| L-F4, S: In den Altdaten fehlen Sitzungen und Agentenzugänge, darunter ein entferntes Mitglied mit noch gültiger Sitzung | 1-09, 1-16 |
+| S: Wer entfernt und wieder aufgenommen wird, hat an geteilten Meetings sofort seine alte Rolle zurück, auch wenn er jetzt nur lesen soll (gemessen in 1-03). Empfehlung: Beim Entfernen gehen auch die Teilnehmerzeilen; bestehende Mitgliedschaften berührt das nicht. Test zuerst | 1-12 |
+| L-F4, S-S2: In den Altdaten fehlen Bestätigungen und Google-Tokens; die Google-Kennungen sollen erkennbar erfunden sein | 1-14 |
+| L-F4: In den Altdaten fehlt eine Reservierung, die zum zurückgenommenen Meeting gehört; auch fehlgeschlagene Beitrittsversuche im Chat sind leer | 1-33 (2), (6); 1-33b (6) |
+| S: Die eigenen Notizen an einem zurückgenommenen Meeting liefert der Abruf ihren Verfassern heute nicht, die Aufgabe und den Zeiteintrag mit Titel aber doch. „Für ihre Verfasser abrufbar" genau festlegen | 1-33 (8), nach D-14 |
+| S: Der Tonverweis in gespeicherten Antworten gehört in die Liste „wird geleert" | 1-33 (6), 1-33b (2) |
+| S: Drei Prüfungen in `legacyData.test.ts` halten heutiges Verhalten fest, das D-14 noch entscheidet: Paul liest Aufgabe, Zeiteintrag mit Titel und im Chat des zurückgenommenen Meetings auch Veras Beiträge. Neu entscheiden, nie als Begründung nehmen | 1-33, 1-33b |
+| L, S: Zugriffsregeln und Altdaten liefen nur auf der Test-Datenbank im Prozess, nicht auf Postgres 16; die zweite Speicherart war nicht gemessen (seit 1-03 gemessen) | 1-03b (2) |
+
+### 14.2 Auflagen des zweiten Plan-Reviews → Teile
+
+Wortlaut und Korrektur je Nummer in `plan-3112-review2.txt`. Wer den Teil baut, arbeitet sie vorher ein.
+
+| Auflage | Teil |
+|---|---|
+| N1 Agentenzugänge und Verknüpfungen beim Reset zeigen und einzeln beenden | 1-18 |
+| N2 Wächterliste auch über jeden Weg, der eine Verknüpfung setzt | 1-14b, 1-21 |
+| N3 Regel gegen Updates vom Teamserver schon vor dem Einschalten, kein Nachsignieren | 1-54, vor 1-25; Hinweis in 1-55 |
+| N4 Probe-Builds aktualisieren sich nie; Ablauf der Entwicklungssignatur nennen | 1-27, Frage D-11 |
+| N5 Jede Spalte jeder Tabelle in genau einer von drei Listen, je Verfasser; geleert wird nur Eigenes und Gemeinsames | 1-33 (2), (6) |
+| N6 Markersuche auch in Spalten, die der Server versiegelt | 1-33b (6), 1-60b |
+| N7 Chat eines privaten Meetings sendet Titel und Kennung; die Reservierung sieht das ganze Team | 1-33c, Frage D-15, vor 1-25 |
+| N8 Aufgaben anderer tragen Zitat und Sprechernamen aus dem Transkript | Frage D-14, 1-47b |
+| N9 Quelle der Löschliste für Ton und das Recht zu löschen | 1-33b |
+| N10 1-25 nach dem Einarbeiten der Probe erneut durch beide Reviews | 1-25 |
+| N11 Adresse aus dem Arbeitsbaum nehmen (erledigt); `STATUS.md` und `.planning` lokal ausschließen (offen) | Root |
+| N12 HTTP oder HTTPS der Ansicht nennen | 5-09 |
+| Z1 Geschwisternamen in der Postfachregel | 1-25 |
+| Z2 Wer bei einem gemeinsamen Termin zurücknehmen darf | 1-26 |
+| Z3 „Ruht nach Verlust der Signatur" in „Fortsetzen nach Anhalten" | 1-25, 1-34 |
+| Z4 Wie der Auftraggeber die Zugangsdaten der Ansicht erhält | 5-09 |
