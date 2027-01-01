@@ -312,9 +312,11 @@ export class MemRepo implements Repo {
     return clone(m);
   }
   async updateMeeting(ctx: Ctx, id: string, expectedVersion: number | null, patch: MeetingWrite) {
+    const mayFile = !patch.folderId || !!(await this.folderRole(ctx, patch.folderId));
     const m = this.visibleMeeting(ctx, id);
     if (!m || !canWrite(this.meetingRoleFor(ctx.userId, m))) return null;
     if (expectedVersion !== null && m.version !== expectedVersion) return null;
+    if (patch.folderId !== m.folderId && !mayFile) throw new PolicyError();
     const now = this.iso();
     const { deleted, ...rest } = patch;
     Object.assign(m, stripUndefined(rest));

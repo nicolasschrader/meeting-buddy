@@ -1,7 +1,9 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SCHEMA_SQL } from '../src/db/migrate.js';
+import type { SqlDb } from '../src/db/pgRepo.js';
 import { pglite } from './harness.js';
+import { dumpRows } from './legacyData.js';
 
 /**
  * Executes schema.sql in real Postgres (PGlite) and checks the policies with raw SQL as mb_app,
@@ -127,6 +129,54 @@ describe('schema.sql + row-level security', () => {
   it("notes: 'mine' is private to its author, summary follows the meeting", async () => {
     expect((await as('vic', 'o1', `SELECT id FROM meeting_notes ORDER BY id`)).map((r) => r.id)).toEqual(['n_sum']);
     expect((await as('ana', 'o1', `SELECT id FROM meeting_notes ORDER BY id`)).map((r) => r.id)).toEqual(['n_mine', 'n_sum']);
+  });
+
+  /** Ben's shared meeting in f1, where he has no role, and a folder of Ana's alone. Undone by the caller's rollback. */
+  const inFolder = `INSERT INTO meetings (id, org_id, owner_user_id, visibility, title, folder_id) VALUES ('m_ben','o1','ben','shared','Ben''s', 'f1');
+    INSERT INTO meeting_participants (meeting_id, user_id, role) VALUES ('m_folder','ben','editor');
+    INSERT INTO folders (id, org_id, name) VALUES ('f_ana','o1','Only Ana');`;
+  const outOfFolder = `DELETE FROM meetings WHERE id = 'm_ben'; DELETE FROM meeting_participants WHERE meeting_id = 'm_folder'; DELETE FROM folders WHERE id = 'f_ana';`;
+  const titles = `UPDATE meetings SET title = title || '!' WHERE id = ANY($1) RETURNING id`;
+
+  it('a meeting stays in its folder without a role there, but nobody without one puts it into a folder', async () => {
+    await db.exec(inFolder);
+    try {
+      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'private' WHERE id = 'm_ben' RETURNING folder_id`)).toEqual([{ folder_id: 'f1' }]);
+      expect(await as('ben', 'o1', `UPDATE meetings SET deleted_at = now(), folder_id = 'f1' WHERE id = 'm_ben' RETURNING folder_id`)).toEqual([{ folder_id: 'f1' }]);
+      expect(await as('ben', 'o1', titles, [['m_folder']])).toEqual([{ id: 'm_folder' }]);
+      for (const m of ['m_ben', 'm_folder', 'm_invite']) {
+        const before = (await db.query(`SELECT * FROM meetings WHERE id = $1`, [m])).rows;
+        for (const f of m === 'm_invite' ? ['f1', 'f_ana', 'f_none'] : ['f_ana', 'f_none']) expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = $2 WHERE id = $1`, [m, f])), `${m} into ${f}`).toBe('42501');
+        expect((await db.query(`SELECT * FROM meetings WHERE id = $1`, [m])).rows).toEqual(before);
+      }
+      // one statement for two meetings: each counts for itself
+      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id IN ('m_ben', 'm_invite')`))).toBe('42501');
+      // out of the folder, and then it is no longer the one it is in
+      expect(await as('ben', 'o1', `UPDATE meetings SET folder_id = NULL WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id = 'm_ben'`))).toBe('42501');
+    } finally {
+      await db.exec(outOfFolder);
+    }
+  });
+
+  it('an installation with the former rule for changing a meeting gets the new one at the next start, and keeps every row', async () => {
+    await db.exec(inFolder);
+    try {
+      await db.exec(`DROP POLICY mb_meetings_update ON meetings;
+        DROP FUNCTION IF EXISTS mb_meeting_in_folder(TEXT, TEXT);
+        CREATE POLICY mb_meetings_update ON meetings FOR UPDATE TO mb_app
+          USING (org_id = mb_org() AND mb_can_write(mb_meeting_role(id)))
+          WITH CHECK (org_id = mb_org() AND (folder_id IS NULL OR mb_folder_role(folder_id) IS NOT NULL));`);
+      expect(await errCode(as('ben', 'o1', titles, [['m_ben']]))).toBe('42501');
+      const sql: SqlDb = { transaction: (fn) => db.transaction((tx) => fn(tx as never)), close: async () => undefined };
+      const before = await dumpRows(sql);
+      await db.exec(SCHEMA_SQL);
+      expect(await dumpRows(sql)).toEqual(before);
+      expect(await as('ben', 'o1', titles, [['m_ben']])).toEqual([{ id: 'm_ben' }]);
+      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f_ana' WHERE id = 'm_ben'`))).toBe('42501');
+    } finally {
+      await db.exec(outOfFolder);
+    }
   });
 
   it('nobody can insert rows owned by someone else', async () => {

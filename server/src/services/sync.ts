@@ -257,20 +257,29 @@ export class SyncService {
     const { timeline, ...fields } = data;
     const patch: MeetingWrite = { ...fields, attendees: fields.attendees as Attendee[] | undefined };
 
-    if (fields.folderId && !canWrite(await repo.folderRole(ctx, fields.folderId))) {
+    const existing = await repo.getMeeting(ctx, meetingId);
+    // The Mac names the folder with every change. The one the meeting is in already is no move.
+    if (fields.folderId && fields.folderId !== existing?.folderId && !canWrite(await repo.folderRole(ctx, fields.folderId))) {
       return { mutationId, status: 'forbidden', reason: 'folder_not_writable' };
     }
 
-    const existing = await repo.getMeeting(ctx, meetingId);
     let saved: Meeting;
     if (existing) {
       if (!canWrite(await repo.meetingRole(ctx, meetingId))) return { mutationId, status: 'forbidden', reason: 'meeting_read_only' };
       if (fields.visibility && fields.visibility !== existing.visibility && existing.ownerUserId !== ctx.userId) {
         return { mutationId, status: 'forbidden', reason: 'only_owner_changes_visibility' };
       }
-      const updated = baseVersion === existing.version ? await repo.updateMeeting(ctx, meetingId, baseVersion, patch) : null;
+      let updated: Meeting | null = null;
+      try {
+        if (baseVersion === existing.version) updated = await repo.updateMeeting(ctx, meetingId, baseVersion, patch);
+      } catch (e) {
+        if (e instanceof PolicyError) return { mutationId, status: 'forbidden', reason: 'not_allowed' };
+        throw e;
+      }
       if (!updated) {
-        const server = (await repo.getMeeting(ctx, meetingId)) ?? existing;
+        const server = await repo.getMeeting(ctx, meetingId);
+        // The version is still the same, or the meeting is gone for this account: the right to write ended in between.
+        if (!server || server.version === baseVersion) return { mutationId, status: 'forbidden', reason: 'meeting_read_only' };
         const note = await repo.insertConflictNote(ctx, meetingId, meetingConflictMarkdown(server, baseVersion, data));
         return { mutationId, status: 'conflict', serverRecord: server, conflictNoteId: note.id };
       }

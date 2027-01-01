@@ -502,6 +502,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT org_id FROM folders WHERE id = p_folder
 $$;
 
+-- Inside an UPDATE this still sees the meeting as it was before the statement (STABLE), so a policy can tell a move.
+CREATE OR REPLACE FUNCTION mb_meeting_in_folder(p_meeting TEXT, p_folder TEXT) RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM meetings WHERE id = p_meeting AND folder_id = p_folder)
+$$;
+
 CREATE OR REPLACE FUNCTION mb_user_in_org(p_user TEXT, p_org TEXT) RETURNS BOOLEAN
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM org_members WHERE org_id = p_org AND user_id = p_user)
@@ -663,9 +669,10 @@ CREATE POLICY mb_meetings_select ON meetings FOR SELECT TO mb_app
 CREATE POLICY mb_meetings_insert ON meetings FOR INSERT TO mb_app
   WITH CHECK (org_id = mb_org() AND owner_user_id = mb_uid() AND mb_org_role(org_id) IS NOT NULL
               AND (folder_id IS NULL OR mb_can_write(mb_folder_role(folder_id))));
+-- Moving a meeting into a folder needs a role there. Leaving it where it is does not: the owner may be out of the folder.
 CREATE POLICY mb_meetings_update ON meetings FOR UPDATE TO mb_app
   USING (org_id = mb_org() AND mb_can_write(mb_meeting_role(id)))
-  WITH CHECK (org_id = mb_org() AND (folder_id IS NULL OR mb_folder_role(folder_id) IS NOT NULL));
+  WITH CHECK (org_id = mb_org() AND (folder_id IS NULL OR mb_folder_role(folder_id) IS NOT NULL OR mb_meeting_in_folder(id, folder_id)));
 
 -- notes: 'mine' and 'conflict' belong to their author; 'summary' follows the meeting role.
 CREATE POLICY mb_notes_select ON meeting_notes FOR SELECT TO mb_app

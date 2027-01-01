@@ -173,7 +173,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 ### Sync rules
 
 - **Idempotent push.** Every mutation carries a `mutationId`. A replay applies nothing. Through the team the change was made in it returns the stored result, through any other team only `{ status: 'forbidden', reason: 'no_access' }`. Inside that team the same refusal comes back once the account can no longer read what is in the result, or it is deleted: a meeting with its notes and summary, a task, a time entry or a folder. A task or time entry also needs its meeting, both the one in the stored result and the one it belongs to today; only a time entry may name a meeting this team never had. Of something deleted only the answer to the deletion itself still comes, also when it is deleted again, and only with access. Another change in the same millisecond as a deletion counts as one. A stored result that is emptied or not recognised is refused too.
-- **Optimistic concurrency.** Meetings, summaries and tasks carry a `version`. A push with a stale `baseVersion` returns `{ status: 'conflict', serverRecord, conflictNoteId }`. For meetings and notes, the client's text is saved as a `conflict` note visible to that user, so no text is lost.
+- **Optimistic concurrency.** Meetings, summaries and tasks carry a `version`. A push with a stale `baseVersion` returns `{ status: 'conflict', serverRecord, conflictNoteId }`. For meetings and notes, the client's text is saved as a `conflict` note visible to that user, so no text is lost. A change of a meeting that is refused for missing rights is `forbidden`, never `conflict`, and leaves no note.
 - **One meeting per calendar occurrence.** There is one meeting per `(org, ical_uid, recurrence_start_utc)`. If a second device pushes the same occurrence:
   - it gets `merged` with the `canonicalId` when it can see that meeting, and its copy is kept as a conflict note;
   - it gets `rejected` when the meeting is someone else's private meeting.
@@ -186,6 +186,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 ### Roles
 
 - **Folder roles** (`admin | editor | viewer`) decide meeting access: viewers read, editors write, admins also manage members, sharing and audio settings.
+- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it, and someone invited as an editor can still edit it. Filing a meeting into another folder needs the editor role there. A change may name the folder the meeting is already in.
 - **Org roles** decide team administration:
   - org admins manage the org's members and administer its shared folders;
   - org editors can also create folders;

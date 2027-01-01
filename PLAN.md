@@ -292,19 +292,21 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Heutiger Fehler, gemessen [14.9 A2]: Auf Postgres bekommt er auf dem neuesten Stand `conflict`. Das Meeting bleibt für
   den Ordner lesbar, und jeder Versuch legt eine Konfliktkopie an, auch mit dem Transkript. Ebenso der eingeladene
   Bearbeiter ohne Ordnerrolle, den die Regeln der App schreiben lassen. Im Prozess-Speicher in beiden Fällen `ok`.
-- Zweite Ursache, laut Code: Der Mac nennt beim Löschen den Ordner mit, in dem das Meeting schon liegt. Der Dienst hält das
+- Zweite Ursache, gemessen: Der Mac nennt beim Löschen den Ordner mit, in dem das Meeting schon liegt. Der Dienst hält das
   für einen Ordnerwechsel und lehnt mit `folder_not_writable` ab, in beiden Speicherarten.
 - Vorgänger: 1-03b-4b-1.
 - Fertig wenn: (1) der Besitzer ohne Ordnerrolle nimmt zurück und löscht, mit der kurzen Form und mit allem, was der Mac
-  sendet; danach liest der Ordner nichts mehr davon, auch nicht über den Abruf oder gespeicherte Antworten; (2) dabei
-  entsteht keine Konfliktkopie; eine Ablehnung wegen fehlender Rechte heißt `forbidden`, nie `conflict`, und legt keine an;
+  sendet. Nach der Rücknahme liest der Ordner nichts mehr davon, auch nicht über den Abruf oder gespeicherte Antworten;
+  (2) dabei entsteht keine Konfliktkopie; eine Ablehnung wegen fehlender Rechte heißt `forbidden`, nie `conflict`, und legt
+  keine an;
   (3) ein veralteter Stand gibt weiter `conflict` mit Kopie; (4) niemand bringt ein Meeting in einen Ordner, in dem er keine
   Rolle hat: Das hält die Datenbank weiter selbst auf, belegt ohne den Dienst davor; (5) der eingeladene Bearbeiter ändert,
   was `access.ts` ihm erlaubt, und nicht mehr; (6) beide Speicherarten antworten gleich; (7) eine bestehende Datenbank
   bekommt die neue Regel beim nächsten Start, und keine ihrer Zeilen ändert sich.
 - Nicht hier: Konfliktkopien, die durch den Fehler schon entstanden sind, bleiben liegen; sie gehören ihrem Verfasser, und
   1-33 (6) führt sie. Ob ein eingeladener Bearbeiter das Meeting aus dem Ordner nehmen darf, ist D-17.
-- Grenze: Nennt das Gerät einen anderen Ordner als den heutigen, bleibt das ein Ordnerwechsel und braucht dort eine Rolle.
+- Grenzen: Nennt das Gerät einen anderen Ordner als den heutigen, bleibt das ein Ordnerwechsel und braucht dort eine Rolle.
+  Ein gelöschtes Meeting sieht der Ordner weiter als gelöscht, mit seinem Inhalt, wie jedes gelöschte [14.6 H1, D-14].
 - Test zuerst (heute rot): Rücknahme und Löschen durch den entfernten Besitzer, auch auf Postgres 16.
 - Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: –
 

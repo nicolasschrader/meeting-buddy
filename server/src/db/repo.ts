@@ -148,6 +148,7 @@ export interface Repo {
   findMeetingByEvent(ctx: Ctx, icalUid: string, recurrenceStartUtc: string): Promise<Meeting | null>;
   /** Throws DuplicateEventError / DuplicateIdError. Caller becomes owner. */
   insertMeeting(ctx: Ctx, id: string, input: MeetingWrite): Promise<Meeting>;
+  /** `null`: nothing was changed, the version is another one or the caller may not write. Throws PolicyError for a move into a folder without a role there. */
   updateMeeting(ctx: Ctx, id: string, expectedVersion: number | null, patch: MeetingWrite): Promise<Meeting | null>;
   listMeetings(ctx: Ctx, opts?: ListOpts): Promise<Meeting[]>;
   /** Returns the user ids that were newly added. */

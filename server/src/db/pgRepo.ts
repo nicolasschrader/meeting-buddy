@@ -580,32 +580,27 @@ export class PgRepo implements Repo {
   }
   async updateMeeting(ctx: Ctx, id: string, expectedVersion: number | null, patch: MeetingWrite) {
     const now = this.iso();
-    try {
-      return await this.as(ctx, async (c) => {
-        const params: unknown[] = [id];
-        const sets = setClause(patch, MEETING_COLS, params);
-        if (patch.deleted !== undefined) {
-          params.push(patch.deleted ? now : null);
-          sets.push(`deleted_at = $${params.length}::timestamptz`);
-        }
-        params.push(now);
-        sets.push(`updated_at = $${params.length}::timestamptz`, 'version = version + 1');
-        let where = 'id = $1';
-        if (expectedVersion !== null) {
-          params.push(expectedVersion);
-          where += ` AND version = $${params.length}`;
-        }
-        const r = (await c.query(`UPDATE meetings SET ${sets.join(', ')} WHERE ${where} RETURNING *`, params)).rows[0];
-        if (!r) return null;
-        const m = mapMeeting(r);
-        await this.log(c, ctx.orgId, 'meeting', id, !!m.deletedAt, { folderId: m.folderId, ownerUserId: m.ownerUserId });
-        if (patch.visibility !== undefined || patch.folderId !== undefined) await this.relogMeetings(c, ctx.orgId, [id]);
-        return m;
-      });
-    } catch (e) {
-      if (e instanceof PolicyError) return null;
-      throw e;
-    }
+    return this.as(ctx, async (c) => {
+      const params: unknown[] = [id];
+      const sets = setClause(patch, MEETING_COLS, params);
+      if (patch.deleted !== undefined) {
+        params.push(patch.deleted ? now : null);
+        sets.push(`deleted_at = $${params.length}::timestamptz`);
+      }
+      params.push(now);
+      sets.push(`updated_at = $${params.length}::timestamptz`, 'version = version + 1');
+      let where = 'id = $1';
+      if (expectedVersion !== null) {
+        params.push(expectedVersion);
+        where += ` AND version = $${params.length}`;
+      }
+      const r = (await c.query(`UPDATE meetings SET ${sets.join(', ')} WHERE ${where} RETURNING *`, params)).rows[0];
+      if (!r) return null;
+      const m = mapMeeting(r);
+      await this.log(c, ctx.orgId, 'meeting', id, !!m.deletedAt, { folderId: m.folderId, ownerUserId: m.ownerUserId });
+      if (patch.visibility !== undefined || patch.folderId !== undefined) await this.relogMeetings(c, ctx.orgId, [id]);
+      return m;
+    });
   }
   async listMeetings(ctx: Ctx, opts: ListOpts = {}) {
     return this.as(ctx, async (c) => {
