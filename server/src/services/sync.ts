@@ -115,7 +115,7 @@ const StoredAnswer = z.discriminatedUnion('status', [
 ]);
 
 /** Each kind is told by a field only it has; both stores have always written these. */
-const MARKS = { meeting: 'transcript', note: 'markdown', task: 'creatorUserId', time_entry: 'workspaceId', folder: 'isShared' } as const satisfies Record<keyof typeof RECORD_FIELDS, string>;
+export const MARKS = { meeting: 'transcript', note: 'markdown', task: 'creatorUserId', time_entry: 'workspaceId', folder: 'isShared' } as const satisfies Record<keyof typeof RECORD_FIELDS, string>;
 type Kind = keyof typeof MARKS;
 /** What the server can hold against a change. `ok` answers every kind. */
 const CAN_CARRY: Record<'conflict' | 'merged', Kind[]> = { conflict: ['meeting', 'note', 'task'], merged: ['meeting'] };
@@ -207,9 +207,14 @@ export class SyncService {
    */
   private async mayReadRecord(ctx: Ctx, { kind, data }: StoredRecord, isDeletion = false): Promise<boolean> {
     const { repo } = this.deps;
-    if (kind === 'note') return (data.kind === 'summary' || data.userId === ctx.userId) && this.mayReadMeeting(ctx, data.meetingId);
-    if (kind === 'meeting') return this.mayReadMeeting(ctx, data.id, isDeletion);
     if (typeof data.id !== 'string') return false;
+    if (kind === 'meeting') return this.mayReadMeeting(ctx, data.id, isDeletion);
+    if (kind === 'note') {
+      const today = await repo.getNoteById(ctx, data.id);
+      // Kind and meeting of a note never change. The account of a summary does: it is the last one who wrote it.
+      if (!today || data.kind !== today.kind || data.meetingId !== today.meetingId) return false;
+      return (today.kind === 'summary' || data.userId === ctx.userId) && this.mayReadMeeting(ctx, today.meetingId);
+    }
     if (kind === 'folder') {
       const folder = await repo.getFolder(ctx, data.id);
       return !!folder && (!folder.deletedAt || isDeletion);

@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { harness, REPO_KINDS, uid, type TestUser } from './harness.js';
+import { RECORD_FIELDS } from '../src/db/pgRepo.js';
+import { MARKS } from '../src/services/sync.js';
 import { dumpRows, LEGACY, seedLegacy } from './legacyData.js';
 import { canRun, SERVER_KINDS, startServer } from './liveServer.js';
 
@@ -279,6 +281,32 @@ for (const kind of SERVER_KINDS) {
       expect(await h.push(paul, north, changes)).toEqual(answers);
     });
 
+    it('a conflict over a task that was put into another meeting: the meeting in the answer and the one of today both count', async () => {
+      const at = await veraShares('folder member');
+      const [other, veras, id] = [uid('m'), uid('m'), uid('t')];
+      // assigned to him, so that he can pull it wherever it is
+      await accepted(meeting(other, { title: 'Also shared', visibility: 'shared', folderId: at.folder }), meeting(veras, { title: 'Only Vera' }), task(id, { meetingId: at.shared, text: MARK, ownerLabel: paul.email }));
+      let version = 1;
+      const moveTo = (meetingId: string) => accepted(task(id, { meetingId }, version++));
+      const changes = [task(id, { text: 'Old text' }, 7), task(id, { text: 'Old text' }, 7)];
+      const [first] = await h.push(paul, north, [changes[0]!]);
+      await moveTo(other);
+      const [again, second] = await h.push(paul, north, changes);
+      expect([first, second]).toMatchObject([at.shared, other].map((meetingId) => ({ status: 'conflict', serverRecord: { id, meetingId, text: MARK } })));
+      expect(again).toEqual(first);
+
+      await moveTo(veras);
+      const before = await state();
+      expect(before.pulls[1].changes).toContainEqual(expect.objectContaining({ id }));
+      expect(await h.push(paul, north, changes)).toEqual(noAccess(changes));
+      expect(await state()).toEqual(before);
+      await moveTo(at.shared);
+      expect(await h.push(paul, north, changes)).toEqual([first, second]);
+      await moveTo(other);
+      await edit({ visibility: 'private' })(at);
+      expect(await h.push(paul, north, changes)).toEqual([noAccess(changes)[0], second]);
+    });
+
     it('a task: only while it is his to read, and never without its meeting', async () => {
       const [his, inHers, veras] = [uid('t'), uid('t'), uid('m')];
       await accepted(meeting(veras, { title: 'Only Vera' }), task(his, { text: MARK, ownerLabel: paul.email }), task(inHers, { meetingId: veras, text: MARK, ownerLabel: paul.email }));
@@ -443,8 +471,13 @@ it.each(REPO_KINDS)('an answer that is emptied or not recognised gives nothing, 
 interface Parts {
   hers: any;
   herNote: any;
+  herCopyRecord: any;
+  herSummary: any;
   his: any;
   hisNote: any;
+  hisSummary: any;
+  /** His own note in her meeting. */
+  hisNoteInHers: any;
   hisTask: any;
   hisEntry: any;
   hisFolder: any;
@@ -455,6 +488,8 @@ interface Parts {
   herCopy: string;
 }
 const alone = { conflictNoteId: null };
+const asHis = (p: Parts) => ({ userId: p.hisNote.userId });
+const inHis = (p: Parts) => ({ meetingId: p.his.id });
 /** Forms no server ever wrote: twelve from the security review of part 1-03b-3, then those about whose note or copy it is. */
 const MIXED: Record<string, (p: Parts) => object> = {
   'forbidden that carries a record': (p) => ({ status: 'forbidden', reason: 'x', record: p.hers }),
@@ -476,6 +511,32 @@ const MIXED: Record<string, (p: Parts) => object> = {
   'conflict: only her conflict copy': (p) => ({ status: 'conflict', serverRecord: null, conflictNoteId: p.herCopy }),
   'ok: her own note': (p) => ({ status: 'ok', record: p.herNote }),
   'the answer to another change': (p) => ({ mutationId: 'another', status: 'ok', record: p.his }),
+  // seven the tests of part 1-03b-4a left out
+  'merged: his task': (p) => ({ status: 'merged', canonicalId: p.hisTask.id, serverRecord: p.hisTask, ...alone }),
+  'merged: his note': (p) => ({ status: 'merged', canonicalId: p.hisNote.id, serverRecord: p.hisNote, ...alone }),
+  'merged: no record, only his conflict copy': (p) => ({ status: 'merged', canonicalId: p.his.id, serverRecord: null, conflictNoteId: p.copyInHis }),
+  'ok: her conflict copy': (p) => ({ status: 'ok', record: p.herCopyRecord }),
+  'an answer that names no change': (p) => ({ mutationId: undefined, status: 'ok', record: p.his }),
+  'conflict: his task, and nothing said about a conflict copy': (p) => ({ status: 'conflict', serverRecord: p.hisTask }),
+  'conflict: his meeting, his summary as the conflict copy': (p) => ({ status: 'conflict', serverRecord: p.his, conflictNoteId: p.hisSummary.id }),
+  // ten from the security review of part 1-03b-4a: a note of hers, stored with a wrong owner, kind or meeting
+  'ok: her own note, said to be his': (p) => ({ status: 'ok', record: { ...p.herNote, ...asHis(p) } }),
+  'ok: her own note, said to be a summary': (p) => ({ status: 'ok', record: { ...p.herNote, kind: 'summary' } }),
+  'ok: her conflict copy, said to be his': (p) => ({ status: 'ok', record: { ...p.herCopyRecord, ...asHis(p) } }),
+  'ok: her conflict copy, said to be a summary': (p) => ({ status: 'ok', record: { ...p.herCopyRecord, kind: 'summary' } }),
+  'conflict: her own note, said to be his, and his conflict copy': (p) => ({ status: 'conflict', serverRecord: { ...p.herNote, ...asHis(p) }, conflictNoteId: p.copyInHers }),
+  'conflict: her own note, said to be a summary': (p) => ({ status: 'conflict', serverRecord: { ...p.herNote, kind: 'summary' }, ...alone }),
+  'conflict: her conflict copy, said to be his, and his conflict copy': (p) => ({ status: 'conflict', serverRecord: { ...p.herCopyRecord, ...asHis(p) }, conflictNoteId: p.copyInHers }),
+  'ok: her own note, said to be his and in his meeting': (p) => ({ status: 'ok', record: { ...p.herNote, ...asHis(p), ...inHis(p) } }),
+  'ok: her own note, said to be a summary of his meeting': (p) => ({ status: 'ok', record: { ...p.herNote, kind: 'summary', ...inHis(p) } }),
+  'conflict: her own note, said to be his and in his meeting, and his conflict copy there': (p) => ({ status: 'conflict', serverRecord: { ...p.herNote, ...asHis(p), ...inHis(p) }, conflictNoteId: p.copyInHis }),
+  // notes he can find today, so that only the comparison with them refuses
+  'ok: his own note, said to be a summary': (p) => ({ status: 'ok', record: { ...p.hisNote, kind: 'summary' } }),
+  'ok: his own note, said to be hers': (p) => ({ status: 'ok', record: { ...p.hisNote, userId: p.herNote.userId } }),
+  'ok: his note in her meeting, said to be in his': (p) => ({ status: 'ok', record: { ...p.hisNoteInHers, ...inHis(p) } }),
+  'ok: the summary of her meeting, said to be of his': (p) => ({ status: 'ok', record: { ...p.herSummary, ...inHis(p) } }),
+  'ok: the summary of his meeting, said to be his own note': (p) => ({ status: 'ok', record: { ...p.hisSummary, kind: 'mine' } }),
+  'ok: his note under an id nobody has': (p) => ({ status: 'ok', record: { ...p.hisNote, id: 'never' } }),
 };
 
 describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something [%s]', (kind) => {
@@ -512,15 +573,18 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
     [vera, paul] = [await h.user('Vera'), await h.user('Paul')];
     north = await h.team(vera, [[paul, 'admin']]);
     const [folder, hers, his] = [uid('f'), uid('m'), uid('m')];
-    const [, herMeeting, herNote, atHers] = await h.push(vera, north, [
+    const [, herMeeting, herNote, herSummary, atHers] = await h.push(vera, north, [
       change('folder', { id: folder, data: { name: 'Sales', isShared: true } }),
       meeting(hers, { title: MARK, visibility: 'shared', folderId: folder, transcript: [{ text: MARK }], attendees: [{ name: MARK }] }),
       notes(hers, 'mine'),
+      notes(hers, 'summary'),
       meeting(hers, { title: 'Old title' }, 7),
     ]);
-    const [hisMeeting, hisNote, hisTask, hisEntry, hisFolder, inHers, inHis] = await h.push(paul, north, [
+    const [hisMeeting, hisNote, hisSummary, hisNoteInHers, hisTask, hisEntry, hisFolder, atHersToo, atHis] = await h.push(paul, north, [
       meeting(his, { title: 'Only Paul' }),
       notes(his, 'mine'),
+      notes(his, 'summary'),
+      notes(hers, 'mine'),
       task(uid('t'), { text: 'His task' }),
       entry({ meetingId: null, label: 'His entry' }),
       change('folder', { id: uid('f'), data: { name: 'His folder' } }),
@@ -529,7 +593,9 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
     ]);
     parts = {
       ...{ hers: herMeeting.record, herNote: herNote.record, his: hisMeeting.record, hisNote: hisNote.record, hisTask: hisTask.record, hisEntry: hisEntry.record, hisFolder: hisFolder.record },
-      ...{ copyInHers: inHers.conflictNoteId, copyInHis: inHis.conflictNoteId, herCopy: atHers.conflictNoteId },
+      ...{ herSummary: herSummary.record, hisSummary: hisSummary.record, hisNoteInHers: hisNoteInHers.record },
+      herCopyRecord: await h.repo.getNoteById({ userId: vera.id, orgId: north }, atHers.conflictNoteId),
+      ...{ copyInHers: atHersToo.conflictNoteId, copyInHis: atHis.conflictNoteId, herCopy: atHers.conflictNoteId },
     };
     for (const [name, part] of Object.entries(parts)) if (!part) throw new Error(`setup: no ${name}`);
     changes = await store(Object.values(MIXED).map((form) => form(parts)));
@@ -545,11 +611,12 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
   });
 
   it('the same parts in the forms the server writes come unchanged, also from before the later fields, and only with the access', async () => {
-    const { hers, his, hisNote, hisTask, hisEntry, hisFolder, copyInHers, copyInHis } = parts;
+    const { hers, herSummary, his, hisNote, hisSummary, hisNoteInHers, hisTask, hisEntry, hisFolder, copyInHers, copyInHis } = parts;
+    const copyRecord = await h.repo.getNoteById({ userId: paul!.id, orgId: north }, copyInHis);
     const { noteKind, ideationFramework, ...oldMeeting } = his;
     const { subtasks, sourceQuote, sourceSpeaker, sourceTsMs, urgency, urgencyReason, ...oldTask } = hisTask;
     const open = [
-      ...[his, hisNote, hisTask, hisEntry, hisFolder, oldMeeting, oldTask].map((record) => ({ status: 'ok', record })),
+      ...[his, hisNote, hisSummary, copyRecord, hisTask, hisEntry, hisFolder, oldMeeting, oldTask].map((record) => ({ status: 'ok', record })),
       ...[his, hisNote].flatMap((serverRecord) => [copyInHis, null].map((conflictNoteId) => ({ status: 'conflict', serverRecord, conflictNoteId }))),
       { status: 'conflict', serverRecord: hisTask, ...alone },
       { status: 'conflict', serverRecord: null, conflictNoteId: copyInHis },
@@ -557,7 +624,8 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
       ...['rejected', 'forbidden'].map((status) => ({ status, reason: 'x' })),
     ];
     const inHers = [
-      { status: 'ok', record: hers },
+      ...[hers, herSummary, hisNoteInHers].map((record) => ({ status: 'ok', record })),
+      { status: 'conflict', serverRecord: herSummary, conflictNoteId: copyInHers },
       { status: 'conflict', serverRecord: hers, conflictNoteId: copyInHers },
       { status: 'conflict', serverRecord: null, conflictNoteId: copyInHers },
       { status: 'merged', canonicalId: hers.id, serverRecord: hers, conflictNoteId: copyInHers },
@@ -567,7 +635,16 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
     expect(await repeat(sent)).toEqual([...stored.slice(0, open.length), ...noAccess(sent.slice(open.length))]);
     await takeBack('shared');
     expect(await repeat(sent)).toEqual(stored);
+    // Notes go on after an answer, and a summary belongs to whoever wrote it last: the answer stays what it was.
+    const [edited, rewritten, hers2] = await h.push(paul!, north, [notes(his.id, 'mine', 1), notes(hers.id, 'summary', 1), notes(his.id, 'summary', 1)].map((c) => ({ ...c, markdown: 'Later text' })));
+    for (const a of [edited, rewritten, hers2]) expect(a).toMatchObject({ status: 'ok', record: { userId: paul!.id, version: 2 } });
+    expect(await repeat(sent)).toEqual(stored);
   });
+});
+
+it('the field that tells a kind is in no other kind', () => {
+  const kinds = Object.keys(MARKS) as Array<keyof typeof MARKS>;
+  for (const kind of kinds) expect(kinds.filter((other) => RECORD_FIELDS[other].includes(MARKS[kind]))).toEqual([kind]);
 });
 
 it('receipts of an installation in use: a removed member gets nothing through the other team', async () => {
@@ -582,6 +659,21 @@ it('receipts of an installation in use: a removed member gets nothing through th
   const before = await dumpRows(h.db);
   expect(await h.push(paul, LEGACY.south, changes)).toEqual(noAccess(changes));
   expect(await dumpRows(h.db)).toEqual(before);
+  await h.close();
+});
+
+it('receipts of an installation in use: a refusal comes again only through its own team, and applies nothing', async () => {
+  const h = await harness('postgres');
+  await seedLegacy(h.db, { at: h.now(), chatKey: { id: 'k1', key: randomBytes(32) }, password: randomBytes(12).toString('hex') });
+  await h.db.transaction((c) => c.query(`INSERT INTO org_members (org_id, user_id, role) VALUES ($1, 'user-lina', 'editor')`, [LEGACY.south]));
+  const lina = (await h.repo.getUser('user-lina'))!;
+  const allowedNow = notes('meeting-live', 'mine');
+  const again = [{ ...allowedNow, mutationId: 'mut-refused' }];
+  const before = await dumpRows(h.db);
+  expect(await h.push(lina, LEGACY.north, again)).toEqual([{ mutationId: 'mut-refused', status: 'forbidden', reason: 'meeting_read_only' }]);
+  expect(await h.push(lina, LEGACY.south, again)).toEqual(noAccess(again));
+  expect(await dumpRows(h.db)).toEqual(before);
+  expect((await h.push(lina, LEGACY.north, [allowedNow]))[0].status).toBe('ok');
   await h.close();
 });
 
