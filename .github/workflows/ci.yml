@@ -28,6 +28,9 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # the team sync tests run older versions out of the history (app/test/teamSyncMacs.ts)
+          fetch-depth: 0
       - name: Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.4.1.app && xcodebuild -version
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -36,6 +39,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: The team server's packages, for the team sync tests
+        if: matrix.shard == 1
+        run: pnpm -C server install --frozen-lockfile
       - name: Typecheck
         if: matrix.shard == 1
         run: pnpm -r typecheck
@@ -85,6 +91,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # the team sync tests run older versions out of the history (app/test/teamSyncMacs.ts)
+          fetch-depth: 0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -113,6 +122,8 @@ jobs:
           # per image: a build from one Ubuntu restored on another broke the 0.3.8 release ("can't find crate for zbus")
           key: helpers-ci-${{ matrix.os }}-${{ hashFiles('app/native/*/Cargo.lock', 'app/native/*/rust-toolchain.toml') }}
       - run: pnpm install --frozen-lockfile
+      - name: The team server's packages, for the team sync tests
+        run: pnpm -C server install --frozen-lockfile
       - name: Typecheck
         run: pnpm -r typecheck
       - name: Unit tests

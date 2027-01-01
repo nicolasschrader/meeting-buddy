@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -8,9 +8,9 @@ import type { Fetch } from '../src/main/teamSync/client'
 import { createTeamSync, type TeamSync } from '../src/main/teamSync/engine'
 import { emptyTrash, purgeTrash } from '../src/main/trash'
 import { TRASH_DAYS } from '../src/shared/trash'
+import { teamServer } from './teamSyncMacs'
 
 // What a change on a Mac does to the rights on a meeting (D-17 in PLAN.md): Macs against the team server's own code, in this process
-const server = join(__dirname, '../../server')
 type User = { id: string; email: string; name: string }
 type Meeting = { id: string; title: string; folderId: string | null; visibility: string; attendees: unknown[]; deletedAt: string | null; version: number }
 type Harness = {
@@ -23,14 +23,13 @@ type Mac = { store: Store; team: TeamSync; user: User; dir: string; net: { down:
 const at = Date.parse('2026-12-16T09:00:00.000Z'), EVENT = 'event@calendar'
 const as = (u: User): Person => ({ name: u.name, email: u.email })
 
-describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).each(['memory', 'postgres'])('rights on a meeting after a change on a Mac [%s]', (kind) => {
+describe.each(['memory', 'postgres'])('rights on a meeting after a change on a Mac [%s]', (kind) => {
   let h: Harness, org: string, sales: string, vera: User, paul: User, ana: User, ivo: User, n = 0
   const macs: Mac[] = [], dirs: string[] = []
   beforeAll(async () => {
-    const path = join(server, 'test/harness.ts')
-    h = await (await import(/* @vite-ignore */ path) as { harness(kind: string): Promise<Harness> }).harness(kind)
+    h = await teamServer<Harness>(kind)
   }, 30_000)
-  afterAll(() => h.close())
+  afterAll(() => h?.close())
   afterEach(() => {
     for (const m of macs.splice(0)) { m.team.stop(); m.store.close() }
     dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true }))

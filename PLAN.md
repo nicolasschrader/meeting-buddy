@@ -425,6 +425,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   übersprungen wurde oder eine Datei fehlt; (3) jeder CI-Lauf mit Unit-Tests holt die ganze Geschichte und installiert `server/`.
 - Grenzen: Ein Lauf mit Namensfilter (`-t`) zählt nicht und sagt das. Wird der Zweig beim Zusammenführen zu einem Commit, fehlen die Stände,
   und der Test ist rot; Tags entstehen hier nicht.
+- Test zuerst (heute grün statt rot): flache Kopie, fehlende Pakete, übersprungener und verlorener Test, fehlende Datei.
 - Rolle: Mac (Opus) · Umfang: ~200 · Prüfung: Logik → Sicherheit · Status: in Arbeit · Commit: –
 
 **1-03j-2 Prüfstand: was nach dem Update den Mac verlässt** · D-17 · direkt nach 1-03j-1
@@ -438,6 +439,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Maßstab ist der Schaden: Eine Entscheidung eines anderen Geräts wird rückgängig, Fremdes wird gelöscht, oder Titel und Namen eines
   fremden Meetings liegen noch da, wenn es hier weg ist. Die strengere Regel „nichts Öffnendes und nichts Löschendes" kommt mit 1-03j-4.
 - Grenze: Weitere Mac-Stände zwischen 631ef9cc und 90445a6c sind keine Basis; ob es sie gibt, ist offen.
+- Test zuerst: dieselbe Matrix mit leerer Liste „bekannt offen"; sie ist rot und nennt R3-B1, R3-A1, R3-B2 (Fall K2) und R3-B3.
 - Rolle: Mac (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03j-3 Mac: der Serverstand ist bekannt** · D-17 · nach 1-03j-2, vorgezogen aus 1-03l (5)
@@ -447,6 +449,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   am Mac, mit und ohne Wartendes und nach verlorener Antwort; beim Update liest er einmal alles von vorn; (2) die Mitschrift aus
   1-03j-2 ist davor und danach gleich; (3) nach Teamwechsel und mit dem Meeting ist der Stand weg; (4) ein fehlender Besitzer wird aus
   dem Gelesenen gefüllt.
+- Test zuerst (heute rot): (1), (3) und (4), mit zwei Macs in beiden Speicherarten. Gegenprobe: (2).
 - Rolle: Mac (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03j-4 Mac: Update ohne Raten** · D-17 · nach 1-03j-3
@@ -460,6 +463,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Assuming: Beim Wechsel des Teams mit Unentschiedenem ist der Wechsel gesperrt, mit der Zahl als Grund, bis der Auftraggeber es klärt.
   Heute verwirft er es still.
 - Preis: Auch ein bewusstes Löschen, Wiederherstellen, Freigeben oder Verschieben von vor dem Update wartet dann auf einen Klick.
+- Test zuerst (heute rot): (1) bis (3), (7) und (8), an der Matrix. Gegenprobe: (4) und (5). Jede geänderte Erwartung einzeln nennen.
 - Rolle: Mac (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03j-5 Mac: alte Löschaufträge liegen beiseite** · D-17 · nach 1-03j-4
@@ -469,6 +473,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   fehlenden Zeile; (2) ein Eintrag nennt nur Kennungen, Team und Konto; ein anderes Konto zählt 0, und er ist danach noch da; (3) auch
   eine einzeln von Hand gelöschte Aufgabe wartet; (4) „bekannt offen" nennt R3-A1 nicht mehr. Die Sperre aus 1-03j-4 gilt auch hier.
 - Assuming: Das Konto beim Update hat den Auftrag auch gegeben. Ob es löschen darf, prüft bei der Wahl der Server.
+- Test zuerst (heute rot): (1), (2) und (4) für beide Rollen, im Ordner und nur eingeladen.
 - Rolle: Mac (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03l Mac und iPhone: was ein anderes Gerät entschieden hat, kommt an** · D-17 · direkt nach 1-03j, vor 1-03k, verbindlich vor jeder Freigabe

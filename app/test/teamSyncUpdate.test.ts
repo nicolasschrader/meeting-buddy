@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -9,11 +8,10 @@ import type { Fetch } from '../src/main/teamSync/client'
 import { createTeamSync, type TeamSync } from '../src/main/teamSync/engine'
 import { teamSyncTables } from '../src/main/teamSync/schema'
 import { purgeTrash } from '../src/main/trash'
+import { BEFORE, type Code, codeOf, teamServer } from './teamSyncMacs'
 
 // A real update (part 1-03j in PLAN.md): store and sync of the version before, out of this repo's history, write the
 // database, then the code of today opens the same file. Against the team server's own code, in this process
-const BEFORE = '453023d4', repo = join(__dirname, '../..'), server = join(repo, 'server')
-const inHistory = (() => { try { execFileSync('git', ['cat-file', '-e', `${BEFORE}^{commit}`], { cwd: repo, stdio: 'ignore' }); return true } catch { return false } })()
 type User = { id: string; email: string; name: string }
 type Meeting = { title: string; folderId: string | null; visibility: string; attendees: unknown[]; deletedAt: string | null }
 type Harness = {
@@ -25,22 +23,16 @@ type Person = { name: string; email: string | null }
 /** lost: the server gets the changes, its answer never comes back. tasksLost: only changes to tasks don't get through */
 type Net = { down: boolean; lost: boolean; tasksLost: boolean }
 type Mac = { store: Store; team: TeamSync; user: User; dir: string; net: Net }
-type Code = { openStore: typeof openStore; createTeamSync: typeof createTeamSync; purgeTrash: typeof purgeTrash }
 const at = Date.parse('2026-12-16T09:00:00.000Z'), LATER = 400 * 86_400_000, refusedFolders = 3
 const as = (u: User): Person => ({ name: u.name, email: u.email })
 
-// skipped in a clone without that commit (a shallow one): a gate has to see the number of tests, not only green
-describe.runIf(inHistory && existsSync(join(server, 'node_modules/@electric-sql/pglite'))).each(['memory', 'postgres'])('a Mac updated from the version before [%s]', (kind) => {
+describe.each(['memory', 'postgres'])('a Mac updated from the version before [%s]', (kind) => {
   const today: Code = { openStore, createTeamSync, purgeTrash }
   let old: Code, h: Harness, org: string, sales: string, other: string, closed: string, vera: User, paul: User, ana: User, ivo: User, n = 0
   const macs: Mac[] = []
   beforeAll(async () => {
-    const root = mkdtempSync(join(tmpdir(), 'mb-before-'))
-    execFileSync('tar', ['-x', '-C', root], { input: execFileSync('git', ['archive', BEFORE, 'app/src', 'app/package.json', 'app/tsconfig.json', 'tsconfig.base.json'], { cwd: repo, maxBuffer: 1 << 30 }) })
-    for (const d of ['app/node_modules', 'node_modules']) symlinkSync(join(repo, d), join(root, d), 'junction')
-    const load = (file: string) => import(/* @vite-ignore */ join(root, 'app/src/main', file))
-    old = { ...await load('store.ts'), ...await load('teamSync/engine.ts'), ...await load('trash.ts') }
-    h = await (await import(/* @vite-ignore */ join(server, 'test/harness.ts')) as { harness(kind: string): Promise<Harness> }).harness(kind)
+    old = await codeOf(BEFORE)
+    h = await teamServer<Harness>(kind)
   }, 60_000)
   afterAll(() => h?.close())
   afterEach(() => { for (const m of macs.splice(0)) { m.team.stop(); m.store.close() } })
