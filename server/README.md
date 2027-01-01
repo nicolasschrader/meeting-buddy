@@ -230,12 +230,18 @@ DATABASE_URL=postgres://… BETTER_AUTH_SECRET=… pnpm dev
 
 ```sh
 pnpm testenv up       # builds and starts server, Postgres 16 and a mail catcher; returns when they answer
-pnpm testenv status   # exit 0 when they answer
+pnpm testenv status   # exit 0 when its own containers run and answer
 pnpm testenv down     # removes the containers and the network
 MB_TESTENV_LIVE=1 pnpm vitest run test/testenv.test.ts   # checks all of it for real, needs Docker
 ```
 
 It is the Compose project `mb-test` (`testenv/`), separate from any installation on the same machine: other project names are refused, `.env` is not read, and the ports are open on this machine only (server `127.0.0.1:18787`, caught mails `127.0.0.1:18025`). Every `up` starts with new keys and an empty database in memory. The image `mb-test-server:local` stays after `down`. The server has no mailer yet, so nothing it does reaches the mail catcher (`mail:3025`); magic links are still in its container log.
+
+It leaves everything else on the machine alone:
+
+- Only a local Docker (unix socket) is accepted. A container named as part of `mb-test` that is not provably from this folder stops the command.
+- "Ready" needs its three containers running and healthy, and both ports held by the process that holds the Docker socket, checked with `lsof` before the first request. If another program holds a port, or this cannot be told, it is not ready and nobody is asked. This is proven on macOS with Colima; where a normal user cannot see Docker's processes, as on most Linux machines, it ends with "not ready".
+- A failed `up` stops the containers it started, no others.
 
 The storage layer is an interface (`src/db/repo.ts`) with two implementations:
 

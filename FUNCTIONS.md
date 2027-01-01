@@ -9,4 +9,4 @@ It answers one question before new code is written: does this already exist? Sta
 
 | Function | File | What it does | On failure |
 |---|---|---|---|
-| `pnpm testenv up\|status\|down [mb-test]` (command, in `server/`) | `server/testenv/testenv.ts` | Starts, checks or removes the throwaway server, Postgres 16 and mail catcher; every `up` is empty and has new keys | Exit 2 for another project name or wrong usage, before Docker is asked; exit 1 when Docker fails, the project belongs to another folder, or nothing answers |
+| `pnpm testenv up\|status\|down [mb-test]` (command, in `server/`) | `server/testenv/testenv.ts` | Starts, checks or removes the throwaway server, Postgres 16 and mail catcher; every `up` is empty and has new keys. "Ready" means its own containers run and Docker holds both ports, checked before the first request | Exit 2 for another project name or wrong usage, before Docker is asked; exit 1 when Docker is not local or fails, a container is not provably from this folder, `compose.yml` opens another port, another program holds a port, or something does not run or answer. A failed `up` stops only the containers it started |
