@@ -383,7 +383,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   entfernt, von Hand oder nach Ablauf der Frist, löscht das auf dem Server weder das Meeting noch seine Aufgaben; (8) Inhalt, der vor dem Senden privat wurde, geht weiter nicht hinaus;
   (9) ein Mac mit Bestand übernimmt seinen heutigen Stand als vereinbart, außer wo beim Update noch etwas wartet oder der Mac abgemeldet
   ist. Dann geht von selbst hinaus, was eindeutig ist: Titel, eigene Liste, Rücknahme, ein Wiederherstellen und eine Löschung, die
-  beweisbar hier geschah, auch wenn es schon fertig gebaut war. Freigabe, Ordner, die Liste eines fremden Meetings und jede andere Löschung
+  beweisbar hier geschah, auch wenn es schon fertig gebaut war. Abgemeldet beweist das keine Uhrzeit. Freigabe, Ordner, die Liste eines fremden Meetings und jede andere Löschung
   werden nicht gesendet, sondern dauerhaft beiseitegelegt, in „beiseite" gezählt und in `team.unclear()` genannt, bis der Server es
   genauso hat oder die Person neu entscheidet. Nichts davon macht eine Entscheidung eines anderen Geräts rückgängig, auch kein
   Wiederherstellen [14.12 R2-B2, R2-B4];
@@ -400,13 +400,14 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   welchen Titel und welche Liste dieser Mac zeigte, und nur, bis es geklärt oder das Meeting hier weg ist.
 - Grenzen: Nach einem Herausnehmen oder Verschieben, das beim Update wartete, liest der alte Ordner weiter, bis die Person neu entscheidet;
   ob der Mac das Meeting von selbst herausnehmen soll, fragt die Wurzel den Auftraggeber. Eine Löschung ohne Beweis bleibt auf dem Server
-  aus, auch für ein eigenes Meeting, das ohne Verbindung gelöscht und gleich geleert wurde, und bleibt gezählt, bis 1-03k sie zu klären
-  erlaubt. Der Update-Test braucht den Commit 453023d4 in der Git-Geschichte; in einer flachen Kopie wird er übersprungen. Eine
+  aus, auch für ein eigenes Meeting, das ohne Verbindung gelöscht und gleich geleert oder abgemeldet gelöscht wurde, und bleibt gezählt, bis
+  1-03k sie zu klären erlaubt. Wer den Mac mit einem anderen Team verbindet, verliert mit allem Wartenden des alten auch das Unklare:
+  Es gehört zu Meetings, die hier dann privat sind; gesendet oder gelöscht wird nichts. Der Update-Test braucht den Commit 453023d4 in der Git-Geschichte; in einer flachen Kopie wird er übersprungen. Eine
   Rücknahme bei erneuter Anmeldung und ein Wiederherstellen von einem anderen Gerät: 1-03l. Den Ordner löschen oder nicht mehr teilen nimmt auch vom Mac aus kein Meeting mehr heraus, wie im Vertrag. Ob die Person im Ordner schreiben
   darf, weiß der Mac beim Senden nicht; das sagt der Server. Zeigt ein Mac ein Meeting als geteilt, das ein anderes Gerät zurückgenommen
   hat, bleibt die Anzeige stehen: 1-03k. Liegt ein Meeting hier in zwei geteilten Ordnern, zählt wie bisher der erste.
 - Test zuerst (heute rot): (1) bis (5) und (7), mit zwei Macs gegen den echten Dienst im selben Prozess. Gegenprobe: (6) und (8).
-- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests; Korrekturrunde 1: rund 300, davon rund 255 Tests; Korrekturrunde 2: rund 680, davon rund 545 Tests · Prüfung: Logik → Sicherheit · Status: in Arbeit, zweimal Logik-Review NO-GO (14.12), Korrekturrunde 2 von 2 gebaut, beide Reviews stehen aus · Commit: 631ef9cc, 877a8af5, 17634553, 72b4c93f, 54a74d6a, cb626bba
+- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests; Korrekturrunde 1: rund 300, davon rund 255 Tests; Korrekturrunde 2: rund 735, davon rund 600 Tests · Prüfung: Logik → Sicherheit · Status: in Arbeit, zweimal Logik-Review NO-GO (14.12), Korrekturrunde 2 von 2 gebaut, beide Reviews stehen aus · Commit: 631ef9cc, 877a8af5, 17634553, 72b4c93f, 54a74d6a, cb626bba, 7b6e79f2
 
 **1-03l Mac und iPhone: was ein anderes Gerät entschieden hat, kommt an** · D-17 · direkt nach 1-03j, vor 1-03k, verbindlich vor jeder Freigabe
 - Ziel: Kein Gerät nimmt zurück oder löscht, was die Person an einem anderen Gerät bewusst freigegeben oder wiederhergestellt hat.
@@ -425,7 +426,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 
 **1-03k Mac und iPhone: nur anbieten, was der Server annimmt** · D-17 · nach 1-03l, verbindlich vor jeder Freigabe
 - Ziel: Niemand tippt auf etwas, das der Server danach ablehnt, und sieht, wenn etwas nicht angenommen wurde.
-- Vorgänger: 1-03l. Nur Anzeige: Was gesendet und gemerkt wird, regeln 1-03j und 1-03l.
+- Vorgänger: 1-03l. Anzeige und die Wahl in (7); was sonst gesendet und gemerkt wird, regeln 1-03j und 1-03l.
 - Fertig wenn [14.11 A1, SC3; 14.12 A1, R2-B2, R2-B3, R2-A4]: (1) Herausnehmen, Verschieben und Ändern der Freigabe bietet nur der Besitzer an, mit einem Satz, warum
   nicht; (2) Löschen, Wiederherstellen und die Teilnehmerliste nur, wer besitzt oder im Ordner schreibt; (3) der Mac zeigt Freigabe, Ordner
   und Löschung so, wie sie auf dem Server stehen, wenn ein anderes Gerät sie geändert hat: nicht geteilt, in welchem Ordner, gelöscht; (4) eine abgelehnte Änderung an Liste oder Ordner ist als
@@ -2227,7 +2228,7 @@ Wortlaut in `d17-mac/review-logic.txt` (B Blocker, A Auflage, H Hinweis). Urteil
 | H1 Ordner hier nicht mehr geteilt, dann aus dem zweiten Ordner genommen: verlässt den ersten | kein Teil: schließt und entspricht der Anzeige |
 | H2 Zwei Ablehnungen legen weiter die ganze Änderung beiseite | kein Teil: für die eine richtig, die andere entsteht nur bei einem Widerspruch im Server |
 | H3 Ein Meeting vom Server ohne Besitzer gälte als eigenes | kein Teil: Der Server nennt den Besitzer seit seinem ersten Stand |
-| H4 Ohne die Pakete des Servers werden die Rechte-Tests übersprungen, ohne Fehler | jedes Gate nennt die Zahl der Tests: nach Korrekturrunde 2 sind es 297 in drei Dateien |
+| H4 Ohne die Pakete des Servers werden die Rechte-Tests übersprungen, ohne Fehler | jedes Gate nennt die Zahl der Tests: nach Korrekturrunde 2 sind es 303 in drei Dateien |
 
 Zweites Logik-Review, nach Korrekturrunde 1. Wortlaut in `d17-mac/fix1/review-logic.txt`, hier mit R2 davor. Urteil: NO-GO. Belege der
 Korrekturrunde 2: `d17-mac/fix2/`.
