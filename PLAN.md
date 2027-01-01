@@ -25,7 +25,7 @@ Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wa
    Eine Prüfung, die abbricht, leer bleibt oder übersprungen wird, zählt als „nicht gelaufen".
    Jeder Lauf, auf den sich ein Review oder Gate stützt, liegt mit Prüfsumme an einem bleibenden Ort außerhalb des
    Repos, nie nur in einem temporären Ordner; frühere Belege gingen so verloren.
-   Die Zeilen in 14.1 bis 14.9, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
+   Die Zeilen in 14.1 bis 14.11, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
 3. **Zwei Reviews, nacheinander, auf dem Diff des Teils.** Erst Logik und Fehler, nach deren GO Sicherheit. Beide sind
    frische, nur lesende Läufe auf einem anderen Modell als dem, das gebaut hat (Abschnitt 2). Bei NO-GO geht der Teil mit
    den Funden zurück, danach laufen beide Reviews neu. Höchstens zwei Korrekturrunden für beide zusammen; was dann offen
@@ -186,7 +186,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   aufeinander; nur 1-03f bis 1-03h werden vor 1-03b-4b-2 gebaut.
 - Ziel: Wer eine alte Änderung wiederholt, bekommt kein Objekt, das das Konto heute im ursprünglichen Team nicht lesen darf.
 - Freigabe: Ein Server mit einem dieser Teile geht erst hinaus, wenn alle sieben, 1-03c und 1-03d (Grenze im Vertrag,
-  [L3-B1]), 1-03f bis 1-03i und 1-06 fertig sind (dieselbe Änderung gleichzeitig über zwei Teams, 14.5).
+  [L3-B1]), 1-03f bis 1-03k und 1-06 fertig sind (dieselbe Änderung gleichzeitig über zwei Teams, 14.5).
 - Heutiger Fehler, gemessen in beiden Speicherarten des Servers (Belege: 1-03, `00` und `00c`): Die gespeicherte
   Antwort wird nur nach Konto und Änderungskennung gesucht und ungeprüft ausgeliefert, auch nach Rücknahme, nach dem
   Löschen und über ein anderes Team, selbst nach dem Entfernen aus dem ursprünglichen. Heraus kommen Titel, Transkript,
@@ -320,13 +320,14 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   den Ordner nicht verlassen hat; (3) dass es dort geteilt war, hält der Server selbst fest, aus der Zeile und nie aus
   der Anfrage; kein Gerät kann es setzen, und es steht in keiner Antwort; (4) ohne diesen Beleg und ohne Schreibrecht bleibt
   es beim Nein: erste Freigabe eines privat abgelegten Meetings, der alte Ordner nach dem Herausnehmen, anderer Ordner, Ordner eines anderen Teams; (5) beide Speicherarten
-  antworten gleich, und die Datenbank hält (1) bis (4) auch ohne den Dienst und bei zwei Verbindungen; (6) eine bestehende Datenbank
+  antworten gleich, und die Datenbank hält (1) bis (4) auch ohne den Dienst und bei zwei Verbindungen, für jede einzelne Anweisung,
+  die der Dienst senden kann; den Besitzer selbst hält erst 1-03i (3) [14.11 SC1]; (6) eine bestehende Datenbank
   bekommt die Regel beim nächsten Start, ihre Zeilen bleiben bis auf das neue leere Feld gleich; (7) Vertrag und Anleitung sagen es.
 - Grenzen: Was vor diesem Teil zurückgenommen wurde, hat keinen Beleg und braucht das Ordnerrecht. Nimmt der Besitzer es
   heraus, ist der Ordner ein fremder wie jeder andere. Löschen darf, wer im Ordner schreibt, weiter; herausnehmen kann der Ordner ein Meeting
   nicht mehr, auch nicht das eines Entfernten. Löscht jemand den Ordner oder teilt ihn nicht mehr, ist das keine Änderung am Meeting.
 - Test zuerst (heute rot): Schreibende und Admin ohne Besitz nehmen heraus; erste Freigabe ohne Ordnerrecht.
-- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 7ba2eb5b, 9938b835, 5be30950
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: fertig, beide Reviews GO mit Auflagen (14.11) · Commit: 7ba2eb5b, 9938b835, 5be30950
 
 **1-03h Eingeladene ohne Ordnerrecht ändern nur Inhalte** · D-17 (c) · direkt nach 1-03g, vor jeder Freigabe
 - Ziel: Wer nur zu einem Meeting eingeladen ist, bearbeitet es, und bestimmt nicht, ob es da ist und wer es sieht.
@@ -339,22 +340,65 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Abruf der anderen wie zuvor; (5) Besitzer und wer im Ordner schreibt, löschen und laden weiter ein; (6) wie 1-03g (5) bis (7).
 - Gleich ist eine Teilnehmerliste, wenn sie nach dem Umweg über den Mac dieselbe ist: Er setzt für einen fehlenden Namen die Adresse ein.
 - Grenze: Aufgaben am Meeting zählen als Inhalt: Er ändert und löscht sie weiter und schlägt sie jemandem im Team vor. Das gibt
-  Zugriff auf die Aufgabe, nicht auf das Meeting. Am Mac kann er die Teilnehmerliste eines fremden Meetings noch ändern. Danach lehnt
-  der Server auch seine Titeländerungen ab, bis das Meeting neu ankommt; die App muss die Liste dort sperren oder nicht mitsenden.
+  Zugriff auf die Aufgabe, nicht auf das Meeting.
+- Berichtigte Grenze, gemessen [14.11 A1]: Der Mac sendet bei jedem fremden Meeting seine eigene Teilnehmerliste mit. Weicht sie
+  ab, lehnt der Server auch die Titeländerung ab. Das trifft auch ohne Zutun der Person: nach dem Zusammenführen eines selbst
+  aufgenommenen Termins und wenn die App Namen aus dem Anruf ergänzt. Der Server ist richtig; die App behebt es in 1-03j.
 - Test zuerst (heute rot): jede Ablehnung aus (2) und (3). Gegenprobe: (1) und (5).
-- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 2f10d9dd
+- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: fertig, beide Reviews GO mit Auflagen (14.11); Freigabe nur zusammen mit 1-03j · Commit: 2f10d9dd, 1fa81149
 
 **1-03i Helfer der Datenbank enger, Besitzer und Sichtbarkeit auch ohne den Dienst** · verbindlich vor Gate G-1 und vor jeder Freigabe
 - Ziel: Was der Dienst verbietet, lässt auch die Datenbank allein nicht zu, und ihre Helfer verraten und glauben nichts Falsches.
 - Vorgänger: 1-03h.
 - Fertig wenn [14.10]: (1) `mb_meeting_in_folder` läuft ohne `SECURITY DEFINER` oder entfällt; die Zeile in `FUNCTIONS.md` stimmt [SA1];
-  (2) kein Helfer fällt auf eine temporäre Tabelle gleichen Namens herein, gezeigt für jeden, der Tabellen liest [SA3]; (3) Besitzer und
+  (2) kein Helfer fällt auf eine temporäre Tabelle gleichen Namens herein, gezeigt für jeden, der Tabellen liest, auch für
+  die Regeln aus D-17 [SA3, 14.11 SC2]; (3) Besitzer und
   Team eines Meetings ändert niemand mit den Rechten der App, die Sichtbarkeit nur der Besitzer, und ein Teilnehmender mit
   Adminrolle verwaltet keine anderen, belegt mit rohem SQL [SH1]; (4) auf Postgres 16 mit zwei Verbindungen belegt: Ordner gewechselt, Rolle verloren und Freigabe zurückgenommen, während die Änderung wartet [H1, SH2];
+  dazu erneute Freigabe gegen Herausnehmen, Einladen beim Ende des Ordnerrechts, Aufnahme gegen Rücknahme [14.11 SN5, H7];
   (5) wer neue Meetings in einen Ordner legt oder dorthin verschiebt, braucht auch in der Speicherart allein das Schreibrecht, mit Test [H2];
-  (6) das Schutzmodell nennt, was danach nur der Dienst hält.
-- Test zuerst (heute rot): die Zeilen E, F, A09, B06 und B07 aus der Sonde des Sicherheits-Reviews von 1-03f.
-- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
+  ebenso das Team des Ordners und das Schreibrecht statt irgendeiner Rolle im Prozess-Speicher [14.11 H3]; (6) das Schutzmodell nennt,
+  was danach nur der Dienst hält, dass die Datenbank vor Fehlern im Dienst schützt und nicht vor eingeschleusten Anweisungen, und
+  dass die Regeln aus D-17 jede Rolle außer dem Besitzer der Tabelle prüfen [14.11 SN1, SN3]; (7) alle drei Prüfstellen verlangen
+  für die erneute Freigabe „nicht verschoben und Beleg gleich" [14.11 H1, SN2].
+- Test zuerst (heute rot): die Zeilen E, F, A09, B06 und B07 aus der Sonde des Sicherheits-Reviews von 1-03f; aus der
+  Sonde des Sicherheits-Reviews von 1-03g und 1-03h A02, A04, A07, A09 und E02 für (3), B01 bis B03 für (2), H1b für (7).
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
+
+**1-03j Mac: eine Inhaltsänderung ändert keine Rechte** · D-17 · nach 1-03h, verbindlich vor jeder Freigabe und nur zusammen mit 1-03h
+- Ziel: Wer am Mac den Inhalt eines Meetings ändert, speichert den Text, lädt dabei niemanden ein und nimmt es nicht aus dem Ordner.
+- Heutiger Fehler, gelesen und in den Reviews gemessen [14.11 A1, H4, SC3]: Der Mac merkt sich nicht, was er mit dem Server zuletzt
+  vereinbart hat, und sendet bei jeder Änderung auch Liste, Ordner, Freigabe und „nicht gelöscht" so, wie sie örtlich gerade stehen.
+- Vorgänger: 1-03h.
+- Weg: Der Mac merkt sich je Meeting den zuletzt vereinbarten Stand von Freigabe, Ordner, Teilnehmenden, Kalendertermin und Löschung
+  und nennt eines dieser Felder nur, wenn es hier seitdem geändert wurde. Die erste Freigabe nennt weiter alles.
+- Fertig wenn: (1) ein zusammengeführtes Meeting mit abweichender Liste nimmt die Titeländerung an, die Liste des Besitzers bleibt, und
+  niemand kommt dazu; (2) ein fremdes Meeting nennt Liste und Titel nur, wenn die Person sie hier geändert hat, nicht, wenn die App
+  Namen ergänzt, auch nicht für Ordner-Mitglieder; (3) kennt der Mac den Ordner nicht, auch nach erneuter Anmeldung oder wenn der Ordner
+  erst nach dem Meeting ankommt, hier gelöscht oder nicht mehr geteilt ist, nimmt eine Inhaltsänderung das Meeting nicht heraus;
+  (4) eine Inhaltsänderung gibt nicht wieder frei und stellt nicht wieder her, was ein anderes Gerät zurückgenommen oder gelöscht hat;
+  (5) lehnt der Server eine bewusste Änderung an Liste oder Ordner ab, geht der Text trotzdem hinaus, und die Ablehnung bleibt
+  sichtbar gezählt; (6) bewusst Geändertes geht weiter hinaus: erste und erneute Freigabe, Rücknahme, Herausnehmen, Verschieben,
+  Löschen, Wiederherstellen, Liste; auch wenn es ohne Verbindung geschah; (7) wird ein fremdes Meeting hier endgültig aus dem Papierkorb
+  entfernt, löscht das nichts auf dem Server; (8) Inhalt, der vor dem Senden privat wurde, geht weiter nicht hinaus;
+  (9) ein Mac mit Bestand übernimmt seinen heutigen Stand als vereinbart.
+- Assuming: Nach dem Zusammenführen gilt am Mac die Liste des Besitzers; die eigene steht in der Konfliktkopie, die der Server dabei anlegt.
+- Grenzen: Was ein Mac vor dem Update an der Liste eines fremden Meetings geändert und noch nicht gesendet hat, geht nicht mehr
+  hinaus. Den Ordner löschen oder nicht mehr teilen nimmt auch vom Mac aus kein Meeting mehr heraus, wie im Vertrag. Ob die Person im Ordner schreiben
+  darf, weiß der Mac beim Senden nicht; das sagt der Server. Zeigt ein Mac ein Meeting als geteilt, das ein anderes Gerät zurückgenommen
+  hat, bleibt die Anzeige stehen: 1-03k.
+- Test zuerst (heute rot): (1) bis (5) und (7), mit zwei Macs gegen den echten Dienst im selben Prozess. Gegenprobe: (6) und (8).
+- Rolle: Mac (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: in Arbeit · Commit: –
+
+**1-03k Mac und iPhone: nur anbieten, was der Server annimmt** · D-17 · nach 1-03j, verbindlich vor jeder Freigabe
+- Ziel: Niemand tippt auf etwas, das der Server danach ablehnt, und sieht, wenn etwas nicht angenommen wurde.
+- Vorgänger: 1-03j. Das iPhone sendet Feld für Feld; dort geht es nur um das Angebot.
+- Fertig wenn [14.11 A1, SC3]: (1) Herausnehmen, Verschieben und Ändern der Freigabe bietet nur der Besitzer an, mit einem Satz, warum
+  nicht; (2) Löschen, Wiederherstellen und die Teilnehmerliste nur, wer besitzt oder im Ordner schreibt; (3) ein am iPhone
+  abgelehntes Löschen bleibt nicht örtlich stehen; (4) der Mac zeigt ein Meeting als nicht geteilt, wenn ein anderes Gerät die
+  Freigabe zurückgenommen hat; (5) eine abgelehnte Änderung an Liste oder Ordner ist als solche zu sehen, mit dem Stand des Servers.
+- Test zuerst (heute rot): (1) bis (5) je App. Dazu die visuelle Prüfung nach Abschnitt 1, Regel 4.
+- Rolle: Oberfläche (Astra), Abgleich (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
 
 **1-03b-4b-2 Altdaten und von Hand gespeicherte Antworten, auch auf Postgres 16** · direkt danach, vor jeder Freigabe und vor 1-33
 - Ziel: Die Regel ist an vollständigen Altdaten belegt, auf der Datenbank, die ausgeliefert wird.
@@ -484,7 +528,9 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Fertig wenn: (1) Versionstabelle und nummerierte Schritte; der heutige Stand ist Version 1 ohne Datenänderung;
   (2) ist die Datenbank neuer als der Code, startet der Server nicht und führt nichts aus; (3) ein gescheiterter Schritt
   hinterlässt nichts Halbes; (4) die Anleitung nennt im ersten Absatz, wann ein Backup noch eingespielt werden darf, und
-  warum: Ein altes bringt auch beendete Sitzungen, Entfernte, Agentenzugänge und Zurückgenommenes wieder [SC6].
+  warum: Ein altes bringt auch beendete Sitzungen, Entfernte, Agentenzugänge und Zurückgenommenes wieder [SC6]; (5) Code und Datenbank
+  gehören zusammen [14.11 A2, SC4]: Die Anleitung verbietet einen alten Server neben einem neuen und neuen Code mit
+  `MB_MIGRATE_ON_START=false` vor dem Einspielen; (6) die Anleitung sagt, dass beim Zurückspielen nur der Daten die Belege früherer Freigaben fehlen: Erneut freigeben braucht dann das Ordnerrecht [14.11 H2].
 - Test zuerst: „Server startet gegen eine neuere Datenbank" (Soll: Abbruch).
 - Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
 
@@ -1289,8 +1335,8 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 - Rolle: Tests (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Ohne
-1-03c, 1-03d, 1-03f bis 1-03i und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
-1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5, H2 aus 14.6, S2 aus 14.7, SH3 aus 14.8, N4 aus 14.9 und H1, SH1, SH2 und SH5 aus 14.10.
+1-03c, 1-03d, 1-03f bis 1-03k und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
+1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5, H2 aus 14.6, S2 aus 14.7, SH3 aus 14.8, N4 aus 14.9, H1, SH1, SH2 und SH5 aus 14.10 und SC1, SN1, SN3 und SN5 aus 14.11.
 Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12).
 Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
 
@@ -1846,7 +1892,8 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   und 1-03c und 1-03d aus dem Logik-Review von 1-03, zusammen 72. Nach den Reviews der Korrekturrunde wurde 1-03b in vier
   Teile geschnitten, und 1-03e kam dazu: zusammen 76. Nach den Reviews von 1-03b-3 wurde 1-03b-4 in drei Teile geschnitten:
   zusammen 78, und vor dem Bau von 1-03b-4b dieser in zwei: zusammen 79. Aus den Reviews
-  von 1-03b-4b-1 kam 1-03f dazu: zusammen 80, aus D-17 und den Reviews von 1-03f 1-03g bis 1-03i: zusammen 83. Die Umfänge
+  von 1-03b-4b-1 kam 1-03f dazu: zusammen 80, aus D-17 und den Reviews von 1-03f 1-03g bis 1-03i: zusammen 83, aus den Reviews
+  von 1-03g und 1-03h 1-03j und 1-03k: zusammen 85. Die Umfänge
   sind geschätzt.
   Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
@@ -2093,6 +2140,31 @@ Wortlaut in `1-03b-owner/review-logic.txt` (A, H) und `review-security.txt` (SA,
 | H5 Notiz, Aufgabe und Zeitleiste machen aus einer Ablehnung der Datenbank weiter „nichts geändert" | 1-06: dort werden Änderung, Folgen und Quittung eine Einheit |
 | H7 „Für ihre Verfasser abrufbar" stimmt nach der Rücknahme für die Aufgabe, für die eigene Notiz nicht | D-14, 1-33 (8) |
 | H9 Antworten und Kopien aus dem alten Fehler bleiben | 1-33 (6) |
-| SH4 Reihenfolge bei der Auslieferung: erst die Datenbank, dann der Code | 1-07, Anleitung |
+| SH4 Reihenfolge bei der Auslieferung: erst die Datenbank, dann der Code | reicht nicht mehr: Code und Datenbank gehören zusammen, 1-07 (5) [14.11 A2] |
 | SH5 `id_taken` gegen `folder_not_writable` verrät, ob es eine Kennung gibt | wie 14.5 H1: Schutzmodell, Gate G-1 |
 | SH6 Die neue Ablehnung gibt weniger heraus als zuvor | kein Teil |
+
+### 14.11 Auflagen und Hinweise der beiden Reviews von 1-03g und 1-03h → Teile
+
+Wortlaut in `d17/review-logic.txt` (A, H) und `d17/review-security.txt` (SC Auflage, SN Hinweis). Beide Teile: GO mit Auflagen, kein Blocker.
+
+| Auflage oder Hinweis | Teil |
+|---|---|
+| A1, SC3 Der Mac sendet bei fremden Meetings seine eigene Liste mit: Die Titeländerung geht verloren, oder die Liste ersetzt die gespeicherte und lädt ein | 1-03j (1), (2), (5); Oberfläche 1-03k; Grenze bei 1-03h berichtigt |
+| SC3 Produktfrage: Soll schon die Titeländerung eines Ordner-Mitglieds die Personen seiner abweichenden Liste einladen? | ohne Antwort: nein, 1-03j (2). Die Wurzel legt die Frage dem Auftraggeber vor |
+| H4 Ein Mac, der den Ordner nicht kennt, nimmt das Meeting mit jeder Änderung heraus | 1-03j (3) |
+| A2, SC4 Code und Datenbank verschieden alt: Ausfall, öffnet nichts | 1-07 (5), und 14.10 SH4 |
+| A3, SC5 Status, Commits samt `1fa81149` und diese Tabelle | hier, bei 1-03g und 1-03h eingetragen |
+| SC1 Die Datenbank allein hält „nur der Besitzer" nicht über zwei Anweisungen | 1-03g (5) berichtigt; 1-03i (3), verbindlich, mit A02, A04, A07, A09 und E02 als roten Tests |
+| SC2 Eine temporäre Tabelle täuscht auch die Regeln aus D-17 | 1-03i (2), verbindlich, mit B01 bis B03 als roten Tests |
+| H1, SN2 Ein Beleg, der einen anderen Ordner nennt, würde gelten; über keinen Weg entsteht so eine Zeile | 1-03i (7). Ob eine Installation je den Zwischenstand `7ba2eb5b` hatte, ist nicht geprüft |
+| H2 Wer nur Daten zurückspielt, verliert die Belege | 1-07 (6) |
+| H3 Zwei Zeilen im Prozess-Speicher ohne Test (Team des Ordners, Schreibrecht statt irgendeiner Rolle) | 1-03i (5) |
+| H5 Ohne den Dienst schreibt der Prozess-Speicher dieselbe Liste in der Form des Mac, Postgres lehnt ab | kein Teil: über den Dienst nicht erreichbar, lädt niemanden ein |
+| H6 Gegen einen alten Stand heißt auch ein unerlaubtes Löschen `conflict` | kein Teil: so steht es im Vertrag, Regel 4 |
+| H7, SN5 Zwei Verbindungen nur von Hand belegt; drei Fälle nicht gelaufen | 1-03i (4), Gate G-1 |
+| H8 Ordner und Besitzer können ein Meeting abwechselnd löschen und wiederherstellen; loswerden kann der Ordner das eines Entfernten nicht | kein Teil: folgt aus D-17. Die Wurzel sagt es dem Auftraggeber |
+| SN1 Eine rohe Anweisung kann Konto und Rolle wechseln | 1-03i (6), Schutzmodell |
+| SN3 Der Auslöser prüft nur die Rolle `mb_app` | 1-03i (6) |
+| SN4 Wer aus dem Team entfernt und als Betrachter wieder aufgenommen wurde, gibt im alten Ordner wieder frei | kein Teil: „auch ohne Ordnerrolle" aus D-17. Die Wurzel sagt es dem Auftraggeber |
+| SN6 Der Auslöser wandelt bei Eingeladenen die ganze Zeile zweimal um; Last nicht gemessen | kein Teil; messen, wenn lange Transkripte langsam werden |
