@@ -25,7 +25,7 @@ Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wa
    Eine Prüfung, die abbricht, leer bleibt oder übersprungen wird, zählt als „nicht gelaufen".
    Jeder Lauf, auf den sich ein Review oder Gate stützt, liegt mit Prüfsumme an einem bleibenden Ort außerhalb des
    Repos, nie nur in einem temporären Ordner; frühere Belege gingen so verloren.
-   Die Zeilen in 14.1 bis 14.11, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
+   Die Zeilen in 14.1 bis 14.12, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
 3. **Zwei Reviews, nacheinander, auf dem Diff des Teils.** Erst Logik und Fehler, nach deren GO Sicherheit. Beide sind
    frische, nur lesende Läufe auf einem anderen Modell als dem, das gebaut hat (Abschnitt 2). Bei NO-GO geht der Teil mit
    den Funden zurück, danach laufen beide Reviews neu. Höchstens zwei Korrekturrunden für beide zusammen; was dann offen
@@ -186,7 +186,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   aufeinander; nur 1-03f bis 1-03h werden vor 1-03b-4b-2 gebaut.
 - Ziel: Wer eine alte Änderung wiederholt, bekommt kein Objekt, das das Konto heute im ursprünglichen Team nicht lesen darf.
 - Freigabe: Ein Server mit einem dieser Teile geht erst hinaus, wenn alle sieben, 1-03c und 1-03d (Grenze im Vertrag,
-  [L3-B1]), 1-03f bis 1-03k und 1-06 fertig sind (dieselbe Änderung gleichzeitig über zwei Teams, 14.5).
+  [L3-B1]), 1-03f bis 1-03l und 1-06 fertig sind (dieselbe Änderung gleichzeitig über zwei Teams, 14.5).
 - Heutiger Fehler, gemessen in beiden Speicherarten des Servers (Belege: 1-03, `00` und `00c`): Die gespeicherte
   Antwort wird nur nach Konto und Änderungskennung gesucht und ungeprüft ausgeliefert, auch nach Rücknahme, nach dem
   Löschen und über ein anderes Team, selbst nach dem Entfernen aus dem ursprünglichen. Heraus kommen Titel, Transkript,
@@ -380,25 +380,49 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   (5) lehnt der Server eine bewusste Änderung an Liste oder Ordner ab, geht der Text trotzdem hinaus, und die Ablehnung bleibt
   sichtbar gezählt; (6) bewusst Geändertes geht weiter hinaus: erste und erneute Freigabe, Rücknahme, Herausnehmen, Verschieben,
   Löschen, Wiederherstellen, Liste; auch wenn es ohne Verbindung geschah; (7) wird ein fremdes Meeting hier endgültig aus dem Papierkorb
-  entfernt, löscht das nichts auf dem Server; (8) Inhalt, der vor dem Senden privat wurde, geht weiter nicht hinaus;
-  (9) ein Mac mit Bestand übernimmt seinen heutigen Stand als vereinbart.
+  entfernt, von Hand oder nach Ablauf der Frist, löscht das auf dem Server weder das Meeting noch seine Aufgaben; (8) Inhalt, der vor dem Senden privat wurde, geht weiter nicht hinaus;
+  (9) ein Mac mit Bestand übernimmt seinen heutigen Stand als vereinbart; wartet beim Update noch eine Änderung, macht sie keine
+  Rücknahme, Löschung und kein Herausnehmen von einem anderen Gerät rückgängig, auch wenn sie schon fertig gebaut war;
+  (10) hat der Server den neuen Ordner abgelehnt, nennt eine erneute Freigabe diesen Ordner wieder mit, bis er ihn annimmt: Das
+  Meeting öffnet sich nie im alten Ordner [14.12 A1].
 - Assuming: Nach dem Zusammenführen gilt am Mac die Liste des Besitzers; die eigene steht in der Konfliktkopie, die der Server dabei anlegt.
+- Assuming: Wartet beim Update eine Änderung, sagt der alte Bestand nicht, welches Feld die Person geändert hat. Im Zweifel bleibt das
+  Meeting zu: Titel, eigene Liste, Rücknahme und Löschung gehen hinaus; Freigabe, Ordner und Wiederherstellen nicht.
 - Grenzen: Was ein Mac vor dem Update an der Liste eines fremden Meetings geändert und noch nicht gesendet hat, geht nicht mehr
-  hinaus. Den Ordner löschen oder nicht mehr teilen nimmt auch vom Mac aus kein Meeting mehr heraus, wie im Vertrag. Ob die Person im Ordner schreiben
+  hinaus. Ebenso eine erneute Freigabe, ein Ordnerwechsel, ein Herausnehmen und ein Wiederherstellen am eigenen Meeting, die beim Update
+  noch warten: Die Person macht sie danach noch einmal. Nach einem wartenden Herausnehmen liest der Ordner bis dahin weiter mit. Hat ein
+  alter Mac ein fremdes Meeting schon endgültig entfernt und das noch nicht gesendet, geht diese Löschung nach dem Update hinaus. Eine
+  Rücknahme bei erneuter Anmeldung und ein Wiederherstellen von einem anderen Gerät: 1-03l. Den Ordner löschen oder nicht mehr teilen nimmt auch vom Mac aus kein Meeting mehr heraus, wie im Vertrag. Ob die Person im Ordner schreiben
   darf, weiß der Mac beim Senden nicht; das sagt der Server. Zeigt ein Mac ein Meeting als geteilt, das ein anderes Gerät zurückgenommen
   hat, bleibt die Anzeige stehen: 1-03k. Liegt ein Meeting hier in zwei geteilten Ordnern, zählt wie bisher der erste.
 - Test zuerst (heute rot): (1) bis (5) und (7), mit zwei Macs gegen den echten Dienst im selben Prozess. Gegenprobe: (6) und (8).
-- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: 631ef9cc, 877a8af5
+- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests; Korrekturrunde 1: rund 300, davon rund 255 Tests · Prüfung: Logik → Sicherheit · Status: in Arbeit, Logik-Review NO-GO (14.12), Korrekturrunde 1 von 2 gebaut, beide Reviews stehen aus · Commit: 631ef9cc, 877a8af5, 17634553, 72b4c93f, 54a74d6a
 
-**1-03k Mac und iPhone: nur anbieten, was der Server annimmt** · D-17 · nach 1-03j, verbindlich vor jeder Freigabe
+**1-03l Mac und iPhone: was ein anderes Gerät entschieden hat, kommt an** · D-17 · direkt nach 1-03j, vor 1-03k, verbindlich vor jeder Freigabe
+- Ziel: Kein Gerät nimmt zurück oder löscht, was die Person an einem anderen Gerät bewusst freigegeben oder wiederhergestellt hat.
+- Heutiger Fehler, gemessen [14.12 A2, A3]: Steht ein Meeting an einem Mac noch privat, nimmt jede erneute Anmeldung dort die Freigabe
+  zurück, die der Besitzer inzwischen am anderen Mac erteilt hat. Und wird ein gelöschtes Meeting am ersten Mac wiederhergestellt,
+  bleibt es am zweiten im Papierkorb; dessen Leeren, auch das von selbst nach Ablauf der Frist, löscht es dann für alle.
+- Vorgänger: 1-03j.
+- Fertig wenn: (1) eine erneute Anmeldung sendet „privat" nur, wenn die Person hier seit der letzten Einigung zurückgenommen hat, auch
+  ohne Verbindung oder abgemeldet; (2) ein Wiederherstellen von einem anderen Gerät holt das Meeting am Mac aus dem Papierkorb, außer
+  die Person hat es hier danach selbst gelöscht; (3) das Leeren des Papierkorbs, von Hand oder nach Ablauf der Frist, löscht auf dem
+  Server kein Meeting und keine Aufgabe, die dort inzwischen wiederhergestellt sind, auch bevor der Mac das gelesen hat; (4) ein am
+  iPhone abgelehntes Löschen bleibt nicht örtlich stehen [14.11 A1, SC3, vorher 1-03k (3)]; (5) der Mac merkt sich, ob das Meeting auf dem Server
+  geteilt ist und in welchem Ordner, damit 1-03k es zeigen kann; (6) Rücknahme, Löschen und Wiederherstellen von Hand gehen weiter hinaus.
+- Test zuerst (heute rot): (1) bis (5), mit zwei Macs gegen den echten Dienst in beiden Speicherarten, (4) am iPhone. Gegenprobe: (6).
+- Rolle: Mac und iPhone (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-03k Mac und iPhone: nur anbieten, was der Server annimmt** · D-17 · nach 1-03l, verbindlich vor jeder Freigabe
 - Ziel: Niemand tippt auf etwas, das der Server danach ablehnt, und sieht, wenn etwas nicht angenommen wurde.
-- Vorgänger: 1-03j. Das iPhone sendet Feld für Feld; dort geht es nur um das Angebot.
-- Fertig wenn [14.11 A1, SC3]: (1) Herausnehmen, Verschieben und Ändern der Freigabe bietet nur der Besitzer an, mit einem Satz, warum
-  nicht; (2) Löschen, Wiederherstellen und die Teilnehmerliste nur, wer besitzt oder im Ordner schreibt; (3) ein am iPhone
-  abgelehntes Löschen bleibt nicht örtlich stehen; (4) der Mac zeigt ein Meeting als nicht geteilt, wenn ein anderes Gerät die
-  Freigabe zurückgenommen hat; (5) eine abgelehnte Änderung an Liste oder Ordner ist als solche zu sehen, mit dem Stand des Servers.
+- Vorgänger: 1-03l. Nur Anzeige: Was gesendet und gemerkt wird, regeln 1-03j und 1-03l.
+- Fertig wenn [14.11 A1, SC3; 14.12 A1]: (1) Herausnehmen, Verschieben und Ändern der Freigabe bietet nur der Besitzer an, mit einem Satz, warum
+  nicht; (2) Löschen, Wiederherstellen und die Teilnehmerliste nur, wer besitzt oder im Ordner schreibt; (3) der Mac zeigt ein Meeting
+  als nicht geteilt, wenn ein anderes Gerät die Freigabe zurückgenommen hat; (4) eine abgelehnte Änderung an Liste oder Ordner ist als
+  solche zu sehen, mit dem Stand des Servers; (5) hat der Server Ordner und Freigabe abgelehnt, zeigt der Mac nicht „geteilt", sondern
+  dass das Meeting privat ist und welcher Ordner es nicht annimmt.
 - Test zuerst (heute rot): (1) bis (5) je App. Dazu die visuelle Prüfung nach Abschnitt 1, Regel 4.
-- Rolle: Oberfläche (Astra), Abgleich (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
+- Rolle: Oberfläche (Astra) · Umfang: ~350 · Prüfung: Logik → Sicherheit → visuell · Status: offen · Commit: –
 
 **1-03b-4b-2 Altdaten und von Hand gespeicherte Antworten, auch auf Postgres 16** · direkt danach, vor jeder Freigabe und vor 1-33
 - Ziel: Die Regel ist an vollständigen Altdaten belegt, auf der Datenbank, die ausgeliefert wird.
@@ -1335,7 +1359,7 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 - Rolle: Tests (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Ohne
-1-03c, 1-03d, 1-03f bis 1-03k und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
+1-03c, 1-03d, 1-03f bis 1-03l und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
 1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5, H2 aus 14.6, S2 aus 14.7, SH3 aus 14.8, N4 aus 14.9, H1, SH1, SH2 und SH5 aus 14.10 und SC1, SN1, SN3 und SN5 aus 14.11.
 Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12).
 Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
@@ -1893,7 +1917,7 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   Teile geschnitten, und 1-03e kam dazu: zusammen 76. Nach den Reviews von 1-03b-3 wurde 1-03b-4 in drei Teile geschnitten:
   zusammen 78, und vor dem Bau von 1-03b-4b dieser in zwei: zusammen 79. Aus den Reviews
   von 1-03b-4b-1 kam 1-03f dazu: zusammen 80, aus D-17 und den Reviews von 1-03f 1-03g bis 1-03i: zusammen 83, aus den Reviews
-  von 1-03g und 1-03h 1-03j und 1-03k: zusammen 85. Die Umfänge
+  von 1-03g und 1-03h 1-03j und 1-03k: zusammen 85, aus dem Logik-Review von 1-03j 1-03l: zusammen 86. Die Umfänge
   sind geschätzt.
   Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
@@ -2168,3 +2192,23 @@ Wortlaut in `d17/review-logic.txt` (A, H) und `d17/review-security.txt` (SC Aufl
 | SN3 Der Auslöser prüft nur die Rolle `mb_app` | 1-03i (6) |
 | SN4 Wer aus dem Team entfernt und als Betrachter wieder aufgenommen wurde, gibt im alten Ordner wieder frei | kein Teil: „auch ohne Ordnerrolle" aus D-17. Die Wurzel sagt es dem Auftraggeber |
 | SN6 Der Auslöser wandelt bei Eingeladenen die ganze Zeile zweimal um; Last nicht gemessen | kein Teil; messen, wenn lange Transkripte langsam werden |
+
+### 14.12 Befunde des Logik-Reviews von 1-03j → Teile
+
+Wortlaut in `d17-mac/review-logic.txt` (B Blocker, A Auflage, H Hinweis). Urteil: NO-GO. Belege der Korrekturrunde 1: `d17-mac/fix1/`.
+
+| Befund | Teil |
+|---|---|
+| B1 Wer ein fremdes Meeting endgültig entfernt, auch von selbst nach Ablauf der Frist, löscht dessen Aufgaben für alle | 1-03j (7), Korrekturrunde 1 |
+| B2 Update mit wartender Änderung macht Rücknahme, Löschung und Herausnehmen von einem anderen Gerät rückgängig | 1-03j (9), Korrekturrunde 1 |
+| B2, Grenze „schon fertig gebaute Sendung trägt alle Felder", im Review gelesen | jetzt gemessen: Sie öffnete ebenso. 1-03j (9), Korrekturrunde 1 |
+| A1 Nach einem abgelehnten Verschieben öffnet eine zweite Freigabe im alten Ordner | 1-03j (10), Korrekturrunde 1, auch für Ablehnungen von vor dem Update; Anzeige 1-03k (5) |
+| A1 Produktfrage: Soll der Mac die Freigabe dann zurückhalten? | vorläufig ja, so gebaut. Die Wurzel legt die Frage dem Auftraggeber vor |
+| A2 Erneute Anmeldung nimmt zurück, was an einem anderen Mac bewusst freigegeben wurde | 1-03l (1), verbindlich; Grenze im Vertrag |
+| A3 Wiederherstellen von einem anderen Gerät kommt am Mac nicht an, der Papierkorb löscht es dann für alle | 1-03l (2), (3), verbindlich |
+| A4 Acht Fehlereinbauten blieben grün | Tests für Z1, Z2, Z3, Z5, Z6 und Z8 in 1-03j, Korrekturrunde 1. Z4 und Z7 gleichwertig: Für fremde Meetings sendet der Mac weder Ordner noch Freigabe |
+| A5 Status und diese Tabelle | hier und bei 1-03j eingetragen |
+| H1 Ordner hier nicht mehr geteilt, dann aus dem zweiten Ordner genommen: verlässt den ersten | kein Teil: schließt und entspricht der Anzeige |
+| H2 Zwei Ablehnungen legen weiter die ganze Änderung beiseite | kein Teil: für die eine richtig, die andere entsteht nur bei einem Widerspruch im Server |
+| H3 Ein Meeting vom Server ohne Besitzer gälte als eigenes | kein Teil: Der Server nennt den Besitzer seit seinem ersten Stand |
+| H4 Ohne die Pakete des Servers werden die Rechte-Tests übersprungen, ohne Fehler | jedes Gate nennt die Zahl der Tests: nach Korrekturrunde 1 sind es 151 in zwei Dateien |
