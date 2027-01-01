@@ -182,8 +182,8 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 **1-03b** **Gespeicherte Antworten nur mit heutigem Zugriff** · vier Teile, direkt nacheinander, vor 1-03c, 1-03d und 1-04
 - Kein eigener Teil: Verweise auf „1-03b" meinen alle vier, 1-03b-1 bis 1-03b-4.
 - Ziel: Wer eine alte Änderung wiederholt, bekommt kein Objekt, das das Konto heute im ursprünglichen Team nicht lesen darf.
-- Freigabe: Ein Server mit einem dieser Teile geht erst hinaus, wenn alle vier, 1-03c und 1-03d fertig sind (Grenze im
-  Vertrag, [L3-B1]).
+- Freigabe: Ein Server mit einem dieser Teile geht erst hinaus, wenn alle vier, 1-03c und 1-03d (Grenze im Vertrag,
+  [L3-B1]) und 1-06 fertig sind (dieselbe Änderung gleichzeitig über zwei Teams, 14.5).
 - Heutiger Fehler, gemessen in beiden Speicherarten des Servers (Belege: 1-03, `00` und `00c`): Die gespeicherte
   Antwort wird nur nach Konto und Änderungskennung gesucht und ungeprüft ausgeliefert, auch nach Rücknahme, nach dem
   Löschen und über ein anderes Team, selbst nach dem Entfernen aus dem ursprünglichen. Heraus kommen Titel, Transkript,
@@ -191,8 +191,10 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Für alle vier gilt: Genau eine Stelle prüft vor jeder Auslieferung, jeder Teil ergänzt dort seine Regel. Ohne Zugriff
   kommt immer dieselbe Antwort, `forbidden` mit `no_access`, ohne früheren Status, `canonicalId`, `conflictNoteId` oder Team,
   und nichts wird neu angewendet. Wer Zugriff hat, bekommt die Antwort unverändert. Jeder Test über die
-  Serverwege läuft in beiden Speicherarten und gegen den echten Server mit Postgres 16 aus 1-01. Ausgenommen sind Tests
-  direkt an der Speicherart und auf den Altdaten: Sie brauchen die Datenbank selbst, und deren Port ist in 1-01 zu.
+  Serverwege läuft in beiden Speicherarten und gegen den echten Server mit Postgres 16 aus 1-01. Aufgeschoben,
+  nicht erlassen, sind dort nur Tests, die die Datenbank selbst in der Hand brauchen, weil ihr Port in 1-01 zu ist und zu
+  bleibt: direkt an der Speicherart (nachgeholt in 1-06 (2)) und auf den Altdaten (nachgeholt in 1-03b-4 (1)). Jede
+  Zugriffsregel ist trotzdem sofort über die Serverwege gegen Postgres 16 belegt.
 - „Derselbe Leseweg wie beim Abruf" allein reicht nicht: Der Abruf liefert Gelöschtes weiter aus und Aufgaben an Ersteller
   und Zuständige ohne ihr Meeting. Löschung und Meeting brauchen je eine eigene Prüfung obendrauf [C8, SC2].
 - Nicht hier: was der Server aufbewahrt oder löscht. Das regeln D-14 (offen) und 1-33.
@@ -208,7 +210,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   selben Team weiter als offen; im selben Commit sind A5, S1 und SC1 im Vertragstext geklärt.
 - Nicht hier: dieselbe Änderung gleichzeitig über zwei Teams, bevor es eine Quittung gibt. Das schließt 1-06 (2).
 - Test zuerst (heute rot): Paul wiederholt je eine Änderung mit jeder Art von Antwort über sein zweites Team.
-- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: 98a486fe, e2fb7f1c
 
 **1-03b-2 Meeting, Notiz, Zusammenfassung: Zugriff von heute** · Regeln 2 und 4
 - Ziel: Wer ein Meeting nicht mehr lesen darf, bekommt es und was daran hängt auch aus einer alten Antwort nicht.
@@ -242,11 +244,11 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Ziel: Die Regel ist an vollständigen Altdaten belegt, und beide Apps kommen mit der Antwort zurecht.
 - Vorgänger: 1-03b-3.
 - Fertig wenn: (1) die Altdaten aus 1-02 sind ergänzt und gebunden, siehe 14.1, und jede Quittung darin hat ein Soll für das
-  eigene und ein anderes Team; (2) beide ausgelieferten Apps nehmen genau diese Antwort an: Sie legen die Änderung beiseite,
-  senden sie nicht noch einmal, und die übrigen Antworten des Stapels gelten; die Antwort selbst ändert am Gerät keinen
-  Text, geprüft mit leerem Abruf danach. Mehr sagt dieser Punkt nicht zu: Einen Aufgabentext kann ein späterer Abruf
-  ersetzen; das steht als Grenze im Vertrag, kein Test hält es fest, und 1-03c und 1-03d beheben es; (3) der Vertrag nennt
-  keine Lücke zu 1-03b mehr, und `server/README.md` sagt dasselbe.
+  eigene und ein anderes Team, belegt auch auf Postgres 16, ohne dessen Port zu öffnen; (2) beide ausgelieferten Apps nehmen
+  genau diese Antwort an: Sie legen die Änderung beiseite, senden sie nicht noch einmal, und die übrigen Antworten des
+  Stapels gelten; die Antwort selbst ändert am Gerät keinen Text, geprüft mit leerem Abruf danach. Mehr sagt dieser Punkt
+  nicht zu: Einen Aufgabentext kann ein späterer Abruf ersetzen; das steht als Grenze im Vertrag, kein Test hält es fest,
+  und 1-03c und 1-03d beheben es; (3) der Vertrag nennt keine Lücke zu 1-03b mehr, und `server/README.md` sagt dasselbe.
 - Test zuerst: Paul wiederholt die ergänzten Quittungen; die App-Tests sind am echten Stand grün, ihr roter Beleg sind
   Fehlereinbauten.
 - Rolle: Server (Opus), Tests in Mac-Kern und iPhone-Logik (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
@@ -318,11 +320,13 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Test zuerst: „Ordner wird freigegeben, Team-Admin erhält dessen Meetings" (heute rot).
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
-**1-06 Quittung in derselben Einheit**
+**1-06 Quittung in derselben Einheit** · verbindlich vor jeder Freigabe eines Servers mit 1-03b
 - Ziel: Eine wiederholte Änderung wird nie doppelt und nie halb angewendet.
 - Fertig wenn: (1) bricht etwas ab, gibt es weder Änderung noch Quittung; (2) kommt dieselbe Änderung zweimal zugleich,
   wendet eine an und die andere liest die Quittung, durch dieselbe Zugriffsprüfung wie in 1-03b, nicht an ihr vorbei;
-  auch wenn sie gleichzeitig über zwei Teams kommt, in denen das Konto ist;
+  auch wenn sie gleichzeitig über zwei Teams kommt, in denen das Konto ist: Höchstens ein Team wendet an, und hat
+  eines angewendet, gehört ihm die Quittung. Über das andere kommt `no_access`, und ein zweites Speichern ersetzt die erste
+  Quittung nicht. Eine Ablehnung verbraucht die Kennung wie bisher. Gemessen über die Serverwege auf Postgres 16 mit zwei echten Verbindungen, ohne den Port der Datenbank zu öffnen;
   (3) die Größe der Quittungen ist gemessen, mit einem Transkript üblicher Länge: Die Altdaten haben je Transkript nur eine
   Zeile, und eine `conflict`-Quittung speichert den Tonverweis mit; (4) eine Wiederholung muss nach Art und Ziel zur
   gespeicherten Änderung passen, sonst kommt `rejected` mit `mutation_id_reused`, ohne Inhalt. Der Zugriff wird zuerst
@@ -330,7 +334,9 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   verglichen, weil der Mac unter derselben Kennung auch nur die Rücknahme schickt; nach `merged` darf das Ziel die
   `canonicalId` sein.
 - Kein Test zu (2) verlangt für ein Konto ohne heutigen Zugriff gleichen Inhalt.
-- Test zuerst: Abbruch zwischen Anwenden und Quittung (heute zwei getrennte Schritte).
+- Test zuerst: Abbruch zwischen Anwenden und Quittung (heute zwei getrennte Schritte). Dazu über zwei Teams die beiden
+  gemessenen Fälle aus 1-03b-1: Ein neues Meeting, dessen Termin das eine Team schon hat, landet in beiden; und die Quittung
+  gehört dem Team, das nur abgelehnt hat, obwohl das andere angewendet hat und danach `no_access` antwortet.
 - Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-07 Schema mit Versionen**
@@ -782,7 +788,8 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
   sie gilt sofort auch für früher Zurückgenommenes und wartet nicht auf das Ja aus (4). Neu ist hier, und nur hier:
   Auch eine geleerte Quittung gilt als Quittung. Die Änderung wird nicht neu angewendet, und ohne heutigen Zugriff kommt die
   Antwort ohne Inhalt. Für den Besitzer geht dabei keine Rücknahme verloren: Der Mac holt sie heute über die wiederholte
-  `ok`-Antwort nach. Dieser Teil legt fest, was er stattdessen bekommt, und ändert den Vertrag im selben Commit.
+  `ok`-Antwort nach. Dieser Teil legt fest, was er stattdessen bekommt, und ändert den Vertrag im selben Commit. Er regelt
+  auch, dass eine Kennung benutzt bleibt, wenn ihre Quittung ganz verschwindet, etwa mit einem gelöschten Team.
 - Test zuerst: „Freigabe zurückgenommen, Transkript, Teilnehmende und Termin stehen noch in der Datenbank" (heute rot): Jede
   Textspalte trägt einen eigenen Markertext, danach wird der ganze Abzug durchsucht.
 - Zu (9): Die Tests aus 1-03b laufen nach dem Leeren noch einmal, über jede Quittung eines Kontos ohne heutigen Zugriff.
@@ -1132,10 +1139,10 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 - Rolle: Tests (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Ohne
-1-03c und 1-03d, beide fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit 1-03b. Offen
-bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12). Ohne Antwort auf D-11 laufen
-1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis
-D-15.
+1-03c, 1-03d und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
+1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5. Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60
+und der Herausgeber (D-12). Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN,
+nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
 
 ---
 
@@ -1813,3 +1820,20 @@ Wortlaut in `1-03/fix1/review-logic.txt` (A, C) und `review-security.txt` (S, SC
 | SC4 Zugang eines getrennten Geräts bis zum Nachholen | 1-10 (4), damit auch 1-11 |
 | SC6 Was ein altes Backup noch zurückbringt | 1-07 (4) |
 | W1 Veröffentlichung vor 1-03b, W2 Freigabe von Regel 1 vorab | Root. W2: Der Auftrag zu 1-03b-1 lässt es bei „keine Freigabe vor allen vier Teilen, 1-03c und 1-03d" |
+
+### 14.5 Auflagen und Hinweise der beiden Reviews von 1-03b-1 → Teile
+
+Wortlaut in `1-03b-team/review-logic.txt` (N) und `review-security.txt` (S, H).
+
+| Auflage oder Hinweis | Teil |
+|---|---|
+| N1, S2 Dieselbe Änderung gleichzeitig über zwei Teams: Sie kann in beiden landen, und die Quittung kann dem Team gehören, das nur abgelehnt hat | Bau und Test mit zwei Verbindungen auf Postgres 16: 1-06 (2), vor jeder Freigabe. Wortlaut im Vertrag: 1-03b-2 |
+| N2, S3 Tests direkt an der Speicherart und auf den Altdaten liefen nicht auf Postgres 16 | begrenzt aufgeschoben: 1-06 (2) und 1-03b-4 (1). Zugriffsregeln über die Serverwege laufen dort in jedem Teil |
+| N3 „Keine Zeile ändert sich" vergleicht nur auf der Test-Datenbank alle Zeilen, sonst Abruf und Zeiger | bekannt, gilt auch für 1-03b-2 und 1-03b-3; auf Postgres 16 mit 1-03b-4 (1) |
+| N4 Status und Commits von 1-03b-1 | hier eingetragen |
+| N5 Postgres gibt die Felder in anderer Reihenfolge zurück | kein Bedarf: „unverändert" meint den Inhalt |
+| S1 Ein Test verlangte die Antwort auf das Anlegen eines inzwischen gelöschten Meetings | 1-03b-2, erster roter Test |
+| H1 `id_taken` verrät einem anderen Team, dass es eine Kennung gibt; der Server nimmt jede Zeichenfolge an | Schutzmodell, Gate G-1 |
+| H2 Kein Test scheitert, wenn ein zweiter Leser von Quittungen dazukommt | 1-03b-2 |
+| H3 Ein Versuch über das falsche Team hinterlässt keine Spur im Prüfprotokoll | Schutzmodell, Gate G-1 |
+| H4 Verschwindet eine Quittung, gilt ihre Kennung wieder als unbenutzt | 1-33 (9) |
