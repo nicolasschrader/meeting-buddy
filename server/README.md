@@ -186,7 +186,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 ### Roles
 
 - **Folder roles** (`admin | editor | viewer`) decide meeting access: viewers read, editors write, admins also manage members, sharing and audio settings.
-- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it. Someone invited as an editor can still edit its content, but not delete or restore it, change the people or the calendar event, or invite anyone. Only the owner takes a meeting out of its folder or moves it; an editor or admin of the folder can't. Filing it into another folder, or sharing it in its folder for the first time, needs the editor role there. Sharing it again in the folder it was shared in last doesn't: the server keeps that on record (`docs/contracts/team-sync.md`). A change may name the folder the meeting is already in.
+- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it. Someone invited as an editor can still edit its content, but not delete or restore it, change the people or the calendar event, or invite anyone. Only the owner takes a meeting out of its folder or moves it; an editor or admin of the folder can't. Filing it into another folder, or sharing it in its folder for the first time, needs the editor role there. Sharing it again after a take-back doesn't, as long as the meeting has not left the folder: the server keeps that on record (`docs/contracts/team-sync.md`). A change may name the folder the meeting is already in.
 - **Org roles** decide team administration:
   - org admins manage the org's members and administer its shared folders;
   - org editors can also create folders;

@@ -153,10 +153,9 @@ describe('schema.sql + row-level security', () => {
       expect((await db.query(`SELECT provolatile FROM pg_proc WHERE proname = 'mb_meeting_in_folder'`)).rows).toEqual([{ provolatile: 'v' }]);
       // one statement for two meetings: each counts for itself
       expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id IN ('m_ben', 'm_invite')`))).toBe('42501');
-      // out of the folder, and back into the one it was shared in last, no other
+      // out of the folder, and then it is no longer the one it is in
       expect(await as('ben', 'o1', `UPDATE meetings SET folder_id = NULL WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
-      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f_ana' WHERE id = 'm_ben'`))).toBe('42501');
-      expect(await as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1', visibility = 'shared' WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id = 'm_ben'`))).toBe('42501');
     } finally {
       await db.exec(outOfFolder);
     }
@@ -176,7 +175,9 @@ describe('schema.sql + row-level security', () => {
       for (const [set, f] of [
         [`title = 'x', shared_folder_id = 'f_ana'`, null],
         [`visibility = 'private', shared_folder_id = 'f_ana'`, 'f1'],
-        [`folder_id = NULL, shared_folder_id = NULL`, 'f1'],
+        [`title = 'y', shared_folder_id = NULL`, 'f1'],
+        [`visibility = 'shared'`, 'f1'],
+        [`folder_id = NULL, shared_folder_id = 'f1'`, null],
       ]) {
         expect(await as('ben', 'o1', `UPDATE meetings SET ${set} WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
         expect(await recorded()).toEqual({ f });
@@ -229,8 +230,8 @@ describe('schema.sql + row-level security', () => {
       expect({ ...after, meetings: after.meetings!.map((row) => row.replace(newColumn, '')) }).toEqual(before);
       expect(await as('ben', 'o1', titles, [['m_ben']])).toEqual([{ id: 'm_ben' }]);
       expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f_ana' WHERE id = 'm_ben'`))).toBe('42501');
-      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'private', folder_id = NULL WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
-      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'shared', folder_id = 'f1' WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'private' WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'shared' WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
     } finally {
       await db.exec(outOfFolder);
     }

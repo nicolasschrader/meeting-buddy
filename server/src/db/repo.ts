@@ -150,7 +150,7 @@ export interface Repo {
   insertMeeting(ctx: Ctx, id: string, input: MeetingWrite): Promise<Meeting>;
   /** `null`: nothing was changed, the version is another one or the caller may not write. Throws PolicyError for what only the owner may do, and for showing it in a folder without the right to. */
   updateMeeting(ctx: Ctx, id: string, expectedVersion: number | null, patch: MeetingWrite): Promise<Meeting | null>;
-  /** The folder the meeting was last shared in before its present place, recorded by the store itself and never sent to a device. */
+  /** The folder the meeting was taken back in, while it is still in there. Recorded by the store itself and never sent to a device. */
   lastSharedFolder(ctx: Ctx, id: string): Promise<string | null>;
   listMeetings(ctx: Ctx, opts?: ListOpts): Promise<Meeting[]>;
   /** Whether the caller decides about the meeting itself and who is invited: the owner, or who may write in its folder. */

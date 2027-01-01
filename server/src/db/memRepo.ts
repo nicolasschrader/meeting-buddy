@@ -331,6 +331,7 @@ export class MemRepo implements Repo {
     if (!this.manages(ctx.userId, m) && changesMoreThanContent(m, patch)) throw new PolicyError();
     const last = sharedLast(m, after, recorded);
     if (last) this.sharedLast.set(id, last);
+    else this.sharedLast.delete(id);
     const now = this.iso();
     const { deleted, ...rest } = patch;
     Object.assign(m, stripUndefined(rest));

@@ -50,16 +50,16 @@ type Place = Pick<Meeting, 'folderId' | 'visibility'>;
 
 /**
  * Whether a change files the meeting in a folder or starts to show it there. That needs the right to write in the folder, or
- * the server's own record that the meeting was shared there last (D-17). Taking it out of a folder is for its owner alone.
+ * the server's own record that the meeting was shared there and has not left since (D-17). Taking it out of a folder is for its owner alone.
  */
 export function opensFolder(before: Place, after: Place): boolean {
   return after.folderId !== null && (after.folderId !== before.folderId || (after.visibility === 'shared' && before.visibility !== 'shared'));
 }
 
-/** That record after a change: it is written when the meeting stops being shared in a folder, and only from what was stored. */
+/** That record after a change: written when the meeting is taken back, from what was stored, and gone when it leaves the folder. */
 export function sharedLast(before: Place, after: Place, recorded: string | null): string | null {
-  const endsThere = before.folderId !== null && before.visibility === 'shared' && (after.folderId !== before.folderId || after.visibility !== 'shared');
-  return endsThere ? before.folderId : recorded;
+  if (after.folderId !== before.folderId) return null;
+  return before.visibility === 'shared' && after.visibility !== 'shared' ? before.folderId : recorded;
 }
 
 /** Who decides whether a meeting is there and who is invited to it: its owner, and who may write in its folder (D-17). */

@@ -97,8 +97,7 @@ for (const kind of SERVER_KINDS) {
       expect((await read(paul)).json.meeting).toMatchObject({ version: 1, folderId: sales, visibility: 'shared' });
       // his own folder is open to him
       expect(await one(paul, meeting(m, { folderId: pauls }, 1))).toMatchObject({ status: 'ok' });
-      expect(await one(paul, meeting(m, { folderId: veras }, 2))).toMatchObject(refused);
-      // another meeting was never in the old one, whatever the request says
+      for (const folderId of [veras, sales]) expect(await one(paul, meeting(m, { folderId }, 2))).toMatchObject(refused); // the old one is a folder like any other now
       expect(await one(paul, meeting(uid('m'), fromTheMac({ icalUid: null })))).toMatchObject(refused);
     });
 
@@ -144,8 +143,6 @@ for (const kind of SERVER_KINDS) {
     const waysBack: Array<[how: string, data: () => object]> = [
       ['took it back', () => ({ visibility: 'private' })],
       ['took it back with everything in it', () => fromTheMac({ visibility: 'private' })],
-      ['took it back and out of the folder', () => ({ visibility: 'private', folderId: null })],
-      ['took it out of the folder', () => ({ folderId: null })],
     ];
     it.each(waysBack)('the owner without a role there %s, and shares it in the same folder again', async (_how, data) => {
       await paulShares();
@@ -164,6 +161,21 @@ for (const kind of SERVER_KINDS) {
       expect(await one(paul, meeting(m, { visibility: 'private' }, 4))).toMatchObject({ status: 'ok' });
       expect(await one(paul, meeting(m, { visibility: 'shared' }, 5))).toMatchObject({ status: 'ok' });
       expect((await read(vera)).status).toBe(200);
+    });
+
+    const waysOut: Array<[how: string, steps: object[]]> = [
+      ['out of it', [{ folderId: null }]],
+      ['back and out of it', [{ folderId: null, visibility: 'private' }]],
+      ['back, and out of it later', [{ visibility: 'private' }, { folderId: null }]],
+    ];
+    it.each(waysOut)('once the owner without a role there has taken it %s, the folder is closed to it', async (_how, steps) => {
+      await paulShares();
+      await outOfTheFolder();
+      for (const [i, data] of steps.entries()) expect(await one(paul, meeting(m, data, i + 1))).toMatchObject({ status: 'ok' });
+      for (const data of [{ folderId: sales }, { folderId: sales, visibility: 'shared' }, fromTheMac({})]) {
+        expect(await one(paul, meeting(m, data, steps.length + 1))).toMatchObject({ status: 'forbidden', reason: 'folder_not_writable' });
+      }
+      expect((await read(vera)).status).toBe(404);
     });
 
     it('the owner without a role there does not show it in the folder for the first time', async () => {
@@ -346,11 +358,15 @@ describe.each(REPO_KINDS)('a refused change of a meeting is no conflict [%s]', (
     for (const f of [sales, other]) await h.repo.removeFolderMember(ctx(vera), f, paul.id);
     await expect(h.repo.updateMeeting(ctx(paul), filed, 1, { visibility: 'shared' })).rejects.toThrow(PolicyError);
 
-    await h.repo.updateMeeting(ctx(paul), m, 1, { visibility: 'private', folderId: null });
+    await h.repo.updateMeeting(ctx(paul), m, 1, { visibility: 'private' });
     expect(await h.repo.lastSharedFolder(ctx(paul), m)).toBe(sales);
     expect(await h.repo.lastSharedFolder(ctx(vera), m)).toBeNull();
     await expect(h.repo.updateMeeting(ctx(paul), m, 2, { folderId: other })).rejects.toThrow(PolicyError);
-    expect(await h.repo.updateMeeting(ctx(paul), m, 2, { folderId: sales, visibility: 'shared' })).toMatchObject({ version: 3, folderId: sales });
+    expect(await h.repo.updateMeeting(ctx(paul), m, 2, { visibility: 'shared' })).toMatchObject({ version: 3, folderId: sales });
+    await h.repo.updateMeeting(ctx(paul), m, 3, { visibility: 'private' });
+    await h.repo.updateMeeting(ctx(paul), m, 4, { folderId: null });
+    expect(await h.repo.lastSharedFolder(ctx(paul), m)).toBeNull();
+    await expect(h.repo.updateMeeting(ctx(paul), m, 5, { folderId: sales })).rejects.toThrow(PolicyError);
   });
 
   it('the role in the new folder ends while it is being moved there', async () => {

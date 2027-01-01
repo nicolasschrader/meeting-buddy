@@ -159,7 +159,7 @@ CREATE INDEX IF NOT EXISTS meetings_folder_idx ON meetings (folder_id);
 -- Additive columns: ADD COLUMN IF NOT EXISTS upgrades an already-initialized database in place.
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS note_kind TEXT DEFAULT 'meeting';
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS ideation_framework TEXT;
--- The folder it was last shared in before its present place. Written by mb_meeting_change() only, never sent to a device.
+-- The folder it was taken back in, while it is still in there. Written by mb_meeting_change() only, never sent to a device.
 ALTER TABLE meetings ADD COLUMN IF NOT EXISTS shared_folder_id TEXT;
 
 CREATE TABLE IF NOT EXISTS meeting_participants (
@@ -504,11 +504,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT org_id FROM folders WHERE id = p_folder
 $$;
 
--- For the check of an UPDATE, which runs before the row is written: the folder the meeting is in, or was last shared in.
--- VOLATILE, so that it sees a move somebody else committed while the statement waited: STABLE would let the caller undo it.
+-- For the check of an UPDATE, which runs before the row is written. VOLATILE, so that it sees a move somebody else
+-- committed while the statement waited: STABLE would let the caller undo it.
 CREATE OR REPLACE FUNCTION mb_meeting_in_folder(p_meeting TEXT, p_folder TEXT) RETURNS BOOLEAN
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public AS $$
-  SELECT EXISTS (SELECT 1 FROM meetings WHERE id = p_meeting AND p_folder IN (folder_id, shared_folder_id))
+  SELECT EXISTS (SELECT 1 FROM meetings WHERE id = p_meeting AND folder_id = p_folder)
 $$;
 
 -- Who decides whether a meeting is there and who is invited: its owner, and who may write in its folder.
@@ -518,7 +518,7 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
 $$;
 
 -- What a policy can't check, because it doesn't see the row as it was (D-17; the same rules as in src/access.ts): only the
--- owner moves a meeting, who may not write in a folder shows it there only when it was shared there last, and an invited
+-- owner moves a meeting, who may not write in a folder shows it there only when it was shared there before, and an invited
 -- editor changes content only. OLD is the newest committed row, also after waiting for another writer.
 CREATE OR REPLACE FUNCTION mb_meeting_change() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
@@ -532,10 +532,11 @@ BEGIN
     RETURN NEW;
   END IF;
   moved := NEW.folder_id IS DISTINCT FROM OLD.folder_id;
-  NEW.shared_folder_id := OLD.shared_folder_id;
-  IF OLD.folder_id IS NOT NULL AND OLD.visibility = 'shared' AND (moved OR NEW.visibility <> 'shared') THEN
-    NEW.shared_folder_id := OLD.folder_id;
-  END IF;
+  NEW.shared_folder_id := CASE
+    WHEN moved THEN NULL
+    WHEN OLD.visibility = 'shared' AND NEW.visibility <> 'shared' THEN OLD.folder_id
+    ELSE OLD.shared_folder_id
+  END;
   -- migrations and maintenance run as the owner of the schema
   IF current_user <> 'mb_app' THEN RETURN NEW; END IF;
 
@@ -717,8 +718,8 @@ CREATE POLICY mb_meetings_select ON meetings FOR SELECT TO mb_app
 CREATE POLICY mb_meetings_insert ON meetings FOR INSERT TO mb_app
   WITH CHECK (org_id = mb_org() AND owner_user_id = mb_uid() AND mb_org_role(org_id) IS NOT NULL
               AND (folder_id IS NULL OR mb_can_write(mb_folder_role(folder_id))));
--- Moving a meeting into a folder needs a role there. Leaving it where it is, or putting it back, does not: the owner may be
--- out of the folder. Who may move and show it: mb_meeting_change().
+-- Moving a meeting into a folder needs a role there. Leaving it where it is does not: the owner may be out of the folder.
+-- Who may move and show it: mb_meeting_change().
 CREATE POLICY mb_meetings_update ON meetings FOR UPDATE TO mb_app
   USING (org_id = mb_org() AND mb_can_write(mb_meeting_role(id)))
   WITH CHECK (org_id = mb_org() AND (folder_id IS NULL OR mb_folder_role(folder_id) IS NOT NULL OR mb_meeting_in_folder(id, folder_id)));

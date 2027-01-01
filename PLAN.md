@@ -123,7 +123,7 @@ bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 | D-14 | Was geschieht bei einer Rücknahme mit Beiträgen anderer: eigene Notizen, angenommene Aufgaben, Zeiteinträge mit dem Titel, Chatbeiträge? | **Offen.** Empfehlung: Der Server löscht auch sie, die Geräte der anderen behalten ihre Kopie; was dort noch nicht angekommen ist, geht verloren. **Vorläufig** bleiben sie am Server und für ihre Verfasser abrufbar, und die App sagt vor der Rücknahme, dass der Betreiber sie weiter lesen kann. Die Frage betrifft nur das Aufbewahren; was eine gespeicherte Antwort noch herausgibt, regelt 1-03b unabhängig davon | Auftraggeber | Abnahme von 1-33, 1-33b, 1-60b |
 | D-15 | Reserviert auch ein privates Meeting die Aufnahme seines Termins? Das nennt dem Server die Kalenderkennung | **Offen, ohne vorläufige Änderung.** Laut Code reserviert der Mac heute jede Aufnahme eines Kalendertermins, und neue Meetings sind privat. Ein Nein für alle würde die Reservierung und die Übergabe im Chat, die darauf aufsetzt, also fast überall abschalten. Empfehlung: nein, sobald die Person den privaten Abgleich eingeschaltet hat; sonst wie heute, und die App sagt es. Der Preis: Zwei Personen können denselben Termin aufnehmen, ohne es voneinander zu wissen | Auftraggeber | 1-33c, Punkt 2 |
 | D-16 | Bekommt das iPhone eine Ansicht für eigenen Text aus Notiz und Titel, den der Server nicht übernommen hat? | **Vorläufig: Ja**, als private Ansicht nur auf diesem Gerät, ohne automatischen Versand. Ob eine Freigabe darauf wartet, ist offen; 1-03c und 1-03d sind davon unabhängig Pflicht | Auftraggeber bestätigt oder ändert | 1-03e |
-| D-17 | Wer nimmt ein Meeting aus einem Ordner, wer gibt es dort wieder frei, und was darf ein eingeladener Bearbeiter ohne Ordnerzugriff? | **Entschieden.** (a) Nur der Besitzer nimmt ein Meeting aus seinem Ordner oder verschiebt es. Schreibrecht im Ordner oder die Adminrolle allein reichen nicht. (b) Nach einer Rücknahme gibt er es im bisherigen Ordner auch ohne Ordnerrolle wieder frei, wenn der Server selbst belegt, dass es dort zuletzt geteilt war. Zum ersten Mal zeigt es dort nur, wer im Ordner schreiben darf. (c) Ein Eingeladener ohne Schreibrecht im Ordner ändert nur Inhalte. Er entfernt, löscht und stellt nichts wieder her, lädt niemanden ein und ändert weder Rechte noch Teilnehmende. Berichtigt [14.10 A1]: Die erneute Freigabe ohne Ordnerrolle ging nicht schon immer, sie geht auf der ausgelieferten Datenbank erst seit 1-03f; ebenso das Wiederherstellen, die erste Freigabe eines privat abgelegten Meetings und das Löschen und Einladen durch Eingeladene | Auftraggeber, entschieden (eingetragen 2027-01-01) | 1-03g, 1-03h |
+| D-17 | Wer nimmt ein Meeting aus einem Ordner, wer gibt es dort wieder frei, und was darf ein eingeladener Bearbeiter ohne Ordnerzugriff? | **Entschieden.** (a) Nur der Besitzer nimmt ein Meeting aus seinem Ordner oder verschiebt es. Schreibrecht im Ordner oder die Adminrolle allein reichen nicht. (b) Nach einer Rücknahme gibt er es im bisherigen Ordner auch ohne Ordnerrolle wieder frei, wenn der Server selbst belegt, dass es dort geteilt war und den Ordner seitdem nicht verlassen hat. Zum ersten Mal zeigt es dort nur, wer im Ordner schreiben darf. (c) Ein Eingeladener ohne Schreibrecht im Ordner ändert nur Inhalte. Er entfernt, löscht und stellt nichts wieder her, lädt niemanden ein und ändert weder Rechte noch Teilnehmende. Berichtigt [14.10 A1]: Die erneute Freigabe ohne Ordnerrolle ging nicht schon immer, sie geht auf der ausgelieferten Datenbank erst seit 1-03f; ebenso das Wiederherstellen, die erste Freigabe eines privat abgelegten Meetings und das Löschen und Einladen durch Eingeladene | Auftraggeber, entschieden (eingetragen 2027-01-01) | 1-03g, 1-03h |
 
 ---
 
@@ -316,16 +316,16 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Vorgänger: 1-03f.
 - Fertig wenn: (1) herausnehmen und verschieben lehnt der Server für jeden außer dem Besitzer ab, auch für Schreibende und
   Admins des Ordners und des Teams, auch zusammen mit anderen Feldern; dann gilt die ganze Änderung nicht; (2) der Besitzer
-  ohne Ordnerrolle gibt nach der Rücknahme im bisherigen Ordner wieder frei, mit der kurzen Form und der des Mac, auch wenn er es dabei
-  aus dem Ordner genommen hatte; (3) dass es dort zuletzt geteilt war, hält der Server selbst fest, aus der Zeile und nie aus
+  ohne Ordnerrolle gibt nach der Rücknahme im bisherigen Ordner wieder frei, mit der kurzen Form und der des Mac, solange es
+  den Ordner nicht verlassen hat; (3) dass es dort geteilt war, hält der Server selbst fest, aus der Zeile und nie aus
   der Anfrage; kein Gerät kann es setzen, und es steht in keiner Antwort; (4) ohne diesen Beleg und ohne Schreibrecht bleibt
-  es beim Nein: erste Freigabe eines privat abgelegten Meetings, anderer Ordner, Ordner eines anderen Teams; (5) beide Speicherarten
+  es beim Nein: erste Freigabe eines privat abgelegten Meetings, der alte Ordner nach dem Herausnehmen, anderer Ordner, Ordner eines anderen Teams; (5) beide Speicherarten
   antworten gleich, und die Datenbank hält (1) bis (4) auch ohne den Dienst und bei zwei Verbindungen; (6) eine bestehende Datenbank
   bekommt die Regel beim nächsten Start, ihre Zeilen bleiben bis auf das neue leere Feld gleich; (7) Vertrag und Anleitung sagen es.
-- Grenzen: Was vor diesem Teil zurückgenommen wurde, hat keinen Beleg und braucht das Ordnerrecht. Der Beleg nennt nur den letzten
-  Ordner, in dem es geteilt war. Löschen darf, wer im Ordner schreibt, weiter; herausnehmen kann der Ordner ein Meeting
+- Grenzen: Was vor diesem Teil zurückgenommen wurde, hat keinen Beleg und braucht das Ordnerrecht. Nimmt der Besitzer es
+  heraus, ist der Ordner ein fremder wie jeder andere. Löschen darf, wer im Ordner schreibt, weiter; herausnehmen kann der Ordner ein Meeting
   nicht mehr, auch nicht das eines Entfernten. Löscht jemand den Ordner oder teilt ihn nicht mehr, ist das keine Änderung am Meeting.
-- Test zuerst (heute rot): Schreibende und Admin ohne Besitz nehmen heraus; erste Freigabe ohne Ordnerrecht; Freigabe nach dem Herausnehmen.
+- Test zuerst (heute rot): Schreibende und Admin ohne Besitz nehmen heraus; erste Freigabe ohne Ordnerrecht.
 - Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 7ba2eb5b
 
 **1-03h Eingeladene ohne Ordnerrecht ändern nur Inhalte** · D-17 (c) · direkt nach 1-03g, vor jeder Freigabe
@@ -339,7 +339,8 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Abruf der anderen wie zuvor; (5) Besitzer und wer im Ordner schreibt, löschen und laden weiter ein; (6) wie 1-03g (5) bis (7).
 - Gleich ist eine Teilnehmerliste, wenn sie nach dem Umweg über den Mac dieselbe ist: Er setzt für einen fehlenden Namen die Adresse ein.
 - Grenze: Aufgaben am Meeting zählen als Inhalt: Er ändert und löscht sie weiter und schlägt sie jemandem im Team vor. Das gibt
-  Zugriff auf die Aufgabe, nicht auf das Meeting.
+  Zugriff auf die Aufgabe, nicht auf das Meeting. Am Mac kann er die Teilnehmerliste eines fremden Meetings noch ändern. Danach lehnt
+  der Server auch seine Titeländerungen ab, bis das Meeting neu ankommt; die App muss die Liste dort sperren oder nicht mitsenden.
 - Test zuerst (heute rot): jede Ablehnung aus (2) und (3). Gegenprobe: (1) und (5).
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: wartet auf Review · Commit: 2f10d9dd
 
