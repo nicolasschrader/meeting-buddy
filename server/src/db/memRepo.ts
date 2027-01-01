@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { canWrite, folderRole as folderRoleOf, meetingRole as meetingRoleOf, maxRole } from '../access.js';
+import { canWrite, folderRole as folderRoleOf, meetingRole as meetingRoleOf, maxRole, opensFolder, sharedLast } from '../access.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type {
   Ctx,
@@ -48,6 +48,8 @@ export class MemRepo implements Repo {
   private folders = new Map<string, Folder>();
   private folderMembers: FolderMember[] = [];
   private meetings = new Map<string, Meeting>();
+  /** By meeting, for `lastSharedFolder`. */
+  private sharedLast = new Map<string, string>();
   private participants: MeetingParticipant[] = [];
   private notes = new Map<string, MeetingNote>();
   private tasks = new Map<string, Task>();
@@ -312,11 +314,18 @@ export class MemRepo implements Repo {
     return clone(m);
   }
   async updateMeeting(ctx: Ctx, id: string, expectedVersion: number | null, patch: MeetingWrite) {
-    const mayFile = !patch.folderId || !!(await this.folderRole(ctx, patch.folderId));
     const m = this.visibleMeeting(ctx, id);
     if (!m || !canWrite(this.meetingRoleFor(ctx.userId, m))) return null;
     if (expectedVersion !== null && m.version !== expectedVersion) return null;
-    if (patch.folderId !== m.folderId && !mayFile) throw new PolicyError();
+    const after = { folderId: patch.folderId === undefined ? m.folderId : patch.folderId, visibility: patch.visibility ?? m.visibility };
+    if (after.folderId !== m.folderId && m.ownerUserId !== ctx.userId) throw new PolicyError();
+    const recorded = this.sharedLast.get(id) ?? null;
+    if (after.folderId && opensFolder(m, after) && after.folderId !== recorded) {
+      const f = this.folders.get(after.folderId);
+      if (f?.orgId !== ctx.orgId || !canWrite(this.folderRoleFor(ctx.userId, f))) throw new PolicyError();
+    }
+    const last = sharedLast(m, after, recorded);
+    if (last) this.sharedLast.set(id, last);
     const now = this.iso();
     const { deleted, ...rest } = patch;
     Object.assign(m, stripUndefined(rest));
@@ -326,6 +335,9 @@ export class MemRepo implements Repo {
     this.append(ctx.orgId, 'meeting', id, !!m.deletedAt);
     if (patch.visibility !== undefined || patch.folderId !== undefined) this.relogMeetings(ctx.orgId, [id]);
     return clone(m);
+  }
+  async lastSharedFolder(ctx: Ctx, id: string) {
+    return (this.visibleMeeting(ctx, id) && this.sharedLast.get(id)) ?? null;
   }
   async listMeetings(ctx: Ctx, opts: ListOpts = {}) {
     return [...this.meetings.values()]

@@ -186,7 +186,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 ### Roles
 
 - **Folder roles** (`admin | editor | viewer`) decide meeting access: viewers read, editors write, admins also manage members, sharing and audio settings.
-- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it, and someone invited as an editor can still edit it. Filing a meeting into another folder needs the editor role there. A change may name the folder the meeting is already in.
+- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it, and someone invited as an editor can still edit it. Only the owner takes a meeting out of its folder or moves it; an editor or admin of the folder can't. Filing it into another folder, or sharing it in its folder for the first time, needs the editor role there. Sharing it again in the folder it was shared in last doesn't: the server keeps that on record (`docs/contracts/team-sync.md`). A change may name the folder the meeting is already in.
 - **Org roles** decide team administration:
   - org admins manage the org's members and administer its shared folders;
   - org editors can also create folders;
@@ -210,7 +210,7 @@ The membership tables (`org_members`, `folder_members`, `meeting_participants`) 
 
 A new folder's first admin row is allowed only within the same transaction that created the folder.
 
-Membership checks live in `SECURITY DEFINER` functions (`mb_folder_role`, `mb_meeting_role`), which avoids policies recursing into each other. If the context is missing, it reads as NULL, so the database returns nothing (fails closed).
+Membership checks live in `SECURITY DEFINER` functions (`mb_folder_role`, `mb_meeting_role`), which avoids policies recursing into each other. If the context is missing, it reads as NULL, so the database returns nothing (fails closed). What depends on the row as it was before a change, such as who moves a meeting, is checked by the trigger `mb_meeting_change`.
 
 The pool user owns the schema. On a managed database (RDS, Neon, Supabase), that user needs `CREATEROLE` once so the migration can create `mb_app`.
 

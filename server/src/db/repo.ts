@@ -148,8 +148,10 @@ export interface Repo {
   findMeetingByEvent(ctx: Ctx, icalUid: string, recurrenceStartUtc: string): Promise<Meeting | null>;
   /** Throws DuplicateEventError / DuplicateIdError. Caller becomes owner. */
   insertMeeting(ctx: Ctx, id: string, input: MeetingWrite): Promise<Meeting>;
-  /** `null`: nothing was changed, the version is another one or the caller may not write. Throws PolicyError for a move into a folder without a role there. */
+  /** `null`: nothing was changed, the version is another one or the caller may not write. Throws PolicyError for what only the owner may do, and for showing it in a folder without the right to. */
   updateMeeting(ctx: Ctx, id: string, expectedVersion: number | null, patch: MeetingWrite): Promise<Meeting | null>;
+  /** The folder the meeting was last shared in before its present place, recorded by the store itself and never sent to a device. */
+  lastSharedFolder(ctx: Ctx, id: string): Promise<string | null>;
   listMeetings(ctx: Ctx, opts?: ListOpts): Promise<Meeting[]>;
   /** Returns the user ids that were newly added. */
   addParticipants(ctx: Ctx, meetingId: string, userIds: string[], role: Role): Promise<string[]>;

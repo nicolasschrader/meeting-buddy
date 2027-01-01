@@ -14,6 +14,18 @@ A change has a `mutationId`, made once by the device and kept for every retry.
 | 4 | `merged` has a `canonicalId` and a `serverRecord`. `ok` has a `record`. `rejected` and `forbidden` have a `reason`. None of these is ever `null`: the Mac app reads into them without asking | Holds (read): `sync.ts`, `engine.ts` |
 | 5 | The same change sent twice at the same time is applied once; the other request gets the receipt | Gap, 1-06, also when the two come through two teams. Without a receipt yet, each team decides for itself: mostly only one applies it, but a new meeting can end up in both. The receipt goes to the team that stores it first, and that can be the one that only refused. The team that has the change then answers `no_access` |
 
+## Who may change what in a meeting
+
+Decision D-17. Checked by the service, and again by the store for the row as it is when it writes. A refused change is refused whole: nothing in it is applied, and no conflict copy is made.
+
+| # | Promise | Today |
+|---|---|---|
+| 1 | Only the owner takes a meeting out of its folder or moves it to another one. The right to write in the folder, or being an admin of the folder or the team, is not enough: `only_owner_moves_meeting`. A change may name the folder the meeting is in already | Holds: `meeting-owner.test.ts`, with both stores and on Postgres 16 |
+| 2 | Filing a meeting in a folder, and sharing it there for the first time, needs the right to write there: `folder_not_writable` | Holds, same test |
+| 3 | After a take-back, or after taking it out, the owner shares it again in the folder it was shared in last, without a role there. That it was there is the server's own record, made when the meeting stopped being shared in that folder. Nothing in a request sets it, and no answer shows it | Holds, same test. Limit: only the last folder is recorded, and nothing that was taken back before the server had the record. Then rule 2 counts |
+
+Deleting a meeting stays open to whoever may write in its folder. Deleting a folder or no longer sharing it changes no meeting in it.
+
 ## "Busy" can be repeated
 
 | # | Promise | Today |

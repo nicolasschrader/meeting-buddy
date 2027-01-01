@@ -153,11 +153,38 @@ describe('schema.sql + row-level security', () => {
       expect((await db.query(`SELECT provolatile FROM pg_proc WHERE proname = 'mb_meeting_in_folder'`)).rows).toEqual([{ provolatile: 'v' }]);
       // one statement for two meetings: each counts for itself
       expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id IN ('m_ben', 'm_invite')`))).toBe('42501');
-      // out of the folder, and then it is no longer the one it is in
+      // out of the folder, and back into the one it was shared in last, no other
       expect(await as('ben', 'o1', `UPDATE meetings SET folder_id = NULL WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
-      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id = 'm_ben'`))).toBe('42501');
+      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f_ana' WHERE id = 'm_ben'`))).toBe('42501');
+      expect(await as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1', visibility = 'shared' WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
     } finally {
       await db.exec(outOfFolder);
+    }
+  });
+
+  it("only the owner moves a meeting, and the record of where it was shared last is the database's own", async () => {
+    await db.exec(`${inFolder} INSERT INTO meetings (id, org_id, owner_user_id, title, folder_id) VALUES ('m_filed','o1','ben','Never shared','f1');`);
+    const recorded = async () => (await db.query(`SELECT shared_folder_id AS f FROM meetings WHERE id = 'm_ben'`)).rows[0];
+    try {
+      // ana is an admin of the folder and of the team
+      for (const to of ['NULL', `'f_ana'`]) expect(await errCode(as('ana', 'o1', `UPDATE meetings SET folder_id = ${to} WHERE id = 'm_ben'`))).toBe('42501');
+      for (const more of ['', `, shared_folder_id = 'f1'`]) expect(await errCode(as('ben', 'o1', `UPDATE meetings SET visibility = 'shared'${more} WHERE id = 'm_filed'`))).toBe('42501');
+      // vic only reads in the folder
+      await db.exec(`UPDATE meetings SET owner_user_id = 'vic' WHERE id = 'm_filed'`);
+      expect(await errCode(as('vic', 'o1', `UPDATE meetings SET visibility = 'shared' WHERE id = 'm_filed'`))).toBe('42501');
+
+      for (const [set, f] of [
+        [`title = 'x', shared_folder_id = 'f_ana'`, null],
+        [`visibility = 'private', shared_folder_id = 'f_ana'`, 'f1'],
+        [`folder_id = NULL, shared_folder_id = NULL`, 'f1'],
+      ]) {
+        expect(await as('ben', 'o1', `UPDATE meetings SET ${set} WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+        expect(await recorded()).toEqual({ f });
+      }
+      await as('ben', 'o1', `INSERT INTO meetings (id, org_id, owner_user_id, title, shared_folder_id) VALUES ('m_forged','o1','ben','x','f_ana')`);
+      expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f_ana' WHERE id = 'm_forged'`))).toBe('42501');
+    } finally {
+      await db.exec(`${outOfFolder} DELETE FROM meetings WHERE id IN ('m_filed', 'm_forged');`);
     }
   });
 
@@ -166,6 +193,8 @@ describe('schema.sql + row-level security', () => {
     try {
       await db.exec(`DROP POLICY mb_meetings_update ON meetings;
         DROP FUNCTION IF EXISTS mb_meeting_in_folder(TEXT, TEXT);
+        DROP TRIGGER IF EXISTS mb_meeting_change ON meetings;
+        ALTER TABLE meetings DROP COLUMN IF EXISTS shared_folder_id;
         CREATE POLICY mb_meetings_update ON meetings FOR UPDATE TO mb_app
           USING (org_id = mb_org() AND mb_can_write(mb_meeting_role(id)))
           WITH CHECK (org_id = mb_org() AND (folder_id IS NULL OR mb_folder_role(folder_id) IS NOT NULL));`);
@@ -173,9 +202,15 @@ describe('schema.sql + row-level security', () => {
       const sql: SqlDb = { transaction: (fn) => db.transaction((tx) => fn(tx as never)), close: async () => undefined };
       const before = await dumpRows(sql);
       await db.exec(SCHEMA_SQL);
-      expect(await dumpRows(sql)).toEqual(before);
+      const after = await dumpRows(sql);
+      // the one new column is empty: what is shared today is recorded when it is taken back
+      const newColumn = ', "shared_folder_id": null';
+      expect(after.meetings!.every((row) => row.includes(newColumn))).toBe(true);
+      expect({ ...after, meetings: after.meetings!.map((row) => row.replace(newColumn, '')) }).toEqual(before);
       expect(await as('ben', 'o1', titles, [['m_ben']])).toEqual([{ id: 'm_ben' }]);
       expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f_ana' WHERE id = 'm_ben'`))).toBe('42501');
+      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'private', folder_id = NULL WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+      expect(await as('ben', 'o1', `UPDATE meetings SET visibility = 'shared', folder_id = 'f1' WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
     } finally {
       await db.exec(outOfFolder);
     }

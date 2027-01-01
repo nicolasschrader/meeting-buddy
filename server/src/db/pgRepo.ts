@@ -602,6 +602,9 @@ export class PgRepo implements Repo {
       return m;
     });
   }
+  async lastSharedFolder(ctx: Ctx, id: string) {
+    return this.as(ctx, async (c) => str((await c.query(`SELECT shared_folder_id FROM meetings WHERE id = $1`, [id])).rows[0]?.shared_folder_id));
+  }
   async listMeetings(ctx: Ctx, opts: ListOpts = {}) {
     return this.as(ctx, async (c) => {
       const { rows } = await c.query(

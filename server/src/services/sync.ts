@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { canWrite } from '../access.js';
+import { canWrite, opensFolder } from '../access.js';
 import { RECORD_FIELDS } from '../db/pgRepo.js';
 import type { Deps } from '../deps.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
@@ -258,17 +258,22 @@ export class SyncService {
     const patch: MeetingWrite = { ...fields, attendees: fields.attendees as Attendee[] | undefined };
 
     const existing = await repo.getMeeting(ctx, meetingId);
+    const before = existing ?? { folderId: null, visibility: 'private' as const };
     // The Mac names the folder with every change. The one the meeting is in already is no move.
-    if (fields.folderId && fields.folderId !== existing?.folderId && !canWrite(await repo.folderRole(ctx, fields.folderId))) {
-      return { mutationId, status: 'forbidden', reason: 'folder_not_writable' };
+    const after = { folderId: fields.folderId === undefined ? before.folderId : fields.folderId, visibility: fields.visibility ?? before.visibility };
+    if (existing) {
+      if (!canWrite(await repo.meetingRole(ctx, meetingId))) return { mutationId, status: 'forbidden', reason: 'meeting_read_only' };
+      if (existing.ownerUserId !== ctx.userId) {
+        if (after.visibility !== before.visibility) return { mutationId, status: 'forbidden', reason: 'only_owner_changes_visibility' };
+        if (after.folderId !== before.folderId) return { mutationId, status: 'forbidden', reason: 'only_owner_moves_meeting' };
+      }
+    }
+    if (after.folderId && opensFolder(before, after) && !canWrite(await repo.folderRole(ctx, after.folderId))) {
+      if (!existing || (await repo.lastSharedFolder(ctx, meetingId)) !== after.folderId) return { mutationId, status: 'forbidden', reason: 'folder_not_writable' };
     }
 
     let saved: Meeting;
     if (existing) {
-      if (!canWrite(await repo.meetingRole(ctx, meetingId))) return { mutationId, status: 'forbidden', reason: 'meeting_read_only' };
-      if (fields.visibility && fields.visibility !== existing.visibility && existing.ownerUserId !== ctx.userId) {
-        return { mutationId, status: 'forbidden', reason: 'only_owner_changes_visibility' };
-      }
       let updated: Meeting | null = null;
       try {
         if (baseVersion === existing.version) updated = await repo.updateMeeting(ctx, meetingId, baseVersion, patch);

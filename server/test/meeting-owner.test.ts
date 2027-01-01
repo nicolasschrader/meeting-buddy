@@ -3,7 +3,8 @@ import { PolicyError } from '../src/errors.js';
 import { harness, REPO_KINDS, uid, type Harness, type TestUser } from './harness.js';
 import { canRun, SERVER_KINDS, startServer } from './liveServer.js';
 
-// Who owns a meeting, or was invited to it as an editor, keeps the rights of src/access.ts without a role in its folder.
+// Who owns a meeting, or was invited to it as an editor, keeps the rights of src/access.ts without a role in its folder, and
+// only the owner decides which folder has it (D-17 in PLAN.md).
 
 const MARK = 'Salary round';
 const EVENT = { icalUid: 'evt@calendar', recurrenceStartUtc: '2026-12-16T09:00:00.000Z' };
@@ -92,13 +93,12 @@ for (const kind of SERVER_KINDS) {
       expect(await one(paul, folder(pauls, { name: 'Only Paul' }))).toMatchObject({ status: 'ok' });
       await outOfTheFolder();
       const refused = { status: 'forbidden', reason: 'folder_not_writable' };
-      for (const as of [paul, ivo]) {
-        for (const data of [{ folderId: veras }, { folderId: veras, visibility: 'private' }, { folderId: veras, deleted: true }]) expect(await one(as, meeting(m, data, 1))).toMatchObject(refused);
-      }
+      for (const data of [{ folderId: veras }, { folderId: veras, visibility: 'private' }, { folderId: veras, deleted: true }]) expect(await one(paul, meeting(m, data, 1))).toMatchObject(refused);
       expect((await read(paul)).json.meeting).toMatchObject({ version: 1, folderId: sales, visibility: 'shared' });
-      // his own folder is open to him; then the old one is a folder like any other
+      // his own folder is open to him
       expect(await one(paul, meeting(m, { folderId: pauls }, 1))).toMatchObject({ status: 'ok' });
-      expect(await one(paul, meeting(m, { folderId: sales }, 2))).toMatchObject(refused);
+      expect(await one(paul, meeting(m, { folderId: veras }, 2))).toMatchObject(refused);
+      // another meeting was never in the old one, whatever the request says
       expect(await one(paul, meeting(uid('m'), fromTheMac({ icalUid: null })))).toMatchObject(refused);
     });
 
@@ -117,15 +117,90 @@ for (const kind of SERVER_KINDS) {
       expect((await read(paul)).json.meeting).toMatchObject({ title: 'By Ivo again', version: 4 });
     });
 
-    it('as it is today, open in D-17: the owner opens it to the folder again, and an invited editor takes it out', async () => {
+    const others: Array<[who: string, as: () => Promise<TestUser>]> = [
+      ['the admin of the folder', async () => vera],
+      ['an editor of the folder', async () => (await allowed('POST', `/v1/folders/${sales}/members`, { email: ivo.email, role: 'editor' }), ivo)],
+      ['an admin of the team', async () => (await allowed('POST', '/v1/orgs/members', { email: ivo.email, role: 'admin' }), ivo)],
+      ['an invited editor', async () => ivo],
+    ];
+    it.each(others)('%s does not take it out of the folder or move it, by itself or with other changes', async (_who, as) => {
+      await paulShares();
+      const who = await as();
+      const own = uid('f');
+      expect(await one(who, folder(own, { name: 'Elsewhere', isShared: true }))).toMatchObject({ status: 'ok' });
+      const before = [(await read(paul)).json, await pulled(vera)];
+      for (const folderId of [null, own]) {
+        for (const more of [{}, { title: 'Mine now' }, { deleted: true }, { visibility: 'private' }]) {
+          const reason = 'visibility' in more ? 'only_owner_changes_visibility' : 'only_owner_moves_meeting';
+          expect(await one(who, meeting(m, { folderId, ...more }, 1))).toMatchObject({ status: 'forbidden', reason });
+        }
+      }
+      expect([(await read(paul)).json, await pulled(vera)]).toEqual(before);
+      // the owner does, without a role there
+      await outOfTheFolder();
+      expect(await one(paul, meeting(m, { folderId: null }, 1))).toMatchObject({ status: 'ok', record: { folderId: null, visibility: 'shared' } });
+    });
+
+    const waysBack: Array<[how: string, data: () => object]> = [
+      ['took it back', () => ({ visibility: 'private' })],
+      ['took it back with everything in it', () => fromTheMac({ visibility: 'private' })],
+      ['took it back and out of the folder', () => ({ visibility: 'private', folderId: null })],
+      ['took it out of the folder', () => ({ folderId: null })],
+    ];
+    it.each(waysBack)('the owner without a role there %s, and shares it in the same folder again', async (_how, data) => {
       await paulShares();
       await outOfTheFolder();
-      expect(await one(paul, meeting(m, { visibility: 'private' }, 1))).toMatchObject({ status: 'ok' });
-      expect(await one(paul, meeting(m, fromTheMac({}), 2))).toMatchObject({ status: 'ok', record: { visibility: 'shared', folderId: sales } });
-      expect((await read(vera)).status).toBe(200);
-      expect(await one(ivo, meeting(m, { folderId: null }, 3))).toMatchObject({ status: 'ok', record: { folderId: null } });
+      expect(await one(paul, meeting(m, data(), 1))).toMatchObject({ status: 'ok' });
       expect((await read(vera)).status).toBe(404);
-      expect(await one(ivo, meeting(m, { folderId: sales }, 4))).toMatchObject({ status: 'forbidden', reason: 'folder_not_writable' });
+      // a change in between doesn't wear the record out
+      expect(await one(paul, meeting(m, { title: 'Second version' }, 2))).toMatchObject({ status: 'ok' });
+      const again = await one(paul, meeting(m, fromTheMac({ title: 'Third version' }), 3));
+      expect(again).toMatchObject({ status: 'ok', record: { visibility: 'shared', folderId: sales } });
+      expect((await read(vera)).json.meeting).toMatchObject({ title: 'Third version' });
+      expect(await pulled(vera)).toContain('Third version');
+      // how the server knows is not told
+      expect(JSON.stringify([again, (await read(paul)).json])).not.toMatch(/shared_?folder/i);
+      // once more, with the short form
+      expect(await one(paul, meeting(m, { visibility: 'private' }, 4))).toMatchObject({ status: 'ok' });
+      expect(await one(paul, meeting(m, { visibility: 'shared' }, 5))).toMatchObject({ status: 'ok' });
+      expect((await read(vera)).status).toBe(200);
+    });
+
+    it('the owner without a role there does not show it in the folder for the first time', async () => {
+      await paulShares();
+      m = uid('m');
+      expect(await one(paul, meeting(m, fromTheMac({ visibility: 'private', icalUid: null })))).toMatchObject({ status: 'ok', record: { visibility: 'private', folderId: sales } });
+      await outOfTheFolder();
+      const refused = { status: 'forbidden', reason: 'folder_not_writable' };
+      const claims = { sharedFolderId: sales, shared_folder_id: sales, lastSharedFolder: sales };
+      for (const data of [{ visibility: 'shared' }, { visibility: 'shared', deleted: true }, { visibility: 'shared', title: 'x', ...claims }, fromTheMac({ icalUid: null, ...claims })]) {
+        expect(await one(paul, meeting(m, data, 1))).toMatchObject(refused);
+      }
+      await allowed('POST', `/v1/folders/${sales}/members`, { email: paul.email, role: 'viewer' });
+      expect(await one(paul, meeting(m, { visibility: 'shared' }, 1))).toMatchObject(refused);
+      await outOfTheFolder();
+      expect((await read(vera)).status).toBe(404);
+      // the rest stays his. The way around doesn't help: shared without a folder is not shared in this one
+      expect(await one(paul, meeting(m, { title: 'Still his', ...claims }, 1))).toMatchObject({ status: 'ok' });
+      expect(await one(paul, meeting(m, { folderId: null, visibility: 'shared' }, 2))).toMatchObject({ status: 'ok' });
+      expect(await one(paul, meeting(m, { folderId: sales }, 3))).toMatchObject(refused);
+      expect((await read(vera)).status).toBe(404);
+      await allowed('POST', `/v1/folders/${sales}/members`, { email: paul.email, role: 'editor' });
+      expect(await one(paul, meeting(m, { folderId: sales }, 3))).toMatchObject({ status: 'ok' });
+      expect((await read(vera)).status).toBe(200);
+    });
+
+    it('that it was shared in one folder opens no other one, and none of another team', async () => {
+      await paulShares();
+      const [veras, abroad] = [uid('f'), uid('f')];
+      expect(await one(vera, folder(veras, { name: 'Only Vera' }))).toMatchObject({ status: 'ok' });
+      const second = await h.team(paul);
+      expect((await h.push(paul, second, [folder(abroad, { name: 'Other team', isShared: true })]))[0]).toMatchObject({ status: 'ok' });
+      await outOfTheFolder();
+      expect(await one(paul, meeting(m, { visibility: 'private', folderId: null }, 1))).toMatchObject({ status: 'ok' });
+      for (const folderId of [veras, abroad, uid('f')]) expect(await one(paul, meeting(m, { folderId, visibility: 'shared' }, 2))).toMatchObject({ status: 'forbidden', reason: 'folder_not_writable' });
+      for (const folderId of [abroad, sales]) expect((await h.push(paul, second, [meeting(m, { folderId, visibility: 'shared' }, 2)]))[0].status).toBe('forbidden');
+      expect((await read(paul)).json.meeting).toMatchObject({ version: 2, folderId: null, visibility: 'private' });
     });
 
     it('who left the team owns nothing there any more', async () => {
@@ -173,15 +248,33 @@ describe.each(REPO_KINDS)('a refused change of a meeting is no conflict [%s]', (
     expect(await h.repo.updateMeeting(ctx(vera), m, 1, { folderId: veras })).toMatchObject({ version: 2, folderId: veras });
   });
 
+  it('the store knows by itself who moves it, and where it was shared last', async () => {
+    const [sales, other, filed] = [uid('f'), uid('f'), uid('m')];
+    await h.push(vera, org, [folder(sales, { name: 'Sales', isShared: true }), folder(other, { name: 'Other', isShared: true })]);
+    for (const f of [sales, other]) await h.repo.setFolderMember(ctx(vera), f, paul.id, 'editor');
+    await h.push(paul, org, [meeting((m = uid('m')), { title: MARK, visibility: 'shared', folderId: sales }), meeting(filed, { title: MARK, folderId: sales })]);
+    for (const folderId of [null, other]) await expect(h.repo.updateMeeting(ctx(vera), m, 1, { folderId })).rejects.toThrow(PolicyError);
+    expect(await h.repo.lastSharedFolder(ctx(paul), m)).toBeNull();
+    for (const f of [sales, other]) await h.repo.removeFolderMember(ctx(vera), f, paul.id);
+    await expect(h.repo.updateMeeting(ctx(paul), filed, 1, { visibility: 'shared' })).rejects.toThrow(PolicyError);
+
+    await h.repo.updateMeeting(ctx(paul), m, 1, { visibility: 'private', folderId: null });
+    expect(await h.repo.lastSharedFolder(ctx(paul), m)).toBe(sales);
+    expect(await h.repo.lastSharedFolder(ctx(vera), m)).toBeNull();
+    await expect(h.repo.updateMeeting(ctx(paul), m, 2, { folderId: other })).rejects.toThrow(PolicyError);
+    expect(await h.repo.updateMeeting(ctx(paul), m, 2, { folderId: sales, visibility: 'shared' })).toMatchObject({ version: 3, folderId: sales });
+  });
+
   it('the role in the new folder ends while it is being moved there', async () => {
     const sales = uid('f');
     await h.push(vera, org, [folder(sales, { name: 'Sales', isShared: true })]);
+    await h.push(paul, org, [meeting((m = uid('m')), { title: MARK, visibility: 'shared' })]);
     await h.repo.setFolderMember(ctx(vera), sales, paul.id, 'editor');
     justBefore(() => h.repo.removeFolderMember(ctx(vera), sales, paul.id));
     const [r] = await h.push(paul, org, [meeting(m, { folderId: sales, transcript: [{ text: MARK }] }, 1)]);
     expect(r).toEqual({ mutationId: r.mutationId, status: 'forbidden', reason: 'not_allowed' });
     expect(await h.repo.listNotes(ctx(paul), m)).toEqual([]);
-    expect(await h.repo.getMeeting(ctx(vera), m)).toMatchObject({ version: 1, folderId: null });
+    expect(await h.repo.getMeeting(ctx(paul), m)).toMatchObject({ version: 1, folderId: null });
   });
 
   it('he may only read any more while he changes it', async () => {

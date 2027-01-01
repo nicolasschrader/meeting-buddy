@@ -1,4 +1,4 @@
-import type { Role } from './types.js';
+import type { Meeting, Role } from './types.js';
 
 /**
  * The one authorization model. memRepo evaluates it in TypeScript, schema.sql evaluates the
@@ -42,4 +42,20 @@ export function meetingRole(input: {
   if (input.ownerUserId === input.userId) return 'admin';
   if (input.visibility !== 'shared') return null;
   return maxRole(input.participantRole, input.folderRole);
+}
+
+type Place = Pick<Meeting, 'folderId' | 'visibility'>;
+
+/**
+ * Whether a change files the meeting in a folder or starts to show it there. That needs the right to write in the folder, or
+ * the server's own record that the meeting was shared there last (D-17). Taking it out of a folder is for its owner alone.
+ */
+export function opensFolder(before: Place, after: Place): boolean {
+  return after.folderId !== null && (after.folderId !== before.folderId || (after.visibility === 'shared' && before.visibility !== 'shared'));
+}
+
+/** That record after a change: it is written when the meeting stops being shared in a folder, and only from what was stored. */
+export function sharedLast(before: Place, after: Place, recorded: string | null): string | null {
+  const endsThere = before.folderId !== null && before.visibility === 'shared' && (after.folderId !== before.folderId || after.visibility !== 'shared');
+  return endsThere ? before.folderId : recorded;
 }
