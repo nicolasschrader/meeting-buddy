@@ -388,7 +388,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   darf, weiß der Mac beim Senden nicht; das sagt der Server. Zeigt ein Mac ein Meeting als geteilt, das ein anderes Gerät zurückgenommen
   hat, bleibt die Anzeige stehen: 1-03k. Liegt ein Meeting hier in zwei geteilten Ordnern, zählt wie bisher der erste.
 - Test zuerst (heute rot): (1) bis (5) und (7), mit zwei Macs gegen den echten Dienst im selben Prozess. Gegenprobe: (6) und (8).
-- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: 631ef9cc
+- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: 631ef9cc, 877a8af5
 
 **1-03k Mac und iPhone: nur anbieten, was der Server annimmt** · D-17 · nach 1-03j, verbindlich vor jeder Freigabe
 - Ziel: Niemand tippt auf etwas, das der Server danach ablehnt, und sieht, wenn etwas nicht angenommen wurde.
