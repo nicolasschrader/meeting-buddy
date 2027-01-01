@@ -605,6 +605,9 @@ export class PgRepo implements Repo {
   async lastSharedFolder(ctx: Ctx, id: string) {
     return this.as(ctx, async (c) => str((await c.query(`SELECT shared_folder_id FROM meetings WHERE id = $1`, [id])).rows[0]?.shared_folder_id));
   }
+  async managesMeeting(ctx: Ctx, id: string) {
+    return this.as(ctx, async (c) => (await c.query(`SELECT mb_manages_meeting(owner_user_id, folder_id) AS ok FROM meetings WHERE id = $1`, [id])).rows[0]?.ok === true);
+  }
   async listMeetings(ctx: Ctx, opts: ListOpts = {}) {
     return this.as(ctx, async (c) => {
       const { rows } = await c.query(
@@ -621,6 +624,7 @@ export class PgRepo implements Repo {
         `INSERT INTO meeting_participants (meeting_id, user_id, role, auto_shared, added_at)
          SELECT $1, m.user_id, $3, true, $4 FROM org_members m
          WHERE m.org_id = $5 AND m.user_id = ANY($2::text[]) AND mb_can_write(mb_meeting_role($1))
+           AND EXISTS (SELECT 1 FROM meetings WHERE id = $1 AND mb_manages_meeting(owner_user_id, folder_id))
          ON CONFLICT (meeting_id, user_id) DO NOTHING RETURNING user_id`,
         [meetingId, userIds, role, this.iso(), ctx.orgId],
       );

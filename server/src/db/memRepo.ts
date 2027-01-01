@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { canWrite, folderRole as folderRoleOf, meetingRole as meetingRoleOf, maxRole, opensFolder, sharedLast } from '../access.js';
+import { canWrite, changesMoreThanContent, folderRole as folderRoleOf, managesMeeting, meetingRole as meetingRoleOf, maxRole, opensFolder, sharedLast } from '../access.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type {
   Ctx,
@@ -253,6 +253,10 @@ export class MemRepo implements Repo {
       folderRole: f && !f.deletedAt ? this.folderRoleFor(userId, f) : null,
     });
   }
+  private manages(userId: string, m: Meeting): boolean {
+    const f = m.folderId ? this.folders.get(m.folderId) : undefined;
+    return managesMeeting({ isOwner: m.ownerUserId === userId, folderRole: f && !f.deletedAt ? this.folderRoleFor(userId, f) : null });
+  }
   private visibleMeeting(ctx: Ctx, id: string | null | undefined): Meeting | null {
     const m = id ? this.meetings.get(id) : undefined;
     return m && m.orgId === ctx.orgId && this.meetingRoleFor(ctx.userId, m) ? m : null;
@@ -324,6 +328,7 @@ export class MemRepo implements Repo {
       const f = this.folders.get(after.folderId);
       if (f?.orgId !== ctx.orgId || !canWrite(this.folderRoleFor(ctx.userId, f))) throw new PolicyError();
     }
+    if (!this.manages(ctx.userId, m) && changesMoreThanContent(m, patch)) throw new PolicyError();
     const last = sharedLast(m, after, recorded);
     if (last) this.sharedLast.set(id, last);
     const now = this.iso();
@@ -339,6 +344,10 @@ export class MemRepo implements Repo {
   async lastSharedFolder(ctx: Ctx, id: string) {
     return (this.visibleMeeting(ctx, id) && this.sharedLast.get(id)) ?? null;
   }
+  async managesMeeting(ctx: Ctx, id: string) {
+    const m = this.visibleMeeting(ctx, id);
+    return !!m && this.manages(ctx.userId, m);
+  }
   async listMeetings(ctx: Ctx, opts: ListOpts = {}) {
     return [...this.meetings.values()]
       .filter((m) => m.orgId === ctx.orgId && this.meetingRoleFor(ctx.userId, m) && after(m.updatedAt, m.id, opts))
@@ -348,7 +357,7 @@ export class MemRepo implements Repo {
   }
   async addParticipants(ctx: Ctx, meetingId: string, userIds: string[], role: Role) {
     const m = this.visibleMeeting(ctx, meetingId);
-    if (!m || !canWrite(this.meetingRoleFor(ctx.userId, m))) return [];
+    if (!m || !canWrite(this.meetingRoleFor(ctx.userId, m)) || !this.manages(ctx.userId, m)) return [];
     const added: string[] = [];
     for (const userId of userIds) {
       if (this.participants.some((p) => p.meetingId === meetingId && p.userId === userId)) continue;

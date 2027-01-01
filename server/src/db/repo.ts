@@ -153,7 +153,9 @@ export interface Repo {
   /** The folder the meeting was last shared in before its present place, recorded by the store itself and never sent to a device. */
   lastSharedFolder(ctx: Ctx, id: string): Promise<string | null>;
   listMeetings(ctx: Ctx, opts?: ListOpts): Promise<Meeting[]>;
-  /** Returns the user ids that were newly added. */
+  /** Whether the caller decides about the meeting itself and who is invited: the owner, or who may write in its folder. */
+  managesMeeting(ctx: Ctx, id: string): Promise<boolean>;
+  /** Returns the user ids that were newly added: none when the caller doesn't manage the meeting. */
   addParticipants(ctx: Ctx, meetingId: string, userIds: string[], role: Role): Promise<string[]>;
   listParticipants(ctx: Ctx, meetingId: string): Promise<MeetingParticipant[]>;
   /** System: whether this team ever had the meeting, deleted or not and whoever may read it. */

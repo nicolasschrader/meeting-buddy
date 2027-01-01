@@ -4,7 +4,7 @@ import { harness, REPO_KINDS, uid, type Harness, type TestUser } from './harness
 import { canRun, SERVER_KINDS, startServer } from './liveServer.js';
 
 // Who owns a meeting, or was invited to it as an editor, keeps the rights of src/access.ts without a role in its folder, and
-// only the owner decides which folder has it (D-17 in PLAN.md).
+// only the owner decides which folder has it. Who is only invited changes content (D-17 in PLAN.md).
 
 const MARK = 'Salary round';
 const EVENT = { icalUid: 'evt@calendar', recurrenceStartUtc: '2026-12-16T09:00:00.000Z' };
@@ -104,7 +104,7 @@ for (const kind of SERVER_KINDS) {
 
     it('an invited editor writes what the roles allow, and no more', async () => {
       await paulShares();
-      expect(await one(ivo, meeting(m, { title: 'By Ivo', attendees: [] }, 1))).toMatchObject({ status: 'ok', record: { title: 'By Ivo', version: 2, folderId: sales } });
+      expect(await one(ivo, meeting(m, { title: 'By Ivo' }, 1))).toMatchObject({ status: 'ok', record: { title: 'By Ivo', version: 2, folderId: sales } });
       expect(await one(ivo, meeting(m, { title: 'By Ivo again', folderId: sales }, 2))).toMatchObject({ status: 'ok', record: { version: 3, folderId: sales } });
       expect(await one(ivo, meeting(m, { visibility: 'private' }, 3))).toMatchObject({ status: 'forbidden', reason: 'only_owner_changes_visibility' });
       expect(await pulled(ivo)).not.toContain('"conflict"');
@@ -203,6 +203,94 @@ for (const kind of SERVER_KINDS) {
       expect((await read(paul)).json.meeting).toMatchObject({ version: 2, folderId: null, visibility: 'private' });
     });
 
+    /** Everything the others can see of the meeting, to show that a refused change left nothing behind. */
+    const everything = async () => [(await read(paul)).json, await pulled(paul), await pulled(vera), await pulled(ivo)];
+    /** What the Mac sends for somebody else's meeting: title and attendees, with the address as the name where there was none (engine.ts). */
+    const fromAnInvitedMac = (title: string, people: Array<{ email: string; name?: string }>) => ({ title, attendees: people.map((p) => ({ email: p.email, name: p.name ?? p.email })) });
+    const NO = { status: 'forbidden', reason: 'content_only' };
+
+    it('an invited editor changes the content, also in the form the Mac sends', async () => {
+      await paulShares();
+      const people = [{ email: ivo.email }, { email: 'guest@elsewhere.test', name: 'Guest' }];
+      expect(await one(paul, meeting(m, { attendees: people }, 1))).toMatchObject({ status: 'ok' });
+      expect(await one(ivo, meeting(m, fromAnInvitedMac('From his Mac', people), 2))).toMatchObject({ status: 'ok', record: { title: 'From his Mac', version: 3, attendees: people } });
+      const content = { title: 'All of it', startedAt: '2026-12-16T09:00:00.000Z', endedAt: '2026-12-16T10:00:00.000Z', noteKind: 'ideation', ideationFramework: 'swot', transcript: [{ text: 'By Ivo' }] };
+      const timeline = [{ id: uid('tl'), label: 'Decision', detail: null, kind: null, atText: '09:10' }];
+      expect(await one(ivo, meeting(m, { ...fromTheMac({ attendees: people }), ...content, timeline }, 3))).toMatchObject({ status: 'ok', record: { ...content, attendees: people, version: 4, folderId: sales } });
+      expect(await one(ivo, change('notes', { meetingId: m, kind: 'summary', baseVersion: null, markdown: 'Summary by Ivo' }))).toMatchObject({ status: 'ok' });
+      expect(await pulled(vera)).toMatch(/Decision.*Summary by Ivo|Summary by Ivo.*Decision/);
+      // an old version is a conflict as before, not a refusal: his list of people is then only an old one
+      expect(await one(ivo, meeting(m, { title: 'Late', attendees: [] }, 1))).toMatchObject({ status: 'conflict', conflictNoteId: expect.any(String) });
+    });
+
+    const notHis: Array<[what: string, data: () => object, reason?: string]> = [
+      ['delete it', () => ({ deleted: true })],
+      ['take it out of the folder', () => ({ folderId: null }), 'only_owner_moves_meeting'],
+      ['take it back', () => ({ visibility: 'private' }), 'only_owner_changes_visibility'],
+      ['invite somebody through the list of people', () => ({ attendees: [{ email: ivo.email, name: 'Ivo' }, { email: vera.email, name: 'Vera' }] })],
+      ['empty the list of people', () => ({ attendees: [] })],
+      ['rename somebody in the list', () => ({ attendees: [{ email: ivo.email, name: 'The boss' }] })],
+      ['put it on another calendar event', () => ({ icalUid: 'other@calendar' })],
+      ['put it on another date of the event', () => ({ recurrenceStartUtc: '2026-12-23T09:00:00.000Z' })],
+      ['take it off the calendar', () => ({ icalUid: null, recurrenceStartUtc: null })],
+      ['change the calendar entry', () => ({ calendarEvent: { attendees: [{ email: vera.email }] } })],
+    ];
+    it.each(notHis)('an invited editor does not %s, by itself or with a change that is his, and nothing of it stays', async (_what, data, reason = NO.reason) => {
+      await paulShares();
+      const before = await everything();
+      for (const more of [{}, { title: 'By Ivo', transcript: [{ text: 'By Ivo' }], timeline: [{ id: uid('tl'), label: 'By Ivo' }] }]) {
+        expect(await one(ivo, meeting(m, { ...more, ...data() }, 1))).toMatchObject({ status: 'forbidden', reason });
+      }
+      expect(await everything()).toEqual(before);
+      // reading in the folder gives him no more
+      await allowed('POST', `/v1/folders/${sales}/members`, { email: ivo.email, role: 'viewer' });
+      expect(await one(ivo, meeting(m, data(), 1))).toMatchObject({ status: 'forbidden', reason });
+      expect((await read(paul)).json).toEqual(before[0]);
+    });
+
+    it('an invited editor neither restores a deleted meeting nor deletes it again', async () => {
+      await paulShares();
+      expect(await one(paul, meeting(m, { deleted: true }, 1))).toMatchObject({ status: 'ok' });
+      const before = await everything();
+      for (const data of [{ deleted: false }, { deleted: false, title: 'Back' }, { deleted: true }]) expect(await one(ivo, meeting(m, data, 2))).toMatchObject(NO);
+      expect(await everything()).toEqual(before);
+    });
+
+    it('a change of an invited editor invites nobody, whoever is in the list', async () => {
+      org = await h.team(paul, [[ivo, 'editor']]);
+      m = uid('m');
+      const people = [{ email: ivo.email, name: 'Ivo' }, { email: vera.email, name: 'Vera' }];
+      expect(await one(paul, meeting(m, { title: MARK, visibility: 'shared', attendees: people, ...EVENT }))).toMatchObject({ status: 'ok' });
+      // Vera joins the team after the meeting was shared
+      expect((await h.call('POST', '/v1/orgs/members', { as: paul, org, body: { email: vera.email, role: 'editor' } })).status).toBe(201);
+      const invited = async () => (await read(paul)).json.participants.map((p: { userId: string }) => p.userId);
+      expect(await one(ivo, meeting(m, { title: 'By Ivo' }, 1))).toMatchObject({ status: 'ok' });
+      expect([await invited(), (await read(vera)).status]).toEqual([[ivo.id], 404]);
+      // without an event the list invites nobody; he does not turn it into an invitation
+      expect(await one(paul, meeting(m, { icalUid: null, recurrenceStartUtc: null }, 2))).toMatchObject({ status: 'ok' });
+      for (const more of [{}, { title: 'By Ivo again' }]) expect(await one(ivo, meeting(m, { ...EVENT, ...more }, 3))).toMatchObject(NO);
+      expect([await invited(), (await read(vera)).status]).toEqual([[ivo.id], 404]);
+      expect(await one(paul, meeting(m, { ...EVENT }, 3))).toMatchObject({ status: 'ok' });
+      expect((await read(vera)).status).toBe(200);
+    });
+
+    it('who may write in the folder still deletes, restores and invites', async () => {
+      await paulShares();
+      expect(await one(paul, meeting((m = uid('m')), fromTheMac({ attendees: [], icalUid: 'second@calendar' })))).toMatchObject({ status: 'ok' });
+      expect((await read(ivo)).status).toBe(404);
+      expect(await one(vera, meeting(m, { attendees: [{ email: ivo.email }] }, 1))).toMatchObject({ status: 'ok' });
+      expect((await read(ivo)).status).toBe(200);
+      expect(await one(ivo, meeting(m, { deleted: true }, 2))).toMatchObject(NO);
+      await allowed('POST', `/v1/folders/${sales}/members`, { email: ivo.email, role: 'editor' });
+      for (const [as, version] of [[vera, 2], [ivo, 4]] as const) {
+        expect(await one(as, meeting(m, { deleted: true }, version))).toMatchObject({ status: 'ok', record: { deletedAt: expect.any(String) } });
+        expect(await one(as, meeting(m, { deleted: false }, version + 1))).toMatchObject({ status: 'ok', record: { deletedAt: null } });
+      }
+      // in a folder that is gone nobody writes any more
+      expect(await one(vera, folder(sales, { deleted: true }))).toMatchObject({ status: 'ok' });
+      expect(await one(ivo, meeting(m, { deleted: true }, 6))).toMatchObject(NO);
+    });
+
     it('who left the team owns nothing there any more', async () => {
       await paulShares();
       await allowed('DELETE', `/v1/orgs/members/${paul.id}`);
@@ -275,6 +363,28 @@ describe.each(REPO_KINDS)('a refused change of a meeting is no conflict [%s]', (
     expect(r).toEqual({ mutationId: r.mutationId, status: 'forbidden', reason: 'not_allowed' });
     expect(await h.repo.listNotes(ctx(paul), m)).toEqual([]);
     expect(await h.repo.getMeeting(ctx(paul), m)).toMatchObject({ version: 1, folderId: null });
+  });
+
+  it('the store by itself lets an invited editor change content only, and invite nobody', async () => {
+    const ivo = await h.user('Ivo');
+    await h.repo.setOrgMember(ctx(vera), ivo.id, 'editor');
+    const refused = [{ deleted: true }, { attendees: [] }, { attendees: [{ email: ivo.email }] }, { icalUid: null }, { recurrenceStartUtc: null }, { calendarEvent: {} }, { recordedByUserId: paul.id }, { title: 'x', deleted: true }];
+    for (const patch of refused) await expect(h.repo.updateMeeting(ctx(paul), m, 1, patch), JSON.stringify(patch)).rejects.toThrow(PolicyError);
+    expect(await h.repo.addParticipants(ctx(paul), m, [ivo.id], 'editor')).toEqual([]);
+    expect(await h.repo.managesMeeting(ctx(paul), m)).toBe(false);
+    expect(await h.repo.updateMeeting(ctx(paul), m, 1, { title: 'By Paul', deleted: false })).toMatchObject({ version: 2, title: 'By Paul' });
+    expect(await h.repo.managesMeeting(ctx(vera), m)).toBe(true);
+    expect(await h.repo.addParticipants(ctx(vera), m, [ivo.id], 'editor')).toEqual([ivo.id]);
+  });
+
+  it('the right to write in the folder ends while he deletes it: he is still invited, and that is not enough', async () => {
+    const sales = uid('f');
+    await h.push(vera, org, [folder(sales, { name: 'Sales', isShared: true }), meeting(m, { folderId: sales }, 1)]);
+    await h.repo.setFolderMember(ctx(vera), sales, paul.id, 'editor');
+    justBefore(() => h.repo.removeFolderMember(ctx(vera), sales, paul.id));
+    const [r] = await h.push(paul, org, [meeting(m, { deleted: true }, 2)]);
+    expect(r).toEqual({ mutationId: r.mutationId, status: 'forbidden', reason: 'not_allowed' });
+    expect(await h.repo.getMeeting(ctx(vera), m)).toMatchObject({ version: 2, deletedAt: null });
   });
 
   it('he may only read any more while he changes it', async () => {

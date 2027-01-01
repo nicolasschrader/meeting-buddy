@@ -177,7 +177,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 - **One meeting per calendar occurrence.** There is one meeting per `(org, ical_uid, recurrence_start_utc)`. If a second device pushes the same occurrence:
   - it gets `merged` with the `canonicalId` when it can see that meeting, and its copy is kept as a conflict note;
   - it gets `rejected` when the meeting is someone else's private meeting.
-- **Auto-sharing.** A shared calendar meeting adds every org member whose email is on the invite as an `editor` participant.
+- **Auto-sharing.** A shared calendar meeting adds every org member whose email is on the invite as an `editor` participant, when its owner or someone who may write in its folder changes it.
 - **Task owners.** A task's `owner_label` (an email, an attendee name, or a unique member name) becomes a `proposed` assignment for that person. The server sets the assignment fields; clients cannot.
 - **Personal notes.** Each user's `mine` notes on a shared meeting stay private to that user.
 - **Access granted later.** Being added to a folder, auto-shared into a meeting, or seeing a meeting flip from private to shared re-logs what that access opens up. The next pull from your current cursor then delivers rows that were written before access was granted.
@@ -186,7 +186,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 ### Roles
 
 - **Folder roles** (`admin | editor | viewer`) decide meeting access: viewers read, editors write, admins also manage members, sharing and audio settings.
-- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it, and someone invited as an editor can still edit it. Only the owner takes a meeting out of its folder or moves it; an editor or admin of the folder can't. Filing it into another folder, or sharing it in its folder for the first time, needs the editor role there. Sharing it again in the folder it was shared in last doesn't: the server keeps that on record (`docs/contracts/team-sync.md`). A change may name the folder the meeting is already in.
+- **Without a role in the folder**, the owner of a meeting can still change it, take it back and delete it. Someone invited as an editor can still edit its content, but not delete or restore it, change the people or the calendar event, or invite anyone. Only the owner takes a meeting out of its folder or moves it; an editor or admin of the folder can't. Filing it into another folder, or sharing it in its folder for the first time, needs the editor role there. Sharing it again in the folder it was shared in last doesn't: the server keeps that on record (`docs/contracts/team-sync.md`). A change may name the folder the meeting is already in.
 - **Org roles** decide team administration:
   - org admins manage the org's members and administer its shared folders;
   - org editors can also create folders;
@@ -206,11 +206,11 @@ The membership tables (`org_members`, `folder_members`, `meeting_participants`) 
 
 - only org admins change the org roster;
 - only folder admins change folder membership;
-- meeting editors can share with other org members, but never as admin.
+- the owner of a meeting and whoever may write in its folder can share it with other org members, but never as admin; invited editors can't.
 
 A new folder's first admin row is allowed only within the same transaction that created the folder.
 
-Membership checks live in `SECURITY DEFINER` functions (`mb_folder_role`, `mb_meeting_role`), which avoids policies recursing into each other. If the context is missing, it reads as NULL, so the database returns nothing (fails closed). What depends on the row as it was before a change, such as who moves a meeting, is checked by the trigger `mb_meeting_change`.
+Membership checks live in `SECURITY DEFINER` functions (`mb_folder_role`, `mb_meeting_role`), which avoids policies recursing into each other. If the context is missing, it reads as NULL, so the database returns nothing (fails closed). What depends on the row as it was before a change, such as who moves a meeting or what an invited editor changes, is checked by the trigger `mb_meeting_change`.
 
 The pool user owns the schema. On a managed database (RDS, Neon, Supabase), that user needs `CREATEROLE` once so the migration can create `mb_app`.
 

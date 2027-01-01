@@ -1,4 +1,6 @@
-import type { Meeting, Role } from './types.js';
+import { isDeepStrictEqual } from 'node:util';
+import type { MeetingWrite } from './db/repo.js';
+import type { Attendee, Meeting, Role } from './types.js';
 
 /**
  * The one authorization model. memRepo evaluates it in TypeScript, schema.sql evaluates the
@@ -58,4 +60,25 @@ export function opensFolder(before: Place, after: Place): boolean {
 export function sharedLast(before: Place, after: Place, recorded: string | null): string | null {
   const endsThere = before.folderId !== null && before.visibility === 'shared' && (after.folderId !== before.folderId || after.visibility !== 'shared');
   return endsThere ? before.folderId : recorded;
+}
+
+/** Who decides whether a meeting is there and who is invited to it: its owner, and who may write in its folder (D-17). */
+export function managesMeeting(input: { isOwner: boolean; folderRole: Role | null }): boolean {
+  return input.isOwner || canWrite(input.folderRole);
+}
+
+/** What everyone who may write a meeting changes, also an invited editor. A new field stays closed to them until it is listed. */
+const CONTENT: ReadonlySet<keyof MeetingWrite> = new Set(['title', 'startedAt', 'endedAt', 'transcript', 'noteKind', 'ideationFramework', 'audioObjectKey']);
+
+/** The Mac sends the list back with the address as the name where there was none. That is the same list. */
+const people = (list: Attendee[]) => list.map((a) => [a.email || null, a.name || a.email || null]);
+
+/** Whether a change touches what only `managesMeeting` may: deleting, restoring, people, calendar event. A field sent as it is stored is no change. */
+export function changesMoreThanContent(before: Meeting, patch: MeetingWrite): boolean {
+  return (Object.keys(patch) as Array<keyof MeetingWrite>).some((field) => {
+    if (patch[field] === undefined || CONTENT.has(field)) return false;
+    if (field === 'deleted') return patch.deleted || before.deletedAt !== null;
+    if (field === 'attendees') return !isDeepStrictEqual(people(patch.attendees ?? []), people(before.attendees));
+    return !isDeepStrictEqual(patch[field], before[field]);
+  });
 }

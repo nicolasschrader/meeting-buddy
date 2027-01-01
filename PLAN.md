@@ -338,7 +338,8 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   nach der der Server die Liste selbst anwendet; (4) nach jeder Ablehnung sind Meeting, Version, Teilnehmende, Notizen und der
   Abruf der anderen wie zuvor; (5) Besitzer und wer im Ordner schreibt, löschen und laden weiter ein; (6) wie 1-03g (5) bis (7).
 - Gleich ist eine Teilnehmerliste, wenn sie nach dem Umweg über den Mac dieselbe ist: Er setzt für einen fehlenden Namen die Adresse ein.
-- Grenze: Eine Aufgabe am Meeting darf er weiter jemandem im Team vorschlagen. Das gibt Zugriff auf die Aufgabe, nicht auf das Meeting.
+- Grenze: Aufgaben am Meeting zählen als Inhalt: Er ändert und löscht sie weiter und schlägt sie jemandem im Team vor. Das gibt
+  Zugriff auf die Aufgabe, nicht auf das Meeting.
 - Test zuerst (heute rot): jede Ablehnung aus (2) und (3). Gegenprobe: (1) und (5).
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit, dazu Datenbankschritte · Status: offen · Commit: –
 

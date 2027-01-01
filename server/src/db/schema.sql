@@ -511,13 +511,21 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM meetings WHERE id = p_meeting AND p_folder IN (folder_id, shared_folder_id))
 $$;
 
+-- Who decides whether a meeting is there and who is invited: its owner, and who may write in its folder.
+CREATE OR REPLACE FUNCTION mb_manages_meeting(p_owner TEXT, p_folder TEXT) RETURNS BOOLEAN
+LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
+  SELECT p_owner = mb_uid() OR EXISTS (SELECT 1 FROM folders f WHERE f.id = p_folder AND f.deleted_at IS NULL AND mb_can_write(mb_folder_role(f.id)))
+$$;
+
 -- What a policy can't check, because it doesn't see the row as it was (D-17; the same rules as in src/access.ts): only the
--- owner moves a meeting, and who may not write in a folder shows it there only when it was shared there last. OLD is the
--- newest committed row, also after waiting for another writer.
+-- owner moves a meeting, who may not write in a folder shows it there only when it was shared there last, and an invited
+-- editor changes content only. OLD is the newest committed row, also after waiting for another writer.
 CREATE OR REPLACE FUNCTION mb_meeting_change() RETURNS TRIGGER
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
   moved BOOLEAN;
+  -- and what the database counts itself. A new column stays closed to invited editors until it is listed.
+  content CONSTANT TEXT[] := ARRAY['title', 'started_at', 'ended_at', 'transcript', 'note_kind', 'ideation_framework', 'audio_object_key', 'version', 'updated_at', 'shared_folder_id'];
 BEGIN
   IF TG_OP = 'INSERT' THEN
     NEW.shared_folder_id := NULL;
@@ -537,6 +545,11 @@ BEGIN
   IF NEW.folder_id IS NOT NULL AND (moved OR (NEW.visibility = 'shared' AND OLD.visibility <> 'shared'))
      AND NEW.folder_id IS DISTINCT FROM OLD.shared_folder_id AND mb_can_write(mb_folder_role(NEW.folder_id)) IS NOT TRUE THEN
     RAISE EXCEPTION 'no right to show a meeting in this folder' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF mb_manages_meeting(OLD.owner_user_id, OLD.folder_id) IS NOT TRUE THEN
+    IF to_jsonb(NEW) - content IS DISTINCT FROM to_jsonb(OLD) - content THEN
+      RAISE EXCEPTION 'an invited editor changes content only' USING ERRCODE = 'insufficient_privilege';
+    END IF;
   END IF;
   RETURN NEW;
 END $$;
@@ -675,11 +688,12 @@ CREATE POLICY mb_folder_members_update ON folder_members FOR UPDATE TO mb_app
 CREATE POLICY mb_folder_members_delete ON folder_members FOR DELETE TO mb_app
   USING (mb_folder_role(folder_id) = 'admin' OR mb_org_role(mb_folder_org(folder_id)) = 'admin');
 
--- participants: meeting editors add org members (never as admin unless they are the owner).
+-- participants: who manages the meeting adds org members (never as admin unless they are the owner).
 CREATE POLICY mb_participants_select ON meeting_participants FOR SELECT TO mb_app
   USING (mb_meeting_role(meeting_id) IS NOT NULL);
 CREATE POLICY mb_participants_insert ON meeting_participants FOR INSERT TO mb_app
   WITH CHECK (mb_can_write(mb_meeting_role(meeting_id))
+              AND EXISTS (SELECT 1 FROM meetings m WHERE m.id = meeting_id AND mb_manages_meeting(m.owner_user_id, m.folder_id))
               AND mb_user_in_org(user_id, mb_org())
               AND (role <> 'admin' OR mb_meeting_role(meeting_id) = 'admin'));
 CREATE POLICY mb_participants_update ON meeting_participants FOR UPDATE TO mb_app

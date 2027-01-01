@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { canWrite, opensFolder } from '../access.js';
+import { canWrite, changesMoreThanContent, opensFolder } from '../access.js';
 import { RECORD_FIELDS } from '../db/pgRepo.js';
 import type { Deps } from '../deps.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
@@ -272,6 +272,14 @@ export class SyncService {
       if (!existing || (await repo.lastSharedFolder(ctx, meetingId)) !== after.folderId) return { mutationId, status: 'forbidden', reason: 'folder_not_writable' };
     }
 
+    const manages = !existing || (await repo.managesMeeting(ctx, meetingId));
+    // Against an older version nobody can tell what he changed: that is a conflict, and changes nothing either.
+    if (existing && !manages && baseVersion === existing.version) {
+      if (changesMoreThanContent(existing, patch)) return { mutationId, status: 'forbidden', reason: 'content_only' };
+      // the same people, perhaps written differently: what is stored stays
+      patch.attendees = undefined;
+    }
+
     let saved: Meeting;
     if (existing) {
       let updated: Meeting | null = null;
@@ -308,7 +316,8 @@ export class SyncService {
     }
 
     if (timeline?.length) await repo.upsertTimeline(ctx, saved.id, timeline);
-    await this.autoShare(ctx, saved);
+    // Applying the list of people is inviting, also when somebody else wrote it.
+    if (manages) await this.autoShare(ctx, saved);
     if (saved.endedAt && !saved.deletedAt && !existing?.endedAt) {
       await this.emitMeeting(ctx.orgId, saved, 'meeting.ready');
     }

@@ -188,6 +188,26 @@ describe('schema.sql + row-level security', () => {
     }
   });
 
+  it('an invited editor changes the content of a meeting and no other column, a new one neither', async () => {
+    await db.exec(inFolder);
+    const content = ['title', 'started_at', 'ended_at', 'transcript', 'note_kind', 'ideation_framework', 'audio_object_key'];
+    // the database counts these itself, or ignores what is sent
+    const own = ['version', 'updated_at', 'shared_folder_id'];
+    const value: Record<string, string> = { deleted_at: 'now()', attendees: `'[{"email":"vic@x.com"}]'`, calendar_event: `'{}'`, recurrence_start_utc: 'now()', transcript: `'[]'`, started_at: 'now()', ended_at: 'now()', visibility: `'private'`, org_id: `'o2'`, folder_id: 'NULL', version: 'version + 1', updated_at: 'now()' };
+    try {
+      const columns = (await db.query<{ name: string }>(`SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'meetings' ORDER BY 1`)).rows.map((r) => r.name);
+      for (const column of columns) {
+        const change = as('ben', 'o1', `UPDATE meetings SET ${column} = ${value[column] ?? `'ben'`} WHERE id = 'm_folder'`);
+        expect(await errCode(change), column).toBe([...content, ...own].includes(column) ? 'ok' : '42501');
+      }
+      // ana writes in the folder, the meeting is ben's
+      for (const set of ['deleted_at = now()', `attendees = '[]'`]) expect(await as('ana', 'o1', `UPDATE meetings SET ${set} WHERE id = 'm_ben' RETURNING id`)).toEqual([{ id: 'm_ben' }]);
+    } finally {
+      await db.exec(outOfFolder);
+      await db.exec(`UPDATE meetings SET title = 'Pipeline', transcript = NULL WHERE id = 'm_folder'`);
+    }
+  });
+
   it('an installation with the former rule for changing a meeting gets the new one at the next start, and keeps every row', async () => {
     await db.exec(inFolder);
     try {
@@ -255,8 +275,10 @@ describe('schema.sql + row-level security', () => {
     expect(await errCode(as('ben', 'o1', `INSERT INTO meeting_participants (meeting_id, user_id, role) VALUES ('m_invite','eve','editor')`))).toBe('42501');
     expect(await errCode(as('ben', 'o1', `DELETE FROM meeting_participants WHERE meeting_id = 'm_invite'`))).toBe('ok');
     expect(await as('ana', 'o1', `SELECT user_id FROM meeting_participants WHERE meeting_id = 'm_invite'`)).toEqual([{ user_id: 'ben' }]);
-    // A participant editor may share onward with another org member.
-    expect(await as('ben', 'o1', `INSERT INTO meeting_participants (meeting_id, user_id, role) VALUES ('m_invite','vic','editor') RETURNING user_id`)).toEqual([{ user_id: 'vic' }]);
+    // Who is only invited invites nobody else. The owner does.
+    const inviteVic = `INSERT INTO meeting_participants (meeting_id, user_id, role) VALUES ('m_invite','vic','editor') RETURNING user_id`;
+    expect(await errCode(as('ben', 'o1', inviteVic))).toBe('42501');
+    expect(await as('ana', 'o1', inviteVic)).toEqual([{ user_id: 'vic' }]);
     await db.exec(`DELETE FROM meeting_participants WHERE meeting_id = 'm_invite' AND user_id = 'vic'`);
     // Org roster is readable by members only.
     expect((await as('ben', 'o1', `SELECT user_id FROM org_members ORDER BY user_id`)).map((r) => r.user_id)).toEqual(['ana', 'ben', 'vic']);

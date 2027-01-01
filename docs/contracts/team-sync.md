@@ -23,8 +23,12 @@ Decision D-17. Checked by the service, and again by the store for the row as it 
 | 1 | Only the owner takes a meeting out of its folder or moves it to another one. The right to write in the folder, or being an admin of the folder or the team, is not enough: `only_owner_moves_meeting`. A change may name the folder the meeting is in already | Holds: `meeting-owner.test.ts`, with both stores and on Postgres 16 |
 | 2 | Filing a meeting in a folder, and sharing it there for the first time, needs the right to write there: `folder_not_writable` | Holds, same test |
 | 3 | After a take-back, or after taking it out, the owner shares it again in the folder it was shared in last, without a role there. That it was there is the server's own record, made when the meeting stopped being shared in that folder. Nothing in a request sets it, and no answer shows it | Holds, same test. Limit: only the last folder is recorded, and nothing that was taken back before the server had the record. Then rule 2 counts |
+| 4 | Who is invited as an editor and may not write in the meeting's folder changes content: title, times, transcript, timeline, kind of note, summary, tasks. Deleting, restoring, the list of people and the calendar event are refused: `content_only`. Against an older version the answer is `conflict` as always, and nothing in the meeting changes | Holds, same test |
+| 5 | A change by such an editor invites nobody, also not people somebody else put on the list. The owner's next change does | Holds, same test |
 
-Deleting a meeting stays open to whoever may write in its folder. Deleting a folder or no longer sharing it changes no meeting in it.
+Deleting, restoring and inviting stay open to the owner and to whoever may write in the folder. Deleting a folder or no longer sharing it changes no meeting in it.
+
+For rule 4 a field sent as it is stored is no change, so an app may send everything. The list of people counts as the same when it only names the address where there was no name: the Mac sends it back like that, and the stored list stays. Limit: an invited editor may still propose a task of the meeting to somebody in the team (`ownerLabel`). That person gets the task, not the meeting.
 
 ## "Busy" can be repeated
 
