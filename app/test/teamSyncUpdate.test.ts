@@ -3,95 +3,33 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { openStore, type Store } from '../src/main/store'
-import type { Fetch } from '../src/main/teamSync/client'
-import { createTeamSync, type TeamSync } from '../src/main/teamSync/engine'
+import { openStore } from '../src/main/store'
 import { teamSyncTables } from '../src/main/teamSync/schema'
-import { purgeTrash } from '../src/main/trash'
-import { BEFORE, type Code, codeOf, teamServer } from './teamSyncMacs'
+import { as, BEFORE, type Code, codeOf, type Harness, type Mac, macRig, type Person, teamServer, today, type User } from './teamSyncMacs'
 
 // A real update (part 1-03j in PLAN.md): store and sync of the version before, out of this repo's history, write the
 // database, then the code of today opens the same file. Against the team server's own code, in this process
-type User = { id: string; email: string; name: string }
-type Meeting = { title: string; folderId: string | null; visibility: string; attendees: unknown[]; deletedAt: string | null }
-type Harness = {
-  app: { request(path: string, init: RequestInit): Promise<Response> }; close(): Promise<void>; user(name: string): Promise<User>
-  team(owner: User, members: Array<[User, string]>): Promise<string>; repo: { getMeeting(ctx: object, id: string): Promise<Meeting | null>; getTask(ctx: object, id: string): Promise<{ deletedAt: string | null } | null> }
-  call(method: string, path: string, init: object): Promise<{ status: number; json: any }>
-}
-type Person = { name: string; email: string | null }
-/** lost: the server gets the changes, its answer never comes back. tasksLost: only changes to tasks don't get through */
-type Net = { down: boolean; lost: boolean; tasksLost: boolean }
-type Mac = { store: Store; team: TeamSync; user: User; dir: string; net: Net }
-const at = Date.parse('2026-12-16T09:00:00.000Z'), LATER = 400 * 86_400_000, refusedFolders = 3
-const as = (u: User): Person => ({ name: u.name, email: u.email })
+const refusedFolders = 3
 
 describe.each(['memory', 'postgres'])('a Mac updated from the version before [%s]', (kind) => {
-  const today: Code = { openStore, createTeamSync, purgeTrash }
   let old: Code, h: Harness, org: string, sales: string, other: string, closed: string, vera: User, paul: User, ana: User, ivo: User, n = 0
-  const macs: Mac[] = []
+  const { close, closeAll, signIn, mac, sync, start, recorded, visible, title, purge, waits } = macRig(() => ({ h, org }))
   beforeAll(async () => {
     old = await codeOf(BEFORE)
     h = await teamServer<Harness>(kind)
   }, 60_000)
   afterAll(() => h?.close())
-  afterEach(() => { for (const m of macs.splice(0)) { m.team.stop(); m.store.close() } })
+  afterEach(closeAll)
 
   const ctx = (u: User) => ({ userId: u.id, orgId: org, orgRole: 'editor' })
   /** the meeting as an account reads it, null when it may not */
   const seen = (u: User, id: string) => h.repo.getMeeting(ctx(u), id)
   const task = (u: User, id: string) => h.repo.getTask(ctx(u), id)
   const member = async (u: User, role: string, folder: string) => expect((await h.call('POST', `/v1/folders/${folder}/members`, { as: vera, org, body: { email: u.email, role } })).status).toBeLessThan(300)
-  function connector(user: User, net: Net): Fetch {
-    return (async (url: string, init: RequestInit = {}) => {
-      const path = url.replace('https://team.example.com', '')
-      if (net.down) throw new Error('offline')
-      if (path === '/api/auth/get-session') return new Response(JSON.stringify({ user }))
-      if (path.startsWith('/v1/events')) return new Promise<Response>((_, no) => init.signal?.addEventListener('abort', () => no(new Error('aborted'))))
-      if (net.tasksLost && String(init.body).includes('"type":"task"')) throw new Error('offline')
-      const r = await h.app.request(path, init)
-      if (net.lost && path.startsWith('/v1/sync/push')) throw new Error('offline')
-      return r
-    }) as Fetch
-  }
-  function open(code: Code, user: User, dir: string): Mac {
-    const store = code.openStore(join(dir, 'yogurt.db')), net = { down: false, lost: false, tasksLost: false }
-    const team = code.createTeamSync({ store, fetch: connector(user, net), seal: (x) => x, open: (x) => x, openExternal: () => undefined })
-    macs.push({ store, team, user, dir, net })
-    return macs.at(-1)!
-  }
-  const close = (m: Mac) => { m.team.stop(); m.store.close(); macs.splice(macs.indexOf(m), 1) }
-  const signIn = async (m: Mac) => { expect(await m.team.connectWithToken({ serverUrl: 'https://team.example.com', token: `session:${m.user.id}`, orgId: org })).toMatchObject({ orgId: org, error: null }) }
-  const mac = async (code: Code, user: User) => { const m = open(code, user, mkdtempSync(join(tmpdir(), 'mb-update-'))); await signIn(m); return m }
-  const sync = async (m: Mac) => { m.store.db.prepare('UPDATE sync_queue SET next_retry_at = NULL').run(); await m.team.syncNow(); return m.team.syncNow() }
-  /** the same Mac opened again, by the code of today */
-  function start(m: Mac, o: { down?: boolean } = {}): Mac {
-    close(m)
-    const next = open(today, m.user, m.dir)
-    next.net.down = !!o.down
-    next.team.start()
-    return next
-  }
-  const recorded = (m: Mac, people: Person[], event: string) =>
-    m.store.createMeeting({ title: `Call of ${m.user.name}`, startedAt: at, endedAt: at + 1_800_000, eventId: event, app: null, attendees: people, state: 'done' }).id
-  const visible = async (m: Mac, id: string, v: 'private' | 'shared') => { expect(await m.team.setMeetingVisibility(id, v)).toMatchObject({ ok: true }); return sync(m) }
   const offAndOn = async (m: Mac, id: string) => { await visible(m, id, 'private'); return visible(m, id, 'shared') }
-  const title = (m: Mac, id: string, text: string) => m.store.updateMeeting(id, { title: text })
   const people = (m: Mac, id: string, attendees: Person[]) => m.store.updateMeeting(id, { attendees, keepAttendees: true })
   const here = (m: Mac, id: string) => m.store.db.prepare('SELECT visibility, trashed_at IS NOT NULL AS trashed FROM meetings WHERE id = ?').get(id)
-  /** Empty Trash after the time limit, without the files */
-  const purge = (code: Code, m: Mac) => code.purgeTrash({ store: m.store, remove: async (id: string) => { m.store.deleteMeeting(id); return 'deleted' as const } }, Date.now() + LATER)
   const forms = ['not built', 'built', 'answer lost'] as const
-  /** done while offline by the version before: waiting as it is, built by a failed try, or even applied by the server without this Mac knowing */
-  async function waits(m: Mac, form: (typeof forms)[number], change: () => unknown) {
-    m.net[form === 'answer lost' ? 'lost' : 'down'] = true
-    await change()
-    await m.team.syncNow()
-    if (form === 'not built') m.store.db.prepare('UPDATE sync_queue SET payload_json = NULL, mutation_id = NULL, base_version = NULL, attempts = 0, next_retry_at = NULL WHERE quarantined_reason IS NULL').run()
-    m.net.down = true
-    m.net.lost = false
-  }
-
   beforeEach(async () => {
     n += 1
     ;[vera, paul, ana, ivo] = [await h.user(`Vera${kind}${n}`), await h.user(`Paul${kind}${n}`), await h.user(`Ana${kind}${n}`), await h.user(`Ivo${kind}${n}`)]

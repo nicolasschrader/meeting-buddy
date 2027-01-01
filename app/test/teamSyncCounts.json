@@ -1,6 +1,7 @@
 {
   "test/teamSyncBench.test.ts": 4,
   "test/teamSyncClient.test.ts": 53,
+  "test/teamSyncMatrix.test.ts": 153,
   "test/teamSyncRights.test.ts": 98,
   "test/teamSyncUpdate.test.ts": 152
 }
