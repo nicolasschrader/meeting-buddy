@@ -175,7 +175,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   einlösen; (3) Server-Auskunft: kein Feld entfällt, das ausgelieferte Apps verlangen; (4) eine Beispielantwort liegt
   als Datei vor, ein Server-Test vergleicht sie mit der echten Antwort, ein Swift-Test liest sie mit dem strengen Leser.
 - Test zuerst: Vergleich mit der Beispielantwort; in einer Kopie mit entferntem Feld gezeigt rot.
-- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-03b Gespeicherte Antworten nur mit heutigem Zugriff** · vorgezogen, direkt nach 1-03 und vor 1-04
 - Ziel: Wer eine alte Änderung wiederholt, bekommt nur, was das Konto heute im ursprünglichen Team noch lesen darf.
@@ -1634,7 +1634,7 @@ Logik (L) und Sicherheit (S), Belege in `1-02/fix1/`.
 | L-F4, S-S2: In den Altdaten fehlen Bestätigungen und Google-Tokens; die Google-Kennungen sollen erkennbar erfunden sein | 1-14 |
 | L-F4: In den Altdaten fehlt eine Reservierung, die zum zurückgenommenen Meeting gehört; auch fehlgeschlagene Beitrittsversuche im Chat sind leer | 1-33 (2), (6); 1-33b (6) |
 | S: Die eigenen Notizen an einem zurückgenommenen Meeting liefert der Abruf ihren Verfassern heute nicht, die Aufgabe und den Zeiteintrag mit Titel aber doch. „Für ihre Verfasser abrufbar" genau festlegen | 1-33 (8), nach D-14 |
-| S: Der Tonverweis in gespeicherten Antworten gehört in die Liste „wird geleert" | 1-33 (6), 1-33b (2) |
+| S: Der Tonverweis in gespeicherten Antworten gehört in die Liste „wird geleert" | 1-33 (6), 1-33b (3) |
 | S: Drei Prüfungen in `legacyData.test.ts` halten heutiges Verhalten fest, das D-14 noch entscheidet: Paul liest Aufgabe, Zeiteintrag mit Titel und im Chat des zurückgenommenen Meetings auch Veras Beiträge. Neu entscheiden, nie als Begründung nehmen | 1-33, 1-33b |
 | L, S: Zugriffsregeln und Altdaten liefen nur auf der Test-Datenbank im Prozess, nicht auf Postgres 16; die zweite Speicherart war nicht gemessen (seit 1-03 gemessen) | 1-03b (2) |
 

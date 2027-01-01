@@ -1,0 +1,35 @@
+{
+  "app": "Meeting Buddy Server",
+  "version": "0.1.0-test",
+  "mode": "self-hosted",
+  "features": {
+    "teamFolders": true,
+    "googleCalendar": true,
+    "recordingLeases": true,
+    "audioStorage": true,
+    "agentApi": true,
+    "liveChat": true
+  },
+  "liveChat": {
+    "apiVersion": 1,
+    "timing": {
+      "heartbeatMs": 15000,
+      "disconnectGraceMs": 60000,
+      "handoverOfferMs": 30000,
+      "handoverMaxMs": 120000,
+      "frozenMs": 300000
+    },
+    "limits": {
+      "maxTextLength": 4000,
+      "maxFileBytes": 10485760,
+      "maxFilesPerMessage": 10,
+      "maxRoomFileBytes": 209715200,
+      "maxParticipants": 100,
+      "maxTitleLength": 200
+    }
+  },
+  "auth": {
+    "pkce": true,
+    "providers": ["email", "magic-link", "google", "apple"]
+  }
+}

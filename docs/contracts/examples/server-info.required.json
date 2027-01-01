@@ -1,0 +1,23 @@
+{
+  "always": [
+    "app",
+    "version",
+    "mode",
+    "features.teamFolders",
+    "features.googleCalendar",
+    "features.recordingLeases",
+    "features.audioStorage",
+    "features.agentApi",
+    "auth.pkce",
+    "auth.providers"
+  ],
+  "withLiveChat": [
+    "liveChat.apiVersion",
+    "liveChat.timing.heartbeatMs",
+    "liveChat.timing.disconnectGraceMs",
+    "liveChat.limits.maxTextLength",
+    "liveChat.limits.maxFileBytes",
+    "liveChat.limits.maxFilesPerMessage",
+    "liveChat.limits.maxTitleLength"
+  ]
+}
