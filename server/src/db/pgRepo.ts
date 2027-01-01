@@ -628,6 +628,9 @@ export class PgRepo implements Repo {
       return rows.map(mapParticipant);
     });
   }
+  async teamHasMeeting(orgId: string, meetingId: string) {
+    return this.sys(async (c) => (await c.query(`SELECT 1 FROM meetings WHERE id = $1 AND org_id = $2`, [meetingId, orgId])).rows.length > 0);
+  }
   async meetingAudience(orgId: string, meetingId: string) {
     return this.sys(async (c) => {
       const { rows } = await c.query(
@@ -833,6 +836,12 @@ export class PgRepo implements Repo {
   }
 
   // ---- time entries ----
+  async getTimeEntry(ctx: Ctx, id: string) {
+    return this.as(ctx, async (c) => {
+      const r = (await c.query(`SELECT * FROM time_entries WHERE id = $1`, [id])).rows[0];
+      return r ? mapTimeEntry(r) : null;
+    });
+  }
   async upsertTimeEntry(ctx: Ctx, id: string, input: TimeEntryWrite) {
     const now = this.iso();
     try {

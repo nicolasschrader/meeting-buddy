@@ -3,7 +3,7 @@ import { canWrite } from '../access.js';
 import type { Deps } from '../deps.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type { MeetingWrite, TaskWrite } from '../db/repo.js';
-import type { Attendee, AssignmentStatus, Ctx, Folder, Meeting, MeetingNote, Receipt, Task, TimeEntry } from '../types.js';
+import type { Attendee, AssignmentStatus, Ctx, Meeting, Receipt, Task } from '../types.js';
 
 // ---------------------------------------------------------------------------------------------
 // Wire format
@@ -132,33 +132,57 @@ export class SyncService {
    * "Repeating a change"). Without access there is one answer for every cause.
    */
   private async repeat(ctx: Ctx, mutationId: string, receipt: Receipt): Promise<MutationResult> {
-    const answer = receipt.result as MutationResult;
-    if (receipt.orgId === ctx.orgId && (await this.mayReadAnswer(ctx, answer))) return answer;
+    if (receipt.orgId === ctx.orgId && (await this.mayReadAnswer(ctx, receipt.result))) return receipt.result as MutationResult;
     return { mutationId, status: 'forbidden', reason: 'no_access' };
   }
 
   /**
-   * Whether the account may read the meeting in a stored answer today. Only the answer says which one that is: the request
-   * can name any other. Tasks, time entries and folders are not checked yet (PLAN.md, 1-03b-3).
+   * Whether the account may read what is in a stored answer today. Only the answer says what that is: the request can name
+   * anything else. What is not recognised, or was emptied, is refused.
    */
-  private async mayReadAnswer(ctx: Ctx, answer: MutationResult): Promise<boolean> {
-    if (answer.status === 'rejected' || answer.status === 'forbidden') return true;
+  private async mayReadAnswer(ctx: Ctx, answer: unknown): Promise<boolean> {
+    if (!isObject(answer)) return false;
+    const { status, record, serverRecord, conflictNoteId } = answer;
+    if (status === 'rejected' || status === 'forbidden') return typeof answer.reason === 'string';
+    if (status === 'ok') return this.mayReadRecord(ctx, record, isObject(record) && !!record.deletedAt && record.deletedAt === record.updatedAt);
+    if (status === 'merged') return isObject(serverRecord) && serverRecord.id === answer.canonicalId && this.mayReadRecord(ctx, serverRecord);
+    if (status !== 'conflict') return false;
+    if (serverRecord !== null) return this.mayReadRecord(ctx, serverRecord);
+    // A conflict over a note nobody had written yet names only the conflict copy.
+    const copy = typeof conflictNoteId === 'string' ? await this.deps.repo.getNoteById(ctx, conflictNoteId) : null;
+    return !!copy && this.mayReadMeeting(ctx, copy.meetingId);
+  }
+
+  /**
+   * Each kind is told by a field only it has; both stores have always written these. `isDeletion`: the answer to deleting
+   * the thing itself. Deleting sets both time stamps to the same moment, also when it is sent again, any other later change
+   * moves only `updatedAt`. Limit: another change in the same millisecond looks like a deletion.
+   */
+  private async mayReadRecord(ctx: Ctx, record: unknown, isDeletion = false): Promise<boolean> {
     const { repo } = this.deps;
-    const record = (answer.status === 'ok' ? answer.record : answer.serverRecord) as Meeting | MeetingNote | Task | TimeEntry | Folder | null;
-    let meetingId: string | undefined;
-    let isDeletion = false;
-    if (answer.status === 'merged') meetingId = answer.canonicalId;
-    else if (!record) {
-      // A conflict over a note nobody had written yet names only the conflict copy.
-      const copyId = answer.status === 'conflict' && answer.conflictNoteId;
-      if (copyId) meetingId = (await repo.getNoteById(ctx, copyId))?.meetingId;
-    } else if ('transcript' in record) {
-      meetingId = record.id;
-      // Deleting sets both to the same moment, also when it is sent again. Any other later change moves only `updatedAt`.
-      isDeletion = answer.status === 'ok' && record.deletedAt === record.updatedAt;
-    } else if ('markdown' in record) meetingId = record.meetingId;
-    else return true;
-    const meeting = meetingId ? await repo.getMeeting(ctx, meetingId) : null;
+    if (!isObject(record)) return false;
+    if ('markdown' in record) return this.mayReadMeeting(ctx, record.meetingId);
+    if ('transcript' in record) return this.mayReadMeeting(ctx, record.id, isDeletion);
+    if (typeof record.id !== 'string') return false;
+    if ('isShared' in record) {
+      const folder = await repo.getFolder(ctx, record.id);
+      return !!folder && (!folder.deletedAt || isDeletion);
+    }
+    const isTask = 'creatorUserId' in record;
+    if (!isTask && !('workspaceId' in record)) return false;
+    const today = isTask ? await repo.getTask(ctx, record.id) : await repo.getTimeEntry(ctx, record.id);
+    if (!today || (today.deletedAt && !isDeletion)) return false;
+    // Both count, or taking it out of a meeting would open the old copy.
+    for (const meetingId of [record.meetingId, today.meetingId]) {
+      if (meetingId === null || (await this.mayReadMeeting(ctx, meetingId))) continue;
+      // The Mac sends its time entries again after a change of team, with meetings this team never had.
+      if (isTask || typeof meetingId !== 'string' || (await repo.teamHasMeeting(ctx.orgId, meetingId))) return false;
+    }
+    return true;
+  }
+
+  private async mayReadMeeting(ctx: Ctx, meetingId: unknown, isDeletion = false): Promise<boolean> {
+    const meeting = typeof meetingId === 'string' ? await this.deps.repo.getMeeting(ctx, meetingId) : null;
     return !!meeting && (!meeting.deletedAt || isDeletion);
   }
 
@@ -367,6 +391,8 @@ export class SyncService {
     this.deps.bus.publish({ type, orgId, audience, data: { id: meeting.id, title: meeting.title, endedAt: meeting.endedAt, folderId: meeting.folderId } });
   }
 }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 function meetingConflictMarkdown(server: Meeting, baseVersion: number | null, client: z.infer<typeof MeetingData>): string {
   return [

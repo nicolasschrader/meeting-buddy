@@ -349,6 +349,9 @@ export class MemRepo implements Repo {
     if (!this.visibleMeeting(ctx, meetingId)) return [];
     return this.participants.filter((p) => p.meetingId === meetingId).map(clone);
   }
+  async teamHasMeeting(orgId: string, meetingId: string) {
+    return this.meetings.get(meetingId)?.orgId === orgId;
+  }
   async meetingAudience(orgId: string, meetingId: string) {
     const m = this.meetings.get(meetingId);
     if (!m || m.orgId !== orgId) return [];
@@ -511,6 +514,9 @@ export class MemRepo implements Repo {
   }
 
   // ---- time entries ----
+  async getTimeEntry(ctx: Ctx, id: string) {
+    return clone(this.entityFor(ctx, 'time_entry', id) as TimeEntry | null);
+  }
   async upsertTimeEntry(ctx: Ctx, id: string, input: TimeEntryWrite) {
     const existing = this.timeEntries.get(id);
     if (existing && (existing.userId !== ctx.userId || existing.orgId !== ctx.orgId)) return null;

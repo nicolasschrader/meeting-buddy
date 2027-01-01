@@ -153,6 +153,8 @@ export interface Repo {
   /** Returns the user ids that were newly added. */
   addParticipants(ctx: Ctx, meetingId: string, userIds: string[], role: Role): Promise<string[]>;
   listParticipants(ctx: Ctx, meetingId: string): Promise<MeetingParticipant[]>;
+  /** System: whether this team ever had the meeting, deleted or not and whoever may read it. */
+  teamHasMeeting(orgId: string, meetingId: string): Promise<boolean>;
   /** System: every user who can currently read the meeting. */
   meetingAudience(orgId: string, meetingId: string): Promise<string[]>;
 
@@ -176,6 +178,7 @@ export interface Repo {
   listTimeline(ctx: Ctx, opts?: ListOpts & { meetingId?: string }): Promise<TimelineItem[]>;
 
   // time entries (personal)
+  getTimeEntry(ctx: Ctx, id: string): Promise<TimeEntry | null>;
   upsertTimeEntry(ctx: Ctx, id: string, input: TimeEntryWrite): Promise<TimeEntry | null>;
   listTimeEntries(ctx: Ctx, opts?: ListOpts): Promise<TimeEntry[]>;
 

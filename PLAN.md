@@ -251,7 +251,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Freigabe: (6) und (7) sind fertig, bevor ein Server hinausgeht.
 - Test zuerst (heute rot): die zwei Fälle aus (2) nach einer Rücknahme; auf den Altdaten `mut-task` und `mut-time`. Beides im
   Prozess; die Altdaten auf Postgres 16 folgen in 1-03b-4 (1).
-- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-03b-4 Altdaten ergänzt, ausgelieferte Apps geprüft, Anleitung**
 - Ziel: Die Regel ist an vollständigen Altdaten belegt, und beide Apps kommen mit der Antwort zurecht.
