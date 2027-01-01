@@ -8,7 +8,7 @@ export type ServerKind = RepoKind | 'postgres 16';
 export const SERVER_KINDS: ServerKind[] = [...REPO_KINDS, 'postgres 16'];
 export const canRun = (kind: ServerKind) => kind !== 'postgres 16' || process.env.MB_TESTENV_RUNNING === '1';
 
-type Server = Pick<Harness, 'user' | 'team' | 'push' | 'close'> & { call: Call; db?: Harness['db'] };
+type Server = Pick<Harness, 'user' | 'team' | 'push' | 'close'> & { call: Call; db?: Harness['db']; /** Only where the clock stands still otherwise. */ advance?: Harness['advance'] };
 
 /** The same few calls for every kind, so that one test runs against both stores and against Postgres 16. */
 export async function startServer(kind: ServerKind): Promise<Server> {

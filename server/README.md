@@ -172,7 +172,7 @@ With a session, the org comes from the `X-MB-Org` header or `?org=`. If the user
 
 ### Sync rules
 
-- **Idempotent push.** Every mutation carries a `mutationId`. A replay applies nothing. Through the team the change was made in it returns the stored result, through any other team only `{ status: 'forbidden', reason: 'no_access' }`. Known gap: inside that team, access to the content is not checked again yet, so a replay still returns what has since been taken back or deleted.
+- **Idempotent push.** Every mutation carries a `mutationId`. A replay applies nothing. Through the team the change was made in it returns the stored result, through any other team only `{ status: 'forbidden', reason: 'no_access' }`. Inside that team the same refusal comes back for a meeting, its notes and its summary once the account can no longer read the meeting or it is deleted; only the answer to the deletion itself still comes. Known gap: for tasks, time entries and folders, access inside the team is not checked again yet, so a replay still returns their stored result.
 - **Optimistic concurrency.** Meetings, summaries and tasks carry a `version`. A push with a stale `baseVersion` returns `{ status: 'conflict', serverRecord, conflictNoteId }`. For meetings and notes, the client's text is saved as a `conflict` note visible to that user, so no text is lost.
 - **One meeting per calendar occurrence.** There is one meeting per `(org, ical_uid, recurrence_start_utc)`. If a second device pushes the same occurrence:
   - it gets `merged` with the `canonicalId` when it can see that meeting, and its copy is kept as a conflict note;

@@ -12,7 +12,7 @@ A change has a `mutationId`, made once by the device and kept for every retry.
 | 2 | The answers of a push stand in the order of the changes, one each. Each change is its own unit: when a later one fails, earlier ones stay, and sending the whole batch again is safe | Holds as long as nothing breaks off in between: `sync.ts`, `sync.test.ts`. Gap when it does, 1-06 |
 | 3 | `status` is `ok`, `conflict`, `merged`, `rejected` or `forbidden`. There will be no sixth: a shipped iPhone app can't read the whole batch then | Holds (read): `sync.ts`, `ServerSyncModels.swift` |
 | 4 | `merged` has a `canonicalId` and a `serverRecord`. `ok` has a `record`. `rejected` and `forbidden` have a `reason`. None of these is ever `null`: the Mac app reads into them without asking | Holds (read): `sync.ts`, `engine.ts` |
-| 5 | The same change sent twice at the same time is applied once; the other request gets the receipt | Gap, 1-06, also when the two come through two teams: without a receipt yet, each team applies it |
+| 5 | The same change sent twice at the same time is applied once; the other request gets the receipt | Gap, 1-06, also when the two come through two teams. Without a receipt yet, each team decides for itself: mostly only one applies it, but a new meeting can end up in both. The receipt goes to the team that stores it first, and that can be the one that only refused. The team that has the change then answers `no_access` |
 
 ## "Busy" can be repeated
 
@@ -32,9 +32,9 @@ A change that has a receipt is **never applied again**, whatever the answer is. 
 **The rule.** A stored answer is handed out only while the account may read the object in it, **today** and **in the team the receipt belongs to**. No object comes out that the account may not read today. Checked at every repeat, for every status:
 
 1. The request comes through the team of the receipt. Through any other team there is no content, even if the account is still in both.
-2. The account may read the object in the answer now. For `merged` that is the meeting in the answer, the `canonicalId`, not the id the device sent: the server never had that one.
+2. The account may read the object in the answer now. For `merged` that is the meeting in the answer, the `canonicalId`, not the id the device sent: the server never had that one. An answer that names only a conflict copy counts for the meeting of that copy. What the request names now never counts.
 3. If the object belongs to a meeting, the account may read that meeting now. Two meetings count: the one named in the stored answer, and the one the object belongs to today. Both must be readable. Otherwise an account could take its task out of a meeting it can't read any more, or point its time entry elsewhere, and get the old copy. This is on purpose stricter than pulling, where a task or a time entry stays visible to its people.
-4. Something deleted counts as no access. Only the answer to the deletion itself is still handed out, to an account whose access has not ended otherwise.
+4. Something deleted counts as no access. Only the answer to the deletion itself is still handed out, to an account whose access has not ended otherwise. The answer to a later change of something already deleted is not that.
 
 What comes out is the copy from the first answer, not today's state. Who may still read the meeting also gets what it said then, including a passage that was cut since. After a take-back and sharing it again that is the state from before the take-back, until 1-33 empties receipts.
 
@@ -75,10 +75,11 @@ The catch-up of 1-08 isn't built yet. It follows from the later pull: it brings 
 
 This is a price of giving nothing away, not a promise, and no test may pin it. 1-03c (Mac) and 1-03d (iPhone) will keep the text in new builds, both before a server with 1-03b is released. Builds that are already installed keep this limit until they are updated.
 
-**Today: rule 1 holds, rules 2 to 4 are a gap.**
+**Today: rule 1 holds for everything, rules 2 and 4 hold for meetings, own notes and summaries. Tasks, time entries and folders are a gap.**
 
 - **Rule 1 holds** (1-03b-1): `stored-answers.test.ts`, with both stores and against the real server on Postgres 16, for every status, for a member of both teams and for a removed one. Receipts from before count too: the database always kept their team.
-- **Gap in the same team, 1-03b-2 and 1-03b-3:** whoever is still in the team of the receipt gets whatever is stored. Measured with both stores (`1-03`, `00` and `00c`; `1-02/fix1`): after a meeting was taken back and after it was deleted. Out came all of the above, for `ok`, `conflict` and `merged`. No test may pin this, and no example file shows a repeat with content.
+- **Rules 2 and 4 hold for meetings, own notes and summaries** (1-03b-2): `stored-answers.test.ts`, with both stores and against the real server on Postgres 16, for `ok`, `conflict` and `merged`: taken back, deleted, removed from the folder, folder deleted or no longer shared, meeting moved to another folder, no longer an admin of the team. With the access the content comes back. Who is removed from the team gets `403` for the whole push there. Receipts from before count too, tested in process only; on Postgres 16 with 1-03b-4.
+- **Gap in the same team, 1-03b-3:** for a task, a time entry and a folder, whoever is still in the team of the receipt gets whatever is stored. Measured with both stores (`1-03`, `00` and `00c`; `1-02/fix1`), after a meeting was taken back and after it was deleted. No test may pin this, and no example file shows a repeat with content.
 
 **What a repeat has to match** (proposed here, settled and built by 1-06). Kind and target of the change, not its content: after a take-back the Mac sends only the take-back under the same `mutationId`. One exception for the target: after `merged` the Mac rewrites waiting notes, tasks and time entries to the `canonicalId` and keeps their `mutationId`, so a note then names the other meeting. Anything else gets `rejected` with `mutation_id_reused` and no content. Access comes first: without access today the answer is `no_access`, whether the repeat matches or not. Gap, 1-06: nothing is compared.
 

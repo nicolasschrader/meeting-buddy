@@ -651,6 +651,12 @@ export class PgRepo implements Repo {
       return r ? mapNote(r) : null;
     });
   }
+  async getNoteById(ctx: Ctx, id: string) {
+    return this.as(ctx, async (c) => {
+      const r = (await c.query(`SELECT * FROM meeting_notes WHERE id = $1`, [id])).rows[0];
+      return r ? mapNote(r) : null;
+    });
+  }
   async writeNote(ctx: Ctx, meetingId: string, kind: 'mine' | 'summary', expectedVersion: number | null, markdown: string) {
     const now = this.iso();
     try {

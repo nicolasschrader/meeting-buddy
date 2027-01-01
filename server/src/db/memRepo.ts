@@ -371,6 +371,10 @@ export class MemRepo implements Repo {
     const n = this.findNote(ctx, meetingId, kind);
     return n && this.noteVisible(ctx, n) ? clone(n) : null;
   }
+  async getNoteById(ctx: Ctx, id: string) {
+    const n = this.notes.get(id);
+    return n && this.noteVisible(ctx, n) ? clone(n) : null;
+  }
   async writeNote(ctx: Ctx, meetingId: string, kind: 'mine' | 'summary', expectedVersion: number | null, markdown: string) {
     const m = this.visibleMeeting(ctx, meetingId);
     if (!m) return null;

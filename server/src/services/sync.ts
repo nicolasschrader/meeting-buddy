@@ -3,7 +3,7 @@ import { canWrite } from '../access.js';
 import type { Deps } from '../deps.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type { MeetingWrite, TaskWrite } from '../db/repo.js';
-import type { Attendee, AssignmentStatus, Ctx, Meeting, Receipt, Task } from '../types.js';
+import type { Attendee, AssignmentStatus, Ctx, Folder, Meeting, MeetingNote, Receipt, Task, TimeEntry } from '../types.js';
 
 // ---------------------------------------------------------------------------------------------
 // Wire format
@@ -117,7 +117,7 @@ export class SyncService {
     for (const m of mutations) {
       const receipt = await this.deps.repo.getReceipt(ctx, m.mutationId);
       if (receipt) {
-        results.push(this.repeat(ctx, m.mutationId, receipt));
+        results.push(await this.repeat(ctx, m.mutationId, receipt));
         continue;
       }
       const r = await this.apply(ctx, m);
@@ -129,11 +129,37 @@ export class SyncService {
 
   /**
    * The answer to a change that has a receipt, and the only way out for a stored answer (docs/contracts/team-sync.md,
-   * "Repeating a change"). Without access there is one answer for every cause. Only rule 1, the team, is checked so far.
+   * "Repeating a change"). Without access there is one answer for every cause.
    */
-  private repeat(ctx: Ctx, mutationId: string, receipt: Receipt): MutationResult {
-    if (receipt.orgId !== ctx.orgId) return { mutationId, status: 'forbidden', reason: 'no_access' };
-    return receipt.result as MutationResult;
+  private async repeat(ctx: Ctx, mutationId: string, receipt: Receipt): Promise<MutationResult> {
+    const answer = receipt.result as MutationResult;
+    if (receipt.orgId === ctx.orgId && (await this.mayReadAnswer(ctx, answer))) return answer;
+    return { mutationId, status: 'forbidden', reason: 'no_access' };
+  }
+
+  /**
+   * Whether the account may read the meeting in a stored answer today. Only the answer says which one that is: the request
+   * can name any other. Tasks, time entries and folders are not checked yet (PLAN.md, 1-03b-3).
+   */
+  private async mayReadAnswer(ctx: Ctx, answer: MutationResult): Promise<boolean> {
+    if (answer.status === 'rejected' || answer.status === 'forbidden') return true;
+    const { repo } = this.deps;
+    const record = (answer.status === 'ok' ? answer.record : answer.serverRecord) as Meeting | MeetingNote | Task | TimeEntry | Folder | null;
+    let meetingId: string | undefined;
+    let isDeletion = false;
+    if (answer.status === 'merged') meetingId = answer.canonicalId;
+    else if (!record) {
+      // A conflict over a note nobody had written yet names only the conflict copy.
+      const copyId = answer.status === 'conflict' && answer.conflictNoteId;
+      if (copyId) meetingId = (await repo.getNoteById(ctx, copyId))?.meetingId;
+    } else if ('transcript' in record) {
+      meetingId = record.id;
+      // A later change to the deleted meeting moves only `updatedAt`.
+      isDeletion = answer.status === 'ok' && record.deletedAt === record.updatedAt;
+    } else if ('markdown' in record) meetingId = record.meetingId;
+    else return true;
+    const meeting = meetingId ? await repo.getMeeting(ctx, meetingId) : null;
+    return !!meeting && (!meeting.deletedAt || isDeletion);
   }
 
   private apply(ctx: Ctx, m: Mutation): Promise<MutationResult> {

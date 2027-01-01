@@ -225,7 +225,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   derselben Kennung nur noch die Rücknahme schickt.
 - Test zuerst, auf den Altdaten (heute rot): Paul wiederholt `mut-conflict`, `mut-merged` und `mut-note`. Soll: alle ohne
   Inhalt, keine neue Zeile. Gegenprobe: Vera erhält `mut-share` und `mut-take-back` unverändert.
-- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-03b-3 Aufgabe, Zeiteintrag, Ordner: Zugriff von heute** · Regeln 2, 3 und 4
 - Ziel: Eine Aufgabe oder ein Zeiteintrag verrät nichts aus einem Meeting, das das Konto heute nicht lesen darf.
@@ -324,9 +324,10 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Ziel: Eine wiederholte Änderung wird nie doppelt und nie halb angewendet.
 - Fertig wenn: (1) bricht etwas ab, gibt es weder Änderung noch Quittung; (2) kommt dieselbe Änderung zweimal zugleich,
   wendet eine an und die andere liest die Quittung, durch dieselbe Zugriffsprüfung wie in 1-03b, nicht an ihr vorbei;
-  auch wenn sie gleichzeitig über zwei Teams kommt, in denen das Konto ist: Höchstens ein Team wendet an, und hat
-  eines angewendet, gehört ihm die Quittung. Über das andere kommt `no_access`, und ein zweites Speichern ersetzt die erste
-  Quittung nicht. Eine Ablehnung verbraucht die Kennung wie bisher. Gemessen über die Serverwege auf Postgres 16 mit zwei echten Verbindungen, ohne den Port der Datenbank zu öffnen;
+  auch wenn sie gleichzeitig über zwei Teams kommt, in denen das Konto ist: Höchstens ein Team wendet an, und hat eines
+  angewendet, gehört ihm die Quittung. Über das andere kommt `no_access`, und ein zweites Speichern ersetzt die erste
+  Quittung nicht. Eine Ablehnung verbraucht die Kennung wie bisher. Gemessen über die Serverwege auf Postgres 16 mit zwei
+  echten Verbindungen, ohne den Port der Datenbank zu öffnen;
   (3) die Größe der Quittungen ist gemessen, mit einem Transkript üblicher Länge: Die Altdaten haben je Transkript nur eine
   Zeile, und eine `conflict`-Quittung speichert den Tonverweis mit; (4) eine Wiederholung muss nach Art und Ziel zur
   gespeicherten Änderung passen, sonst kommt `rejected` mit `mutation_id_reused`, ohne Inhalt. Der Zugriff wird zuerst

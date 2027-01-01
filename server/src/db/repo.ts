@@ -158,6 +158,8 @@ export interface Repo {
 
   // notes
   getNote(ctx: Ctx, meetingId: string, kind: 'mine' | 'summary'): Promise<MeetingNote | null>;
+  /** Any kind, also a conflict copy. */
+  getNoteById(ctx: Ctx, id: string): Promise<MeetingNote | null>;
   /** expectedVersion null = the client believes no note exists yet. */
   writeNote(ctx: Ctx, meetingId: string, kind: 'mine' | 'summary', expectedVersion: number | null, markdown: string): Promise<MeetingNote | null>;
   insertConflictNote(ctx: Ctx, meetingId: string, markdown: string): Promise<MeetingNote>;
