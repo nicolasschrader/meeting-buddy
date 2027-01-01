@@ -25,7 +25,7 @@ Status je Teil: `offen` · `in Arbeit` · `wartet auf Review` · `fertig` · `wa
    Eine Prüfung, die abbricht, leer bleibt oder übersprungen wird, zählt als „nicht gelaufen".
    Jeder Lauf, auf den sich ein Review oder Gate stützt, liegt mit Prüfsumme an einem bleibenden Ort außerhalb des
    Repos, nie nur in einem temporären Ordner; frühere Belege gingen so verloren.
-   Die Zeilen in 14.1 bis 14.4, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
+   Die Zeilen in 14.1 bis 14.6, die einen Teil nennen, gelten wie Punkte seines „Fertig wenn".
 3. **Zwei Reviews, nacheinander, auf dem Diff des Teils.** Erst Logik und Fehler, nach deren GO Sicherheit. Beide sind
    frische, nur lesende Läufe auf einem anderen Modell als dem, das gebaut hat (Abschnitt 2). Bei NO-GO geht der Teil mit
    den Funden zurück, danach laufen beide Reviews neu. Höchstens zwei Korrekturrunden für beide zusammen; was dann offen
@@ -225,7 +225,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   derselben Kennung nur noch die Rücknahme schickt.
 - Test zuerst, auf den Altdaten (heute rot): Paul wiederholt `mut-conflict`, `mut-merged` und `mut-note`. Soll: alle ohne
   Inhalt, keine neue Zeile. Gegenprobe: Vera erhält `mut-share` und `mut-take-back` unverändert.
-- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: 5951fab0, 1ead015a
 
 **1-03b-3 Aufgabe, Zeiteintrag, Ordner: Zugriff von heute** · Regeln 2, 3 und 4
 - Ziel: Eine Aufgabe oder ein Zeiteintrag verrät nichts aus einem Meeting, das das Konto heute nicht lesen darf.
@@ -237,7 +237,20 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Prüfung der anderen nie auf, und sie gilt nie für Aufgaben oder `merged`; (4) getestet sind für `ok` und `conflict` die Verluste aus 1-03b-2, dazu Aufgabe neu
   zugewiesen, Aufgabe in ein anderes Meeting verschoben, Aufgabe, Zeiteintrag oder Ordner gelöscht, aus dem Ordner
   entfernt; (5) die Antwort auf die eigene Löschung und der zurückgekehrte Zugriff wie in 1-03b-2.
-- Test zuerst (heute rot): die zwei Fälle aus (2) nach einer Rücknahme; auf den Altdaten `mut-task` und `mut-time`.
+  (6) Löschung [14.6 S1, L1]: Als Antwort auf die Löschung zählt nur ein `ok`, dessen Abzug einen gesetzten Löschzeitpunkt
+  trägt, der gleich dem Änderungszeitpunkt ist; leere oder fehlende Zeitpunkte zählen nie. Eine erneut gesendete Löschung
+  zählt als Löschung, auch mit weiteren Feldern, und braucht denselben Zugriff von heute. Der Vertrag sagt das in Regel 4 und
+  nennt die Grenze „andere Änderung in derselben Millisekunde wie eine Löschung"; ein Test hält sie fest. Ein Test über die
+  Serverwege hält für jede Art fest: Die erneute Löschung kommt wieder, eine spätere Änderung ohne Löschung nicht, und nach
+  Verlust des Zugriffs keine von beiden. Beim Zeiteintrag stellt jede Änderung ohne Löschung ihn wieder her; dort gilt das
+  für die Änderung zwischen zwei Löschungen;
+  (7) Unbekanntes [14.6 S2, L2]: Die Prüfung erkennt jede der fünf Arten an einem festen Merkmal. Was sie nicht erkennt, auch
+  ein Abzug, der kein Objekt ist, und eine geleerte Antwort, bekommt `no_access`: keinen Inhalt und keinen Fehler für den
+  Stapel. Getestet im Prozess mit von Hand gespeicherten Quittungen, darunter ein Meeting ohne `transcript` und eines ohne
+  Zeitpunkte.
+- Freigabe: (6) und (7) sind fertig, bevor ein Server hinausgeht.
+- Test zuerst (heute rot): die zwei Fälle aus (2) nach einer Rücknahme; auf den Altdaten `mut-task` und `mut-time`. Beides im
+  Prozess; die Altdaten auf Postgres 16 folgen in 1-03b-4 (1).
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03b-4 Altdaten ergänzt, ausgelieferte Apps geprüft, Anleitung**
@@ -790,7 +803,9 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
   Auch eine geleerte Quittung gilt als Quittung. Die Änderung wird nicht neu angewendet, und ohne heutigen Zugriff kommt die
   Antwort ohne Inhalt. Für den Besitzer geht dabei keine Rücknahme verloren: Der Mac holt sie heute über die wiederholte
   `ok`-Antwort nach. Dieser Teil legt fest, was er stattdessen bekommt, und ändert den Vertrag im selben Commit. Er regelt
-  auch, dass eine Kennung benutzt bleibt, wenn ihre Quittung ganz verschwindet, etwa mit einem gelöschten Team.
+  auch, dass eine Kennung benutzt bleibt, wenn ihre Quittung ganz verschwindet, etwa mit einem gelöschten Team, und dass die
+  Kennung eines Meetings nie neu vergeben wird, falls seine Zeile je ganz verschwindet [14.6 L5]. Bis dahin bekommt auch der
+  Besitzer auf eine geleerte Quittung `no_access` (1-03b-3 (7)).
 - Test zuerst: „Freigabe zurückgenommen, Transkript, Teilnehmende und Termin stehen noch in der Datenbank" (heute rot): Jede
   Textspalte trägt einen eigenen Markertext, danach wird der ganze Abzug durchsucht.
 - Zu (9): Die Tests aus 1-03b laufen nach dem Leeren noch einmal, über jede Quittung eines Kontos ohne heutigen Zugriff.
@@ -1141,7 +1156,7 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Ohne
 1-03c, 1-03d und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
-1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5. Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60
+1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5 und H2 aus 14.6. Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60
 und der Herausgeber (D-12). Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN,
 nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
 
@@ -1838,3 +1853,20 @@ Wortlaut in `1-03b-team/review-logic.txt` (N) und `review-security.txt` (S, H).
 | H2 Kein Test scheitert, wenn ein zweiter Leser von Quittungen dazukommt | 1-03b-2 |
 | H3 Ein Versuch über das falsche Team hinterlässt keine Spur im Prüfprotokoll | Schutzmodell, Gate G-1 |
 | H4 Verschwindet eine Quittung, gilt ihre Kennung wieder als unbenutzt | 1-33 (9) |
+
+### 14.6 Auflagen und Hinweise der beiden Reviews von 1-03b-2 → Teile
+
+Wortlaut in `1-03b-meeting/review-logic.txt` (L) und `review-security.txt` (S, H). D-14 bleibt offen.
+
+| Auflage oder Hinweis | Teil |
+|---|---|
+| L1, S1 Vertrag und Code sagten zur erneut gesendeten Löschung Verschiedenes | Entschieden vom Root: Sie zählt als Löschung, nur mit gesetztem Löschzeitpunkt und heutigem Zugriff. 1-03b-3 (6), vor jeder Freigabe |
+| L2, S2 Was die Prüfung nicht erkennt, kam heraus oder gab 500 für den Stapel | 1-03b-3 (7), vor jeder Freigabe |
+| L3, H4 Der Test „nur eine Stelle liest Quittungen" ist ein Stolperdraht, kein Beweis; `repo['getReceipt']` blieb grün | 1-03b-3: Der Test fängt auch diese Schreibweise. Ein Beweis bleibt er nicht |
+| L4 Kein Test hielt die Lücke bei Aufgabe, Zeiteintrag und Ordner fest | 1-03b-3: neue Tests, zuerst rot |
+| L5 Verschwände die Zeile eines Meetings ganz, öffnete ein neues unter derselben Kennung die alten Antworten | 1-33 (9) |
+| L6 Status und Commits von 1-03b-2 | hier eingetragen |
+| H1 Die Antwort auf eine Löschung, auch auf eine erneute, trägt das ganze Meeting | D-14 und 1-33: Soll Löschen Inhalt am Server entfernen, gehört sie in die Liste „wird geleert" |
+| H2 Die Ablehnung braucht je nach Ursache verschieden lange | Schutzmodell, Gate G-1 |
+| H3 Jede Wiederholung kostet weitere Lesevorgänge, bei Aufgabe und Zeiteintrag bis zu fünf | 1-04, beim Warten der Schreiber messen |
+| H5 `getNoteById` liefert auch Notizen gelöschter Meetings | erledigt: steht im Funktionsregister |
