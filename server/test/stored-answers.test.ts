@@ -476,6 +476,7 @@ interface Parts {
   his: any;
   hisNote: any;
   hisSummary: any;
+  hisCopyRecord: any;
   /** His own note in her meeting. */
   hisNoteInHers: any;
   hisTask: any;
@@ -533,6 +534,7 @@ const MIXED: Record<string, (p: Parts) => object> = {
   // notes he can find today, so that only the comparison with them refuses
   'ok: his own note, said to be a summary': (p) => ({ status: 'ok', record: { ...p.hisNote, kind: 'summary' } }),
   'ok: his own note, said to be hers': (p) => ({ status: 'ok', record: { ...p.hisNote, userId: p.herNote.userId } }),
+  'ok: his conflict copy, said to be hers': (p) => ({ status: 'ok', record: { ...p.hisCopyRecord, userId: p.herNote.userId } }),
   'ok: his note in her meeting, said to be in his': (p) => ({ status: 'ok', record: { ...p.hisNoteInHers, ...inHis(p) } }),
   'ok: the summary of her meeting, said to be of his': (p) => ({ status: 'ok', record: { ...p.herSummary, ...inHis(p) } }),
   'ok: the summary of his meeting, said to be his own note': (p) => ({ status: 'ok', record: { ...p.hisSummary, kind: 'mine' } }),
@@ -595,6 +597,7 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
       ...{ hers: herMeeting.record, herNote: herNote.record, his: hisMeeting.record, hisNote: hisNote.record, hisTask: hisTask.record, hisEntry: hisEntry.record, hisFolder: hisFolder.record },
       ...{ herSummary: herSummary.record, hisSummary: hisSummary.record, hisNoteInHers: hisNoteInHers.record },
       herCopyRecord: await h.repo.getNoteById({ userId: vera.id, orgId: north }, atHers.conflictNoteId),
+      hisCopyRecord: await h.repo.getNoteById({ userId: paul.id, orgId: north }, atHis.conflictNoteId),
       ...{ copyInHers: atHersToo.conflictNoteId, copyInHis: atHis.conflictNoteId, herCopy: atHers.conflictNoteId },
     };
     for (const [name, part] of Object.entries(parts)) if (!part) throw new Error(`setup: no ${name}`);
@@ -611,12 +614,11 @@ describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something
   });
 
   it('the same parts in the forms the server writes come unchanged, also from before the later fields, and only with the access', async () => {
-    const { hers, herSummary, his, hisNote, hisSummary, hisNoteInHers, hisTask, hisEntry, hisFolder, copyInHers, copyInHis } = parts;
-    const copyRecord = await h.repo.getNoteById({ userId: paul!.id, orgId: north }, copyInHis);
+    const { hers, herSummary, his, hisNote, hisSummary, hisCopyRecord, hisNoteInHers, hisTask, hisEntry, hisFolder, copyInHers, copyInHis } = parts;
     const { noteKind, ideationFramework, ...oldMeeting } = his;
     const { subtasks, sourceQuote, sourceSpeaker, sourceTsMs, urgency, urgencyReason, ...oldTask } = hisTask;
     const open = [
-      ...[his, hisNote, hisSummary, copyRecord, hisTask, hisEntry, hisFolder, oldMeeting, oldTask].map((record) => ({ status: 'ok', record })),
+      ...[his, hisNote, hisSummary, hisCopyRecord, hisTask, hisEntry, hisFolder, oldMeeting, oldTask].map((record) => ({ status: 'ok', record })),
       ...[his, hisNote].flatMap((serverRecord) => [copyInHis, null].map((conflictNoteId) => ({ status: 'conflict', serverRecord, conflictNoteId }))),
       { status: 'conflict', serverRecord: hisTask, ...alone },
       { status: 'conflict', serverRecord: null, conflictNoteId: copyInHis },
