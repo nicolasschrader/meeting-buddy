@@ -129,7 +129,21 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Startskript bricht bei jedem anderen Projektnamen ab; (3) Start, Bereitschaft und Stopp laufen ohne Handgriff;
   (4) Schlüssel entstehen beim Start, nichts davon liegt im Repo.
 - Test zuerst: Skripttest „falscher Projektname bricht ab" und „Port ist nur lokal erreichbar".
-- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
+- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: d942da9c
+
+**1-01b Testumgebung fasst Fremdes nicht an**
+- Ziel: Auch wenn ein Start scheitert, bleiben fremde lokale Dienste und Docker-Projekte unangetastet. Behebt die Funde
+  der beiden Reviews von 1-01 (F1 bis F5, S1 bis S6).
+- Fertig wenn: (1) „bereit" gilt nur bei drei eigenen, laufenden, gesunden Containern, deren Ports nachweislich der
+  geprüfte Docker hält; der Nachweis kommt vor der ersten Anfrage, auch wenn ein anderes Programm einen Port erst während
+  des Starts belegt; (2) nach einem gescheiterten Start legen die Live-Tests kein Konto an, führen nichts in Containern
+  aus und lesen keine Schlüssel; (3) nur ein lokaler Docker-Dienst wird angenommen und für alle Aufrufe festgehalten;
+  Container mit fehlendem oder falschem Label gelten als fremd; (4) Ports werden vor dem Start an der gerenderten
+  Konfiguration geprüft, also auch in Block- und Langform; (5) ein gescheiterter Start stoppt genau die Container, die er
+  selbst gestartet hat; (6) keine `.env*`-Datei geht an den Docker-Build.
+- Test zuerst: je Punkt ein Negativfall mit nachgestelltem Docker; dazu live ein echter Portkonflikt vor und während des
+  Starts, bei dem das fremde Programm keine Verbindung sieht.
+- Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-02 Künstliche Altdaten**
 - Ziel: Ein fester Erzeuger für Altdaten, mit denen jeder Upgrade- und Bestandstest läuft.
@@ -1276,7 +1290,7 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   App-Update über den Teamserver.
   Von der Roadmap wurden Vorgaben, Entscheidungen, Schnittstellen, Phasen und offene Fragen gelesen, die Abnahmematrix
   und der Löschvertrag nicht.
-- Mit D-2 wächst Etappe 1 von 37 auf 60 Teile. Die Umfänge sind geschätzt. Vorläufig geschnitten sind 2-13 bis 2-15 (bis
+- Mit D-2 wächst Etappe 1 von 37 auf 60 Teile. Dazu kommt 1-01b aus den Reviews von 1-01. Die Umfänge sind geschätzt. Vorläufig geschnitten sind 2-13 bis 2-15 (bis
   D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
   sind sie kein Abnahmebeleg.
