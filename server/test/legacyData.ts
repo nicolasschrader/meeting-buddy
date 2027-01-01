@@ -102,7 +102,8 @@ function legacyRows({ at, chatKey, password }: { at: Date; chatKey: ChatKey; pas
     ical_uid: 'salary@example.test', recurrence_start_utc: t(-6), calendar_event: { id: 'event-salary', title: 'Salary round', location: 'Room 2' },
     attendees: [{ name: 'Vera', email: mail('Vera') }, { name: 'Paul', email: mail('Paul') }, { name: 'Guest', email: 'guest@example.test' }],
   });
-  const private_ = { ...shared, visibility: 'private', audio_object_key: audio[1], version: 4, updated_at: t(-2) };
+  const uploaded = { ...shared, audio_object_key: audio[1], version: 3, updated_at: t(-6, 55) };
+  const private_ = { ...uploaded, visibility: 'private', version: 4, updated_at: t(-2) };
   const meetings = [
     meeting('meeting-live', north, 'Vera', 'Weekly', t(-3), t(-3, 30)),
     meeting('meeting-deleted', north, 'Vera', 'Mistake', t(-9), t(-8), { deleted_at: t(-8) }),
@@ -121,22 +122,27 @@ function legacyRows({ at, chatKey, password }: { at: Date; chatKey: ChatKey; pas
     paulsNote, note('note-taken-back-conflict', takenBack, 'Paul', 'conflict', t(-5, 1)),
   ];
   const task = (taskId: string, org: string, meetingId: string | null, creator: string, updated: string, more: Row = {}) => ({
-    id: taskId, org_id: org, meeting_id: meetingId, creator_user_id: id(creator), assignee_user_id: null, assignment_status: 'accepted', text: `Made-up ${taskId}`, version: 1, updated_at: updated, deleted_at: null, ...more,
+    id: taskId, org_id: org, meeting_id: meetingId, creator_user_id: id(creator), assignee_user_id: null, assignment_status: 'accepted', text: `Made-up ${taskId}`, owner_label: null, due_at: null, has_due_time: false,
+    priority: null, estimated_minutes: null, scheduled_start: null, scheduled_end: null, scheduled_tz: null, google_event_id: null, subtasks: null, source_quote: null, source_speaker: null, source_ts_ms: null,
+    urgency: null, urgency_reason: null, done: false, version: 1, updated_at: updated, deleted_at: null, ...more,
   });
+  // Paul accepted it (version 2) and ticked it off (version 3).
+  const paulsTask = task('task-taken-back', north, takenBack, 'Vera', t(-5, 2), { assignee_user_id: id('Paul'), owner_label: 'Paul', done: true, version: 3 });
   const tasks = [
     task('task-proposed', north, 'meeting-live', 'Vera', t(-3, 35), { assignee_user_id: id('Paul'), assignment_status: 'proposed', owner_label: 'Paul' }),
     task('task-deleted', north, 'meeting-live', 'Vera', t(-3, 36), { deleted_at: t(-3, 36) }),
     task('task-alone', south, null, 'Kim', t(-4, 40)),
-    task('task-taken-back', north, takenBack, 'Vera', t(-5, 2), { assignee_user_id: id('Paul'), owner_label: 'Paul', version: 2 }),
+    paulsTask,
     task('task-after-missed', north, null, 'Vera', t(0, -59)),
     task('task-after-pull', north, null, 'Vera', t(0, -30)),
   ];
   const timeline = ['meeting-live', 'meeting-deleted', takenBack].map((m, i) => ({ id: `timeline-${m}`, meeting_id: m, label: 'Decision', detail: 'Made up', kind: 'decision', at_text: '00:01', created_at: t(-9, 31 + i) }));
   const entry = (entryId: string, name: string, more: Row) => ({
-    id: entryId, org_id: north, user_id: id(name), meeting_id: null, label: 'Focus', started_at: t(-3), ended_at: t(-3, 20), source: 'timer', updated_at: t(-3, 20), deleted_at: null, ...more,
+    id: entryId, org_id: north, user_id: id(name), task_id: null, meeting_id: null, workspace_id: null, label: 'Focus', started_at: t(-3), ended_at: t(-3, 20), source: 'timer', note: null, updated_at: t(-3, 20), deleted_at: null, ...more,
   });
   const ofTakenBack = { meeting_id: takenBack, label: shared.title, started_at: t(-6), ended_at: t(-6, 45), source: 'meeting', updated_at: t(-6, 47) };
-  const timeEntries = [entry('time-live', 'Vera', {}), entry('time-deleted', 'Vera', { deleted_at: t(-3, 21), updated_at: t(-3, 21) }), entry('time-taken-back', 'Vera', ofTakenBack), entry('time-taken-back-paul', 'Paul', ofTakenBack)];
+  const paulsTime = entry('time-taken-back-paul', 'Paul', ofTakenBack);
+  const timeEntries = [entry('time-live', 'Vera', {}), entry('time-deleted', 'Vera', { deleted_at: t(-3, 21), updated_at: t(-3, 21) }), entry('time-taken-back', 'Vera', ofTakenBack), paulsTime];
 
   // ---- change log: one entry per row in the order of time, and the first one of the meeting that was taken back ----
   const orgOf = (meetingId: unknown) => meetings.find((m) => m.id === meetingId)!.org_id;
@@ -157,6 +163,11 @@ function legacyRows({ at, chatKey, password }: { at: Date; chatKey: ChatKey; pas
     receipt('mut-share', 'Vera', t(-6, 45), { status: 'ok', record: record(shared) }),
     receipt('mut-take-back', 'Vera', t(-2), { status: 'ok', record: record(private_) }),
     receipt('mut-note', 'Paul', t(-5), { status: 'ok', record: record(paulsNote) }),
+    receipt('mut-task', 'Paul', t(-5, 2), { status: 'ok', record: record(paulsTask) }),
+    receipt('mut-time', 'Paul', t(-6, 47), { status: 'ok', record: record(paulsTime) }),
+    // Paul's device recorded the same event too, and a day later it edited the version from before the uploads. Both answers carry the whole meeting.
+    receipt('mut-merged', 'Paul', t(-6, 48), { status: 'merged', canonicalId: takenBack, serverRecord: record(shared), conflictNoteId: null }),
+    receipt('mut-conflict', 'Paul', t(-5, 1), { status: 'conflict', serverRecord: record(uploaded), conflictNoteId: 'note-taken-back-conflict' }),
     receipt('mut-refused', 'Lina', t(-3, 40), { status: 'forbidden', reason: 'meeting_read_only' }),
   ];
   const audit = [

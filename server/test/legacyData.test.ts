@@ -17,6 +17,10 @@ const liveAndDeleted = (table: string) => `${some(`${table} WHERE deleted_at IS 
 const taken = `'${LEGACY.takenBack}'`;
 const ended = `'${LEGACY.endedRoom}'`;
 const running = `'${LEGACY.runningRoom}'`;
+/** The other account's receipt that holds the meeting as it was while it was shared. */
+const wholeMeeting = (status: string, more: string) =>
+  some(`push_receipts r JOIN meetings m ON m.id = r.result->'serverRecord'->>'id' WHERE m.id = ${taken} AND r.user_id = 'user-paul' AND r.result->>'status' = '${status}' AND r.result->'serverRecord'->>'visibility' = 'shared'
+    AND r.result->'serverRecord'->'transcript' = m.transcript AND r.result->'serverRecord'->'attendees' = m.attendees AND r.result->'serverRecord'->'calendarEvent' = m.calendar_event AND ${more}`);
 
 /** What PLAN.md 1-02 asks for, each line asked of the database and not of the generator. */
 const CONTENT: Array<[line: string, holds: string]> = [
@@ -28,7 +32,7 @@ const CONTENT: Array<[line: string, holds: string]> = [
   ['account: password and Google', account('user-kim', true, 'credential+password,google')],
   ['account: password and Google, still unverified', account('user-kai', false, 'credential+password,google')],
   ['account: unverified only admin, of a team with other members', `${account('user-omar', false, 'credential+password')} AND (SELECT count(*) > 1 AND string_agg(user_id, ',') FILTER (WHERE role = 'admin') = 'user-omar' FROM org_members WHERE org_id = '${LEGACY.south}')`],
-  ['account: removed member, whose meeting and contributions stay', `${account('user-remo', true, 'credential+password')} AND NOT ${some(`org_members WHERE user_id = 'user-remo'`)} AND NOT ${some(`folder_members WHERE user_id = 'user-remo'`)} AND ${some(`meetings WHERE owner_user_id = 'user-remo' AND deleted_at IS NULL`)} AND ${some(`meeting_participants WHERE user_id = 'user-remo'`)}`],
+  ['account: removed member, whose meeting and contributions stay', `${account('user-remo', true, 'credential+password')} AND NOT ${some(`org_members WHERE user_id = 'user-remo'`)} AND NOT ${some(`folder_members WHERE user_id = 'user-remo'`)} AND ${some(`meetings WHERE owner_user_id = 'user-remo' AND deleted_at IS NULL`)} AND ${some(`meeting_participants WHERE user_id = 'user-remo'`)} AND ${some(`audit_log WHERE action = 'org.member.remove' AND target_id = 'user-remo'`)}`],
   ['two teams, each with a shared and a private folder', `(SELECT count(*) = 2 AND bool_and(${some('folders f WHERE f.org_id = o.id AND f.is_shared AND f.deleted_at IS NULL')} AND ${some('folders f WHERE f.org_id = o.id AND NOT f.is_shared AND f.deleted_at IS NULL')}) FROM orgs o)`],
   ['folders, live and deleted', liveAndDeleted('folders')],
   ['meetings, live and deleted', liveAndDeleted('meetings')],
@@ -38,17 +42,24 @@ const CONTENT: Array<[line: string, holds: string]> = [
   // notes and timeline rows have no deleted_at: they only go with their meeting
   ['notes of all three kinds on a live meeting, and one on a deleted meeting', `(SELECT count(DISTINCT n.kind) FILTER (WHERE m.deleted_at IS NULL) = 3 AND count(*) FILTER (WHERE m.deleted_at IS NOT NULL) > 0 FROM meeting_notes n JOIN meetings m ON m.id = n.meeting_id)`],
   ['timeline rows on a live and on a deleted meeting', `(SELECT count(DISTINCT m.deleted_at IS NULL) = 2 FROM meeting_timeline t JOIN meetings m ON m.id = t.meeting_id)`],
-  ['every such row is in the change log of its team', `${some('sync_log')} AND NOT EXISTS (
-      SELECT 'folder' AS entity, id, org_id, deleted_at IS NOT NULL FROM folders UNION ALL SELECT 'meeting', id, org_id, deleted_at IS NOT NULL FROM meetings
-      UNION ALL SELECT 'task', id, org_id, deleted_at IS NOT NULL FROM meeting_tasks UNION ALL SELECT 'time_entry', id, org_id, deleted_at IS NOT NULL FROM time_entries
-      UNION ALL SELECT 'note', n.id, m.org_id, false FROM meeting_notes n JOIN meetings m ON m.id = n.meeting_id
-      UNION ALL SELECT 'timeline', t.id, m.org_id, false FROM meeting_timeline t JOIN meetings m ON m.id = t.meeting_id
-      EXCEPT SELECT entity, entity_id, org_id, deleted FROM sync_log)`],
-  ['taken back: private, its text, attendees and calendar event still here', some(`meetings WHERE id = ${taken} AND visibility = 'private' AND deleted_at IS NULL AND jsonb_array_length(transcript) > 0 AND jsonb_array_length(attendees) > 1 AND calendar_event IS NOT NULL AND ical_uid IS NOT NULL`)],
+  ['every such row is in the change log of its team, with its folder and its owner', `${some('sync_log')} AND NOT EXISTS (
+      SELECT 'folder' AS entity, id, org_id, deleted_at IS NOT NULL, id AS folder, NULL AS owner FROM folders
+      UNION ALL SELECT 'meeting', id, org_id, deleted_at IS NOT NULL, folder_id, owner_user_id FROM meetings
+      UNION ALL SELECT 'task', id, org_id, deleted_at IS NOT NULL, NULL, NULL FROM meeting_tasks UNION ALL SELECT 'time_entry', id, org_id, deleted_at IS NOT NULL, NULL, user_id FROM time_entries
+      UNION ALL SELECT 'note', n.id, m.org_id, false, NULL, CASE WHEN n.kind <> 'summary' THEN n.user_id END FROM meeting_notes n JOIN meetings m ON m.id = n.meeting_id
+      UNION ALL SELECT 'timeline', t.id, m.org_id, false, NULL, NULL FROM meeting_timeline t JOIN meetings m ON m.id = t.meeting_id
+      EXCEPT SELECT entity, entity_id, org_id, deleted, folder_id, owner_user_id FROM sync_log)`],
+  ['taken back: in the change log from the time it was shared and from taking it back', `(SELECT count(*) = 2 FROM sync_log WHERE entity_id = ${taken})`],
+  ['taken back: a timeline row', some(`meeting_timeline WHERE meeting_id = ${taken}`)],
+  ['taken back: private, its text, attendees and calendar event still here', some(`meetings WHERE id = ${taken} AND visibility = 'private' AND deleted_at IS NULL AND jsonb_array_length(transcript) > 0 AND jsonb_array_length(attendees) > 1 AND calendar_event IS NOT NULL AND ical_uid IS NOT NULL AND recurrence_start_utc IS NOT NULL`)],
   ['taken back: participants', some(`meeting_participants WHERE meeting_id = ${taken}`)],
   ['taken back: two audio references, the older one only in the audit log', `(SELECT count(DISTINCT a.meta->>'key') = 2 AND count(*) FILTER (WHERE a.meta->>'key' = m.audio_object_key) = 1 FROM meetings m JOIN audit_log a ON a.target_id = m.id AND a.action = 'audio.presign_upload' WHERE m.id = ${taken})`],
   ['taken back: receipts, from the time it was shared and of taking it back', `(SELECT count(DISTINCT result->'record'->>'visibility') = 2 AND bool_and(jsonb_array_length(result->'record'->'transcript') > 0) FROM push_receipts WHERE result->'record'->>'id' = ${taken})`],
-  ['taken back: note, conflict copy, accepted task and receipt of someone else', `(SELECT count(DISTINCT kind) = 2 FROM meeting_notes WHERE meeting_id = ${taken} AND user_id = 'user-paul') AND ${some(`meeting_tasks WHERE meeting_id = ${taken} AND assignee_user_id = 'user-paul' AND assignment_status = 'accepted'`)} AND ${some(`push_receipts WHERE user_id = 'user-paul' AND result->'record'->>'meetingId' = ${taken}`)}`],
+  ['taken back: note, conflict copy, accepted task and receipt of someone else', `(SELECT count(DISTINCT kind) = 2 FROM meeting_notes WHERE meeting_id = ${taken} AND user_id = 'user-paul') AND ${some(`meeting_tasks WHERE meeting_id = ${taken} AND assignee_user_id = 'user-paul' AND assignment_status = 'accepted'`)} AND ${some(`push_receipts r JOIN meeting_notes n ON n.id = r.result->'record'->>'id' WHERE r.user_id = 'user-paul' AND n.meeting_id = ${taken}`)}`],
+  ['taken back: receipt of someone else who edited an old version (conflict), with the whole meeting and the conflict copy it made', wholeMeeting('conflict', `EXISTS (SELECT 1 FROM meeting_notes n WHERE n.id = r.result->>'conflictNoteId' AND n.meeting_id = m.id AND n.user_id = r.user_id AND n.kind = 'conflict')`)],
+  ['taken back: receipt of someone else who recorded the same event (merged), with the whole meeting', wholeMeeting('merged', `r.result->>'canonicalId' = m.id`)],
+  ['taken back: receipts of someone else for a task and for a time entry of it', `${some(`push_receipts r JOIN meeting_tasks t ON t.id = r.result->'record'->>'id' WHERE r.user_id = 'user-paul' AND t.meeting_id = ${taken}`)} AND ${some(`push_receipts r JOIN time_entries t ON t.id = r.result->'record'->>'id' WHERE r.user_id = 'user-paul' AND t.meeting_id = ${taken}`)}`],
+  ['a receipt of a refused change, which holds no content', some(`push_receipts WHERE result->>'status' = 'forbidden' AND NOT result ?| ARRAY['record', 'serverRecord']`)],
   ['taken back: time entries carrying its title, of the owner and of someone else', `(SELECT count(DISTINCT t.user_id) = 2 FROM time_entries t JOIN meetings m ON m.id = t.meeting_id AND m.title = t.label WHERE m.id = ${taken} AND t.source = 'meeting')`],
   ['taken back: something someone else saved in its chat', some(`chat_saved_items i JOIN chat_rooms r ON r.id = i.room_id WHERE r.meeting_id = ${taken} AND i.creator_user_id = 'user-paul'`)],
   ['a number missing in the change log', `(SELECT max(seq) > count(*) FROM sync_log)`],
@@ -83,7 +94,7 @@ describe('synthetic legacy data', () => {
 
   it('gives the same rows twice, in every table', async () => {
     const second = (await pglite()).db;
-    await seedLegacy(second, input);
+    expect(await seedLegacy(second, input)).toEqual(seeded);
     const rows = await dumpRows(db);
     expect(Object.values(rows).flat().length).toBeGreaterThan(100);
     expect(await dumpRows(second)).toEqual(rows);
@@ -111,12 +122,24 @@ describe('synthetic legacy data', () => {
     expect(await ids(cursor)).not.toContain(missed);
     expect(await ids(cursor)).not.toHaveLength(0);
     expect(await ids(0)).toContain(missed);
+    const around = await raw.query(`SELECT (seq - ${cursor})::int AS at, entity_id AS id FROM sync_log WHERE seq BETWEEN ${cursor - 1} AND ${cursor + 2} ORDER BY seq`);
+    expect(around.rows).toEqual([{ at: -1, id: missed }, { at: 0, id: 'task-after-missed' }, { at: 2, id: 'task-after-pull' }]);
   });
 
   it('has receipts as the server writes them, and a taken-back meeting only its owner can read', async () => {
-    const receipt = (await raw.query<{ result: { record: unknown } }>(`SELECT result FROM push_receipts WHERE mutation_id = 'mut-take-back'`)).rows[0];
-    expect(receipt?.result.record).toEqual(await h.repo.getMeeting({ userId: 'user-vera', orgId: north }, LEGACY.takenBack));
-    expect(await h.repo.getMeeting({ userId: 'user-paul', orgId: north }, LEGACY.takenBack)).toBeNull();
+    const vera = { userId: 'user-vera', orgId: north };
+    const paul = { userId: 'user-paul', orgId: north };
+    const receipts = (await raw.query<{ id: string; result: Record<string, unknown> }>(`SELECT mutation_id AS id, result FROM push_receipts`)).rows;
+    const answer = (id: string) => receipts.find((r) => r.id === id)?.result;
+    const meeting = await h.repo.getMeeting(vera, LEGACY.takenBack);
+    expect(answer('mut-take-back')).toEqual({ mutationId: 'mut-take-back', status: 'ok', record: meeting });
+    expect(await h.repo.getMeeting(paul, LEGACY.takenBack)).toBeNull();
+    // What the other account was answered: the meeting of that moment, before and after the two uploads (versions 2 and 3).
+    const then = { ...meeting, visibility: 'shared' };
+    expect(answer('mut-merged')).toEqual({ mutationId: 'mut-merged', status: 'merged', canonicalId: LEGACY.takenBack, conflictNoteId: null, serverRecord: { ...then, audioObjectKey: null, version: 1, updatedAt: '2026-12-10T10:45:00.000Z' } });
+    expect(answer('mut-conflict')).toEqual({ mutationId: 'mut-conflict', status: 'conflict', conflictNoteId: 'note-taken-back-conflict', serverRecord: { ...then, version: 3, updatedAt: '2026-12-10T10:55:00.000Z' } });
+    expect(answer('mut-task')).toEqual({ mutationId: 'mut-task', status: 'ok', record: await h.repo.getTask(paul, 'task-taken-back') });
+    expect(answer('mut-time')).toEqual({ mutationId: 'mut-time', status: 'ok', record: (await h.repo.listTimeEntries(paul)).find((e) => e.id === 'time-taken-back-paul') });
   });
 
   it('has chat rooms that today\'s server can read and that stay as they are at that time', async () => {
