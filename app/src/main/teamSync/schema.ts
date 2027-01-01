@@ -31,8 +31,14 @@ export const SYNCED_NOW = `json_object('title', title, 'visibility', visibility,
 /** a folder that goes, or stops being shared, takes no meeting out of itself on the server: the meeting's place here is agreed again */
 const folderGone = `UPDATE meetings SET synced_fields = json_set(synced_fields, '$.folderId', ${sharedFolder('meetings.id', 'OLD.id')})
   WHERE json_extract(synced_fields, '$.folderId') = OLD.id AND EXISTS (SELECT 1 FROM folder_meetings fm WHERE fm.folder_id = OLD.id AND fm.meeting_id = meetings.id);`
-/** a meeting row that goes is this person's to delete on the server too: not merged into another one, and theirs */
-const OWN = `(OLD.canonical_server_id IS NULL AND (OLD.server_owner_id IS NULL OR OLD.server_owner_id IS (SELECT user_id FROM sync_state WHERE id = 1)))`
+/** why a queue row is set aside that no server refused: it waited at the update, and nobody can tell what the person wants (agreeOnUpdate) */
+export const UNCLEAR = 'update:unclear'
+/**
+ * a meeting row that goes is this person's to delete on the server too: not merged into another one, theirs, and not one
+ * that lies in the trash here while the server has it, with nobody knowing which of the two is newer
+ */
+const OWN = `(OLD.canonical_server_id IS NULL AND (OLD.server_owner_id IS NULL OR OLD.server_owner_id IS (SELECT user_id FROM sync_state WHERE id = 1))
+  AND NOT EXISTS (SELECT 1 FROM sync_queue u WHERE u.entity_type = 'meeting' AND u.entity_id = OLD.id AND u.quarantined_reason = '${UNCLEAR}' AND json_extract(u.payload_json, '$.data.deleted')))`
 const changed = (cols: string[]) => `(${cols.map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' OR ')})`
 
 // Columns added late (trashed_at, icon, color) are never compared as OLD.x: tests make an older database by dropping
@@ -63,6 +69,10 @@ const TRIGGERS = `
   CREATE TRIGGER sync_meetings_bd BEFORE DELETE ON meetings WHEN NOT ${OWN} BEGIN UPDATE meeting_tasks SET version = NULL WHERE meeting_id = OLD.id; END;
   CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND ${OWN} AND ${ON} BEGIN
     ${tombstone('meeting', 'OLD.id', "json_object('type', 'meeting', 'id', COALESCE(OLD.canonical_server_id, OLD.id), 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
+  END;
+  -- what was unclear about a meeting that is gone here is settled, and no list of its people stays behind; only an unclear deletion is still open
+  CREATE TRIGGER sync_meetings_unclear_ad AFTER DELETE ON meetings BEGIN
+    DELETE FROM sync_queue WHERE entity_type = 'meeting' AND entity_id = OLD.id AND quarantined_reason = '${UNCLEAR}' AND json_extract(payload_json, '$.data.deleted') IS NOT 1;
   END;
   CREATE TRIGGER sync_notes_ai AFTER INSERT ON notes WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN
     ${enqueue('note', "NEW.meeting_id || ':mine'", "NEW.mine != ''")}
@@ -103,28 +113,73 @@ function addColumns(db: DatabaseSync, table: string, cols: Array<[string, string
 }
 
 /**
- * A Mac already in use: how a meeting stands today counts as agreed. Where a change still waits to go, nobody can tell
- * which part the person changed: sharing, folder and a restore may be old and would undo what another device decided, so
- * they count as agreed too. The rest goes: a take-back (always sent), a deletion, title and list, which a newer version on
- * the server overrules. A change built already named sharing and folder as they stood here, so they are taken out of it
- * (not a restore: a deletion from elsewhere leaves the version here behind, which is a conflict).
+ * A Mac already in use: how a meeting stands today counts as agreed, unless a change to it still waits or it is signed out.
+ * The version before never said what the person had changed, nor showed here what another device decided about sharing and
+ * folder. So then only what the version on the server guards goes by itself: title, own list, a restore, a take-back, and a
+ * deletion made while the change waited (nothing is read from the server meanwhile, so it was made here). Sharing, folder,
+ * someone else's list and any other deletion are set aside (UNCLEAR) until the server turns out to have them as they are
+ * here, or the person decides again (engine.ts, settleUnclear).
  */
 function agreeOnUpdate(db: DatabaseSync) {
-  const waiting = "SELECT 1 FROM sync_queue q WHERE q.entity_type = 'meeting' AND q.entity_id = meetings.id AND q.quarantined_reason"
-  db.exec(`UPDATE meetings SET synced_fields = iif(EXISTS (${waiting} IS NULL),
-      json_object('visibility', visibility, 'folderId', ${sharedFolder('meetings.id')}, 'deleted', json('false')), ${SYNCED_NOW}) WHERE version IS NOT NULL;
-    UPDATE meetings SET synced_fields = json_set(synced_fields, '$.folderRefused', json('true')) WHERE version IS NOT NULL AND EXISTS (${waiting} = 'forbidden:folder_not_writable');
-    UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.visibility', '$.data.folderId')
-      WHERE entity_type = 'meeting' AND base_version IS NOT NULL AND quarantined_reason IS NULL AND json_extract(payload_json, '$.data.visibility') = 'shared';
-    UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.attendees') WHERE entity_type = 'meeting' AND base_version IS NOT NULL AND quarantined_reason IS NULL
-      AND EXISTS (SELECT 1 FROM meetings m WHERE m.id = entity_id AND (m.canonical_server_id IS NOT NULL OR m.server_owner_id != (SELECT user_id FROM sync_state WHERE id = 1)));`)
+  setAsideDeletions(db)
+  const own = "q.entity_type = 'meeting' AND q.entity_id = meetings.id", frozen = "entity_type = 'meeting' AND base_version IS NOT NULL AND quarantined_reason IS NULL"
+  const folder = sharedFolder('meetings.id'), now = 'version IS NOT NULL AND synced_fields IS NULL', updating = `entity_id IN (SELECT id FROM meetings WHERE ${now})`
+  const signedOut = 'NOT COALESCE((SELECT org_id IS NOT NULL AND session_sealed IS NOT NULL FROM sync_state WHERE id = 1), 0)'
+  const waits = `(${signedOut} OR EXISTS (SELECT 1 FROM sync_queue q WHERE ${own} AND q.quarantined_reason IS NULL))`
+  // trashed_at is taken just before the trigger takes the time: 0 or 1 ms apart. Further apart only sets one more aside
+  const deletedHere = `COALESCE(trashed_at + 1 >= COALESCE((SELECT MIN(q.created_at) FROM sync_queue q WHERE ${own} AND q.quarantined_reason IS NULL), (SELECT last_synced_at FROM sync_state WHERE id = 1)), 0)`
+  db.exec(`INSERT INTO sync_queue (entity_type, entity_id, payload_json, base_version, quarantined_reason, created_at)
+    SELECT 'meeting', id, json_object('type', 'meeting', 'id', COALESCE(canonical_server_id, id), 'data', json_patch(json_object('title', title, 'visibility', visibility, 'folderId', ${folder},
+      'attendees', json(CASE WHEN json_valid(attendees) THEN attendees ELSE '[]' END)), iif(${deletedHere}, '{}', json_object('deleted', json(iif(trashed_at IS NULL, 'false', 'true')))))), version, '${UNCLEAR}', ${NOW}
+    FROM meetings WHERE ${now} AND visibility = 'shared' AND ${waits}`)
+  // what was built already named all of it: of an own meeting sharing and folder, of someone else's (never with a sharing) the list
+  db.exec(`UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.attendees') WHERE ${frozen} AND ${updating} AND json_extract(payload_json, '$.data.visibility') IS NULL`)
+  db.exec(`UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.visibility', '$.data.folderId') WHERE ${frozen} AND ${updating} AND json_extract(payload_json, '$.data.visibility') = 'shared'`)
+  db.exec(`UPDATE sync_queue SET payload_json = json_remove(payload_json, '$.data.deleted') WHERE ${frozen} AND ${updating} AND json_extract(payload_json, '$.data.deleted')
+    AND EXISTS (SELECT 1 FROM meetings WHERE id = entity_id AND trashed_at IS NOT NULL AND NOT ${deletedHere})`)
+  // folderRefused: the server never took the folder shown here, as far as anybody knows. While private nothing told it
+  db.exec(`UPDATE meetings SET synced_fields = CASE WHEN visibility != 'shared' THEN json_object('visibility', visibility, 'folderRefused', json('true'))
+      WHEN ${waits} THEN json_patch(json_object('visibility', visibility, 'folderId', ${folder}, 'folderRefused', json('true')), json_patch(iif(${signedOut}, json_object('title', title), '{}'),
+        iif(trashed_at IS NULL, '{}', json_object('deleted', json(iif(${deletedHere}, 'false', 'true'))))))
+      WHEN EXISTS (SELECT 1 FROM sync_queue q WHERE ${own}) THEN json_set(${SYNCED_NOW}, '$.folderRefused', json('true'))
+      ELSE ${SYNCED_NOW} END WHERE ${now}`)
+}
+
+/**
+ * Deletions that wait at the update: the version before also sent them when someone else's meeting was only removed from this
+ * Mac, and its tasks with it. Whose it was is gone with its row, so they go only when an older change to it shows that: the
+ * version before named the sharing of own meetings alone. Tasks gone with a meeting lie right before it, in the same
+ * moment. A meeting that was sent already leaves a gap behind its tasks; a task deleted by hand has none, and goes.
+ */
+function setAsideDeletions(db: DatabaseSync) {
+  const only = `json_extract(q.payload_json, '$.data') = '{"deleted":true}'`
+  const rows = db.prepare(`SELECT seq, entity_type AS type, entity_id AS id, created_at AS at, quarantined_reason IS NOT NULL AS aside,
+      CASE entity_type WHEN 'meeting' THEN ${only} AND NOT EXISTS (SELECT 1 FROM meetings WHERE id = q.entity_id) WHEN 'task' THEN ${only} AND NOT EXISTS (SELECT 1 FROM meeting_tasks WHERE id = q.entity_id) END AS gone,
+      json_extract(q.payload_json, '$.id') = q.entity_id AND EXISTS (SELECT 1 FROM sync_queue o WHERE o.entity_type = 'meeting' AND o.entity_id = q.entity_id AND json_extract(o.payload_json, '$.data.visibility') IS NOT NULL) AS own
+    FROM sync_queue q ORDER BY seq DESC`).all() as Array<{ seq: number; type: string; id: string; at: number; aside: number; gone: number | null; own: number }>
+  const last = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'sync_queue'").get() as { seq: number } | undefined
+  const set = db.prepare(`UPDATE sync_queue SET quarantined_reason = '${UNCLEAR}', payload_json = json_set(payload_json, '$.meetingId', ?) WHERE seq = ? AND quarantined_reason IS NULL`)
+  // from the newest back: what the row behind the current one belongs to
+  let behind = { seq: (last?.seq ?? 0) + 1, at: -1, unclear: false, meeting: null as string | null }
+  for (const r of rows) {
+    const next = r.seq + 1 !== behind.seq ? { unclear: true, meeting: null } : r.at === behind.at ? behind : { unclear: false, meeting: null }
+    const mine = !r.gone ? { at: -1, unclear: false, meeting: null } : r.type === 'meeting' ? { at: r.at, unclear: !!r.aside || !r.own, meeting: r.id } : { at: r.at, unclear: next.unclear, meeting: next.meeting }
+    if (mine.unclear) set.run(mine.meeting, r.seq)
+    behind = { seq: r.seq, ...mine }
+  }
 }
 
 export function teamSyncTables(db: DatabaseSync) {
+  // all or nothing: an update that is cut short starts over as if it had never begun
+  db.exec('BEGIN IMMEDIATE')
+  try { tables(db); db.exec('COMMIT') } catch (e) { db.exec('ROLLBACK'); throw e }
+}
+
+function tables(db: DatabaseSync) {
   addColumns(db, 'meetings', [['version', 'INTEGER'], ['visibility', "TEXT NOT NULL DEFAULT 'private'"], ['ical_uid', 'TEXT'], ['recurrence_start_utc', 'TEXT'], ['canonical_server_id', 'TEXT'], ['server_owner_id', 'TEXT'],
     // the list as the person last set it: names the app adds by itself (callNames/) never go to someone else's meeting
     ['attendees_edited', 'TEXT']])
-  const before = !columnsOf(db, 'meetings').has('synced_fields')
+  const first = !columnsOf(db, 'meetings').has('synced_fields')
   addColumns(db, 'meetings', [['synced_fields', 'TEXT']])
   // the server versions a meeting's own notes and its summary apart
   addColumns(db, 'notes', [['mine_version', 'INTEGER'], ['summary_version', 'INTEGER']])
@@ -138,7 +193,11 @@ export function teamSyncTables(db: DatabaseSync) {
       last_synced_at INTEGER, session_sealed TEXT, user_id TEXT, user_email TEXT, user_name TEXT, bound_key TEXT, applying INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS meetings_canonical ON meetings(canonical_server_id) WHERE canonical_server_id IS NOT NULL;
     UPDATE sync_state SET applying = 0 WHERE applying != 0;`)
-  if (before) agreeOnUpdate(db)
+  // the mark that the step is done: a start of an earlier build may have ended right after adding synced_fields
+  if (first || !columnsOf(db, 'sync_state').has('agreed_on_update')) {
+    addColumns(db, 'sync_state', [['agreed_on_update', 'INTEGER']])
+    agreeOnUpdate(db)
+  }
   // made again on every open, so a database from before gets the current set
   for (const r of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'").all() as Array<{ name: string }>) db.exec(`DROP TRIGGER "${String(r.name)}"`)
   db.exec(TRIGGERS)

@@ -13,7 +13,7 @@ import {
   type Fetch, type Mutation, type MutationResult, type SseEvent, type SyncChange, type WireFolder, type WireMeeting, type WireNote, type WireTask, type WireTimeEntry,
 } from './client'
 import { createLeases, leaseKey } from './leases'
-import { SYNCED_NOW, sharedFolder } from './schema'
+import { SYNCED_NOW, UNCLEAR, sharedFolder } from './schema'
 
 type Row = Record<string, unknown>
 type QueueRow = { seq: number; mutation_id: string | null; entity_type: string; entity_id: string; payload_json: string | null; base_version: number | null; attempts: number }
@@ -155,9 +155,30 @@ export function createTeamSync(d: TeamSyncDeps) {
     const here = agreedOn(meetingRow(id)!), before = agreedOn(was)
     if (before.folderRefused && here.folderId !== w.folderId) agree(id, { folderRefused: true })
     const theirs: Row = { visibility: w.visibility, folderId: w.folderId, deleted: w.deletedAt != null }
-    const open = Object.keys(theirs).filter((k) => changedHere(k, here[k], before[k]) && !same(here[k], theirs[k]))
+    // never known whether it was deleted there (agreeOnUpdate): that it is here is then no restore
+    const open = Object.keys(theirs).filter((k) => changedHere(k, here[k], before[k]) && !same(here[k], theirs[k]) && !(k === 'deleted' && before.deleted === undefined && !here.deleted))
     if (open.length) agree(id, partsOf(theirs, open))
     return open.length > 0
+  }
+  type Unclear = { data: Row; server?: Row; meetingId?: string }
+  const unclearRow = (id: string) => {
+    const r = db.prepare("SELECT seq, payload_json FROM sync_queue WHERE entity_type = 'meeting' AND entity_id = ? AND quarantined_reason = ?").get(id, UNCLEAR) as Row | undefined
+    return r && { seq: Number(r.seq), p: JSON.parse(String(r.payload_json)) as Unclear }
+  }
+  /**
+   * A server record of a meeting with something unclear since the update (agreeOnUpdate): a part is settled when the server has
+   * it as it was here, or the person decided it again since (sent). What differs stays set aside, with how the server has it.
+   */
+  function settleUnclear(m: Row, w: WireMeeting, sent: Row = {}) {
+    const u = unclearRow(String(m.id))
+    // signed out while this was on its way: nobody knows whose meeting it is
+    if (!u || me() == null || Number(w.version) < Number(m.version ?? 0)) return
+    const mine = notOwned(m) ? ['title', 'attendees'] : ['visibility', 'folderId', 'deleted']
+    const theirs: Row = { title: w.title, attendees: parseJson(localPeople(w), []), visibility: w.visibility, folderId: w.folderId, deleted: w.deletedAt != null }
+    const left = mine.filter((k) => k in u.p.data && !(k in sent) && !(k === 'attendees' ? same(wirePeople(u.p.data[k]), wirePeople(theirs[k])) : same(u.p.data[k], theirs[k])))
+    if (mine.includes('folderId') && 'folderId' in u.p.data && !left.includes('folderId')) agree(String(m.id), { folderRefused: undefined })
+    if (!left.length) db.prepare('DELETE FROM sync_queue WHERE seq = ?').run(u.seq)
+    else db.prepare('UPDATE sync_queue SET payload_json = ? WHERE seq = ?').run(JSON.stringify({ ...u.p, data: partsOf(u.p.data, left), ...(notOwned(m) ? {} : { server: partsOf(theirs, left) }) }), u.seq)
   }
 
   function meetingData(m: Row): Record<string, unknown> {
@@ -308,16 +329,19 @@ export function createTeamSync(d: TeamSyncDeps) {
     if (!isId(w.id)) return false
     const local = localMeeting(w.id)
     if (local && pending('meeting', String(local.id))) return false
+    if (local) settleUnclear(local, w)
     if (deleted) {
       if (!local || local.visibility !== 'shared' || local.trashed_at != null) return false
+      // perhaps brought back here by hand before the update: then nothing takes it away by itself
+      if (unclearRow(String(local.id))?.p.data.deleted === false) return false
       db.prepare('UPDATE meetings SET trashed_at = ? WHERE id = ?').run(now(), String(local.id))
       agree(String(local.id), { deleted: true })
       return true
     }
     if (local && local.version != null && Number(local.version) >= w.version) return false
     const id = writeMeeting(w, local)
-    // taken out here and not sent yet (it is private): not put back
-    const takenOut = !!local && !notOwned(local) && agreedOn(local).folderId === w.folderId
+    // taken out here and not sent yet (it is private), or the server never took the folder shown here: not put back
+    const agreed = local && !notOwned(local) ? agreedOn(local) : {}, takenOut = !!agreed.folderRefused || agreed.folderId === w.folderId
     if (w.folderId && !takenOut && db.prepare('SELECT 1 FROM folders WHERE id = ?').get(w.folderId)) db.prepare('INSERT OR IGNORE INTO folder_meetings (folder_id, meeting_id, added_at) VALUES (?, ?, ?)').run(w.folderId, id, now())
     agreeWith(w, id, local)
     return true
@@ -537,7 +561,10 @@ export function createTeamSync(d: TeamSyncDeps) {
         if (lost && m && !notOwned(m)) {
           db.prepare('UPDATE meetings SET synced_fields = NULL WHERE id = ?').run(row.entity_id)
           reopen('meeting', row.entity_id)
-        } else agree(row.entity_id, { ...partsOf(sent.data, ['title', ...RIGHTS]), ...('folderId' in sent.data ? { folderRefused: undefined } : {}) })
+        } else {
+          if (m) settleUnclear(m, rec as unknown as WireMeeting, sent.data)
+          agree(row.entity_id, { ...partsOf(sent.data, ['title', ...RIGHTS]), ...('folderId' in sent.data ? { folderRefused: undefined } : {}) })
+        }
         db.prepare('UPDATE meetings SET version = ?, server_owner_id = COALESCE(?, server_owner_id) WHERE id = ?').run(rec.version ?? null, rec.ownerUserId ?? null, row.entity_id)
         // made private while this was on its way: the server still shows it shared, so it is taken back
         if (rec.visibility === 'shared' && meetingRow(row.entity_id)?.visibility === 'private') reopen('meeting', row.entity_id)
@@ -587,6 +614,7 @@ export function createTeamSync(d: TeamSyncDeps) {
       if (server) {
         dropOpen()
         writeMeeting(server, m)
+        settleUnclear(m, server, partsOf(sent.type === 'meeting' ? sent.data : {}, ['title']))
         if (agreeWith(server, row.entity_id, m) || (m.visibility !== 'shared' && server.visibility === 'shared')) reopen('meeting', row.entity_id)
       }
       return 'meeting'
@@ -908,6 +936,16 @@ export function createTeamSync(d: TeamSyncDeps) {
 
   return {
     status,
+    /**
+     * What waited at the update while nobody can tell what the person wants: counted in quarantined, never sent by itself. here:
+     * as this Mac had it (folder, sharing, deletion, someone else's title or list); server: how it stands there, null while not known.
+     * A task or meeting already gone here has here.deleted; title is null then
+     */
+    unclear: (): Array<{ meetingId: string | null; taskId: string | null; title: string | null; here: Record<string, unknown>; server: Record<string, unknown> | null; at: number }> =>
+      (db.prepare('SELECT q.*, (SELECT title FROM meetings WHERE id = q.entity_id) AS title FROM sync_queue q WHERE q.quarantined_reason = ? ORDER BY q.seq').all(UNCLEAR) as Row[]).map((r) => {
+        const p = JSON.parse(String(r.payload_json)) as Unclear, task = r.entity_type === 'task'
+        return { meetingId: task ? p.meetingId ?? null : String(r.entity_id), taskId: task ? String(r.entity_id) : null, title: r.title == null ? null : String(r.title), here: p.data, server: p.server ?? null, at: Number(r.created_at) }
+      }),
     /** the signed-in session the live team chat uses (liveChat/): the same client, so the token stays in here. null: none, or refused */
     session(): { client: TeamClient; userId: string; orgId: string; key: string } | null {
       const c = bound(), id = me(), s = state()
@@ -982,7 +1020,8 @@ export function createTeamSync(d: TeamSyncDeps) {
       try {
         // the binding (bound_key) stays: signing in to the same team again keeps what this Mac knows of it
         setState({ server_url: null, org_id: null, session_sealed: null, user_id: null, user_email: null, user_name: null, cursor: 0, epoch: null })
-        db.exec('DELETE FROM sync_queue')
+        // what is unclear since the update stays: signing in to the same team again does not clear it up
+        db.prepare('DELETE FROM sync_queue WHERE quarantined_reason IS NOT ?').run(UNCLEAR)
         db.exec('COMMIT')
       } catch (e) { db.exec('ROLLBACK'); throw e }
       client = null

@@ -1044,7 +1044,8 @@ export type TeamToken = { id: string; orgId: string; userId: string; name: strin
   revokedAt: string | null; createdAt: string }
 /**
  * connected: signed in to serverUrl (a session sealed in the keychain); orgId: the team this Mac syncs with (null: choose
- * or create one). pending: local changes waiting to go up; quarantined: ones the server refused (they stay on this Mac).
+ * or create one). pending: local changes waiting to go up; quarantined: ones the server refused, and ones
+ * nobody can be sure about since an update (unclear() in teamSync/engine.ts). They stay on this Mac.
  * live: the event stream is open. error: the last thing that went wrong, as a code (unauthorized, network, no_keychain, …)
  */
 export type TeamStatus = { connected: boolean; serverUrl: string | null; server: TeamServerInfo | null
