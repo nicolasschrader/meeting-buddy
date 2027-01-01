@@ -393,28 +393,90 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   (11) ein alter Löschauftrag für ein Meeting, von dem nichts beweist, dass es das eigene ist, geht nach dem Update nicht hinaus, auch nicht die
   Aufträge für seine Aufgaben. Einzeln von Hand gelöschte Aufgaben gehen weiter hinaus [14.12 R2-B3];
   (12) das Update ist ganz oder gar nicht geschehen und nach einem Abbruch an jeder Stelle wiederholbar [14.12 R2-A1].
+- Überholt seit dem dritten Logik-Review [14.12 R3]: In (9) gehen ein Wiederherstellen und eine „beweisbare" Löschung beim Update von
+  selbst hinaus. Der alte Bestand beweist das nicht. Der letzte Satz von (11) fällt ebenso. Beides ersetzen 1-03j-4 und 1-03j-5; bis dahin
+  steht hier, was der Code heute tut. Die Punkte zum laufenden Betrieb, (1) bis (8) und (10), halten.
 - Assuming: Nach dem Zusammenführen gilt am Mac die Liste des Besitzers; die eigene steht in der Konfliktkopie, die der Server dabei anlegt.
 - Assuming: Der alte Bestand sagt nicht, welches Feld die Person geändert hat. Was er beweist, geht hinaus: Solange etwas wartet, liest der
   Mac nichts vom Server, also ist ein Papierkorb, der danach kam, von hier. Und nur beim eigenen Meeting nannte die alte Sendung die Freigabe.
-- Assuming: „Keine neuen fremden Kopien" heißt: kein Meeting und kein Inhalt wird kopiert. Beiseite liegt von einem fremden Meeting nur,
-  welchen Titel und welche Liste dieser Mac zeigte, und nur, bis es geklärt oder das Meeting hier weg ist.
+- Widerlegt [14.12 R3-B3]: Die Annahme, Titel und Liste eines fremden Meetings lägen nur beiseite, bis es hier weg ist. Sie bleiben liegen: 1-03j-4.
 - Grenzen: Nach einem Herausnehmen oder Verschieben, das beim Update wartete, liest der alte Ordner weiter, bis die Person neu entscheidet;
   ob der Mac das Meeting von selbst herausnehmen soll, fragt die Wurzel den Auftraggeber. Eine Löschung ohne Beweis bleibt auf dem Server
   aus, auch für ein eigenes Meeting, das ohne Verbindung gelöscht und gleich geleert oder abgemeldet gelöscht wurde, und bleibt gezählt, bis
   1-03k sie zu klären erlaubt. Wer den Mac mit einem anderen Team verbindet, verliert mit allem Wartenden des alten auch das Unklare:
-  Es gehört zu Meetings, die hier dann privat sind; gesendet oder gelöscht wird nichts. Der Update-Test braucht den Commit 453023d4 in der Git-Geschichte; in einer flachen Kopie wird er übersprungen. Eine
+  Es gehört zu Meetings, die hier dann privat sind; gesendet oder gelöscht wird nichts. Der Update-Test braucht die Commits 453023d4 und 90445a6c in der Git-Geschichte; fehlen sie, ist er rot (1-03j-1). Eine
   Rücknahme bei erneuter Anmeldung und ein Wiederherstellen von einem anderen Gerät: 1-03l. Den Ordner löschen oder nicht mehr teilen nimmt auch vom Mac aus kein Meeting mehr heraus, wie im Vertrag. Ob die Person im Ordner schreiben
   darf, weiß der Mac beim Senden nicht; das sagt der Server. Zeigt ein Mac ein Meeting als geteilt, das ein anderes Gerät zurückgenommen
   hat, bleibt die Anzeige stehen: 1-03k. Liegt ein Meeting hier in zwei geteilten Ordnern, zählt wie bisher der erste.
 - Test zuerst (heute rot): (1) bis (5) und (7), mit zwei Macs gegen den echten Dienst im selben Prozess. Gegenprobe: (6) und (8).
-- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests; Korrekturrunde 1: rund 300, davon rund 255 Tests; Korrekturrunde 2: rund 735, davon rund 600 Tests · Prüfung: Logik → Sicherheit · Status: in Arbeit, zweimal Logik-Review NO-GO (14.12), Korrekturrunde 2 von 2 gebaut, beide Reviews stehen aus · Commit: 631ef9cc, 877a8af5, 17634553, 72b4c93f, 54a74d6a, cb626bba, 7b6e79f2
+- Rolle: Mac (Opus) · Umfang: ~500 statt ~400, davon rund 385 Tests; Korrekturrunde 1: rund 300, davon rund 255 Tests; Korrekturrunde 2: rund 735, davon rund 600 Tests · Prüfung: Logik → Sicherheit · Status: in Arbeit, dreimal Logik-Review NO-GO (14.12), beide Korrekturrunden verbraucht, neu geschnitten in 1-03j-1 bis 1-03j-5; das Sicherheits-Review lief nie · Commit: 631ef9cc, 877a8af5, 17634553, 72b4c93f, 54a74d6a, cb626bba, 7b6e79f2
+- Neuschnitt: Teil A Prüfstand (1-03j-1, 1-03j-2) → B Serverstand am Mac (1-03j-3) → C Update ohne Raten (1-03j-4) → D alte Löschaufträge (1-03j-5), danach 1-03l, dann 1-03k. Jeder
+  Teil hat seine zwei Reviews am eigenen Diff. Danach **abschließende Gesamtprüfung** von 453023d4 bis zum letzten Commit von D, Logik
+  und Sicherheit: Erst sie macht 1-03j fertig. Der Code zum laufenden Betrieb bleibt; 54a74d6a, cb626bba und 7b6e79f2 ersetzen C und D.
+- Ursache der drei NO-GOs: Das Update rät aus dem Altbestand, was die Person wollte, und der hat das nie aufgezeichnet.
+
+**1-03j-1 Prüfstand: das Update wird wirklich geprüft** · D-17 · vor allen anderen Teilen des Neuschnitts
+- Ziel: Ein Lauf ohne Update-Tests ist rot, nicht grün.
+- Heutiger Fehler, gemessen: In einer flachen Kopie, wie die CI sie holt, werden 152 von 250 Tests übersprungen, Ergebnis grün. Dazu
+  installiert die CI die Pakete in `server/` nie, weil der Ordner nicht zum Workspace gehört: Dort fehlen auch die 98 Rechte-Tests.
+- Vorgänger: keiner.
+- Fertig wenn: (1) fehlt ein Basisstand in der Geschichte oder fehlen die Pakete des Servers, ist der Lauf rot und nennt den Grund; (2) die
+  erwartete Zahl der Tests je Datei steht in `app/test/teamSyncCounts.json`, und der Lauf ist rot, wenn eine andere Zahl bestand, einer
+  übersprungen wurde oder eine Datei fehlt; (3) jeder CI-Lauf mit Unit-Tests holt die ganze Geschichte und installiert `server/`.
+- Grenzen: Ein Lauf mit Namensfilter (`-t`) zählt nicht und sagt das. Wird der Zweig beim Zusammenführen zu einem Commit, fehlen die Stände,
+  und der Test ist rot; Tags entstehen hier nicht.
+- Rolle: Mac (Opus) · Umfang: ~200 · Prüfung: Logik → Sicherheit · Status: in Arbeit · Commit: –
+
+**1-03j-2 Prüfstand: was nach dem Update den Mac verlässt** · D-17 · direkt nach 1-03j-1
+- Ziel: Eine erzeugte Matrix schreibt am Netz mit, was der aktualisierte Mac sendet, und nennt, was davon schadet.
+- Vorgänger: 1-03j-1.
+- Fertig wenn: (1) die Matrix deckt jedes mögliche Paar aus Besitz, Konto, Wartendem, Zeile, anderem Gerät, letzter Aktion des alten Codes
+  und dem, was nach dem Update geschieht; die Zahl der Zellen steht fest; (2) Basen sind 453023d4 und 90445a6c mit schon gelaufenem
+  Update, beide aus `git archive`, in beiden Speicherarten; (3) R3-B1, R3-A1, R3-B2 (Fall K2) und R3-B3 stehen als „bekannt offen" im
+  Test, der genau diese Liste verlangt: eine Zeile mehr oder weniger ist rot; (4) weicht der Versand einer Zelle von der Mitschrift
+  `app/test/teamSyncMatrix.json` ab, ist der Test rot.
+- Maßstab ist der Schaden: Eine Entscheidung eines anderen Geräts wird rückgängig, Fremdes wird gelöscht, oder Titel und Namen eines
+  fremden Meetings liegen noch da, wenn es hier weg ist. Die strengere Regel „nichts Öffnendes und nichts Löschendes" kommt mit 1-03j-4.
+- Grenze: Weitere Mac-Stände zwischen 631ef9cc und 90445a6c sind keine Basis; ob es sie gibt, ist offen.
+- Rolle: Mac (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-03j-3 Mac: der Serverstand ist bekannt** · D-17 · nach 1-03j-2, vorgezogen aus 1-03l (5)
+- Ziel: Der Mac weiß von jedem Meeting, wie es auf dem Server steht, auch wenn hier etwas wartet.
+- Vorgänger: 1-03j-2.
+- Fertig wenn: (1) nach Rücknahme, Löschung, Herausnehmen, Verschieben und Wiederherstellen vom anderen Mac steht der Stand des Servers
+  am Mac, mit und ohne Wartendes und nach verlorener Antwort; beim Update liest er einmal alles von vorn; (2) die Mitschrift aus
+  1-03j-2 ist davor und danach gleich; (3) nach Teamwechsel und mit dem Meeting ist der Stand weg; (4) ein fehlender Besitzer wird aus
+  dem Gelesenen gefüllt.
+- Rolle: Mac (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-03j-4 Mac: Update ohne Raten** · D-17 · nach 1-03j-3
+- Ziel: Das Update sendet von selbst nur den Titel des eigenen Meetings und die Rücknahme. Alles andere wartet auf einen Beweis oder die Person.
+- Vorgänger: 1-03j-3.
+- Fertig wenn, über die ganze Matrix: (1) vor einer Wahl verlässt nichts Öffnendes und nichts Löschendes den Mac; (2) keine Marke fällt durch
+  Abmelden, ein anderes Konto, Neustart oder die Frist; (3) ist ein fremdes Meeting hier weg, findet eine Suche in der Datenbankdatei
+  weder Titel noch Namen; (4) Titel und Rücknahme gehen; (5) das Update bleibt ganz oder gar nicht und wiederholbar; (6) eine
+  zurückgespielte Sicherung sendet nichts zu Rechten; (7) „bekannt offen" nennt R3-B1, R3-B2 und R3-B3 nicht mehr; (8) ein Mac, der
+  das Update von 90445a6c schon hinter sich hat, trägt danach Marken statt Einträge mit Titel und Liste.
+- Assuming: Beim Wechsel des Teams mit Unentschiedenem ist der Wechsel gesperrt, mit der Zahl als Grund, bis der Auftraggeber es klärt.
+  Heute verwirft er es still.
+- Preis: Auch ein bewusstes Löschen, Wiederherstellen, Freigeben oder Verschieben von vor dem Update wartet dann auf einen Klick.
+- Rolle: Mac (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+
+**1-03j-5 Mac: alte Löschaufträge liegen beiseite** · D-17 · nach 1-03j-4
+- Ziel: Kein Löschauftrag der alten Version löscht nach dem Update etwas von selbst.
+- Vorgänger: 1-03j-4.
+- Fertig wenn: (1) jeder alte Auftrag, der nur „gelöscht" nennt, für Meeting oder Aufgabe, liegt beiseite, erkannt am Inhalt und nicht an der
+  fehlenden Zeile; (2) ein Eintrag nennt nur Kennungen, Team und Konto; ein anderes Konto zählt 0, und er ist danach noch da; (3) auch
+  eine einzeln von Hand gelöschte Aufgabe wartet; (4) „bekannt offen" nennt R3-A1 nicht mehr. Die Sperre aus 1-03j-4 gilt auch hier.
+- Assuming: Das Konto beim Update hat den Auftrag auch gegeben. Ob es löschen darf, prüft bei der Wahl der Server.
+- Rolle: Mac (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
 **1-03l Mac und iPhone: was ein anderes Gerät entschieden hat, kommt an** · D-17 · direkt nach 1-03j, vor 1-03k, verbindlich vor jeder Freigabe
 - Ziel: Kein Gerät nimmt zurück oder löscht, was die Person an einem anderen Gerät bewusst freigegeben oder wiederhergestellt hat.
 - Heutiger Fehler, gemessen [14.12 A2, A3]: Steht ein Meeting an einem Mac noch privat, nimmt jede erneute Anmeldung dort die Freigabe
   zurück, die der Besitzer inzwischen am anderen Mac erteilt hat. Und wird ein gelöschtes Meeting am ersten Mac wiederhergestellt,
   bleibt es am zweiten im Papierkorb; dessen Leeren, auch das von selbst nach Ablauf der Frist, löscht es dann für alle.
-- Vorgänger: 1-03j.
+- Vorgänger: 1-03j-5. Punkt (5) ist nach 1-03j-3 vorgezogen; (2) und (3) lesen daraus.
 - Fertig wenn: (1) eine erneute Anmeldung sendet „privat" nur, wenn die Person hier seit der letzten Einigung zurückgenommen hat, auch
   ohne Verbindung oder abgemeldet; (2) ein Wiederherstellen von einem anderen Gerät holt das Meeting am Mac aus dem Papierkorb, außer
   die Person hat es hier danach selbst gelöscht; (3) das Leeren des Papierkorbs, von Hand oder nach Ablauf der Frist, löscht auf dem
@@ -1934,8 +1996,8 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   Teile geschnitten, und 1-03e kam dazu: zusammen 76. Nach den Reviews von 1-03b-3 wurde 1-03b-4 in drei Teile geschnitten:
   zusammen 78, und vor dem Bau von 1-03b-4b dieser in zwei: zusammen 79. Aus den Reviews
   von 1-03b-4b-1 kam 1-03f dazu: zusammen 80, aus D-17 und den Reviews von 1-03f 1-03g bis 1-03i: zusammen 83, aus den Reviews
-  von 1-03g und 1-03h 1-03j und 1-03k: zusammen 85, aus dem Logik-Review von 1-03j 1-03l: zusammen 86. Die Umfänge
-  sind geschätzt.
+  von 1-03g und 1-03h 1-03j und 1-03k: zusammen 85, aus dem Logik-Review von 1-03j 1-03l: zusammen 86, aus dem Neuschnitt
+  von 1-03j 1-03j-1 bis 1-03j-5: zusammen 91. Die Umfänge sind geschätzt.
   Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
 - Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
   sind sie kein Abnahmebeleg.
@@ -2228,7 +2290,7 @@ Wortlaut in `d17-mac/review-logic.txt` (B Blocker, A Auflage, H Hinweis). Urteil
 | H1 Ordner hier nicht mehr geteilt, dann aus dem zweiten Ordner genommen: verlässt den ersten | kein Teil: schließt und entspricht der Anzeige |
 | H2 Zwei Ablehnungen legen weiter die ganze Änderung beiseite | kein Teil: für die eine richtig, die andere entsteht nur bei einem Widerspruch im Server |
 | H3 Ein Meeting vom Server ohne Besitzer gälte als eigenes | kein Teil: Der Server nennt den Besitzer seit seinem ersten Stand |
-| H4 Ohne die Pakete des Servers werden die Rechte-Tests übersprungen, ohne Fehler | jedes Gate nennt die Zahl der Tests: nach Korrekturrunde 2 sind es 303 in drei Dateien |
+| H4 Ohne die Pakete des Servers werden die Rechte-Tests übersprungen, ohne Fehler | 1-03j-1: Dann ist der Lauf rot, und er prüft die Zahl |
 
 Zweites Logik-Review, nach Korrekturrunde 1. Wortlaut in `d17-mac/fix1/review-logic.txt`, hier mit R2 davor. Urteil: NO-GO. Belege der
 Korrekturrunde 2: `d17-mac/fix2/`.
@@ -2249,3 +2311,18 @@ Korrekturrunde 2: `d17-mac/fix2/`.
 | R2-H3 Eine fertige Sendung nur mit der Liste eines fremden Meetings wird nicht gegen „privat geworden" geprüft | kein Teil: Ein fremdes Meeting wird hier nicht privat, und beim Update kommt die Liste aus der Sendung heraus |
 | R2-H4 Nach „Antwort verloren" und Löschung am anderen Mac steht eine Sendung als `no_access` beiseite | kein Teil: kein Verlust |
 | R2-H5 Typprüfungen je Commit waren leer | Korrekturrunde 2: jede Typprüfung mit ihrem Ergebnis in der Datei |
+
+Drittes Logik-Review, nach Korrekturrunde 2. Wortlaut in `d17-mac/fix2/review-logic.txt`, hier mit R3 davor. Urteil: NO-GO. Ursache
+und Neuschnitt: `d17-mac/fix2/escalation.txt`.
+
+| Befund | Teil |
+|---|---|
+| R3-B1 Das Update stellt wieder her, was ein anderer Mac gelöscht hat | 1-03j-4; die Vorbedingung (eine Löschung wird übersprungen, solange etwas wartet) 1-03j-3 und 1-03l |
+| R3-B2 Unklares gehört keinem Konto: Ein zweites Konto am Mac räumt es weg, danach löscht der Papierkorb für alle (Fall K2) | 1-03j-4, 1-03j-5; die Wahl je Konto 1-03k (6), (7) |
+| R3-B3 Titel und Liste eines fremden Meetings bleiben liegen, wenn es hier weg ist | 1-03j-4 (3) |
+| R3-A1 Ein alter Löschauftrag löscht die Aufgabe eines anderen, wenn das Meeting vor dem Update wieder ankam | 1-03j-5 (1) |
+| R3-A2 Der Update-Test läuft in der CI nicht | 1-03j-1 |
+| R3-A3 Dieser Plan nennt Überholtes | bei 1-03j berichtigt |
+| R3-H1 Eine von Hand gelöschte Aufgabe bleibt liegen, wenn das Meeting danach schon gesendet wurde | 1-03j-5 (3): wird zur Regel |
+| R3-H2, R3-H3 Einträge mit Titel und Liste für jedes geteilte Meeting; eine Sicherung enthält nichts Unklares | 1-03j-4 (3), (6), (8) |
+| R3-H4, R3-H5 Eine geänderte Erwartung; Umfang der Runde 735 statt 400 Zeilen | kein Teil: erklärt |
