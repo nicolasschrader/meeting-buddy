@@ -117,6 +117,17 @@ for (const kind of SERVER_KINDS) {
       expect((await read(paul)).json.meeting).toMatchObject({ title: 'By Ivo again', version: 4 });
     });
 
+    it('as it is today, open in D-17: the owner opens it to the folder again, and an invited editor takes it out', async () => {
+      await paulShares();
+      await outOfTheFolder();
+      expect(await one(paul, meeting(m, { visibility: 'private' }, 1))).toMatchObject({ status: 'ok' });
+      expect(await one(paul, meeting(m, fromTheMac({}), 2))).toMatchObject({ status: 'ok', record: { visibility: 'shared', folderId: sales } });
+      expect((await read(vera)).status).toBe(200);
+      expect(await one(ivo, meeting(m, { folderId: null }, 3))).toMatchObject({ status: 'ok', record: { folderId: null } });
+      expect((await read(vera)).status).toBe(404);
+      expect(await one(ivo, meeting(m, { folderId: sales }, 4))).toMatchObject({ status: 'forbidden', reason: 'folder_not_writable' });
+    });
+
     it('who left the team owns nothing there any more', async () => {
       await paulShares();
       await allowed('DELETE', `/v1/orgs/members/${paul.id}`);

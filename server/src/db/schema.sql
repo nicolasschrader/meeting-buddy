@@ -502,9 +502,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT org_id FROM folders WHERE id = p_folder
 $$;
 
--- Inside an UPDATE this still sees the meeting as it was before the statement (STABLE), so a policy can tell a move.
+-- For the check of an UPDATE, which runs before the row is written. VOLATILE, so that it sees a move somebody else
+-- committed while the statement waited: STABLE would let the caller undo it.
 CREATE OR REPLACE FUNCTION mb_meeting_in_folder(p_meeting TEXT, p_folder TEXT) RETURNS BOOLEAN
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM meetings WHERE id = p_meeting AND folder_id = p_folder)
 $$;
 

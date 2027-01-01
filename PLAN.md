@@ -123,7 +123,7 @@ bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 | D-14 | Was geschieht bei einer Rücknahme mit Beiträgen anderer: eigene Notizen, angenommene Aufgaben, Zeiteinträge mit dem Titel, Chatbeiträge? | **Offen.** Empfehlung: Der Server löscht auch sie, die Geräte der anderen behalten ihre Kopie; was dort noch nicht angekommen ist, geht verloren. **Vorläufig** bleiben sie am Server und für ihre Verfasser abrufbar, und die App sagt vor der Rücknahme, dass der Betreiber sie weiter lesen kann. Die Frage betrifft nur das Aufbewahren; was eine gespeicherte Antwort noch herausgibt, regelt 1-03b unabhängig davon | Auftraggeber | Abnahme von 1-33, 1-33b, 1-60b |
 | D-15 | Reserviert auch ein privates Meeting die Aufnahme seines Termins? Das nennt dem Server die Kalenderkennung | **Offen, ohne vorläufige Änderung.** Laut Code reserviert der Mac heute jede Aufnahme eines Kalendertermins, und neue Meetings sind privat. Ein Nein für alle würde die Reservierung und die Übergabe im Chat, die darauf aufsetzt, also fast überall abschalten. Empfehlung: nein, sobald die Person den privaten Abgleich eingeschaltet hat; sonst wie heute, und die App sagt es. Der Preis: Zwei Personen können denselben Termin aufnehmen, ohne es voneinander zu wissen | Auftraggeber | 1-33c, Punkt 2 |
 | D-16 | Bekommt das iPhone eine Ansicht für eigenen Text aus Notiz und Titel, den der Server nicht übernommen hat? | **Vorläufig: Ja**, als private Ansicht nur auf diesem Gerät, ohne automatischen Versand. Ob eine Freigabe darauf wartet, ist offen; 1-03c und 1-03d sind davon unabhängig Pflicht | Auftraggeber bestätigt oder ändert | 1-03e |
-| D-17 | Darf ein eingeladener Bearbeiter, der nicht im Ordner ist, das Meeting aus dem Ordner nehmen? Dann verliert der ganze Ordner den Zugriff | **Offen, ohne vorläufige Änderung.** Heute geht es: Der Dienst prüft nur einen genannten Ordner. Empfehlung: nein, das dürfen nur Besitzer und wer im Ordner schreiben darf | Auftraggeber | Gate G-1 |
+| D-17 | Darf ein eingeladener Bearbeiter, der nicht im Ordner ist, das Meeting aus dem Ordner nehmen? Dann verliert der ganze Ordner den Zugriff. Und darf der Besitzer, der nicht mehr im Ordner ist, es dort nach einer Rücknahme erneut freigeben? | **Offen, ohne vorläufige Änderung.** Heute geht beides, ein Test aus 1-03f hält es fest. Empfehlung: Herausnehmen nur durch Besitzer und wer im Ordner schreiben darf; erneut freigeben ja, es ist sein Meeting und lag schon dort | Auftraggeber | Gate G-1 |
 
 ---
 
@@ -304,7 +304,8 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   was `access.ts` ihm erlaubt, und nicht mehr; (6) beide Speicherarten antworten gleich; (7) eine bestehende Datenbank
   bekommt die neue Regel beim nächsten Start, und keine ihrer Zeilen ändert sich.
 - Nicht hier: Konfliktkopien, die durch den Fehler schon entstanden sind, bleiben liegen; sie gehören ihrem Verfasser, und
-  1-33 (6) führt sie. Ob ein eingeladener Bearbeiter das Meeting aus dem Ordner nehmen darf, ist D-17.
+  1-33 (6) führt sie. Ob ein eingeladener Bearbeiter das Meeting aus dem Ordner nehmen darf, und ob der Besitzer es
+  dort erneut freigeben darf, ist D-17.
 - Grenzen: Nennt das Gerät einen anderen Ordner als den heutigen, bleibt das ein Ordnerwechsel und braucht dort eine Rolle.
   Ein gelöschtes Meeting sieht der Ordner weiter als gelöscht, mit seinem Inhalt, wie jedes gelöschte [14.6 H1, D-14].
 - Test zuerst (heute rot): Rücknahme und Löschen durch den entfernten Besitzer, auch auf Postgres 16.

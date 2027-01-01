@@ -149,6 +149,8 @@ describe('schema.sql + row-level security', () => {
         for (const f of m === 'm_invite' ? ['f1', 'f_ana', 'f_none'] : ['f_ana', 'f_none']) expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = $2 WHERE id = $1`, [m, f])), `${m} into ${f}`).toBe('42501');
         expect((await db.query(`SELECT * FROM meetings WHERE id = $1`, [m])).rows).toEqual(before);
       }
+      // two connections can't be tested here: as STABLE it would miss a move committed while the statement waits
+      expect((await db.query(`SELECT provolatile FROM pg_proc WHERE proname = 'mb_meeting_in_folder'`)).rows).toEqual([{ provolatile: 'v' }]);
       // one statement for two meetings: each counts for itself
       expect(await errCode(as('ben', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id IN ('m_ben', 'm_invite')`))).toBe('42501');
       // out of the folder, and then it is no longer the one it is in
