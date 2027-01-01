@@ -15,6 +15,8 @@ const change = (type: string, fields: Record<string, unknown>): Change => ({ mut
 const meeting = (id: string, data: object, baseVersion: number | null = null) => change('meeting', { id, baseVersion, data });
 const notes = (meetingId: string, kind: 'mine' | 'summary', baseVersion: number | null = null) => change('notes', { meetingId, kind, baseVersion, markdown: `${MARK} ${kind}` });
 const task = (id: string, data: object, baseVersion: number | null = null) => change('task', { id, baseVersion, data });
+/** A stored answer names its change. What is no object stays as it is. */
+const named = (answer: unknown, { mutationId }: Change) => (typeof answer === 'object' && answer && !Array.isArray(answer) ? { mutationId, ...answer } : answer);
 const entry = (data: object, id = uid('te')) => change('time_entry', { id, data: { label: MARK, startedAt: '2026-12-16T09:00:00Z', source: 'meeting', ...data } });
 
 for (const kind of SERVER_KINDS) {
@@ -412,7 +414,7 @@ it.each(REPO_KINDS)('an answer that is emptied or not recognised gives nothing, 
   const merged = (canonicalId: unknown, serverRecord: unknown) => ({ status: 'merged', canonicalId, serverRecord, conflictNoteId: null });
   const store = async (answers: unknown[]) => {
     const changes = answers.map(() => task(uid('t'), { text: 'Again' }));
-    for (const [i, a] of answers.entries()) await h.repo.saveReceipt({ userId: paul.id, orgId: north }, changes[i]!.mutationId, a);
+    for (const [i, a] of answers.entries()) await h.repo.saveReceipt({ userId: paul.id, orgId: north }, changes[i]!.mutationId, named(a, changes[i]!));
     return changes;
   };
   const broken = await store([
@@ -431,10 +433,141 @@ it.each(REPO_KINDS)('an answer that is emptied or not recognised gives nothing, 
   // Without time stamps an answer is never the one to a deletion.
   const stampless = [ok(without(aMeeting, 'updatedAt', 'deletedAt')), ok({ ...aMeeting, updatedAt: null, deletedAt: null }), ok({ ...aMeeting, updatedAt: '', deletedAt: '' })];
   const changes = await store(stampless);
-  expect(await h.push(paul, north, changes)).toEqual(stampless);
+  expect(await h.push(paul, north, changes)).toEqual(stampless.map((a, i) => named(a, changes[i]!)));
   expect((await h.push(paul, north, [meeting(m, { deleted: true }, 1)]))[0].status).toBe('ok');
   expect(await h.push(paul, north, changes)).toEqual(noAccess(changes));
   await h.close();
+});
+
+/** What an answer stored by hand can be made of. Paul reads Vera's meeting until she takes it back. */
+interface Parts {
+  hers: any;
+  herNote: any;
+  his: any;
+  hisNote: any;
+  hisTask: any;
+  hisEntry: any;
+  hisFolder: any;
+  /** The ids of his conflict copies, one in each meeting. */
+  copyInHers: string;
+  copyInHis: string;
+  /** Her own conflict copy, in her meeting. */
+  herCopy: string;
+}
+const alone = { conflictNoteId: null };
+/** Forms no server ever wrote: twelve from the security review of part 1-03b-3, then those about whose note or copy it is. */
+const MIXED: Record<string, (p: Parts) => object> = {
+  'forbidden that carries a record': (p) => ({ status: 'forbidden', reason: 'x', record: p.hers }),
+  'rejected that carries a serverRecord': (p) => ({ status: 'rejected', reason: 'x', serverRecord: p.hers }),
+  'ok: his time entry, her meeting beside it': (p) => ({ status: 'ok', record: p.hisEntry, serverRecord: p.hers }),
+  'ok: her meeting, marked as a note of his meeting too': (p) => ({ status: 'ok', record: { ...p.hers, markdown: 'x', meetingId: p.his.id } }),
+  'ok: his time entry, her title and transcript under keys it does not have': (p) => ({ status: 'ok', record: { ...p.hisEntry, title: p.hers.title, passage: p.hers.transcript } }),
+  'merged: his meeting, her meeting beside it': (p) => ({ status: 'merged', canonicalId: p.his.id, serverRecord: p.his, ...alone, record: p.hers }),
+  'conflict: his meeting, her meeting beside it': (p) => ({ status: 'conflict', serverRecord: p.his, ...alone, record: p.hers }),
+  'conflict: his meeting, his conflict copy in hers': (p) => ({ status: 'conflict', serverRecord: p.his, conflictNoteId: p.copyInHers }),
+  'merged: a time entry about a meeting the team never had': (p) => ({ status: 'merged', canonicalId: p.hisEntry.id, serverRecord: { ...p.hisEntry, meetingId: 'never' }, ...alone }),
+  'merged: his folder': (p) => ({ status: 'merged', canonicalId: p.hisFolder.id, serverRecord: p.hisFolder, ...alone }),
+  'conflict: his time entry': (p) => ({ status: 'conflict', serverRecord: p.hisEntry, ...alone }),
+  'conflict: his folder': (p) => ({ status: 'conflict', serverRecord: p.hisFolder, ...alone }),
+  'merged: his meeting, his conflict copy in hers': (p) => ({ status: 'merged', canonicalId: p.his.id, serverRecord: p.his, conflictNoteId: p.copyInHers }),
+  'conflict: his note, his conflict copy in another meeting': (p) => ({ status: 'conflict', serverRecord: p.hisNote, conflictNoteId: p.copyInHers }),
+  'conflict: his task, which never has a conflict copy': (p) => ({ status: 'conflict', serverRecord: p.hisTask, conflictNoteId: p.copyInHis }),
+  'conflict: only a note, which is no conflict copy': (p) => ({ status: 'conflict', serverRecord: null, conflictNoteId: p.hisNote.id }),
+  'conflict: only her conflict copy': (p) => ({ status: 'conflict', serverRecord: null, conflictNoteId: p.herCopy }),
+  'ok: her own note': (p) => ({ status: 'ok', record: p.herNote }),
+  'the answer to another change': (p) => ({ mutationId: 'another', status: 'ok', record: p.his }),
+};
+
+describe.each(REPO_KINDS)('an answer stored by hand that mixes or adds something [%s]', (kind) => {
+  let h: Awaited<ReturnType<typeof harness>>;
+  let [vera, paul]: TestUser[] = [];
+  let north: string;
+  let parts: Parts;
+  let changes: Change[];
+  let whileShared: any[];
+  let takenBack: any[];
+  const rows = async () => ({ pulled: (await h.call('GET', '/v1/sync/pull?limit=1000', { as: paul, org: north })).json.changes, rows: h.db && (await dumpRows(h.db)) });
+  const store = async (answers: object[]) => {
+    const sent = answers.map(() => task(uid('t'), { text: 'Again' }));
+    for (const [i, a] of answers.entries()) await h.repo.saveReceipt({ userId: paul!.id, orgId: north }, sent[i]!.mutationId, named(a, sent[i]!));
+    return sent;
+  };
+  /** Sends changes that have a receipt, and a new one behind them: the batch goes on, and nothing else is applied. */
+  const repeat = async (sent: Change[]) => {
+    const before = await rows();
+    const answers = await h.push(paul!, north, sent);
+    expect(await rows()).toEqual(before);
+    const fresh = task(uid('t'), { text: 'Goes on' });
+    const again = await h.push(paul!, north, [...sent, fresh]);
+    expect(again).toEqual([...answers, expect.objectContaining({ mutationId: fresh.mutationId, status: 'ok' })]);
+    return answers;
+  };
+  const takeBack = async (visibility: 'private' | 'shared') => {
+    const { json } = await h.call('GET', `/v1/meetings/${parts.hers.id}`, { as: vera, org: north });
+    expect((await h.push(vera!, north, [meeting(parts.hers.id, { visibility }, json.meeting.version)]))[0].status).toBe('ok');
+  };
+
+  beforeAll(async () => {
+    h = await harness(kind);
+    [vera, paul] = [await h.user('Vera'), await h.user('Paul')];
+    north = await h.team(vera, [[paul, 'admin']]);
+    const [folder, hers, his] = [uid('f'), uid('m'), uid('m')];
+    const [, herMeeting, herNote, atHers] = await h.push(vera, north, [
+      change('folder', { id: folder, data: { name: 'Sales', isShared: true } }),
+      meeting(hers, { title: MARK, visibility: 'shared', folderId: folder, transcript: [{ text: MARK }], attendees: [{ name: MARK }] }),
+      notes(hers, 'mine'),
+      meeting(hers, { title: 'Old title' }, 7),
+    ]);
+    const [hisMeeting, hisNote, hisTask, hisEntry, hisFolder, inHers, inHis] = await h.push(paul, north, [
+      meeting(his, { title: 'Only Paul' }),
+      notes(his, 'mine'),
+      task(uid('t'), { text: 'His task' }),
+      entry({ meetingId: null, label: 'His entry' }),
+      change('folder', { id: uid('f'), data: { name: 'His folder' } }),
+      meeting(hers, { title: 'Old title' }, 7),
+      meeting(his, { title: 'Old title' }, 7),
+    ]);
+    parts = {
+      ...{ hers: herMeeting.record, herNote: herNote.record, his: hisMeeting.record, hisNote: hisNote.record, hisTask: hisTask.record, hisEntry: hisEntry.record, hisFolder: hisFolder.record },
+      ...{ copyInHers: inHers.conflictNoteId, copyInHis: inHis.conflictNoteId, herCopy: atHers.conflictNoteId },
+    };
+    for (const [name, part] of Object.entries(parts)) if (!part) throw new Error(`setup: no ${name}`);
+    changes = await store(Object.values(MIXED).map((form) => form(parts)));
+    whileShared = await repeat(changes);
+    await takeBack('private');
+    takenBack = await repeat(changes);
+  });
+  afterAll(() => h?.close());
+
+  it.each(Object.keys(MIXED).map((name, i) => [name, i] as const))('%s: refused, also while he may read all of it', (_, i) => {
+    const [refused] = noAccess([changes[i]!]);
+    expect({ whileShared: whileShared[i], takenBack: takenBack[i] }).toEqual({ whileShared: refused, takenBack: refused });
+  });
+
+  it('the same parts in the forms the server writes come unchanged, also from before the later fields, and only with the access', async () => {
+    const { hers, his, hisNote, hisTask, hisEntry, hisFolder, copyInHers, copyInHis } = parts;
+    const { noteKind, ideationFramework, ...oldMeeting } = his;
+    const { subtasks, sourceQuote, sourceSpeaker, sourceTsMs, urgency, urgencyReason, ...oldTask } = hisTask;
+    const open = [
+      ...[his, hisNote, hisTask, hisEntry, hisFolder, oldMeeting, oldTask].map((record) => ({ status: 'ok', record })),
+      ...[his, hisNote].flatMap((serverRecord) => [copyInHis, null].map((conflictNoteId) => ({ status: 'conflict', serverRecord, conflictNoteId }))),
+      { status: 'conflict', serverRecord: hisTask, ...alone },
+      { status: 'conflict', serverRecord: null, conflictNoteId: copyInHis },
+      ...[copyInHis, null].map((conflictNoteId) => ({ status: 'merged', canonicalId: his.id, serverRecord: his, conflictNoteId })),
+      ...['rejected', 'forbidden'].map((status) => ({ status, reason: 'x' })),
+    ];
+    const inHers = [
+      { status: 'ok', record: hers },
+      { status: 'conflict', serverRecord: hers, conflictNoteId: copyInHers },
+      { status: 'conflict', serverRecord: null, conflictNoteId: copyInHers },
+      { status: 'merged', canonicalId: hers.id, serverRecord: hers, conflictNoteId: copyInHers },
+    ];
+    const sent = await store([...open, ...inHers]);
+    const stored = [...open, ...inHers].map((a, i) => named(a, sent[i]!));
+    expect(await repeat(sent)).toEqual([...stored.slice(0, open.length), ...noAccess(sent.slice(open.length))]);
+    await takeBack('shared');
+    expect(await repeat(sent)).toEqual(stored);
+  });
 });
 
 it('receipts of an installation in use: a removed member gets nothing through the other team', async () => {
@@ -465,6 +598,11 @@ it('receipts of an installation in use: what was taken back stays in, its owner 
   const stored = await Promise.all(['mut-share', 'mut-take-back'].map((id) => h.repo.getReceipt({ userId: vera.id, orgId: LEGACY.north }, id)));
   expect(answers).toEqual(stored.map((r) => r!.result));
   expect(await dumpRows(h.db)).toEqual(before);
+  const visibility = async (to: 'private' | 'shared', version: number) => expect((await h.push(vera, LEGACY.north, [meeting(LEGACY.takenBack, { visibility: to }, version)]))[0].status).toBe('ok');
+  await visibility('shared', 4);
+  const kept = await Promise.all(pauls.map(({ mutationId }) => h.repo.getReceipt({ userId: paul.id, orgId: LEGACY.north }, mutationId)));
+  expect(await h.push(paul, LEGACY.north, pauls)).toEqual(kept.map((r) => r!.result));
+  await visibility('private', 5);
   // he takes his task and his time entry out of the meeting himself
   const out = await h.push(paul, LEGACY.north, [task('task-taken-back', { meetingId: null }, 3), entry({ meetingId: null }, 'time-taken-back-paul')]);
   expect(out.map((a) => a.status)).toEqual(['ok', 'ok']);

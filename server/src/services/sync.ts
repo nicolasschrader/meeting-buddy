@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { canWrite } from '../access.js';
+import { RECORD_FIELDS } from '../db/pgRepo.js';
 import type { Deps } from '../deps.js';
 import { DuplicateEventError, DuplicateIdError, PolicyError } from '../errors.js';
 import type { MeetingWrite, TaskWrite } from '../db/repo.js';
@@ -105,6 +106,35 @@ export type MutationResult =
   | { mutationId: string; status: 'rejected'; reason: string }
   | { mutationId: string; status: 'forbidden'; reason: string };
 
+/** The same five as they are stored, and nothing beside them. What is in the records is checked by `recordOf`. */
+const StoredAnswer = z.discriminatedUnion('status', [
+  z.strictObject({ mutationId: z.string(), status: z.literal('ok'), record: z.unknown() }),
+  z.strictObject({ mutationId: z.string(), status: z.literal('conflict'), serverRecord: z.unknown(), conflictNoteId: z.string().nullable() }),
+  z.strictObject({ mutationId: z.string(), status: z.literal('merged'), canonicalId: z.string(), serverRecord: z.unknown(), conflictNoteId: z.string().nullable() }),
+  z.strictObject({ mutationId: z.string(), status: z.enum(['rejected', 'forbidden']), reason: z.string() }),
+]);
+
+/** Each kind is told by a field only it has; both stores have always written these. */
+const MARKS = { meeting: 'transcript', note: 'markdown', task: 'creatorUserId', time_entry: 'workspaceId', folder: 'isShared' } as const satisfies Record<keyof typeof RECORD_FIELDS, string>;
+type Kind = keyof typeof MARKS;
+/** What the server can hold against a change. `ok` answers every kind. */
+const CAN_CARRY: Record<'conflict' | 'merged', Kind[]> = { conflict: ['meeting', 'note', 'task'], merged: ['meeting'] };
+interface StoredRecord {
+  kind: Kind;
+  data: Record<string, unknown>;
+}
+
+/**
+ * A record of one kind with no field that kind doesn't have, so the mark of a second kind is refused too. Fewer fields are
+ * fine: older answers lack the later ones.
+ */
+function recordOf(value: unknown): StoredRecord | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const kind = (Object.keys(MARKS) as Kind[]).find((k) => Object.hasOwn(value, MARKS[k]));
+  if (!kind || !Object.keys(value).every((field) => RECORD_FIELDS[kind].includes(field))) return null;
+  return { kind, data: value as Record<string, unknown> };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Engine
 // ---------------------------------------------------------------------------------------------
@@ -132,51 +162,65 @@ export class SyncService {
    * "Repeating a change"). Without access there is one answer for every cause.
    */
   private async repeat(ctx: Ctx, mutationId: string, receipt: Receipt): Promise<MutationResult> {
-    if (receipt.orgId === ctx.orgId && (await this.mayReadAnswer(ctx, receipt.result))) return receipt.result as MutationResult;
-    return { mutationId, status: 'forbidden', reason: 'no_access' };
+    const answer = receipt.orgId === ctx.orgId ? await this.checkedAnswer(ctx, mutationId, receipt.result) : null;
+    return answer ?? { mutationId, status: 'forbidden', reason: 'no_access' };
   }
 
   /**
-   * Whether the account may read what is in a stored answer today. Only the answer says what that is: the request can name
-   * anything else. What is not recognised, or was emptied, is refused.
+   * The stored answer, built again from parts that were each checked, or `null` when the account may not read one of them
+   * today. Only the answer says what is in it: the request can name anything else. What the server never writes, or was
+   * emptied, is refused whole, not cut down to what is allowed.
    */
-  private async mayReadAnswer(ctx: Ctx, answer: unknown): Promise<boolean> {
-    if (!isObject(answer)) return false;
-    const { status, record, serverRecord, conflictNoteId } = answer;
-    if (status === 'rejected' || status === 'forbidden') return typeof answer.reason === 'string';
-    if (status === 'ok') return this.mayReadRecord(ctx, record, isObject(record) && !!record.deletedAt && record.deletedAt === record.updatedAt);
-    if (status === 'merged') return isObject(serverRecord) && serverRecord.id === answer.canonicalId && this.mayReadRecord(ctx, serverRecord);
-    if (status !== 'conflict') return false;
-    if (serverRecord !== null) return this.mayReadRecord(ctx, serverRecord);
-    // A conflict over a note nobody had written yet names only the conflict copy.
-    const copy = typeof conflictNoteId === 'string' ? await this.deps.repo.getNoteById(ctx, conflictNoteId) : null;
-    return !!copy && this.mayReadMeeting(ctx, copy.meetingId);
+  private async checkedAnswer(ctx: Ctx, mutationId: string, stored: unknown): Promise<MutationResult | null> {
+    const answer = StoredAnswer.safeParse(stored).data;
+    if (!answer || answer.mutationId !== mutationId) return null;
+    if ('reason' in answer) return { mutationId, status: answer.status, reason: answer.reason };
+    if (answer.status === 'ok') {
+      const record = recordOf(answer.record);
+      const isDeletion = !!record?.data.deletedAt && record.data.deletedAt === record.data.updatedAt;
+      return record && (await this.mayReadRecord(ctx, record, isDeletion)) ? { mutationId, status: 'ok', record: record.data } : null;
+    }
+
+    const { serverRecord, conflictNoteId } = answer;
+    // Somebody else's conflict copy is never found.
+    const copy = conflictNoteId === null ? null : await this.deps.repo.getNoteById(ctx, conflictNoteId);
+    if (conflictNoteId !== null && copy?.kind !== 'conflict') return null;
+    if (answer.status === 'conflict' && serverRecord === null) {
+      // A conflict over a note nobody had written yet names only the conflict copy.
+      return copy && (await this.mayReadMeeting(ctx, copy.meetingId)) ? { mutationId, status: 'conflict', serverRecord, conflictNoteId } : null;
+    }
+    const record = recordOf(serverRecord);
+    if (!record || !CAN_CARRY[answer.status].includes(record.kind)) return null;
+    const { kind, data } = record;
+    // The server keeps no copy of a task, so none belongs beside one.
+    if (copy && copy.meetingId !== (kind === 'meeting' ? data.id : kind === 'note' ? data.meetingId : null)) return null;
+    if (!(await this.mayReadRecord(ctx, record))) return null;
+    if (answer.status === 'conflict') return { mutationId, status: 'conflict', serverRecord: data, conflictNoteId };
+    const { canonicalId } = answer;
+    return data.id === canonicalId ? { mutationId, status: 'merged', canonicalId, serverRecord: data as unknown as Meeting, conflictNoteId } : null;
   }
 
   /**
-   * Each kind is told by a field only it has; both stores have always written these. `isDeletion`: the answer to deleting
-   * the thing itself. Deleting sets both time stamps to the same moment, also when it is sent again, any other later change
-   * moves only `updatedAt`. Limit: another change in the same millisecond looks like a deletion.
+   * `isDeletion`: the answer to deleting the thing itself. Deleting sets both time stamps to the same moment, also when it is
+   * sent again, any other later change moves only `updatedAt`. Limit: another change in the same millisecond looks like a
+   * deletion.
    */
-  private async mayReadRecord(ctx: Ctx, record: unknown, isDeletion = false): Promise<boolean> {
+  private async mayReadRecord(ctx: Ctx, { kind, data }: StoredRecord, isDeletion = false): Promise<boolean> {
     const { repo } = this.deps;
-    if (!isObject(record)) return false;
-    if ('markdown' in record) return this.mayReadMeeting(ctx, record.meetingId);
-    if ('transcript' in record) return this.mayReadMeeting(ctx, record.id, isDeletion);
-    if (typeof record.id !== 'string') return false;
-    if ('isShared' in record) {
-      const folder = await repo.getFolder(ctx, record.id);
+    if (kind === 'note') return (data.kind === 'summary' || data.userId === ctx.userId) && this.mayReadMeeting(ctx, data.meetingId);
+    if (kind === 'meeting') return this.mayReadMeeting(ctx, data.id, isDeletion);
+    if (typeof data.id !== 'string') return false;
+    if (kind === 'folder') {
+      const folder = await repo.getFolder(ctx, data.id);
       return !!folder && (!folder.deletedAt || isDeletion);
     }
-    const isTask = 'creatorUserId' in record;
-    if (!isTask && !('workspaceId' in record)) return false;
-    const today = isTask ? await repo.getTask(ctx, record.id) : await repo.getTimeEntry(ctx, record.id);
+    const today = kind === 'task' ? await repo.getTask(ctx, data.id) : await repo.getTimeEntry(ctx, data.id);
     if (!today || (today.deletedAt && !isDeletion)) return false;
     // Both count, or taking it out of a meeting would open the old copy.
-    for (const meetingId of [record.meetingId, today.meetingId]) {
+    for (const meetingId of [data.meetingId, today.meetingId]) {
       if (meetingId === null || (await this.mayReadMeeting(ctx, meetingId))) continue;
       // The Mac sends its time entries again after a change of team, with meetings this team never had.
-      if (isTask || typeof meetingId !== 'string' || (await repo.teamHasMeeting(ctx.orgId, meetingId))) return false;
+      if (kind === 'task' || typeof meetingId !== 'string' || (await repo.teamHasMeeting(ctx.orgId, meetingId))) return false;
     }
     return true;
   }
@@ -391,8 +435,6 @@ export class SyncService {
     this.deps.bus.publish({ type, orgId, audience, data: { id: meeting.id, title: meeting.title, endedAt: meeting.endedAt, folderId: meeting.folderId } });
   }
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 function meetingConflictMarkdown(server: Meeting, baseVersion: number | null, client: z.infer<typeof MeetingData>): string {
   return [

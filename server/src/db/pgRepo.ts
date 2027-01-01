@@ -181,6 +181,14 @@ const mapTimeEntry = (r: Row): TimeEntry => ({
   updatedAt: tsr(r.updated_at),
   deletedAt: ts(r.deleted_at),
 });
+/** Every field of the records a push answers with, read off the mappers. A field removed here is still in older stored answers. */
+export const RECORD_FIELDS = {
+  meeting: Object.keys(mapMeeting({})),
+  note: Object.keys(mapNote({})),
+  task: Object.keys(mapTask({})),
+  time_entry: Object.keys(mapTimeEntry({})),
+  folder: Object.keys(mapFolder({})),
+};
 const mapLease = (r: Row): Lease => ({
   orgId: String(r.org_id),
   icalUid: String(r.ical_uid),

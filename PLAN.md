@@ -269,7 +269,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
 - Grenze: Eine in sich stimmige Fälschung oder fremder Text in einem erlaubten Feld fällt nicht auf. Das trägt 1-33 (9).
 - Test zuerst (heute rot): die zwölf von Hand gespeicherten Formen aus dem Sicherheits-Review, in beiden Speicherarten.
   Die Serverwege laufen wie bisher auch gegen Postgres 16; die zwölf Formen dort folgen in 1-03b-4b.
-- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
+- Rolle: Server (Opus) · Umfang: ~250 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
 
 **1-03b-4b Altdaten und von Hand gespeicherte Antworten, auch auf Postgres 16** · direkt danach, vor jeder Freigabe und vor 1-33
 - Ziel: Die Regel ist an vollständigen Altdaten belegt, auf der Datenbank, die ausgeliefert wird.
@@ -1192,8 +1192,8 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 **Gate G-1:** ganzer Diff der Etappe, dazu Datenbankschritte und Sicherheit, darin das Schutzmodell Zeile für Zeile. Ohne
 1-03c, 1-03d und 1-06, alle fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit
 1-03b. Zum Schutzmodell gehören H1 und H3 aus 14.5, H2 aus 14.6 und S2 aus 14.7.
-Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12). Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN,
-nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
+Offen bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12).
+Ohne Antwort auf D-11 laufen 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis D-15.
 
 ---
 
