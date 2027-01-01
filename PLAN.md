@@ -163,7 +163,7 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   (3) eine Lücke im Änderungsprotokoll mit einem Gerät dahinter; (4) ein beendeter und ein laufender Chatraum; (5) zwei
   Läufe ergeben dieselben Zeilen.
 - Test zuerst: „Der Erzeuger deckt jede Zeile der Inhaltsliste".
-- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: wartet auf Review · Commit: –
+- Rolle: Server (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: fertig, beide Reviews GO · Commit: 852094e1, 9f0b8558
 
 **1-03 Verträge für Konto, Abgleich und Server-Auskunft ins Repo**
 - Ziel: Was Server und Apps einander zusagen, liegt unter `docs/contracts/` und ist durch Tests gebunden.
