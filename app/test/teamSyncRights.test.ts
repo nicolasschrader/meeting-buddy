@@ -2,9 +2,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { deleteMeeting } from '../src/main/deleteMeeting'
 import { openStore, type Store } from '../src/main/store'
 import type { Fetch } from '../src/main/teamSync/client'
 import { createTeamSync, type TeamSync } from '../src/main/teamSync/engine'
+import { emptyTrash, purgeTrash } from '../src/main/trash'
+import { TRASH_DAYS } from '../src/shared/trash'
 
 // What a change on a Mac does to the rights on a meeting (D-17 in PLAN.md): Macs against the team server's own code, in this process
 const server = join(__dirname, '../../server')
@@ -12,7 +15,7 @@ type User = { id: string; email: string; name: string }
 type Meeting = { id: string; title: string; folderId: string | null; visibility: string; attendees: unknown[]; deletedAt: string | null; version: number }
 type Harness = {
   app: { request(path: string, init: RequestInit): Promise<Response> }; close(): Promise<void>; user(name: string): Promise<User>
-  team(owner: User, members: Array<[User, string]>): Promise<string>; repo: { getMeeting(ctx: object, id: string): Promise<Meeting | null> }
+  team(owner: User, members: Array<[User, string]>): Promise<string>; repo: { getMeeting(ctx: object, id: string): Promise<Meeting | null>; getTask(ctx: object, id: string): Promise<{ text: string; deletedAt: string | null } | null> }
   call(method: string, path: string, init: object): Promise<{ status: number; json: any }>
 }
 type Person = { name: string; email: string | null }
@@ -38,6 +41,7 @@ describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).ea
   const out = (u: User) => allowed('DELETE', `/v1/folders/${sales}/members/${u.id}`)
   /** the meeting as an account reads it, null when it may not */
   const seen = (u: User, id: string) => h.repo.getMeeting({ userId: u.id, orgId: org, orgRole: 'editor' }, id)
+  const task = (u: User, id: string) => h.repo.getTask({ userId: u.id, orgId: org, orgRole: 'editor' }, id)
   function connector(user: User, net: Mac['net']): Fetch {
     return (async (url: string, init: RequestInit = {}) => {
       const path = url.replace('https://team.example.com', '')
@@ -303,6 +307,64 @@ describe.runIf(existsSync(join(server, 'node_modules/@electric-sql/pglite'))).ea
     mine.m.store.deleteMeeting(mine.id)
     await mine.m.team.syncNow()
     expect(await seen(paul, mine.id)).toMatchObject({ deletedAt: expect.any(String) })
+  })
+
+  it.each(['invited', 'writes in the folder'])('someone else\'s meeting leaves the trash for good, by itself or emptied (%s): its tasks stay on the server', async (how) => {
+    const hers = await mac(vera), other = `other-${EVENT}`
+    const ids = [recorded(hers, [as(paul), as(vera)]), recorded(hers, [as(paul), as(vera)], other)]
+    for (const id of ids) await share(hers, id, sales)
+    const tasks = ids.map((id) => hers.store.createTask({ meetingId: id, text: 'Send the offer' }).id)
+    await hers.team.syncNow()
+    const m = await mac(how === 'invited' ? paul : ana)
+    expect(tasks.map((t) => m.store.task(t)?.text)).toEqual(['Send the offer', 'Send the offer'])
+    m.store.setNotes(ids[0], { mine: 'My own words' })
+    await m.team.syncNow()
+    const remove = (id: string) => deleteMeeting(id, { store: m.store, dirOf: (x) => join(m.dir, 'audio', x), cancel: () => undefined, settle: async () => undefined, removed: () => undefined })
+    // one task is changed here and not sent yet when its meeting goes
+    m.net.down = true
+    m.store.setTaskDone(tasks[0], true)
+    m.store.trashMeeting(ids[0])
+    await purgeTrash({ store: m.store, remove }, Date.now() + (TRASH_DAYS + 1) * 86_400_000)
+    m.store.trashMeeting(ids[1])
+    expect(await emptyTrash({ store: m.store, remove })).toEqual({ deleted: 1, failed: 0 })
+    expect(ids.map((id) => m.store.meeting(id))).toEqual([undefined, undefined])
+    m.net.down = false
+    expect(await m.team.syncNow()).toMatchObject({ pending: 0, quarantined: 0 })
+    for (const [i, id] of ids.entries()) {
+      expect(await seen(vera, id)).toMatchObject({ deletedAt: null })
+      expect(await task(vera, tasks[i])).toMatchObject({ text: 'Send the offer', deletedAt: null })
+    }
+  })
+
+  it('a second recording merged into an own meeting goes for good: the tasks of the one on the server stay', async () => {
+    const { id } = await own()
+    const other = await mac(paul), again = recorded(other, [as(vera)], `own-${EVENT}`)
+    await share(other, again)
+    const t = other.store.createTask({ meetingId: again, text: 'Call back' }).id
+    await other.team.syncNow()
+    expect(await task(paul, t)).toMatchObject({ deletedAt: null })
+    other.store.deleteMeeting(again)
+    await other.team.syncNow()
+    expect(await seen(paul, id)).toMatchObject({ deletedAt: null })
+    expect(await task(paul, t)).toMatchObject({ deletedAt: null })
+  })
+
+  it('a task deleted by hand in someone else\'s meeting goes, and the tasks of an own meeting go with it', async () => {
+    const hers = await mac(vera), id = recorded(hers, [as(paul), as(vera)])
+    await share(hers, id, sales)
+    const t = hers.store.createTask({ meetingId: id, text: 'Send the offer' }).id, kept = hers.store.createTask({ meetingId: id, text: 'Book a room' }).id
+    await hers.team.syncNow()
+    const m = await mac(ana)
+    m.store.deleteTask(t)
+    m.store.eraseTrashedTasks()
+    m.store.deleteMeeting(id)
+    await m.team.syncNow()
+    expect(await task(vera, t)).toMatchObject({ deletedAt: expect.any(String) })
+    expect(await task(vera, kept)).toMatchObject({ deletedAt: null })
+    hers.store.deleteMeeting(id)
+    await hers.team.syncNow()
+    expect(await seen(vera, id)).toMatchObject({ deletedAt: expect.any(String) })
+    expect(await task(vera, kept)).toMatchObject({ deletedAt: expect.any(String) })
   })
 
   /** the same Mac after the update, its database as the version before left it */

@@ -31,6 +31,8 @@ export const SYNCED_NOW = `json_object('title', title, 'visibility', visibility,
 /** a folder that goes, or stops being shared, takes no meeting out of itself on the server: the meeting's place here is agreed again */
 const folderGone = `UPDATE meetings SET synced_fields = json_set(synced_fields, '$.folderId', ${sharedFolder('meetings.id', 'OLD.id')})
   WHERE json_extract(synced_fields, '$.folderId') = OLD.id AND EXISTS (SELECT 1 FROM folder_meetings fm WHERE fm.folder_id = OLD.id AND fm.meeting_id = meetings.id);`
+/** a meeting row that goes is this person's to delete on the server too: not merged into another one, and theirs */
+const OWN = `(OLD.canonical_server_id IS NULL AND (OLD.server_owner_id IS NULL OR OLD.server_owner_id IS (SELECT user_id FROM sync_state WHERE id = 1)))`
 const changed = (cols: string[]) => `(${cols.map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' OR ')})`
 
 // Columns added late (trashed_at, icon, color) are never compared as OLD.x: tests make an older database by dropping
@@ -57,8 +59,9 @@ const TRIGGERS = `
   CREATE TRIGGER sync_meetings_trash_au AFTER UPDATE OF trashed_at ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
   CREATE TRIGGER sync_meetings_kind_au AFTER UPDATE OF ${MEETING_KIND_COLS.join(', ')} ON meetings WHEN NEW.visibility = 'shared' AND ${ON} BEGIN ${enqueue('meeting', 'NEW.id')} END;
   CREATE TRIGGER sync_meetings_people_au AFTER UPDATE OF keep_attendees ON meetings WHEN NEW.version IS NOT NULL BEGIN UPDATE meetings SET attendees_edited = NEW.attendees WHERE id = NEW.id; END;
-  CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND OLD.canonical_server_id IS NULL
-    AND (OLD.server_owner_id IS NULL OR OLD.server_owner_id IS (SELECT user_id FROM sync_state WHERE id = 1)) AND ${ON} BEGIN
+  -- someone else's meeting goes only here: its tasks, deleted with it, are unknown to the server first, so sync_tasks_ad says nothing
+  CREATE TRIGGER sync_meetings_bd BEFORE DELETE ON meetings WHEN NOT ${OWN} BEGIN UPDATE meeting_tasks SET version = NULL WHERE meeting_id = OLD.id; END;
+  CREATE TRIGGER sync_meetings_ad AFTER DELETE ON meetings WHEN OLD.version IS NOT NULL AND ${OWN} AND ${ON} BEGIN
     ${tombstone('meeting', 'OLD.id', "json_object('type', 'meeting', 'id', COALESCE(OLD.canonical_server_id, OLD.id), 'baseVersion', OLD.version, 'data', json_object('deleted', json('true')))", 'OLD.version')}
   END;
   CREATE TRIGGER sync_notes_ai AFTER INSERT ON notes WHEN ${ON} AND ${sharedMeeting('NEW.meeting_id')} BEGIN
