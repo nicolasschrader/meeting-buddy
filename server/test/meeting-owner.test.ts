@@ -86,7 +86,7 @@ for (const kind of SERVER_KINDS) {
       expect(notes).toMatchObject([{ id: stale.conflictNoteId, kind: 'conflict', markdown: expect.stringContaining('Old device') }]);
     });
 
-    it('nobody files it into a folder they have no role in, the owner neither, and not back into the old one', async () => {
+    it('the owner does not file it into a folder he has no role in', async () => {
       await paulShares();
       const [veras, pauls] = [uid('f'), uid('f')];
       expect(await one(vera, folder(veras, { name: 'Only Vera' }))).toMatchObject({ status: 'ok' });
