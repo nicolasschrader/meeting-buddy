@@ -171,6 +171,8 @@ describe('schema.sql + row-level security', () => {
       // vic only reads in the folder
       await db.exec(`UPDATE meetings SET owner_user_id = 'vic' WHERE id = 'm_filed'`);
       expect(await errCode(as('vic', 'o1', `UPDATE meetings SET visibility = 'shared' WHERE id = 'm_filed'`))).toBe('42501');
+      expect(await as('vic', 'o1', `UPDATE meetings SET folder_id = NULL WHERE id = 'm_filed' RETURNING id`)).toEqual([{ id: 'm_filed' }]);
+      expect(await errCode(as('vic', 'o1', `UPDATE meetings SET folder_id = 'f1' WHERE id = 'm_filed'`))).toBe('42501');
 
       for (const [set, f] of [
         [`title = 'x', shared_folder_id = 'f_ana'`, null],

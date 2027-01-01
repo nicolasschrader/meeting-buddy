@@ -194,6 +194,7 @@ for (const kind of SERVER_KINDS) {
       expect((await read(vera)).status).toBe(404);
       // the rest stays his. The way around doesn't help: shared without a folder is not shared in this one
       expect(await one(paul, meeting(m, { title: 'Still his', ...claims }, 1))).toMatchObject({ status: 'ok' });
+      expect(await one(paul, meeting(m, { visibility: 'shared' }, 2))).toMatchObject(refused);
       expect(await one(paul, meeting(m, { folderId: null, visibility: 'shared' }, 2))).toMatchObject({ status: 'ok' });
       expect(await one(paul, meeting(m, { folderId: sales }, 3))).toMatchObject(refused);
       expect((await read(vera)).status).toBe(404);
