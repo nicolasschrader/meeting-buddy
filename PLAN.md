@@ -190,8 +190,9 @@ privat ist, kann dabei auch der Serverbetreiber nicht lesen.
   Teilnehmende, Termin, Tonverweis, Zusammenfassung und Aufgaben anderer, bei `ok`, `conflict` und `merged`.
 - Für alle vier gilt: Genau eine Stelle prüft vor jeder Auslieferung, jeder Teil ergänzt dort seine Regel. Ohne Zugriff
   kommt immer dieselbe Antwort, `forbidden` mit `no_access`, ohne früheren Status, `canonicalId`, `conflictNoteId` oder Team,
-  und nichts wird neu angewendet. Wer Zugriff hat, bekommt die Antwort unverändert. Jeder Test läuft in beiden Speicherarten
-  und gegen den echten Server mit Postgres 16 aus 1-01.
+  und nichts wird neu angewendet. Wer Zugriff hat, bekommt die Antwort unverändert. Jeder Test über die
+  Serverwege läuft in beiden Speicherarten und gegen den echten Server mit Postgres 16 aus 1-01. Ausgenommen sind Tests
+  direkt an der Speicherart und auf den Altdaten: Sie brauchen die Datenbank selbst, und deren Port ist in 1-01 zu.
 - „Derselbe Leseweg wie beim Abruf" allein reicht nicht: Der Abruf liefert Gelöschtes weiter aus und Aufgaben an Ersteller
   und Zuständige ohne ihr Meeting. Löschung und Meeting brauchen je eine eigene Prüfung obendrauf [C8, SC2].
 - Nicht hier: was der Server aufbewahrt oder löscht. Das regeln D-14 (offen) und 1-33.
@@ -1134,7 +1135,7 @@ Geräten anderer, geladene Tondateien, Exporte und Backups bleiben. Die App sagt
 1-03c und 1-03d, beide fertig, gibt es kein GO und vorher keine Freigabe, weder einer App noch eines Servers mit 1-03b. Offen
 bleiben danach nur, was D-3 verlangt, der echte Mailweg aus 1-60 und der Herausgeber (D-12). Ohne Antwort auf D-11 laufen
 1-27 und die Teile ab 1-34 nicht; dann lautet das Urteil OPEN, nicht GO. Dasselbe gilt für offene Abnahmen nach D-13 bis
-D-16.
+D-15.
 
 ---
 
@@ -1752,7 +1753,7 @@ Logik (L) und Sicherheit (S), Belege in `1-02/fix1/`.
 | S: Die eigenen Notizen an einem zurückgenommenen Meeting liefert der Abruf ihren Verfassern heute nicht, die Aufgabe und den Zeiteintrag mit Titel aber doch. „Für ihre Verfasser abrufbar" genau festlegen | 1-33 (8), nach D-14 |
 | S: Der Tonverweis in gespeicherten Antworten gehört in die Liste „wird geleert" | 1-33 (6), 1-33b (3) |
 | S: Drei Prüfungen in `legacyData.test.ts` halten heutiges Verhalten fest, das D-14 noch entscheidet: Paul liest Aufgabe, Zeiteintrag mit Titel und im Chat des zurückgenommenen Meetings auch Veras Beiträge. Neu entscheiden, nie als Begründung nehmen | 1-33, 1-33b |
-| L, S: Zugriffsregeln und Altdaten liefen nur auf der Test-Datenbank im Prozess, nicht auf Postgres 16; die zweite Speicherart war nicht gemessen (seit 1-03 gemessen) | jeder Teil von 1-03b |
+| L, S: Zugriffsregeln und Altdaten liefen nur auf der Test-Datenbank im Prozess, nicht auf Postgres 16; die zweite Speicherart war nicht gemessen (seit 1-03 gemessen) | Zugriffsregeln: jeder Teil von 1-03b; Altdaten auf Postgres 16: 1-03b-4 (1), ohne den Port aus 1-01 zu öffnen |
 
 ### 14.2 Auflagen des zweiten Plan-Reviews → Teile
 
