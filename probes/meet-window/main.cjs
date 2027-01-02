@@ -62,6 +62,11 @@ const parts = {
       granted = new Set(g)
       say('result', { granted: g, ...(await js(w, `(async () => { const r = {}; for (const k in asks) r[k] = await asks[k](); return r })()`)) })
     }
+    for (const [name, answer] of [['null', null], ['{}', {}]]) {
+      let threw = 'no'
+      s.setDisplayMediaRequestHandler((_r, cb) => { try { cb(answer) } catch (e) { threw = e.message } })
+      say('refusing a share', { with: name, page: await js(w, 'asks.screen()'), threwInTheApp: threw })
+    }
     from = 'https://meet.google.com'
     say('result', { granted: 'all, but for another site', ...(await js(w, `(async () => { const r = {}; for (const k of ['mic','camera','screen']) r[k] = await asks[k](); return r })()`)) })
   },
@@ -88,10 +93,6 @@ const parts = {
   // With a person at the Mac and a test account: sign-in, a real call, the recorder and the chat's shield in one sitting.
   // The person types. Of a page the log says only which kind it is: addresses can name an account, a company or a call.
   async hand() {
-    // PROBE_MEET_LINK: straight to that call as a guest, in a window that never signed in. Without it: the sign-in page
-    const link = process.env.PROBE_MEET_LINK
-    if (link && new URL(link).origin !== 'https://meet.google.com') throw new Error('PROBE_MEET_LINK is no Google Meet link')
-    const s = session.fromPartition(link ? 'probe-hand-guest' : 'probe-hand')
     const fromMeet = (u) => new URL(u).origin === 'https://meet.google.com'
     const kind = (url) => {
       const u = new URL(url)
@@ -99,38 +100,61 @@ const parts = {
       if (fromMeet(url)) return u.pathname === '/' || u.pathname === '/landing' ? 'Meet, signed in' : 'Meet, a call or its lobby'
       return u.origin === 'https://workspace.google.com' ? 'Meet advert, signed out' : 'another site'
     }
-    s.setPermissionRequestHandler((_w, p, cb, d) => { const ok = p === 'media' && fromMeet(d.requestingUrl); say('asked', { permission: p, types: d.mediaTypes, ok }); cb(ok) })
-    s.setPermissionCheckHandler((_w, p, o) => p === 'media' && !!o && fromMeet(o))
-    // the Mac's own picker: the person chooses what is shared, and the app needs no screen permission
-    s.setDisplayMediaRequestHandler((_r, cb) => cb({}), { useSystemPicker: true })
-    const chat = new BrowserWindow({ width: 300, height: 200, x: 40, y: 60, show: false, alwaysOnTop: true, title: 'Chat-Attrappe' })
-    chat.setContentProtection(true); await chat.loadURL('data:text/html,<meta charset=utf-8><body style="background:magenta;font:20px system-ui">Geheim: darf beim Teilen nicht zu sehen sein<p><a href="https://probe.invalid/record">Ton 30 Sekunden aufnehmen</a>'); chat.showInactive()
+    const open = (who, url) => {
+      const s = session.fromPartition(`probe-hand-${who}`)
+      s.setPermissionRequestHandler((_w, p, cb, d) => { const ok = p === 'media' && fromMeet(d.requestingUrl); say('asked', { who, permission: p, types: d.mediaTypes, ok }); cb(ok) })
+      s.setPermissionCheckHandler((_w, p, o) => p === 'media' && !!o && fromMeet(o))
+      // the Mac's own picker: the person chooses what is shared, and the app needs no screen permission. The function runs only where there is none
+      s.setDisplayMediaRequestHandler((_r, cb) => { say('no picker', { who }); cb(null) }, { useSystemPicker: true })
+      const w = new BrowserWindow({ width: 1200, height: 800, title: who, webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false } })
+      w.webContents.setWindowOpenHandler(({ url }) => { say('new window refused', { who, to: kind(url) }); return { action: 'deny' } })
+      w.webContents.on('did-navigate', (_e, url) => say('page', { who, kind: kind(url) }))
+      w.webContents.on('did-navigate-in-page', (_e, url, main) => main && say('page', { who, kind: kind(url) }))
+      w.loadURL(url).catch((e) => say('load', { who, error: e.code }))
+      return w
+    }
+    // Both hear the same call for 30 s. The quiet 1320 Hz tone has to be in both, else the recorder heard nothing at all; its
+    // program outlives the shell, so it is no child of the app. today: started by the app, as now. way 1: started by a shell that
+    // stays, so the app's own sound is no longer left out
+    const record = async (name, file, args) => {
+      spawn('/bin/sh', ['-c', 'afplay -v 0.05 "$0" >/dev/null 2>&1 &', join(out, '..', 'control.wav')], { stdio: 'ignore' })
+      const rec = spawn(file, args, { stdio: ['pipe', 'ignore', 'inherit'] }), ended = new Promise((r) => rec.on('exit', r))
+      await wait(3000)
+      const list = JSON.parse(await run(join(helpers, 'audio-processes'), [String(name === 'today' ? process.pid : rec.pid)]))
+      const own = new Set(app.getAppMetrics().map((m) => m.pid))
+      say('recorder', { name, appSound: list.filter((p) => p.playing && own.has(p.pid)).map((p) => (p.leftOut ? 'left out' : 'heard')) })
+      await wait(27_000); rec.stdin.write('stop\n'); say('recorder', { name, ended: await ended })
+    }
+    const recorder = join(helpers, 'yogurt-audio'), dir = (name) => join(out, 'recording', name)
+    const chat = new BrowserWindow({ width: 320, height: 260, x: 40, y: 60, show: false, alwaysOnTop: true, title: 'Chat-Attrappe' })
+    chat.setContentProtection(true)
+    let recording = false, guest
+    chat.webContents.on('will-navigate', async (e, url) => {
+      e.preventDefault()
+      if (url.endsWith('/guest')) {
+        const at = w.isDestroyed() ? '' : w.webContents.getURL()
+        if (!at || kind(at) !== 'Meet, a call or its lobby') return say('guest', { result: 'no call open' })
+        if (!guest || guest.isDestroyed()) guest = open('guest', at)
+      } else if (!recording) {
+        recording = true
+        try {
+          await record('today', recorder, ['record', '--dir', dir('today')])
+          await record('way 1', '/bin/sh', ['-c', '"$0" record --dir "$1"; exit $?', recorder, dir('way-1')])
+        } catch (e) { say('recorder', { error: e.code ?? e.name }) }
+        recording = false
+      }
+    })
+    await chat.loadURL('data:text/html,<meta charset=utf-8><body style="background:magenta;font:18px system-ui">Geheim: darf beim Teilen nicht zu sehen sein<p><a href="https://probe.invalid/record">Ton 1 Minute aufnehmen</a><p><a href="https://probe.invalid/guest">Dieses Meeting als Gast öffnen</a>'); chat.showInactive()
     let last = ''
     const watch = spawn(join(helpers, 'yogurt-mac'), ['screen-watch'], { stdio: ['pipe', 'pipe', 'ignore'] })
     require('node:readline').createInterface({ input: watch.stdout }).on('line', (l) => { const { watched, sharing } = JSON.parse(l), now = `${watched} ${sharing}`; if (now !== last) { last = now; say('screen watch', { watched, sharing }) } })
-    const w = new BrowserWindow({ width: 1200, height: 800, webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false } })
-    w.webContents.setWindowOpenHandler(({ url }) => { say('new window refused', { to: kind(url) }); return { action: 'deny' } })
-    w.webContents.on('did-navigate', (_e, url) => say('page', { kind: kind(url) }))
-    w.webContents.on('did-navigate-in-page', (_e, url, main) => main && say('page', { kind: kind(url) }))
-    // The person presses this once somebody in the call speaks. The quiet 1320 Hz tone has to be in the recording too, else the
-    // recorder heard nothing at all. Its program outlives the shell, so it is no child of the app and is not left out.
-    let recording = false
-    chat.webContents.on('will-navigate', async (e) => {
-      e.preventDefault()
-      if (recording) return
-      recording = true; say('recorder', { result: 'started' })
-      spawn('/bin/sh', ['-c', 'afplay -v 0.05 "$0" >/dev/null 2>&1 &', join(out, '..', 'control.wav')], { stdio: 'ignore' })
-      const rec = spawn(join(helpers, 'yogurt-audio'), ['record', '--dir', join(out, 'recording')], { stdio: ['pipe', 'ignore', 'inherit'] })
-      rec.on('exit', (code) => { recording = false; say('recorder', { result: 'ended', code }) })
-      await wait(30_000); rec.stdin.write('stop\n')
-    })
-    await w.loadURL(link || 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de').catch((e) => say('load', { error: e.code }))
+    const w = open('account', 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de')
     await new Promise((r) => w.on('closed', r)); watch.stdin.end()
   },
 }
 app.whenReady().then(async () => {
   mkdirSync(out, { recursive: true })
   setTimeout(() => { say('stopped', { error: 'took too long' }); app.exit(2) }, part === 'hand' ? 30 * 60_000 : 60_000)
-  say('versions', { electron: process.versions.electron, chrome: process.versions.chrome, macScreenPermission: systemPreferences.getMediaAccessStatus('screen') })
+  say('versions', { electron: process.versions.electron, chrome: process.versions.chrome, mac: Object.fromEntries(['microphone', 'camera', 'screen'].map((k) => [k, systemPreferences.getMediaAccessStatus(k)])) })
   try { await parts[part](); app.exit(0) } catch (e) { say('failed', { error: String(e) }); app.exit(1) }
 })

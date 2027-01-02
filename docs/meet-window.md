@@ -38,7 +38,7 @@ Grenzen von Weg C: Man ist nicht als man selbst im Meeting. Manche Gastgeber las
 
 | Weg für #18 | Gemessen | Vorteil | Nachteil |
 |---|---|---|---|
-| **1. Die Ausnahme aufheben**, solange das Meet-Fenster offen ist (empfohlen) | Nein | Kleinste Änderung. Dateien, Transkript und Echo-Filter bleiben, wie sie sind | Andere Töne der App landen mit in der Aufnahme. Sie müssen im Anruf still sein |
+| **1. Die Ausnahme aufheben**, solange das Meet-Fenster offen ist (empfohlen) | Zum Teil: Gehört der Rekorder nicht mehr direkt zur App, nimmt dieselbe Regel den Ton des Fensters nicht mehr aus. Eine Aufnahmedatei fehlt noch | Kleinste Änderung. Dateien, Transkript und Echo-Filter bleiben, wie sie sind | Andere Töne der App landen mit in der Aufnahme. Sie müssen im Anruf still sein |
 | 2. Die App hört nur dem Meet-Fenster zu (`setDisplayMediaRequestHandler` mit dem Ton des Fensters) | Ja: Meet-Ton −59 dB, anderes App-Fenster −141 dB, fremdes Programm −130 dB. Zur Gegenprobe beim anderen Fenster gelauscht: dessen Ton −44 dB, Meet −136 dB | Nur die Gegenseite, ohne Mac-Erlaubnis für Systemaudio | Der Ton kommt in der Oberfläche an und müsste erst in den Aufnahmeweg |
 
 Nicht beides zugleich, sonst steht jeder Satz doppelt.
@@ -59,6 +59,7 @@ Nicht beides zugleich, sonst steht jeder Satz doppelt.
 Für #17 wichtig:
 - Fragt die Seite Mikrofon und Kamera zusammen an, gibt es nur beides oder nichts.
 - Die Bildschirm-Anfrage kommt als `media` mit **leerer** Liste `mediaTypes`. Eine Regel, die nur auf `display-capture` achtet, lehnt sie immer ab. Danach entscheidet `setDisplayMediaRequestHandler`.
+- Eine Freigabe lehnt die App mit `callback(null)` ab. `callback({})` lehnt auch ab, löst aber in der App einen Fehler aus.
 - `useSystemPicker: true` zeigt ab macOS 15 die Auswahl des Mac. Dann wird der Handler laut Electron nicht aufgerufen. Electron nennt das noch experimentell, und es ist hier nicht gelaufen.
 
 ## 4. Schutz des Chats
@@ -75,7 +76,7 @@ Ein eigenes Electron-Fenster mit getrennter Sitzung und unveränderter Browserke
 
 Für die Anmeldung gilt:
 1. Nimmt Google das Testkonto im unveränderten Fenster an, ist das der Weg. Der Beitritt als Gast bleibt daneben, falls Google später sperrt.
-2. Lehnt Google ab, ist der Beitritt als Gast der einzige saubere Weg, den wir kennen. Er hat die Grenzen oben, und darüber entscheidet Nico.
+2. Lehnt Google ab, bleibt von den geprüften Wegen nur der Beitritt als Gast sauber. Er hat die Grenzen oben, und darüber entscheidet Nico. Ob Google die Anmeldung in Apples WKWebView annimmt, haben wir nicht versucht.
 
 | Issue | Braucht |
 |---|---|
@@ -90,9 +91,9 @@ Für die Anmeldung gilt:
 
 ## Was noch ein Mensch zeigen muss
 
-Eine Sitzung am entsperrten Mac mini, mit Testkonto und einem zweiten Gerät:
+Eine Sitzung am entsperrten Mac mini, mit Testkonto, zweitem Gerät, angeschlossener Kamera und Mikrofon:
 1. Im Testfenster anmelden.
-2. Einem Test-Meeting beitreten, Mikrofon und Kamera an, Bildschirm teilen, Ton der Gegenseite aufnehmen.
+2. Einem Test-Meeting beitreten, Mikrofon und Kamera an, Bildschirm teilen, Ton der Gegenseite aufnehmen. Die Probe nimmt zweimal auf: wie heute, und mit Ton-Weg 1.
 3. Auf dem zweiten Gerät schauen, ob die Chat-Attrappe im geteilten Bild fehlt, und es aufschreiben. Das Protokoll hält das nicht fest.
 4. Dasselbe Meeting ohne Anmeldung als Gast betreten.
 
@@ -100,4 +101,4 @@ Dafür gibt es den geführten Teil der Probe.
 
 ## Wiederholen
 
-Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit dem Knopf „Ton 30 Sekunden aufnehmen“. Drücken, sobald die Gegenseite spricht. In der Aufnahme muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Mit `PROBE_MEET_LINK=<Link>` davor öffnet sich direkt das Meeting, ohne Anmeldung als Gast. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.
+Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`, am Ende eine Generalprobe des geführten Teils mit Ersatz-Rekorder und ohne Anmeldung. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit zwei Knöpfen: „Ton 1 Minute aufnehmen“ (drücken, sobald die Gegenseite spricht) und „Dieses Meeting als Gast öffnen“. In beiden Aufnahmen muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.

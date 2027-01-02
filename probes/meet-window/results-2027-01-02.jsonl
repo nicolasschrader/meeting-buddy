@@ -5,7 +5,7 @@
 {"part":"google","what":"answer","name":"meet","at":"https://workspace.google.com/products/meet/","title":"Google Meet: Online Web and Video Conferencing Calls | Google Workspace","text":"workspace.google.com uses cookies from Google to deliver and enhance the quality of its services and to analyze traffic. Learn more Hide Try Meet for work Go to app Solutions Products Industries AI Pricing Resources Video calls, enhanced with AI Make connecting easy with AI-powered video calls that ","webdriver":false}
 {"part":"google","what":"sent","host":"accounts.google.com","userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) meet-window-probe/44.9.1 Chrome/152.0.7977.167 Electron/44.9.1 Safari/537.36","brands":null}
 {"part":"google","what":"answer","name":"sign-in","at":"https://accounts.google.com/v3/signin/identifier","title":"Anmelden – Google Konten","text":"Anmeldung Mit Google-Konto anmelden. E-Mail-Adresse oder Telefonnummer E-Mail-Adresse vergessen? Nicht Ihr Computer? Dann können Sie den Gastmodus verwenden, um sich privat anzumelden. Weitere Informationen zur Verwendung des Gastmodus Weiter Konto erstellen Afrikaans azərbaycan bosanski català Češt","webdriver":false}
-{"part":"permissions","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","macScreenPermission":"denied"}
+{"part":"permissions","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","mac":{"microphone":"granted","camera":"granted","screen":"denied"}}
 {"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":false}
 {"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":false}
 {"part":"permissions","what":"asked","permission":"media","types":["audio","video"],"ok":false}
@@ -48,6 +48,10 @@
 {"part":"permissions","what":"asked","permission":"notifications","ok":false}
 {"part":"permissions","what":"asked","permission":"midiSysex","ok":false}
 {"part":"permissions","what":"result","granted":["audio","video","screen"],"mic":"yes: audio","camera":"yes: video","both":"yes: audio+video","screen":"yes: video","location":"no: denied","notifications":"no","midi":"no: NotAllowedError"}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":true}
+{"part":"permissions","what":"refusing a share","with":"null","page":"no: AbortError","threwInTheApp":"no"}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":true}
+{"part":"permissions","what":"refusing a share","with":"{}","page":"no: AbortError","threwInTheApp":"Video was requested, but no video stream was provided"}
 {"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":false}
 {"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":false}
 {"part":"permissions","what":"asked","permission":"media","types":[],"ok":false}
@@ -68,3 +72,11 @@
 {"part": "chat", "what": "screen-watch", "sharing": false, "trusted": false, "t": 1798905947760, "watched": true, "mirrored": false}
 {"part": "chat", "what": "screen-watch", "sharing": false, "trusted": false, "t": 1798905950329, "watched": false, "mirrored": false}
 {"part":"chat","what":"mac","locked":true}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","mac":{"microphone":"granted","camera":"not-determined","screen":"denied"}}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"screen watch","watched":false,"sharing":false}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"page","who":"account","kind":"Google sign-in"}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"guest","result":"no call open"}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"today","appSound":["left out"]}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"today","ended":0}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"way 1","appSound":["heard"]}
+{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"way 1","ended":0}
