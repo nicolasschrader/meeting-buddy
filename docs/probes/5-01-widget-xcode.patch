@@ -1,0 +1,180 @@
+diff --git b/ios/RecordingWidgets/YogurtRecording.entitlements b/ios/RecordingWidgets/YogurtRecording.entitlements
+new file mode 100644
+index 0000000..d8561ec
+--- /dev/null
++++ b/ios/RecordingWidgets/YogurtRecording.entitlements
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++	<key>com.apple.security.application-groups</key>
++	<array>
++		<string>group.so.yogurt.ios</string>
++	</array>
++</dict>
++</plist>
+diff --git b/ios/Yogurt/Yogurt.entitlements b/ios/Yogurt/Yogurt.entitlements
+new file mode 100644
+index 0000000..d8561ec
+--- /dev/null
++++ b/ios/Yogurt/Yogurt.entitlements
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++	<key>com.apple.security.application-groups</key>
++	<array>
++		<string>group.so.yogurt.ios</string>
++	</array>
++</dict>
++</plist>
+diff --git a/ios/Yogurt.xcodeproj/project.pbxproj b/ios/Yogurt.xcodeproj/project.pbxproj
+index 56ea59a..02b136b 100644
+--- a/ios/Yogurt.xcodeproj/project.pbxproj
++++ b/ios/Yogurt.xcodeproj/project.pbxproj
+@@ -82,6 +82,7 @@
+ 		FA84DDF7F10691884D74C58C /* RecordingActivityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24515AA11104A630F6EB357 /* RecordingActivityViews.swift */; };
+ 		FABCB276664D859893A432D9 /* WatchGooControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF729B0E919843C833E79EB9 /* WatchGooControls.swift */; };
+ 		FE08549921C691FF3C589830 /* RecordingCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C4357225D6559475CFCC172 /* RecordingCommands.swift */; };
++		5A01000000000000000000A2 /* YogurtKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A01000000000000000000A1 /* YogurtKit */; };
+ /* End PBXBuildFile section */
+ 
+ /* Begin PBXContainerItemProxy section */
+@@ -200,7 +201,23 @@
+ 		F8216BDA0E6DA0EC4F0884E6 /* Spoken.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spoken.swift; sourceTree = "<group>"; };
+ /* End PBXFileReference section */
+ 
++/* Begin PBXFileSystemSynchronizedRootGroup section */
++		5A01000000000000000000A4 /* MeetingWidgets */ = {
++			isa = PBXFileSystemSynchronizedRootGroup;
++			path = MeetingWidgets;
++			sourceTree = "<group>";
++		};
++/* End PBXFileSystemSynchronizedRootGroup section */
++
+ /* Begin PBXFrameworksBuildPhase section */
++		5A01000000000000000000A3 /* Frameworks */ = {
++			isa = PBXFrameworksBuildPhase;
++			buildActionMask = 2147483647;
++			files = (
++				5A01000000000000000000A2 /* YogurtKit in Frameworks */,
++			);
++			runOnlyForDeploymentPostprocessing = 0;
++		};
+ 		4048C0A6F1FF3EA9D47CFA26 /* Frameworks */ = {
+ 			isa = PBXFrameworksBuildPhase;
+ 			buildActionMask = 2147483647;
+@@ -341,6 +358,7 @@
+ 				B4242D8DE44E72180930A532 /* Packages */,
+ 				25B10DE5B80A28A074C4D5D8 /* RecordingShared */,
+ 				AC5A03B774EF2287122E8743 /* RecordingWidgets */,
++				5A01000000000000000000A4 /* MeetingWidgets */,
+ 				524F2EC8D3152BEB270694BA /* Yogurt */,
+ 				377F2CD87C18E54ED0C5B51D /* YogurtWatch */,
+ 				29C8E356ABC9A5E3A04FC5DD /* Products */,
+@@ -395,13 +413,18 @@
+ 			buildPhases = (
+ 				3047E4CC64D314E4EE19A495 /* Sources */,
+ 				0529BB99CFB689C705DE5B6A /* Resources */,
++				5A01000000000000000000A3 /* Frameworks */,
+ 			);
+ 			buildRules = (
+ 			);
+ 			dependencies = (
+ 			);
++			fileSystemSynchronizedGroups = (
++				5A01000000000000000000A4 /* MeetingWidgets */,
++			);
+ 			name = YogurtRecording;
+ 			packageProductDependencies = (
++				5A01000000000000000000A1 /* YogurtKit */,
+ 			);
+ 			productName = YogurtRecording;
+ 			productReference = CDD14327D84C16AFBB61066F /* YogurtRecording.appex */;
+@@ -668,6 +691,7 @@
+ 			buildSettings = {
+ 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
++				CODE_SIGN_ENTITLEMENTS = Yogurt/Yogurt.entitlements;
+ 				CODE_SIGN_IDENTITY = "iPhone Developer";
+ 				ENABLE_PREVIEWS = YES;
+ 				GENERATE_INFOPLIST_FILE = NO;
+@@ -689,6 +713,7 @@
+ 			isa = XCBuildConfiguration;
+ 			buildSettings = {
+ 				APPLICATION_EXTENSION_API_ONLY = YES;
++				CODE_SIGN_ENTITLEMENTS = RecordingWidgets/YogurtRecording.entitlements;
+ 				GENERATE_INFOPLIST_FILE = NO;
+ 				INFOPLIST_FILE = RecordingWidgets/Info.plist;
+ 				LD_RUNPATH_SEARCH_PATHS = (
+@@ -851,6 +876,7 @@
+ 			buildSettings = {
+ 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
++				CODE_SIGN_ENTITLEMENTS = Yogurt/Yogurt.entitlements;
+ 				CODE_SIGN_IDENTITY = "iPhone Developer";
+ 				ENABLE_PREVIEWS = YES;
+ 				GENERATE_INFOPLIST_FILE = NO;
+@@ -888,6 +914,7 @@
+ 			isa = XCBuildConfiguration;
+ 			buildSettings = {
+ 				APPLICATION_EXTENSION_API_ONLY = YES;
++				CODE_SIGN_ENTITLEMENTS = RecordingWidgets/YogurtRecording.entitlements;
+ 				GENERATE_INFOPLIST_FILE = NO;
+ 				INFOPLIST_FILE = RecordingWidgets/Info.plist;
+ 				LD_RUNPATH_SEARCH_PATHS = (
+@@ -957,6 +984,10 @@
+ /* End XCLocalSwiftPackageReference section */
+ 
+ /* Begin XCSwiftPackageProductDependency section */
++		5A01000000000000000000A1 /* YogurtKit */ = {
++			isa = XCSwiftPackageProductDependency;
++			productName = YogurtKit;
++		};
+ 		83793C903FA345B225A98B27 /* WatchTransfer */ = {
+ 			isa = XCSwiftPackageProductDependency;
+ 			productName = WatchTransfer;
+diff --git a/ios/project.yml b/ios/project.yml
+index e040216..1dbfddc 100644
+--- a/ios/project.yml
++++ b/ios/project.yml
+@@ -24,6 +24,8 @@ targets:
+     platform: iOS
+     sources:
+       - path: Yogurt
++        excludes:
++          - Yogurt.entitlements
+       - path: RecordingShared
+       - path: RecordingAssets.xcassets
+     dependencies:
+@@ -38,6 +40,7 @@ targets:
+       base:
+         PRODUCT_BUNDLE_IDENTIFIER: so.yogurt.ios
+         PRODUCT_NAME: Yogurt
++        CODE_SIGN_ENTITLEMENTS: Yogurt/Yogurt.entitlements
+         TARGETED_DEVICE_FAMILY: "1"
+         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+@@ -120,12 +123,20 @@ targets:
+       - path: RecordingWidgets
+         excludes:
+           - Info.plist
++          - YogurtRecording.entitlements
++      # follows the folder: new widget files need no project change
++      - path: MeetingWidgets
++        type: syncedFolder
++        optional: true
+       - path: RecordingAssets.xcassets
+       - path: Yogurt/Localizable.xcstrings
++    dependencies:
++      - package: YogurtKit
+     settings:
+       base:
+         PRODUCT_BUNDLE_IDENTIFIER: so.yogurt.ios.liveactivity
+         PRODUCT_NAME: YogurtRecording
++        CODE_SIGN_ENTITLEMENTS: RecordingWidgets/YogurtRecording.entitlements
+         TARGETED_DEVICE_FAMILY: "1"
+         GENERATE_INFOPLIST_FILE: NO
+         INFOPLIST_FILE: RecordingWidgets/Info.plist
