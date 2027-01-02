@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Testseite</title>
+<body style="margin:0;background:#0a7d32"><script>
+// Stands in for the call page. The far side comes in over a real WebRTC connection, as in a call.
+async function farSide(hz) {
+  const ctx = new AudioContext(), osc = ctx.createOscillator(), gain = ctx.createGain(), out = ctx.createMediaStreamDestination()
+  osc.frequency.value = hz; gain.gain.value = 0.02; osc.connect(gain).connect(out); osc.start()
+  const a = new RTCPeerConnection(), b = new RTCPeerConnection()
+  a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate)
+  b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate)
+  const arrived = new Promise((r) => { b.ontrack = (e) => r(e.streams[0]) })
+  a.addTrack(out.stream.getAudioTracks()[0], out.stream)
+  await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription)
+  await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription)
+  const el = document.createElement('audio'); el.srcObject = await arrived; document.body.append(el); await el.play()
+  window.keep = [ctx, a, b, el]
+  return a.connectionState
+}
+const tracks = (s) => { const t = s.getTracks().map((x) => x.kind).sort().join('+'); s.getTracks().forEach((x) => x.stop()); return 'yes: ' + t }
+const ask = (p) => Promise.race([p.then((s) => (s && s.getTracks ? tracks(s) : 'yes')), new Promise((_, r) => setTimeout(() => r({ name: 'timeout' }), 5000))]).catch((e) => 'no: ' + e.name)
+const asks = {
+  mic: () => ask(navigator.mediaDevices.getUserMedia({ audio: true })),
+  camera: () => ask(navigator.mediaDevices.getUserMedia({ video: true })),
+  both: () => ask(navigator.mediaDevices.getUserMedia({ audio: true, video: true })),
+  screen: () => ask(navigator.mediaDevices.getDisplayMedia({ video: true })),
+  location: () => ask(new Promise((y, n) => navigator.geolocation.getCurrentPosition(y, () => n({ name: 'denied' })))),
+  notifications: async () => (await Notification.requestPermission()) === 'granted' ? 'yes' : 'no',
+  midi: () => ask(navigator.requestMIDIAccess({ sysex: true })),
+  clipboard: () => ask(navigator.clipboard.readText()),
+}
+// The loudest of the given tones in a stream, each in dB
+async function hears(stream, tones) {
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 16384; an.smoothingTimeConstant = 0
+  ctx.createMediaStreamSource(stream).connect(an)
+  await new Promise((r) => setTimeout(r, 1500))
+  const f = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f)
+  const at = (hz) => { const i = Math.round(hz / ctx.sampleRate * an.fftSize); return Math.round(Math.max(...f.slice(i - 3, i + 4))) }
+  return Object.fromEntries(tones.map((t) => [t + ' Hz', at(t)]))
+}
+</script>

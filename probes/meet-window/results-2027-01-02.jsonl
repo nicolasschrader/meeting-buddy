@@ -1,0 +1,68 @@
+{"part":"google","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","macScreenPermission":"denied"}
+{"part":"google","what":"sent","host":"meet.google.com","userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) meet-window-probe/44.9.1 Chrome/152.0.7977.167 Electron/44.9.1 Safari/537.36","brands":null}
+{"part":"google","what":"sent","host":"apps.google.com","userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) meet-window-probe/44.9.1 Chrome/152.0.7977.167 Electron/44.9.1 Safari/537.36","brands":null}
+{"part":"google","what":"sent","host":"workspace.google.com","userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) meet-window-probe/44.9.1 Chrome/152.0.7977.167 Electron/44.9.1 Safari/537.36","brands":null}
+{"part":"google","what":"answer","name":"meet","at":"https://workspace.google.com/products/meet/","title":"Google Meet: Online Web and Video Conferencing Calls | Google Workspace","text":"workspace.google.com uses cookies from Google to deliver and enhance the quality of its services and to analyze traffic. Learn more Hide Try Meet for work Go to app Solutions Products Industries AI Pricing Resources Video calls, enhanced with AI Make connecting easy with AI-powered video calls that ","webdriver":false}
+{"part":"google","what":"sent","host":"accounts.google.com","userAgent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) meet-window-probe/44.9.1 Chrome/152.0.7977.167 Electron/44.9.1 Safari/537.36","brands":null}
+{"part":"google","what":"answer","name":"sign-in","at":"https://accounts.google.com/v3/signin/identifier","title":"Anmelden – Google Konten","text":"Anmeldung Mit Google-Konto anmelden. E-Mail-Adresse oder Telefonnummer E-Mail-Adresse vergessen? Nicht Ihr Computer? Dann können Sie den Gastmodus verwenden, um sich privat anzumelden. Weitere Informationen zur Verwendung des Gastmodus Weiter Konto erstellen Afrikaans azərbaycan bosanski català Češt","webdriver":false}
+{"part":"permissions","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","macScreenPermission":"denied"}
+{"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["audio","video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":false}
+{"part":"permissions","what":"asked","permission":"geolocation","ok":false}
+{"part":"permissions","what":"asked","permission":"notifications","ok":false}
+{"part":"permissions","what":"asked","permission":"midiSysex","ok":false}
+{"part":"permissions","what":"result","granted":[],"mic":"no: NotAllowedError","camera":"no: NotAllowedError","both":"no: NotAllowedError","screen":"no: NotAllowedError","location":"no: denied","notifications":"no","midi":"no: NotAllowedError","clipboard":"no: NotAllowedError"}
+{"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":true}
+{"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["audio","video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":false}
+{"part":"permissions","what":"asked","permission":"geolocation","ok":false}
+{"part":"permissions","what":"asked","permission":"notifications","ok":false}
+{"part":"permissions","what":"asked","permission":"midiSysex","ok":false}
+{"part":"permissions","what":"result","granted":["audio"],"mic":"yes: audio","camera":"no: NotAllowedError","both":"no: NotAllowedError","screen":"no: NotAllowedError","location":"no: denied","notifications":"no","midi":"no: NotAllowedError","clipboard":"no: NotAllowedError"}
+{"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":true}
+{"part":"permissions","what":"asked","permission":"media","types":["audio","video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":false}
+{"part":"permissions","what":"asked","permission":"geolocation","ok":false}
+{"part":"permissions","what":"asked","permission":"notifications","ok":false}
+{"part":"permissions","what":"asked","permission":"midiSysex","ok":false}
+{"part":"permissions","what":"result","granted":["video"],"mic":"no: NotAllowedError","camera":"yes: video","both":"no: NotAllowedError","screen":"no: NotAllowedError","location":"no: denied","notifications":"no","midi":"no: NotAllowedError","clipboard":"no: NotAllowedError"}
+{"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["audio","video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":true}
+{"part":"permissions","what":"asked","permission":"screen picker","ok":true}
+{"part":"permissions","what":"asked","permission":"geolocation","ok":false}
+{"part":"permissions","what":"asked","permission":"notifications","ok":false}
+{"part":"permissions","what":"asked","permission":"midiSysex","ok":false}
+{"part":"permissions","what":"result","granted":["screen"],"mic":"no: NotAllowedError","camera":"no: NotAllowedError","both":"no: NotAllowedError","screen":"yes: video","location":"no: denied","notifications":"no","midi":"no: NotAllowedError","clipboard":"no: NotAllowedError"}
+{"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":true}
+{"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":true}
+{"part":"permissions","what":"asked","permission":"media","types":["audio","video"],"ok":true}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":true}
+{"part":"permissions","what":"asked","permission":"screen picker","ok":true}
+{"part":"permissions","what":"asked","permission":"geolocation","ok":false}
+{"part":"permissions","what":"asked","permission":"notifications","ok":false}
+{"part":"permissions","what":"asked","permission":"midiSysex","ok":false}
+{"part":"permissions","what":"result","granted":["audio","video","screen"],"mic":"yes: audio","camera":"yes: video","both":"yes: audio+video","screen":"yes: video","location":"no: denied","notifications":"no","midi":"no: NotAllowedError","clipboard":"no: NotAllowedError"}
+{"part":"permissions","what":"asked","permission":"media","types":["audio"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":["video"],"ok":false}
+{"part":"permissions","what":"asked","permission":"media","types":[],"ok":false}
+{"part":"permissions","what":"result","granted":"all, but for another site","mic":"no: NotAllowedError","camera":"no: NotAllowedError","screen":"no: NotAllowedError"}
+{"part":"audio","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","macScreenPermission":"denied"}
+{"part":"audio","what":"call","state":"connected"}
+{"part":"audio","what":"processes","app":95921,"playing":[{"parent":93117,"playing":true,"name":"afplay","pid":95910,"leftOut":false},{"parent":95921,"leftOut":true,"name":"Electron Helper","playing":true,"pid":96016}]}
+{"part":"audio","what":"way B hears","440 Hz":-59,"880 Hz":-138,"1320 Hz":-129}
+{"part":"audio","what":"mac permissions","accessibility":false,"calendar":"notDetermined","mic":"authorized","systemAudio":2}
+{"part":"audio","what":"recorder","result":"not run: the Mac has not allowed system audio here"}
+{"microphoneAndCamera":true,"part":"webkit","screen":true,"userAgent":"Mozilla\/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit\/605.1.15 (KHTML, like Gecko)","what":"page"}
+{"part":"webkit","state":"new","what":"call"}
+{"app":95917,"part":"webkit","playing":[{"leftOut":false,"name":"afplay","parent":93117,"pid":95910,"playing":true},{"leftOut":false,"name":"com.apple.WebKit.GPU","parent":1,"pid":95936,"playing":true}],"what":"processes"}
+{"t":1798904848930,"at":"idle"}
+{"at":"ended","t":1798904853405}
+{"part": "chat", "what": "screen-watch", "t": 1798904848148, "mirrored": false, "trusted": false, "sharing": false, "watched": false}
+{"part": "chat", "what": "screen-watch", "mirrored": false, "sharing": false, "t": 1798904850946, "trusted": false, "watched": true}
+{"part": "chat", "what": "screen-watch", "mirrored": false, "sharing": false, "t": 1798904853437, "trusted": false, "watched": false}
