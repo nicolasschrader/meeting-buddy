@@ -71,7 +71,7 @@ const parts = {
     const meet = await open(), other = await open(), recorder = await open()
     say('call', { state: await js(meet, 'farSide(440)') }); await js(other, 'farSide(880)'); await wait(1500)
     const list = JSON.parse(await run(join(helpers, 'audio-processes'), [String(process.pid)]))
-    say('processes', { app: process.pid, playing: list.filter((p) => p.playing) })
+    say('processes', { app: process.pid, playing: list.filter((p) => p.playing && (p.leftOut || p.name === 'afplay')) })
     // way B: the app's own page listens to the Meet window alone
     s.setDisplayMediaRequestHandler((_r, cb) => cb({ video: meet.webContents.mainFrame, audio: meet.webContents.mainFrame, enableLocalEcho: true }))
     const hears = () => js(recorder, `navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }).then((s) => hears(s, [440, 880, 1320]))`)
@@ -83,12 +83,15 @@ const parts = {
     say('mac permissions', rights)
     if (rights.systemAudio !== 0) return say('recorder', { result: 'not run: the Mac has not allowed system audio here' })
     const dir = join(out, 'recording'), rec = spawn(join(helpers, 'yogurt-audio'), ['record', '--dir', dir], { stdio: ['pipe', 'ignore', 'inherit'] })
-    await wait(6000); rec.stdin.write('stop\n'); await new Promise((r) => rec.on('exit', r)); say('recorder', { result: 'recorded', file: join(dir, 'them.m4a') })
+    await wait(6000); rec.stdin.write('stop\n'); await new Promise((r) => rec.on('exit', r)); say('recorder', { result: 'recorded', file: 'recording/them.m4a' })
   },
   // With a person at the Mac and a test account: sign-in, a real call, the recorder and the chat's shield in one sitting.
   // The person types. Of a page the log says only which kind it is: addresses can name an account, a company or a call.
   async hand() {
-    const s = session.fromPartition('probe-hand')
+    // PROBE_MEET_LINK: straight to that call as a guest, in a window that never signed in. Without it: the sign-in page
+    const link = process.env.PROBE_MEET_LINK
+    if (link && new URL(link).origin !== 'https://meet.google.com') throw new Error('PROBE_MEET_LINK is no Google Meet link')
+    const s = session.fromPartition(link ? 'probe-hand-guest' : 'probe-hand')
     const fromMeet = (u) => new URL(u).origin === 'https://meet.google.com'
     const kind = (url) => {
       const u = new URL(url)
@@ -121,7 +124,7 @@ const parts = {
       rec.on('exit', (code) => { recording = false; say('recorder', { result: 'ended', code }) })
       await wait(30_000); rec.stdin.write('stop\n')
     })
-    await w.loadURL('https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de').catch((e) => say('load', { error: e.code }))
+    await w.loadURL(link || 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de').catch((e) => say('load', { error: e.code }))
     await new Promise((r) => w.on('closed', r)); watch.stdin.end()
   },
 }

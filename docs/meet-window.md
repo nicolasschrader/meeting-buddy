@@ -23,7 +23,7 @@ Stand 2.1.2027, Issue #16, `PLAN.md` 4-01. Gemessen auf dem Mac mini, macOS 27.2
 | Weg | Sauber? | Ergebnis |
 |---|---|---|
 | A. Von Hand im eigenen Fenster anmelden, nichts verändert | Ehrlich, aber gegen Googles Linie | Offen, braucht das Testkonto. Auch wenn es heute klappt, kann Google es jederzeit sperren |
-| B. System-Anmeldung (ASWebAuthenticationSession) mit Übergabe der Sitzung | Die Anmeldung ja, die Übergabe nein | Die App bekommt nur die Rücksprung-Adresse, zum Beispiel für ein Zugriffs-Token. Für Meet im Fenster bräuchte sie die Cookies. Einen dokumentierten Weg von Token zu Cookies haben wir nicht gefunden, und Cookies zu kopieren ist ausgeschlossen |
+| B. System-Anmeldung (ASWebAuthenticationSession) mit Übergabe der Sitzung | Die Anmeldung ja, die Übergabe nein | Die App bekommt am Ende nur die Rücksprung-Adresse ([Apple](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession)), zum Beispiel für ein Zugriffs-Token. Für Meet im Fenster bräuchte sie die Cookies. Einen dokumentierten Weg von Token zu Cookies haben wir nicht gefunden, und Cookies zu kopieren ist ausgeschlossen |
 | C. Ohne Konto als Gast beitreten | Ja, von Google vorgesehen | Name eingeben, „Ask to join“, jemand im Meeting lässt einen herein ([Meet-Hilfe](https://support.google.com/meet/answer/9303069?hl=en)). Im eigenen Fenster noch nicht gelaufen: Das braucht ein echtes Meeting |
 | D. Browserkennung ändern, Cookies kopieren, Automatik verstecken | Nein | Nicht versucht |
 
@@ -90,8 +90,14 @@ Für die Anmeldung gilt:
 
 ## Was noch ein Mensch zeigen muss
 
-Eine Sitzung am entsperrten Mac mini, etwa mit Testkonto und einem zweiten Gerät: anmelden, einem Test-Meeting beitreten, Mikrofon und Kamera an, Bildschirm teilen, Ton der Gegenseite aufnehmen. Dafür gibt es den geführten Teil der Probe.
+Eine Sitzung am entsperrten Mac mini, mit Testkonto und einem zweiten Gerät:
+1. Im Testfenster anmelden.
+2. Einem Test-Meeting beitreten, Mikrofon und Kamera an, Bildschirm teilen, Ton der Gegenseite aufnehmen.
+3. Auf dem zweiten Gerät schauen, ob die Chat-Attrappe im geteilten Bild fehlt, und es aufschreiben. Das Protokoll hält das nicht fest.
+4. Dasselbe Meeting ohne Anmeldung als Gast betreten.
+
+Dafür gibt es den geführten Teil der Probe.
 
 ## Wiederholen
 
-Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit dem Knopf „Ton 30 Sekunden aufnehmen“. Drücken, sobald die Gegenseite spricht. In der Aufnahme muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.
+Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit dem Knopf „Ton 30 Sekunden aufnehmen“. Drücken, sobald die Gegenseite spricht. In der Aufnahme muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Mit `PROBE_MEET_LINK=<Link>` davor öffnet sich direkt das Meeting, ohne Anmeldung als Gast. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.
