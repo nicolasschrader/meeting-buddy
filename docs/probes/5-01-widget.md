@@ -29,7 +29,7 @@ Nicht nötig: neues Ziel, neue App-Kennung, neues Schema, Änderung an einer `In
 - Der Ordner `ios/MeetingWidgets` wird automatisch übernommen. Neue Widget-Dateien brauchen danach keine weitere Freigabe.
 - Die Änderung baut auch, solange der Ordner noch fehlt. Sie kann also vor #24 und #25 übernommen werden.
 - Für ein echtes iPhone muss das Apple-Konto den gemeinsamen Bereich kennen. Mit der automatischen Signatur legt Xcode ihn normalerweise selbst an. Das ist **nicht geprüft**, weil nichts signiert wurde (D-11). Ebenso offen: ob ein kostenloses Apple-Konto reicht.
-- Wer die App unter eigener Kennung baut, braucht auch einen eigenen Namen für den Bereich.
+- Gehört das im Projekt eingetragene Apple-Team nicht Nico, braucht sein iPhone-Build eine eigene App-Kennung und einen eigenen Namen für den Bereich. Der Name steht dann an drei Stellen: in beiden Berechtigungsdateien und im Quellcode.
 - Passt das Konto nicht, lässt sich die **ganze App** nicht auf das iPhone bringen, nicht nur das Widget. Deshalb nach der Übernahme zuerst einen signierten Build auf dem iPhone prüfen.
 
 **Empfehlung:** freigeben. Im Simulator ist es belegt, der erste signierte Build ist die Probe aufs Echte.
@@ -79,8 +79,10 @@ p.write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_BINARY))
 
 ## Für Issue #24, #25 und #26
 
-- **Der Link zum Beitreten fehlt heute ganz.** `PhoneCalendarEvent` lässt ihn bewusst weg, `Meeting` hat kein Feld dafür. #24 muss ihn aus dem Kalender lesen.
+- **Der Link zum Beitreten fehlt heute ganz.** `PhoneCalendarEvent` lässt ihn bewusst weg, `Meeting` hat kein Feld dafür. #24 muss ihn aus dem Kalender lesen. Steht ein Termin im Kalender und als vorbereitetes Meeting in der App, zeigt „Anstehend“ nur das vorbereitete Meeting. Auch dann muss der Link aus dem Kalender mit. Die Probe hat keinen Link übertragen.
 - Heute bleiben Kalendertermine nur im Arbeitsspeicher. Mit A liegen Titel, Zeit und Link in einer Datei auf dem iPhone. Beim Abmelden und beim Ausschalten des Kalenders muss sie geleert werden.
+- Die Datei braucht den Dateischutz „lesbar nach dem ersten Entsperren“. Strenger kann das Widget sie bei gesperrtem iPhone nicht lesen. Sie gehört nicht ins Backup, denn die App verspricht, dass Kalendertermine auf dem iPhone bleiben.
+- Entzieht jemand den Kalenderzugriff in den iOS-Einstellungen, während die App zu ist, kann die App die Datei nicht leeren. Das Widget muss den Zugriff deshalb selbst prüfen. Im Simulator konnte es das.
 - Fehlt der gemeinsame Bereich, muss das als Fehler sichtbar sein und nicht wie „kein Termin“ aussehen.
 - Die App kann mit Face ID gesperrt sein. Das Widget zeigt Titel trotzdem auf dem Home-Bildschirm. #25 muss entscheiden, was dann zu sehen ist.
 - Das Widget wird in `ios/RecordingWidgets/RecordingWidgets.swift` mit einer Zeile angemeldet. Das ist normaler Quellcode.
@@ -98,8 +100,9 @@ Xcode 27.3, zwei eigene Simulatoren (iPhone 18 Pro mit iOS 27.3, iPhone 17 Pro m
 | Probe mit Zusatz, iOS 27.3 und 26.5 | App schreibt 3 Termine, das Widget liest 3 in einem eigenen Prozess |
 | Widget mittel und groß auf dem Home-Bildschirm | auf beiden iOS-Versionen fotografiert |
 | Sichtbare Fenster während aller Simulator-Läufe | keine: 376 Messungen, nie ein Fenster von Simulator oder Xcode, Simulator-App nie gestartet |
+| Gegengelesen von einem frischen Lauf (Fable 5.2) | Funde sind eingearbeitet; die überarbeitete Fassung ist nicht erneut gegengelesen |
 
-Protokolle, Fotos und Wegwerf-Code liegen außerhalb des Repos. Prüfsumme der Liste `SHA256SUMS`: `7b27ed00398dbbc8860b65539cab60626303f389923a61c80900489208a4e987`.
+Protokolle, Fotos und Wegwerf-Code liegen außerhalb des Repos. Prüfsumme der Liste `SHA256SUMS`: `edd43fb6f4b7df5b0f7be13d4973916621fb844a079e193b1e969d019df85be5`.
 
 Nicht gelaufen: echtes iPhone, signierter Build, `xcodegen` (auf diesem Mac nicht installiert; `project.yml` ist von Hand angepasst und nicht damit gegengeprüft).
 

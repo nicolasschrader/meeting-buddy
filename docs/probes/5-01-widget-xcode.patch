@@ -137,10 +137,19 @@ index 56ea59a..02b136b 100644
  			isa = XCSwiftPackageProductDependency;
  			productName = WatchTransfer;
 diff --git a/ios/project.yml b/ios/project.yml
-index e040216..f24710c 100644
+index e040216..1dbfddc 100644
 --- a/ios/project.yml
 +++ b/ios/project.yml
-@@ -38,6 +38,7 @@ targets:
+@@ -24,6 +24,8 @@ targets:
+     platform: iOS
+     sources:
+       - path: Yogurt
++        excludes:
++          - Yogurt.entitlements
+       - path: RecordingShared
+       - path: RecordingAssets.xcassets
+     dependencies:
+@@ -38,6 +40,7 @@ targets:
        base:
          PRODUCT_BUNDLE_IDENTIFIER: so.yogurt.ios
          PRODUCT_NAME: Yogurt
@@ -148,7 +157,7 @@ index e040216..f24710c 100644
          TARGETED_DEVICE_FAMILY: "1"
          ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
          ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-@@ -120,12 +121,19 @@ targets:
+@@ -120,12 +123,20 @@ targets:
        - path: RecordingWidgets
          excludes:
            - Info.plist
@@ -156,6 +165,7 @@ index e040216..f24710c 100644
 +      # follows the folder: new widget files need no project change
 +      - path: MeetingWidgets
 +        type: syncedFolder
++        optional: true
        - path: RecordingAssets.xcassets
        - path: Yogurt/Localizable.xcstrings
 +    dependencies:
