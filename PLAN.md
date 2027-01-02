@@ -91,7 +91,7 @@ Diese Vorarbeiten liegen außerhalb des Repos. Sie sind Grundlage, kein Nachweis
 |---|---|---|
 | Roadmap, Fassung 3 | Entwürfe für Sperre, Quittung, Schema-Versionen, Nachholen, Echo, Stop-Regel | Plan-Prüfung: Fundament GO mit Auflagen; zwei Vertragsstellen NO-GO (Echo im Leerlauf, Zusage „kein Überspringen") |
 | Vorabprüfung Konten | 162 Prüfungen zu Link, Google, Apple, Abmelden in Wegwerf-Kopien | gelaufen; Anbieter nachgebildet, kein echter Anbieter, kein Lauf im Server-Abbild |
-| Rekonstruierte Chat-Prüffälle | 57 Tests: 24 offene Funde, 33 Kontrollen | vom Autor gegengeprüft; **nicht unabhängig geprüft** |
+| Rekonstruierte Chat-Prüffälle | 57 Tests: 24 offene Funde, 33 Kontrollen | in 2-01 nach Tabelle 7.1 neu gebaut, weil die Dateien fehlten; unabhängig geprüft; liegen in `app/test/chatCases/`, siehe `docs/chat/prueffaelle.md` |
 | iPhone-Gate | offene Serveranforderung: Annahme ohne Aufnahme darf die Frist nicht neu starten | belegt durch Läufe; Fix fehlt (Teil 3-13) |
 
 Die alte Reihenfolge der Roadmap (Fundament, Server, Updates, Reste, Chat, Konten, iPhone, Meet, Lizenzen, Abnahme) gilt nicht
@@ -110,7 +110,7 @@ bis zur Antwort; sie löscht nichts zusätzlich und ist keine Zustimmung.
 | D-1 | Wie bestätigt ein bestehendes unbestätigtes Konto seine Adresse? | **Entschieden.** Der Link warnt vorher und setzt Passwort, Anbieter-Verknüpfungen und Geräteanmeldungen erst nach ausdrücklicher Zustimmung zurück. Alternative ohne Verlust: Google aus der angemeldeten Sitzung verknüpfen. Weder Anmeldung noch Zurücksetzen gibt automatisch Zugriff auf Schlüssel. Zustimmen kann nur die Person selbst, nie der Betreiber für sie | Auftraggeber, bestätigt (eingetragen 2027-01-01) | 1-14, 1-14b, 1-16, 1-18, 1-24, 1-30, 3-02 |
 | D-2 | Wie kommen private Meetings und Transkripte auf die eigenen Geräte, ohne dass der Serverbetreiber sie lesen kann? | **Entschieden.** Standard aus, erst nach Einschalten; Ende-zu-Ende verschlüsselt zwischen eigenen Macs und iPhone. Neue Geräte gibt ein bestätigtes Gerät frei. Sind alle Geräte weg, stellt eine Datei aus dem eigenen, vom Betreiber unabhängigen Postfach wieder her; kein separater Offline-Code. Akzeptiert: Wer auf das Postfach zugreifen kann, kann wiederherstellen. Ohne Datei und ohne Gerät gibt es keine Wiederherstellung | Auftraggeber, verbindlich seit 2026-12-31 | 1-25 bis 1-60b |
 | D-3 | Echte E-Mail- und Google-Anmeldung brauchen einen Mailanbieter und eine Registrierung beim Anbieter | Bis dahin laufen alle Teile gegen Auffangdienst und nachgebildeten Anbieter; „live geprüft" steht erst nach dem echten Lauf | Auftraggeber | Abnahme von 1-17, 1-18, 1-20 |
-| D-4 | Welche Vereinfachung des Chats wird gebaut? Dazu: Verlangt der Chat das Echo immer (dann kein Chat gegen ältere Server)? | Vorschlag aus 2-02; Echo immer verlangen | Auftraggeber | 2-06 bis 2-15 |
+| D-4 | Welche Vereinfachung des Chats wird gebaut? Dazu: Verlangt der Chat das Echo immer (dann kein Chat gegen ältere Server)? | Alle sieben Punkte aus `docs/chat/vereinfachung.md`; Echo immer verlangen | Auftraggeber | 2-06 bis 2-15 |
 | D-5 | Marke für offene Funde: eigener Helfer, der die Ursache prüft, statt der üblichen „darf scheitern"-Marke, die jeden Fehlschlag durchlässt | Helfer annehmen | Root | 2-03 |
 | D-6 | Wann laufen die 18 Freigabetests? Etappe 4 und 5 ändern Fenster und Aufnahmeansicht und machen betroffene Zeilen ungültig | einmal am Ende auf dem endgültigen Commit; früher nur mit Wiederholung der betroffenen Zeilen | Auftraggeber | 2-19 |
 | D-7 | Meet-Fenster bauen? | nur wenn die Probe 4-01 alle Fragen mit Ja beantwortet; sonst Etappe 4 neu schneiden, keine Umgehung | Auftraggeber | 4-03 bis 4-09 |
@@ -1462,7 +1462,8 @@ bekannter Fund offen ist. Der Chat bleibt ausgeschaltet, bis alle 18 echten Frei
   (4) ein frischer Lauf, nicht der Autor der Fälle, hat jeden der 57 Fälle gegen seine Beschreibung geprüft: scheitert
   jeder Fund genau an seiner Behauptung?
 - Prüfung statt Test: Stichprobe von zehn Regeln gegen den Code durch den Prüfenden.
-- Rolle: Analyse (Opus), Gegenprüfung der Fälle (Fable) · Umfang: nur Dokument · Prüfung: Logik · Status: offen · Commit: –
+- Ergebnis: `docs/chat/bestand.md` und `docs/chat/prueffaelle.md`, dazu die Fälle in `app/test/chatCases/`.
+- Rolle: Analyse (Opus), Gegenprüfung der Fälle (Fable) · Umfang: nur Dokument · Prüfung: Logik · Status: gebaut, im Pull Request zu Issue #3 · Commit: –
 
 **2-02 Vorschlag zur Vereinfachung und Zuordnung der 57 Fälle** · danach D-4
 - Ziel: Ein Vorschlag, was wegfällt, und was das für Nutzer bedeutet.
@@ -1472,19 +1473,23 @@ bekannter Fund offen ist. Der Chat bleibt ausgeschaltet, bis alle 18 echten Frei
   entsprechend fortgeschrieben; (5) die Teile 2-13 bis 2-15 sind danach endgültig geschnitten; (6) für die Wartezeit
   nach einer Annahme ohne Aufnahme steht fest, ob die Regel bleibt, denn 3-13 baut darauf.
 - Prüfung statt Test: Die Summen stimmen (24 und 33), kein Fall ohne Zeile.
-- Rolle: Analyse (Opus) · Umfang: nur Dokument · Prüfung: Logik · Status: offen · Commit: –
+- Ergebnis: `docs/chat/vereinfachung.md` mit V1 bis V7. Kein Fund entfällt, alle 33 Kontrollen bleiben. Die Wartezeit nach
+  einer Annahme ohne Aufnahme bleibt, ihr Neustart entfällt (3-13).
+- Rolle: Analyse (Opus) · Umfang: nur Dokument · Prüfung: Logik · Status: gebaut, im Pull Request zu Issue #3 · Commit: –
 
 **2-03 Prüffälle ins Repo: Team-Sitzung** · wartet auf D-5
 - Ziel: Die 16 Fälle zur Team-Sitzung und der gemeinsame Helfer liegen als Tests vor.
 - Fertig wenn: (1) im normalen Lauf sind alle grün: Kontrollen bestehen, Funde sind als offen markiert und scheitern
   genau an ihrer Behauptung; (2) im Soll-Lauf sind genau die 8 Funde rot; (3) fehlen die Abhängigkeiten des Servers, sind
   alle rot und keiner übersprungen; (4) die Typprüfung erfasst die Dateien.
+- Ausgang: `app/test/chatCases/session.cases.ts`. Die Datei wird in den normalen Lauf übernommen.
 - Test zuerst: die Fälle selbst; dazu die Blindprobe, dass ein kaputter Aufbau rot wird und nicht als offener Fund gilt.
 - Rolle: Tests (Opus) · Umfang: ~200 · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
 
 **2-04 Prüffälle ins Repo: Chat**
 - Ziel: Die 41 Fälle zum Chat liegen als Tests vor.
 - Fertig wenn: wie 2-03; im Soll-Lauf sind genau die 16 Funde rot, 25 Kontrollen grün.
+- Ausgang: `app/test/chatCases/chat.cases.ts`. Danach fällt der eigene Aufruf für die Fälle weg.
 - Test zuerst: wie 2-03.
 - Rolle: Tests (Opus) · Umfang: ~350 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -1501,7 +1506,8 @@ bekannter Fund offen ist. Der Chat bleibt ausgeschaltet, bis alle 18 echten Frei
 - Fertig wenn: (1) schickt eine Anfrage einen Zufallswert in der festgelegten Form, trägt die Antwort denselben Wert,
   auf jedem Weg: Erfolg, Ablehnung, unbekannter Weg, Ereignisstrom, Dateien; (2) ein Wert in anderer Form wird nie
   zurückgegeben; (3) die Server-Auskunft kündigt das Echo an, kein bisheriges Feld entfällt; (4) ein unbekannter Weg hat
-  einen eigenen Ablehnungsgrund, und die Liste der Apps kennt ihn im selben Schritt.
+  einen eigenen Ablehnungsgrund, und die Liste der Apps kennt ihn im selben Schritt; (5) „nicht der Host" nennt auch das
+  Gerät, aber nur, wenn der Gastgeber dieselbe Person ist. Heute fehlt es, und 2-09 und 2-11 brauchen es.
 - Test zuerst: „Antwort auf einen unbekannten Weg trägt das Echo".
 - Rolle: Server (Opus) · Umfang: ~300 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -1552,19 +1558,35 @@ bekannter Fund offen ist. Der Chat bleibt ausgeschaltet, bis alle 18 echten Frei
 - Test zuerst: je Grenze ein Test, der den heutigen Zustand festhält.
 - Rolle: iPhone-Logik (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
-**2-13 Vereinfachung: Server** · Schnitt vorläufig bis D-4
-- Ziel: Der Server setzt den angenommenen Vorschlag um.
-- Fertig wenn: (1) jede gestrichene Regel ist weg, nicht nur abgeschaltet; (2) die zugeordneten Fälle verhalten sich wie
-  in 2-02 angesagt; (3) der Vertrag ist im selben Schritt angepasst; (4) weniger Zeilen als vorher.
+**2-13 Vereinfachung: Server** · Schnitt endgültig, falls D-4 den Vorschlag annimmt · V2, V3, V4
+- Ziel: Der Server kennt eine Wartephase statt zwei, zeigt einen Raum erst nach dem ersten Lebenszeichen und nimmt eine
+  wiederholte Annahme an.
+- Fertig wenn: (1) nach der verlorenen Minute sind alle im Raum zugleich gefragt, 5 Minuten lang, der Erste bekommt die
+  Aufnahme, und schreiben geht weiter; `frozen`, die Reihenfolge und die Ablehnungen am Server sind weg; (2) ein Raum ohne
+  erstes Lebenszeichen ist für niemanden sichtbar und endet nach einer Minute; (3) dasselbe Gerät bekommt auf eine zweite
+  Annahme dasselbe Ja mit derselben Runde, solange es Gastgeber ist, und das erneuert auch die Minute am Server; (4) der
+  Titel darf fehlen; (5) die Versionsnummer des Chats ist 2, und beide Apps nehmen nur noch 2 an; (6) jede gestrichene
+  Regel ist weg, nicht nur abgeschaltet; (7) die Fälle verhalten sich wie in `docs/chat/prueffaelle.md` angesagt; (8) der
+  Vertrag ist im selben Schritt angepasst; (9) weniger Zeilen als vorher.
 - Test zuerst: je gestrichener Regel der Fall, der das neue Verhalten festhält.
 - Rolle: Server (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
 
-**2-14 Vereinfachung: Mac** · Schnitt vorläufig bis D-4
-- Ziel, Fertig wenn, Test zuerst: wie 2-13, für den Mac.
+**2-14 Vereinfachung: Mac** · Schnitt endgültig, falls D-4 den Vorschlag annimmt · V2 bis V7
+- Ziel: Der Mac braucht kein Gedächtnis mehr für verlorene Antworten und zeigt nur noch drei Angebote und zwei Pausengründe.
+- Fertig wenn: (1) `making`, `claimed` und das Nachsehen nach einer verlorenen Antwort sind weg, der Schutz aus Regel M40
+  (der Raum gehört schon jemand anderem) bleibt; (2) nimmt dieser Mac nichts auf, obwohl der Server ihn als Gastgeber
+  nennt, schweigt er und bietet das Übernehmen an; die Minute beginnt, sobald das erste Lebenszeichen abgeschickt ist, und
+  ohne Antwort darauf pausiert die Aufnahme; (3) „Aufnahme anfragen" ist weg; (4) ein Stop wird alle 5 Sekunden
+  wiederholt, höchstens 10 Minuten, beim Beenden der App und beim Abschalten des Chats nur zweimal kurz; (5) bei einem
+  privaten Meeting gehen weder Titel noch Termin an den Server (PRD); (6) die Fälle verhalten sich wie angesagt; (7)
+  weniger Zeilen als vorher.
+- Test zuerst: wie 2-13, dazu „die Antwort auf das erste Lebenszeichen geht verloren, und nie nehmen zwei auf".
 - Rolle: Mac-Kern (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
 
-**2-15 Vereinfachung: iPhone** · Schnitt vorläufig bis D-4
-- Ziel, Fertig wenn, Test zuerst: wie 2-13, für das iPhone.
+**2-15 Vereinfachung: iPhone** · Schnitt endgültig, falls D-4 den Vorschlag annimmt · V2 bis V7
+- Ziel und Fertig wenn: wie 2-14, für das iPhone (`asked`, `unheard`, `neverSent`, `claiming`). Ein Stop überlebt weiter einen
+  Neustart der App. Zusätzlich: Die Anfrage „Aufnahme anfragen" ist auch am Server und im Vertrag weg.
+- Test zuerst: wie 2-14.
 - Rolle: iPhone-Logik (Opus) · Umfang: ~400 · Prüfung: Logik → Sicherheit · Status: wartet auf Entscheidung · Commit: –
 
 **2-16 Interner Chat am Mac: keine KI, keine externen Inhalte**
@@ -1604,21 +1626,21 @@ bekannter Fund offen ist. Der Chat bleibt ausgeschaltet, bis alle 18 echten Frei
 
 **Gate G-2:** ganzer Diff der Etappe. GO heißt „bereit für die Freigabetests", nicht „Beta".
 
-### 7.1 Zuordnung der 57 Fälle (Stand vor 2-02)
+### 7.1 Zuordnung der 57 Fälle (Stand nach 2-02)
 
-| Gruppe | Fälle | Funde | Kontrollen | Behoben in |
-|---|---|---|---|---|
-| [R4] fremdes „nicht angemeldet" auf Abruf, Senden, Ereignisstrom, Seitenaufruf | 16 | 8 | 8 | 2-08 |
-| [B1-1] letzter Stop nach Abmelden oder Abschalten | | 8 | | 2-07 |
-| [B1-2] Lebenszeichen mit fremder Ablehnung | | 3 | | 2-07 |
-| [B1-3] Stop gedrückt, fremde Antwort | | 2 | | 2-07 |
-| [B1-4] zwischengespeicherte Antwort und toter Strom | | 1 | | 2-07 |
-| [B2] eigener alter Raum nach verlorener Übernahme, auch nach Neustart | | 2 | | 2-09 |
-| Summe Chat-Datei | 41 | 16 | 25 | |
-| **Summe** | **57** | **24** | **33** | |
+| Gruppe | Fälle | Funde | Kontrollen | Behoben in | Entfällt |
+|---|---|---|---|---|---|
+| [R4] fremdes „nicht angemeldet" auf Abruf, Senden, Ereignisstrom, Seitenaufruf | 16 | 8 | 8 | 2-08 | 0 |
+| [B1-1] letzter Stop nach Abmelden oder Abschalten | 16 | 8 | 8 | 2-07 | 0 |
+| [B1-2] Lebenszeichen mit fremder Ablehnung | 9 | 3 | 6 | 2-07 | 0 |
+| [B1-3] Stop gedrückt, fremde Antwort | 6 | 2 | 4 | 2-07 | 0 |
+| [B1-4] zwischengespeicherte Antwort und toter Strom | 4 | 1 | 3 | 2-07 | 0 |
+| [B2] eigener alter Raum nach verlorener Übernahme, auch nach Neustart | 6 | 2 | 4 | 2-09 | 0 |
+| Summe Chat-Datei | 41 | 16 | 25 | | 0 |
+| **Summe** | **57** | **24** | **33** | | **0** |
 
-Die 33 Kontrollen bleiben in jedem Teil grün. Die Aufteilung der 25 Chat-Kontrollen auf die Gruppen liefert 2-01.
-2-02 kann Funde von „behoben in" nach „entfällt durch die Vereinfachung" verschieben; die Summen bleiben.
+Je Fall eine Zeile steht in `docs/chat/prueffaelle.md`. Die 33 Kontrollen bleiben in jedem Teil grün. Die Aufteilung der
+25 Chat-Kontrollen auf die Gruppen stammt aus dem Neubau der Fälle in 2-01.
 
 ---
 
@@ -1723,11 +1745,13 @@ Einstellungen in einem Dashboard, das aussieht wie die App.
 **3-13 Die ursprünglichen fünf Minuten bleiben**
 - Ziel: Nimmt jemand die Aufnahme an und sein Mikrofon startet nicht, läuft die Wartezeit des Raums weiter, statt neu
   zu beginnen, auch wenn das mehrmals geschieht.
-- Fertig wenn: (1) eine Annahme ohne Aufnahme lässt Frist und Reihenfolge der Angebote unverändert, mit anderen im Raum
-  und allein; (2) nach vier solchen Annahmen schließt der Raum zum ursprünglichen Zeitpunkt; (3) eine Annahme mit
-  laufender Aufnahme beendet die Wartezeit wie bisher; (4) der Satz dazu in der Chat-Dokumentation und im Chat-Vertrag
-  aus 2-05 stimmt.
-- Vorgänger: 2-13. Streicht die Vereinfachung diese Wartezeit ganz, entfällt der Teil mit einem Vermerk hier.
+- Fertig wenn: (1) eine Annahme ohne Aufnahme lässt die Frist unverändert, mit anderen im Raum und allein; als Aufnahme
+  zählt das erste Lebenszeichen als Gastgeber; (2) nach vier solchen Annahmen schließt der Raum zum ursprünglichen
+  Zeitpunkt; (3) eine Annahme mit laufender Aufnahme beendet die Wartezeit wie bisher; (4) der Satz dazu in der
+  Chat-Dokumentation und im Chat-Vertrag aus 2-05 stimmt.
+- Vorgänger: 2-13. Entschieden in 2-02: Die Wartezeit bleibt, nur ihr Neustart entfällt. Kommt eine Annahme in der letzten
+  Minute, darf sie ihre eigene Minute noch nutzen. Lehnt D-4 die eine Wartephase (V2) ab, bleibt auch die Reihenfolge der
+  Angebote unverändert.
 - Test zuerst: „Vier Annahmen ohne Aufnahme" (heute verlängert sich die Wartezeit jedes Mal).
 - Rolle: Server (Opus) · Umfang: ~200 · Prüfung: Logik → Sicherheit · Status: offen · Commit: –
 
@@ -2003,9 +2027,10 @@ endgültigen Commit und ein Lauf auf einem echten iPhone mit signiertem Build.
   von 1-03b-4b-1 kam 1-03f dazu: zusammen 80, aus D-17 und den Reviews von 1-03f 1-03g bis 1-03i: zusammen 83, aus den Reviews
   von 1-03g und 1-03h 1-03j und 1-03k: zusammen 85, aus dem Logik-Review von 1-03j 1-03l: zusammen 86, aus dem Neuschnitt
   von 1-03j 1-03j-1 bis 1-03j-5: zusammen 91. Die Umfänge sind geschätzt.
-  Vorläufig geschnitten sind 2-13 bis 2-15 (bis D-4), 4-03 bis 4-09 (bis D-7) und 5-03 bis 5-05 (bis D-8).
-- Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original. Bis 2-01 sie unabhängig geprüft hat,
-  sind sie kein Abnahmebeleg.
+  2-13 bis 2-15 sind nach 2-02 geschnitten und warten auf D-4. Vorläufig geschnitten sind 4-03 bis 4-09 (bis D-7) und
+  5-03 bis 5-05 (bis D-8).
+- Die 57 Prüffälle sind neu geschrieben, nicht das verlorene geprüfte Original, und in 2-01 noch einmal neu gebaut. Ein
+  frischer Lauf hat sie dort geprüft. Das Ergebnis steht in `docs/chat/prueffaelle.md`.
 - Die Aussagen zur Anmeldung stammen aus Läufen mit nachgebildeten Anbietern und einer Ersatzdatenbank. Echte Anbieter,
   Postgres 16 im Server-Abbild und der Weg der iPhone-App über den Anbieter sind nicht gelaufen.
 - Ob Google die Anmeldung in einem eingebetteten Fenster zulässt, ist offen. Deshalb steht 4-01 vor allem anderen in
