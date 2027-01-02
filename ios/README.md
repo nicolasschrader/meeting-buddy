@@ -58,20 +58,23 @@ cd ios && xcodebuild -project Yogurt.xcodeproj -scheme Yogurt -sdk iphoneos CODE
 
 After adding or removing files, regenerate the project: `xcodegen --spec ios/project.yml`.
 
-### Screenshots without opening the Simulator
-
-A headless simulator plus the app's DEBUG launch arguments shows any screen without clicking:
+### UI tests and screenshots without a window
 
 ```sh
-xcodebuild -project ios/Yogurt.xcodeproj -scheme Yogurt -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO -derivedDataPath /tmp/yogurt-sim build
-UDID=$(xcrun simctl create yogurt-shots com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-26-4)
-xcrun simctl boot $UDID && xcrun simctl bootstatus $UDID -b
-xcrun simctl install $UDID /tmp/yogurt-sim/Build/Products/Debug-iphonesimulator/Yogurt.app
-xcrun simctl ui $UDID appearance dark        # or light
-xcrun simctl launch $UDID so.yogurt.ios -onboarded YES -sample YES -openAsk "What did we decide about pricing?"
-sleep 5 && xcrun simctl io $UDID screenshot ask.png
-xcrun simctl delete $UDID                    # when done (shut it down first)
+python3 ios/Tests/simulator.py
 ```
+
+One run builds the app unsigned, starts a simulator of its own without a window, runs every test in `ios/UITests` light and dark, and deletes that simulator again. Screenshots and logs land in `output/ios-simulator/<time>/light` and `/dark` (`--out` picks another folder). The first build takes several minutes.
+
+It ends red when:
+
+- a test fails, is skipped or never ran;
+- the simulator app is open or opens (`Simulator`, in Xcode 27 `DeviceHub`): it would show the simulator in a window;
+- macOS asks something in a window during the run.
+
+A new test goes into `ios/UITests` as an `XCTestCase`; nothing has to be registered. Open the app with `open(…)` and the launch arguments below, and keep a screenshot with `photo("name")`. The app's Xcode project has no UI test target: the script writes a throwaway project around the folder for each run.
+
+`python3 ios/Tests/check-simulator.py` checks in a few seconds when the script ends red, without a simulator.
 
 Useful launch arguments (DEBUG builds only):
 
