@@ -72,11 +72,3 @@
 {"part": "chat", "what": "screen-watch", "sharing": false, "trusted": false, "t": 1798905947760, "watched": true, "mirrored": false}
 {"part": "chat", "what": "screen-watch", "sharing": false, "trusted": false, "t": 1798905950329, "watched": false, "mirrored": false}
 {"part":"chat","what":"mac","locked":true}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"versions","electron":"44.9.1","chrome":"152.0.7977.167","mac":{"microphone":"granted","camera":"not-determined","screen":"denied"}}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"screen watch","watched":false,"sharing":false}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"page","who":"account","kind":"Google sign-in"}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"guest","result":"no call open"}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"today","appSound":["left out"]}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"today","ended":0}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"way 1","appSound":["heard"]}
-{"part":"hand, rehearsal with a stand-in recorder, nobody signed in","what":"recorder","name":"way 1","ended":0}

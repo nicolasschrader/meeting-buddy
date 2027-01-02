@@ -118,12 +118,9 @@ const parts = {
     // stays, so the app's own sound is no longer left out
     const record = async (name, file, args) => {
       spawn('/bin/sh', ['-c', 'afplay -v 0.05 "$0" >/dev/null 2>&1 &', join(out, '..', 'control.wav')], { stdio: 'ignore' })
-      const rec = spawn(file, args, { stdio: ['pipe', 'ignore', 'inherit'] }), ended = new Promise((r) => rec.on('exit', r))
-      await wait(3000)
-      const list = JSON.parse(await run(join(helpers, 'audio-processes'), [String(name === 'today' ? process.pid : rec.pid)]))
-      const own = new Set(app.getAppMetrics().map((m) => m.pid))
-      say('recorder', { name, appSound: list.filter((p) => p.playing && own.has(p.pid)).map((p) => (p.leftOut ? 'left out' : 'heard')) })
-      await wait(27_000); rec.stdin.write('stop\n'); say('recorder', { name, ended: await ended })
+      const rec = spawn(file, args, { stdio: ['pipe', 'pipe', 'inherit'] }), ended = new Promise((r) => rec.on('exit', r)), warnings = new Set()
+      rec.stdout.on('data', (d) => { for (const m of d.toString('latin1').matchAll(/"code":"([a-z-]+)"/g)) warnings.add(m[1]) })
+      await wait(30_000); rec.stdin.write('stop\n'); say('recorder', { name, ended: await ended, warnings: [...warnings] })
     }
     const recorder = join(helpers, 'yogurt-audio'), dir = (name) => join(out, 'recording', name)
     const chat = new BrowserWindow({ width: 320, height: 260, x: 40, y: 60, show: false, alwaysOnTop: true, title: 'Chat-Attrappe' })
@@ -131,25 +128,33 @@ const parts = {
     let recording = false, guest
     chat.webContents.on('will-navigate', async (e, url) => {
       e.preventDefault()
-      if (url.endsWith('/guest')) {
-        const at = w.isDestroyed() ? '' : w.webContents.getURL()
-        if (!at || kind(at) !== 'Meet, a call or its lobby') return say('guest', { result: 'no call open' })
+      const to = new URL(url)
+      if (to.pathname === '/guest') {
+        const at = to.searchParams.get('link')?.trim() || (w.isDestroyed() ? '' : w.webContents.getURL())
+        if (!URL.canParse(at) || kind(at) !== 'Meet, a call or its lobby') return say('guest', { result: 'no Meet link given and no call open' })
         if (!guest || guest.isDestroyed()) guest = open('guest', at)
       } else if (!recording) {
         recording = true
         try {
+          // the Mac asks the person once; nothing is recorded under an open question
+          const { stdout } = await require('node:util').promisify(execFile)(join(helpers, 'yogurt-mac'), ['audio-auth'], { timeout: 130_000 })
+          say('system audio', JSON.parse(stdout))
+          const rights = JSON.parse(await run(join(helpers, 'yogurt-mac'), ['permissions']))
+          if (rights.systemAudio !== 0) throw new Error('not run: the Mac has not allowed system audio')
           await record('today', recorder, ['record', '--dir', dir('today')])
           await record('way 1', '/bin/sh', ['-c', '"$0" record --dir "$1"; exit $?', recorder, dir('way-1')])
-        } catch (e) { say('recorder', { error: e.code ?? e.name }) }
+        } catch (e) { say('recorder', { error: e.message.split('\n')[0].startsWith('not run') ? e.message : 'failed' }) }
         recording = false
       }
     })
-    await chat.loadURL('data:text/html,<meta charset=utf-8><body style="background:magenta;font:18px system-ui">Geheim: darf beim Teilen nicht zu sehen sein<p><a href="https://probe.invalid/record">Ton 1 Minute aufnehmen</a><p><a href="https://probe.invalid/guest">Dieses Meeting als Gast öffnen</a>'); chat.showInactive()
+    await chat.loadURL('data:text/html,<meta charset=utf-8><body style="background:magenta;font:18px system-ui">Geheim: darf beim Teilen nicht zu sehen sein<p><a href="https://probe.invalid/record">Ton 1 Minute aufnehmen</a><form action="https://probe.invalid/guest"><input name="link" placeholder="Meet-Link"><button>Als Gast öffnen</button></form>'); chat.showInactive()
     let last = ''
     const watch = spawn(join(helpers, 'yogurt-mac'), ['screen-watch'], { stdio: ['pipe', 'pipe', 'ignore'] })
     require('node:readline').createInterface({ input: watch.stdout }).on('line', (l) => { const { watched, sharing } = JSON.parse(l), now = `${watched} ${sharing}`; if (now !== last) { last = now; say('screen watch', { watched, sharing }) } })
     const w = open('account', 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de')
-    await new Promise((r) => w.on('closed', r)); watch.stdin.end()
+    // until both call windows are closed and no recording runs
+    while (!w.isDestroyed() || (guest && !guest.isDestroyed()) || recording) await wait(500)
+    watch.stdin.end()
   },
 }
 app.whenReady().then(async () => {

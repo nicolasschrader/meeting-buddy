@@ -38,7 +38,7 @@ Grenzen von Weg C: Man ist nicht als man selbst im Meeting. Manche Gastgeber las
 
 | Weg für #18 | Gemessen | Vorteil | Nachteil |
 |---|---|---|---|
-| **1. Die Ausnahme aufheben**, solange das Meet-Fenster offen ist (empfohlen) | Zum Teil: Gehört der Rekorder nicht mehr direkt zur App, nimmt dieselbe Regel den Ton des Fensters nicht mehr aus. Eine Aufnahmedatei fehlt noch | Kleinste Änderung. Dateien, Transkript und Echo-Filter bleiben, wie sie sind | Andere Töne der App landen mit in der Aufnahme. Sie müssen im Anruf still sein |
+| **1. Die Ausnahme aufheben**, solange das Meet-Fenster offen ist (empfohlen) | Nein. Nach der Regel im Code reicht es, sie auszuschalten; eine Aufnahme als Beleg fehlt | Kleinste Änderung. Dateien, Transkript und Echo-Filter bleiben, wie sie sind | Andere Töne der App landen mit in der Aufnahme. Sie müssen im Anruf still sein |
 | 2. Die App hört nur dem Meet-Fenster zu (`setDisplayMediaRequestHandler` mit dem Ton des Fensters) | Ja: Meet-Ton −59 dB, anderes App-Fenster −141 dB, fremdes Programm −130 dB. Zur Gegenprobe beim anderen Fenster gelauscht: dessen Ton −44 dB, Meet −136 dB | Nur die Gegenseite, ohne Mac-Erlaubnis für Systemaudio | Der Ton kommt in der Oberfläche an und müsste erst in den Aufnahmeweg |
 
 Nicht beides zugleich, sonst steht jeder Satz doppelt.
@@ -101,4 +101,4 @@ Dafür gibt es den geführten Teil der Probe.
 
 ## Wiederholen
 
-Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`, am Ende eine Generalprobe des geführten Teils mit Ersatz-Rekorder und ohne Anmeldung. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit zwei Knöpfen: „Ton 1 Minute aufnehmen“ (drücken, sobald die Gegenseite spricht) und „Dieses Meeting als Gast öffnen“. In beiden Aufnahmen muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.
+Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit zwei Knöpfen: „Ton 1 Minute aufnehmen“ (drücken, sobald die Gegenseite spricht) und „Als Gast öffnen“ mit einem Feld für den Meet-Link. Der Gast-Weg geht damit auch, wenn Google die Anmeldung ablehnt. In beiden Aufnahmen muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.
