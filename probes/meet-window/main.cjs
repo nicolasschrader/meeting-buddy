@@ -130,7 +130,7 @@ const parts = {
       e.preventDefault()
       const to = new URL(url)
       if (to.pathname === '/guest') {
-        const at = to.searchParams.get('link')?.trim() || (w.isDestroyed() ? '' : w.webContents.getURL())
+        const at = to.searchParams.get('link')?.trim().replace(/^(?!https?:)(?=.)/, 'https://') || (w.isDestroyed() ? '' : w.webContents.getURL())
         if (!URL.canParse(at) || kind(at) !== 'Meet, a call or its lobby') return say('guest', { result: 'no Meet link given and no call open' })
         if (!guest || guest.isDestroyed()) guest = open('guest', at)
       } else if (!recording) {
@@ -152,8 +152,8 @@ const parts = {
     const watch = spawn(join(helpers, 'yogurt-mac'), ['screen-watch'], { stdio: ['pipe', 'pipe', 'ignore'] })
     require('node:readline').createInterface({ input: watch.stdout }).on('line', (l) => { const { watched, sharing } = JSON.parse(l), now = `${watched} ${sharing}`; if (now !== last) { last = now; say('screen watch', { watched, sharing }) } })
     const w = open('account', 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de')
-    // until both call windows are closed and no recording runs
-    while (!w.isDestroyed() || (guest && !guest.isDestroyed()) || recording) await wait(500)
+    // the sitting ends when the person closes the chat dummy; call windows may come and go
+    while (!chat.isDestroyed() || recording) await wait(500)
     watch.stdin.end()
   },
 }
