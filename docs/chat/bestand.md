@@ -40,7 +40,7 @@ Dieses Dokument beschreibt nur, was der Code tut. Der Chat ist überall ausgesch
 |---|---|---|---|
 | S1 | Raum `active`: Es gibt einen Gastgeber, und sein Gerät meldet sich. | [service.ts:23](../../server/src/chat/service.ts#L23), [schema.sql:324](../../server/src/db/schema.sql#L324) | Erstbau |
 | S2 | Raum `handover`: Der Gastgeber ist weg, die anderen werden nacheinander gefragt. | [service.ts:240](../../server/src/chat/service.ts#L240) | Erstbau |
-| S3 | Raum `frozen`: Niemand hat übernommen. Nur lesen, und jeder im Raum darf übernehmen. | [service.ts:268](../../server/src/chat/service.ts#L268), [service.ts:336](../../server/src/chat/service.ts#L336) | Erstbau |
+| S3 | Raum `frozen`: Niemand hat übernommen. Nur lesen, und jeder im Raum darf übernehmen. | [service.ts:268](../../server/src/chat/service.ts#L268), [service.ts:620](../../server/src/chat/service.ts#L620), [service.ts:1336](../../server/src/chat/service.ts#L1336) | Erstbau |
 | S4 | Raum `ended`: vorbei. Alles nicht Gesicherte ist gelöscht. | [service.ts:282](../../server/src/chat/service.ts#L282) | Erstbau |
 | S5 | Aufnahme im Raum: `recording` oder `paused`. Das ist nur eine Anzeige, sie ändert keine Frist. | [schema.sql:325](../../server/src/db/schema.sql#L325), [service.ts:595](../../server/src/chat/service.ts#L595) | Erstbau |
 | S6 | Gerät: `online` oder „verbindet neu“. Ein Gerät mit `canHost` darf gefragt werden. | [service.ts:56](../../server/src/chat/service.ts#L56), [service.ts:1323](../../server/src/chat/service.ts#L1323) | Erstbau |
@@ -84,7 +84,7 @@ Dieses Dokument beschreibt nur, was der Code tut. Der Chat ist überall ausgesch
 | S34 | Ein Kalendertermin wird nur gespeichert, wenn dieselbe Person gerade die Aufnahme-Reservierung hält. | [service.ts:417](../../server/src/chat/service.ts#L417) | Erstbau |
 | S35 | Eingeladene und frühere Gastgeber kommen ohne Code hinein, alle anderen nur mit Code. | [service.ts:501](../../server/src/chat/service.ts#L501), [service.ts:1139](../../server/src/chat/service.ts#L1139) | Erstbau |
 | S36 | Wer entfernt wurde, braucht auf jedem Gerät den Code. | [service.ts:506](../../server/src/chat/service.ts#L506) | Erstbau |
-| S37 | Der Code hat 6 Ziffern, bleibt gleich und wird nur dem Gastgeber gezeigt. | [service.ts:485](../../server/src/chat/service.ts#L485), [service.ts:1299](../../server/src/chat/service.ts#L1299) | Erstbau |
+| S37 | Der Code hat 6 Ziffern, bleibt gleich und wird nur dem Gastgeber gezeigt. | [service.ts:485](../../server/src/chat/service.ts#L485), [service.ts:488](../../server/src/chat/service.ts#L488), [service.ts:1299](../../server/src/chat/service.ts#L1299) | Erstbau |
 | S38 | Wer einen Raum nicht sehen darf, bekommt dieselbe Antwort, als gäbe es ihn nicht. | [service.ts:114](../../server/src/chat/service.ts#L114), [service.ts:1154](../../server/src/chat/service.ts#L1154) | Erstbau |
 
 ### 2.4 Regeln: Lebenszeichen und Gastgeber
@@ -171,7 +171,7 @@ Dieses Dokument beschreibt nur, was der Code tut. Der Chat ist überall ausgesch
 
 | Nr. | Was gilt | Fundstelle | Herkunft |
 |---|---|---|---|
-| M17 | Lebenszeichen alle 15 s, im Fehlerfall und während einer Übergabe alle 5 s. | [engine.ts:86](../../app/src/main/liveChat/engine.ts#L86), [engine.ts:547](../../app/src/main/liveChat/engine.ts#L547), [engine.ts:594](../../app/src/main/liveChat/engine.ts#L594) | Erstbau |
+| M17 | Lebenszeichen alle 15 s, im Fehlerfall und während einer Übergabe alle 5 s. | [engine.ts:86](../../app/src/main/liveChat/engine.ts#L86), [engine.ts:547](../../app/src/main/liveChat/engine.ts#L547), [engine.ts:595](../../app/src/main/liveChat/engine.ts#L595) | Erstbau |
 | M18 | Die Minute: 60 s nach dem Absenden der letzten bestätigten Anfrage. | [engine.ts:120](../../app/src/main/liveChat/engine.ts#L120), [engine.ts:549](../../app/src/main/liveChat/engine.ts#L549) | Erstbau |
 | M19 | Zeit im Schlaf zählt mit, auch wenn jemand die Uhr verstellt. | [engine.ts:115](../../app/src/main/liveChat/engine.ts#L115), [engine.ts:1178](../../app/src/main/liveChat/engine.ts#L1178) | Erstbau |
 | M20 | Abschied als Teilnehmer und letzter Stop nach dem Abmelden: 12 Versuche alle 5 s, also 1 Minute. | [engine.ts:86](../../app/src/main/liveChat/engine.ts#L86), [engine.ts:230](../../app/src/main/liveChat/engine.ts#L230), [engine.ts:277](../../app/src/main/liveChat/engine.ts#L277) | Erstbau |
