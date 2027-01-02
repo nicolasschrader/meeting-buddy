@@ -1,27 +1,48 @@
-"""Check when simulator.py ends red, without building anything or starting a simulator."""
+"""Check when simulator.py ends red, without building the app or starting a simulator."""
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from simulator import results, test_problems, window_problem, written_tests
+from simulator import SCHEME, read, results, test_problems, window_problem, written_tests
 
+platform = Path(read('--sdk', 'iphonesimulator', '--show-sdk-platform-path').strip()) / 'Developer'
 with tempfile.TemporaryDirectory() as tmp:
-    source = Path(tmp) / 'Some.swift'
+    source, binary = Path(tmp) / 'Some.swift', Path(tmp) / 'tests'
     source.write_text('''
-@MainActor final class FlowTests: XCTestCase {
+import XCTest
+final class FlowTests: XCTestCase {
+    override class func setUp() { super.setUp() }
+    class var flag: Bool { true }
+    class Page { func testLink() {} }
+    let text = "class Foo", url = "https://x.test/*"
+    /* class Old { func testOld() {} } */
+    // func testGone() {}
     func testHome() {}
-    @MainActor func testNote() async throws {}
-    // func testOld() {}
+    @MainActor func testNote() async throws { await Task.yield() }
     func testHelper(_ name: String) {}
-    func open() {}
+    static func testShared() {}
+    #if os(iOS)
+    func testPhone() {}
+    #else
+    func testMac() {}
+    #endif
 }
-final class MoreTests: XCTestCase { 
-    func testHome() {}
-}
+extension FlowTests { func testMore() throws {} }
+private final class MoreTests: XCTestCase { func testHome() {} }
+enum Group { final class InnerTests: XCTestCase { func testHome() {} } }
 ''')
-    written = written_tests([source])
-assert written == {'FlowTests/testHome()', 'FlowTests/testNote()', 'MoreTests/testHome()'}, written
+    subprocess.run(['xcrun', '--sdk', 'iphonesimulator', 'swiftc', '-emit-library', '-module-name', SCHEME,
+                    '-target', 'arm64-apple-ios26.0-simulator', '-F', platform / 'Library/Frameworks',
+                    '-I', platform / 'usr/lib', '-L', platform / 'usr/lib', source, '-o', binary], check=True)
+    written = written_tests(binary)
+others = {'MoreTests/testHome()', 'Group.InnerTests/testHome()'}
+assert written == {f'FlowTests/test{name}()' for name in ('Home', 'Note', 'Phone', 'More')} | others, written
+# what Xcode calls these two in its report
+internal = ('_TtC19MeetingBuddyUITestsP33_15C95BD8D937ECB412674CB6A55EF09F9MoreTests', '_TtCO19MeetingBuddyUITests5Group10InnerTests')
+cases = [{'nodeType': 'Test Case', 'nodeIdentifier': f'{name}/testHome()', 'result': 'Passed'} for name in internal]
+assert set(results({'testNodes': cases})) == others, results({'testNodes': cases})
 
 
 def report(**cases):

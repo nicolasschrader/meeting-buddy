@@ -74,7 +74,7 @@ It ends red when:
 
 A new test goes into `ios/UITests` as an `XCTestCase`; nothing has to be registered. Open the app with `open(…)` and the launch arguments below, and keep a screenshot with `photo("name")`. The app's Xcode project has no UI test target: the script writes a throwaway project around the folder for each run.
 
-`python3 ios/Tests/check-simulator.py` checks in a second when the script ends red, without a simulator.
+`python3 ios/Tests/check-simulator.py` checks in a few seconds when the script ends red, without a simulator.
 
 Useful launch arguments (DEBUG builds only):
 

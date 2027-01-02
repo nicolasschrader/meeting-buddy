@@ -98,18 +98,16 @@ def read(*command):
     return done.stdout
 
 
-def written_tests(sources):
-    """Every test in the Swift files as Xcode names it, `FlowTests/testHome()`. One that is commented out doesn't count."""
-    found = set()
-    for source in sources:
-        name = None
-        for line in source.read_text().splitlines():
-            line = line.split('//')[0]
-            if match := re.search(r'\b(?:class|extension)\s+(\w+)', line):
-                name = match[1]
-            elif match := re.search(r'\bfunc\s+(test\w*)\s*\(\s*\)', line):
-                found.add(f'{name}/{match[1]}()')
-    return found
+def readable(names):
+    """Swift's internal names as written in the source: `_TtCO…5Group10InnerTests` is `Group.InnerTests`. Others stay."""
+    return subprocess.run(['xcrun', 'swift-demangle', '-simplified'], input=names, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def written_tests(binary):
+    """Every test in a built test bundle as Xcode names it, `FlowTests/testHome()`. Read from the methods XCTest looks
+    for, not from the source: only the compiler knows what is a comment, a helper or left out by `#if`."""
+    symbols = readable(read('nm', '-j', binary))
+    return {f'{suite}/{test}()' for suite, test in re.findall(r'^@objc ([\w.]+)\.(test\w*)\(\)$', symbols, re.M)}
 
 
 def results(report):
@@ -117,7 +115,8 @@ def results(report):
     found = {}
     def walk(node):
         if node['nodeType'] == 'Test Case':
-            found[node['nodeIdentifier']] = node.get('result', 'unknown')
+            # a private or nested test class comes with its internal name
+            found[readable(node['nodeIdentifier'])] = node.get('result', 'unknown')
         for child in node.get('children', []):
             walk(child)
     for node in report['testNodes']:
@@ -206,9 +205,8 @@ def main():
     args = parser.parse_args()
     out = (args.out or work / datetime.now().strftime('%Y-%m-%d-%H%M%S')).resolve()
     sources = sorted(args.tests.resolve().glob('**/*.swift'))
-    written = written_tests(sources)
-    if not written:
-        raise Red(f'no test in {args.tests}')
+    if not sources:
+        raise Red(f'no Swift file in {args.tests}')
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
         raise Red(f'{out} is not empty')
@@ -217,11 +215,11 @@ def main():
     runtime = newest_runtime(args.device)
     udid = read('simctl', 'create', f'meeting-buddy-tests-{os.getpid()}', args.device, runtime['identifier']).strip()
     try:
-        print(f'{args.device}, {runtime["name"]}, {len(written)} tests. Building…', flush=True)
+        print(f'{args.device}, {runtime["name"]}. Building…', flush=True)
         # two folders: a build throws out what another project left in its own
-        derived = work / 'DerivedData'
+        derived, derived_tests = work / 'DerivedData', work / 'DerivedData-tests'
         place = ['-destination', f'platform=iOS Simulator,id={udid}', '-derivedDataPath']
-        tests = ['-project', test_project(out, sources), '-scheme', SCHEME, *place, work / 'DerivedData-tests']
+        tests = ['-project', test_project(out, sources), '-scheme', SCHEME, *place, derived_tests]
         done = run({
             out / 'build-app.txt': ['xcodebuild', 'build', '-project', ios / 'Yogurt.xcodeproj', '-scheme', 'Yogurt',
                                     '-configuration', 'Debug', *place, derived, 'CODE_SIGNING_ALLOWED=NO'],
@@ -234,7 +232,9 @@ def main():
         # bootstatus ends with 0 then too
         if 'Data Migration Failed' in (out / 'boot.txt').read_text():
             raise Red(f'the simulator did not start properly, run again: {out / "boot.txt"}')
-        app = derived / 'Build/Products/Debug-iphonesimulator/Yogurt.app'
+        products = 'Build/Products/Debug-iphonesimulator'
+        app = derived / products / 'Yogurt.app'
+        written = written_tests(derived_tests / products / f'{SCHEME}-Runner.app/PlugIns/{SCHEME}.xctest/{SCHEME}')
         read('simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100')
         problems = []
         for appearance in ('light', 'dark'):
