@@ -13,7 +13,8 @@ window.contentView = view; window.orderFrontRegardless()
 Task { @MainActor in
   do {
     view.loadHTMLString(try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8), baseURL: URL(string: "https://probe.invalid/"))
-    try await Task.sleep(for: .seconds(2))
+    // asked before the page is there, the empty page answers
+    while try await view.callAsyncJavaScript("return location.host === 'probe.invalid' && typeof farSide === 'function'", contentWorld: .page) as? Bool != true { try await Task.sleep(for: .milliseconds(200)) }
     let page = try await view.callAsyncJavaScript("return { userAgent: navigator.userAgent, microphoneAndCamera: !!navigator.mediaDevices?.getUserMedia, screen: !!navigator.mediaDevices?.getDisplayMedia }", contentWorld: .page)
     say("page", page as? [String: Any] ?? [:])
     say("call", ["state": try await view.callAsyncJavaScript("return await farSide(440)", contentWorld: .page) as? String ?? "?"])

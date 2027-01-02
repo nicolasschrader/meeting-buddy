@@ -9,7 +9,7 @@ Stand 2.1.2027, Issue #16, `PLAN.md` 4-01. Gemessen auf dem Mac mini, macOS 27.2
 | Wie klappt die Google-Anmeldung? | **Offen.** Google zeigt dem unveränderten Fenster die Anmeldeseite. Ob Google die Anmeldung danach annimmt, zeigt nur ein Mensch mit Testkonto. Googles Regeln sprechen dagegen. |
 | Nimmt der vorhandene Aufnahmeweg die Gegenseite auf? | **Nein, so wie er ist.** Er lässt den Ton der eigenen App absichtlich weg, und das Meet-Fenster gehört dazu. Zwei saubere Wege stehen unten. |
 | Lassen sich Mikrofon, Kamera und Bildschirm einzeln freigeben? | **Ja**, auf einer Testseite mit erfundener Kamera und erfundenem Mikrofon gemessen. |
-| Bleibt der Schutz des Chats bei Bildschirmfreigabe? | **Teilweise belegt.** Die App bemerkt eine Aufnahme des Bildschirms. Ob der Chat im geteilten Bild fehlt, ist nicht gelaufen: Der Mac war gesperrt. |
+| Bleibt der Schutz des Chats bei Bildschirmfreigabe? | **Teilweise belegt.** Die Erkennung bemerkt eine Fensteraufnahme. Eine Freigabe aus dem eigenen Fenster ist nicht gelaufen. Ob der Chat im geteilten Bild fehlt, ist nicht gelaufen: Der Mac war gesperrt. |
 
 ## 1. Anmeldung
 
@@ -39,7 +39,7 @@ Grenzen von Weg C: Man ist nicht als man selbst im Meeting. Manche Gastgeber las
 | Weg für #18 | Gemessen | Vorteil | Nachteil |
 |---|---|---|---|
 | **1. Die Ausnahme aufheben**, solange das Meet-Fenster offen ist (empfohlen) | Nein | Kleinste Änderung. Dateien, Transkript und Echo-Filter bleiben, wie sie sind | Andere Töne der App landen mit in der Aufnahme. Sie müssen im Anruf still sein |
-| 2. Die App hört nur dem Meet-Fenster zu (`setDisplayMediaRequestHandler` mit dem Ton des Fensters) | Ja: Meet-Ton −59 dB, anderes App-Fenster −138 dB, fremdes Programm −129 dB | Nur die Gegenseite, ohne Mac-Erlaubnis für Systemaudio | Der Ton kommt in der Oberfläche an und müsste erst in den Aufnahmeweg |
+| 2. Die App hört nur dem Meet-Fenster zu (`setDisplayMediaRequestHandler` mit dem Ton des Fensters) | Ja: Meet-Ton −59 dB, anderes App-Fenster −141 dB, fremdes Programm −130 dB. Zur Gegenprobe beim anderen Fenster gelauscht: dessen Ton −44 dB, Meet −136 dB | Nur die Gegenseite, ohne Mac-Erlaubnis für Systemaudio | Der Ton kommt in der Oberfläche an und müsste erst in den Aufnahmeweg |
 
 Nicht beides zugleich, sonst steht jeder Satz doppelt.
 
@@ -47,7 +47,7 @@ Nicht beides zugleich, sonst steht jeder Satz doppelt.
 
 **Gemessen**, jeweils mit eigener Sitzung und Standard „Nein“:
 
-| Erlaubt | Mikrofon | Kamera | Bildschirm | Standort, Mitteilungen, MIDI, Zwischenablage |
+| Erlaubt | Mikrofon | Kamera | Bildschirm | Standort, Mitteilungen, MIDI |
 |---|---|---|---|---|
 | nichts | nein | nein | nein | nein |
 | Mikrofon | **ja** | nein | nein | nein |
@@ -63,15 +63,15 @@ Für #17 wichtig:
 
 ## 4. Schutz des Chats
 
-- **Gemessen:** `yogurt-mac screen-watch` meldet eine ScreenCaptureKit-Aufnahme (`watched`) und danach wieder deren Ende.
-- **Lücke im Code:** Die zweite Prüfung (`sharing`) sucht Freigabe-Fenster bekannter Anruf-Apps. Meeting Buddy steht nicht in dieser Liste. Startet die Freigabe im eigenen Fenster, bleibt nur `watched`.
+- **Gemessen:** `yogurt-mac screen-watch` meldet eine ScreenCaptureKit-Aufnahme eines Testfensters (`watched`) und danach wieder deren Ende.
+- **Lücke im Code:** Die zweite Prüfung (`sharing`) sucht Freigabe-Fenster bekannter Anruf-Apps. Meeting Buddy steht nicht in dieser Liste. Startet die Freigabe im eigenen Fenster, bleibt laut Code nur `watched`. Ob es dann anschlägt, ist nicht gemessen.
 - **Empfehlung für #17 und #19:** Die App erfährt als Erste, dass Meet den Bildschirm teilen will. Sie blendet den Chat aus, **bevor** sie zustimmt. `screen-watch` und der Fensterschutz bleiben zusätzlich an.
 - Der Chat darf nicht in der Meet-Seite liegen. Wird das ganze Meet-Fenster geteilt, ist sonst alles darin sichtbar.
 - **Nicht gelaufen:** ein Blick ins geteilte Bild. Die 18 Freigabetests ersetzt diese Probe nicht.
 
 ## Empfohlener Weg
 
-Ein eigenes Electron-Fenster mit getrennter Sitzung und unveränderter Browserkennung. Apples eigenes Web-Fenster (WKWebView) kann Ton und WebRTC auch, und sein Ton wird heute nicht ausgenommen. Es gibt dort aber keine öffentliche Schnittstelle, mit der die App die Bildschirmfreigabe steuert, und für Googles Anmeldung ist es genauso eingebettet.
+Ein eigenes Electron-Fenster mit getrennter Sitzung und unveränderter Browserkennung. Apples eigenes Web-Fenster (WKWebView) spielt den WebRTC-Ton auch ab, und sein Ton wird heute nicht ausgenommen. In Apples Schnittstelle `WKUIDelegate.h` steht aber nur eine Abfrage für Mikrofon und Kamera, keine für die Bildschirmfreigabe. Für Googles Anmeldung ist es genauso eingebettet.
 
 Für die Anmeldung gilt:
 1. Nimmt Google das Testkonto im unveränderten Fenster an, ist das der Weg. Der Beitritt als Gast bleibt daneben, falls Google später sperrt.
@@ -94,4 +94,4 @@ Eine Sitzung am entsperrten Mac mini, etwa mit Testkonto und einem zweiten Gerä
 
 ## Wiederholen
 
-Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben. Der Teil `hand` schreibt nur Seitenadressen ohne Meeting-Code auf, nie ein Konto oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.
+Das Protokoll der Messung liegt in `probes/meet-window/results-2027-01-02.jsonl`. `probes/meet-window/run.sh AUSGABE-ORDNER` misst alles ohne Menschen. Mit `hand` dahinter öffnet sich das Testfenster für die Sitzung oben, daneben eine Chat-Attrappe mit dem Knopf „Ton 30 Sekunden aufnehmen“. Drücken, sobald die Gegenseite spricht. In der Aufnahme muss auch ein leiser Kontrollton (1320 Hz) sein, sonst hat der Rekorder gar nichts gehört. Das Protokoll nennt nur die Art der Seite, keine Adressen, Konten oder Cookies. Die Aufnahme daraus enthält echte Stimmen: nur mit Testkonten und erfundenem Inhalt, und sie bleibt außerhalb des Repos.

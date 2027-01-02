@@ -25,7 +25,9 @@ async function testPage(partition) {
   }
   return { open, origin: new URL(url).origin }
 }
+// only for the local test page: true counts as a click. On a Google page that would fake a person, so those are read without it
 const js = (w, code) => w.webContents.executeJavaScript(code, true)
+const read = (w, code) => w.webContents.executeJavaScript(code, false)
 
 const parts = {
   // What an unchanged window tells Google, and what Google answers before anybody signs in
@@ -41,7 +43,7 @@ const parts = {
     for (const [name, url] of [['meet', 'https://meet.google.com/'], ['sign-in', 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de']]) {
       await w.loadURL(url).catch((e) => say('load', { name, error: e.code })); w.showInactive(); await wait(4000)
       const u = new URL(w.webContents.getURL())
-      say('answer', { name, at: u.origin + u.pathname, title: w.webContents.getTitle(), text: (await js(w, 'document.body.innerText')).replace(/\s+/g, ' ').slice(0, 300), webdriver: await js(w, 'navigator.webdriver') })
+      say('answer', { name, at: u.origin + u.pathname, title: w.webContents.getTitle(), text: (await read(w, 'document.body.innerText')).replace(/\s+/g, ' ').slice(0, 300), webdriver: await read(w, 'navigator.webdriver') })
       writeFileSync(join(out, `google-${name}.png`), (await w.webContents.capturePage()).toPNG())
     }
   },
@@ -72,7 +74,11 @@ const parts = {
     say('processes', { app: process.pid, playing: list.filter((p) => p.playing) })
     // way B: the app's own page listens to the Meet window alone
     s.setDisplayMediaRequestHandler((_r, cb) => cb({ video: meet.webContents.mainFrame, audio: meet.webContents.mainFrame, enableLocalEcho: true }))
-    say('way B hears', await js(recorder, `navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }).then((s) => hears(s, [440, 880, 1320]))`))
+    const hears = () => js(recorder, `navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }).then((s) => hears(s, [440, 880, 1320]))`)
+    say('way B hears', { window: 'meet', ...(await hears()) })
+    // the same for the other window: shows that its tone was there to be heard
+    s.setDisplayMediaRequestHandler((_r, cb) => cb({ video: other.webContents.mainFrame, audio: other.webContents.mainFrame, enableLocalEcho: true }))
+    say('way B hears', { window: 'other', ...(await hears()) })
     const rights = JSON.parse(await run(join(helpers, 'yogurt-mac'), ['permissions']))
     say('mac permissions', rights)
     if (rights.systemAudio !== 0) return say('recorder', { result: 'not run: the Mac has not allowed system audio here' })
@@ -80,33 +86,41 @@ const parts = {
     await wait(6000); rec.stdin.write('stop\n'); await new Promise((r) => rec.on('exit', r)); say('recorder', { result: 'recorded', file: join(dir, 'them.m4a') })
   },
   // With a person at the Mac and a test account: sign-in, a real call, the recorder and the chat's shield in one sitting.
-  // The person types. The probe notes page addresses only, without the call's code, and never an account or a cookie.
+  // The person types. Of a page the log says only which kind it is: addresses can name an account, a company or a call.
   async hand() {
     const s = session.fromPartition('probe-hand')
-    const ours = (u) => ['https://meet.google.com', 'https://accounts.google.com'].includes(new URL(u).origin)
     const fromMeet = (u) => new URL(u).origin === 'https://meet.google.com'
+    const kind = (url) => {
+      const u = new URL(url)
+      if (u.origin === 'https://accounts.google.com') return u.pathname.includes('/signin/rejected') ? 'Google refused this window' : 'Google sign-in'
+      if (fromMeet(url)) return u.pathname === '/' || u.pathname === '/landing' ? 'Meet, signed in' : 'Meet, a call or its lobby'
+      return u.origin === 'https://workspace.google.com' ? 'Meet advert, signed out' : 'another site'
+    }
     s.setPermissionRequestHandler((_w, p, cb, d) => { const ok = p === 'media' && fromMeet(d.requestingUrl); say('asked', { permission: p, types: d.mediaTypes, ok }); cb(ok) })
     s.setPermissionCheckHandler((_w, p, o) => p === 'media' && !!o && fromMeet(o))
     // the Mac's own picker: the person chooses what is shared, and the app needs no screen permission
     s.setDisplayMediaRequestHandler((_r, cb) => cb({}), { useSystemPicker: true })
     const chat = new BrowserWindow({ width: 300, height: 200, x: 40, y: 60, show: false, alwaysOnTop: true, title: 'Chat-Attrappe' })
-    chat.setContentProtection(true); await chat.loadURL('data:text/html,<body style="background:magenta;font:20px system-ui">Geheim: darf beim Teilen nicht zu sehen sein'); chat.showInactive()
+    chat.setContentProtection(true); await chat.loadURL('data:text/html,<meta charset=utf-8><body style="background:magenta;font:20px system-ui">Geheim: darf beim Teilen nicht zu sehen sein<p><a href="https://probe.invalid/record">Ton 30 Sekunden aufnehmen</a>'); chat.showInactive()
     let last = ''
     const watch = spawn(join(helpers, 'yogurt-mac'), ['screen-watch'], { stdio: ['pipe', 'pipe', 'ignore'] })
     require('node:readline').createInterface({ input: watch.stdout }).on('line', (l) => { const { watched, sharing } = JSON.parse(l), now = `${watched} ${sharing}`; if (now !== last) { last = now; say('screen watch', { watched, sharing }) } })
     const w = new BrowserWindow({ width: 1200, height: 800, webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false } })
-    w.webContents.setWindowOpenHandler(({ url }) => { say('new window refused', { to: new URL(url).origin }); return { action: 'deny' } })
+    w.webContents.setWindowOpenHandler(({ url }) => { say('new window refused', { to: kind(url) }); return { action: 'deny' } })
+    w.webContents.on('did-navigate', (_e, url) => say('page', { kind: kind(url) }))
+    w.webContents.on('did-navigate-in-page', (_e, url, main) => main && say('page', { kind: kind(url) }))
+    // The person presses this once somebody in the call speaks. The quiet 1320 Hz tone has to be in the recording too, else the
+    // recorder heard nothing at all. Its program outlives the shell, so it is no child of the app and is not left out.
     let recording = false
-    const at = async (_e, url) => {
-      const u = new URL(url), call = fromMeet(url) && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(u.pathname)
-      say('page', { at: u.origin + (call ? '/(call)' : u.pathname), allowed: ours(url) })
-      if (u.pathname.includes('/signin/rejected')) say('sign-in', { result: 'Google refused this window' })
-      if (!call || recording) return
-      recording = true; await wait(45_000)
+    chat.webContents.on('will-navigate', async (e) => {
+      e.preventDefault()
+      if (recording) return
+      recording = true; say('recorder', { result: 'started' })
+      spawn('/bin/sh', ['-c', 'afplay -v 0.05 "$0" >/dev/null 2>&1 &', join(out, '..', 'control.wav')], { stdio: 'ignore' })
       const rec = spawn(join(helpers, 'yogurt-audio'), ['record', '--dir', join(out, 'recording')], { stdio: ['pipe', 'ignore', 'inherit'] })
-      await wait(30_000); rec.stdin.write('stop\n'); rec.on('exit', (code) => say('recorder', { code }))
-    }
-    w.webContents.on('did-navigate', at); w.webContents.on('did-navigate-in-page', (e, url, main) => main && at(e, url))
+      rec.on('exit', (code) => { recording = false; say('recorder', { result: 'ended', code }) })
+      await wait(30_000); rec.stdin.write('stop\n')
+    })
     await w.loadURL('https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F&hl=de').catch((e) => say('load', { error: e.code }))
     await new Promise((r) => w.on('closed', r)); watch.stdin.end()
   },

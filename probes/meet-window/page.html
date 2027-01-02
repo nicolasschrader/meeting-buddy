@@ -13,6 +13,7 @@ async function farSide(hz) {
   await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription)
   const el = document.createElement('audio'); el.srcObject = await arrived; document.body.append(el); await el.play()
   window.keep = [ctx, a, b, el]
+  for (let i = 0; i < 50 && a.connectionState !== 'connected'; i++) await new Promise((r) => setTimeout(r, 100))
   return a.connectionState
 }
 const tracks = (s) => { const t = s.getTracks().map((x) => x.kind).sort().join('+'); s.getTracks().forEach((x) => x.stop()); return 'yes: ' + t }
@@ -25,7 +26,6 @@ const asks = {
   location: () => ask(new Promise((y, n) => navigator.geolocation.getCurrentPosition(y, () => n({ name: 'denied' })))),
   notifications: async () => (await Notification.requestPermission()) === 'granted' ? 'yes' : 'no',
   midi: () => ask(navigator.requestMIDIAccess({ sysex: true })),
-  clipboard: () => ask(navigator.clipboard.readText()),
 }
 // The loudest of the given tones in a stream, each in dB
 async function hears(stream, tones) {
